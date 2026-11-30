@@ -82,6 +82,10 @@ Scriptet skriver appens `config.json`, så arkivet åbnes ved start, og gemmer s
 | `packages/mcp-server` | MCP-server over stdio, byggescript til selvstændig binær og `.mcpb` |
 | `plugins/ppm`, `.claude-plugin` | Claude Code-plugin og marketplace |
 
+## Versioner
+
+Hver installer, der leveres, får et nyt versionsnummer: `pnpm version:set 0.2.1` sætter det i alle filer, og `pnpm lint` fejler, hvis de er uenige. Se [CHANGELOG.md](CHANGELOG.md).
+
 ## AI-forbindelse (MCP)
 
 Installeren lægger den selvstændige `ppm-mcp` i installationsmappen og i din `PATH`. Uden `--archive` læser den arkivstien fra appens `config.json`. Opsætningen står også i appen under Indstillinger → AI-adgang.
