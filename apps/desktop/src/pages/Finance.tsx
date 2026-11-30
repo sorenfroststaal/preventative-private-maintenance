@@ -28,6 +28,7 @@ import {
   setBudgetMonthly,
   budgetVsActual,
   categoryTrends,
+  categoryPathMap,
   foodHistory,
   monthlyFlow,
   RECURRING_PRIORITY,
@@ -152,12 +153,8 @@ function Transactions() {
   const [catFilter, setCatFilter] = useState("");
   const { head, sorted } = useSort<TxSortKey>({ key: "date", dir: -1 }, ["date", "amount"]);
   const catById = new Map((cats.data ?? []).map((c) => [String(c.id), c]));
-  const catLabel = (id: unknown) => {
-    const c = id ? catById.get(String(id)) : undefined;
-    if (!c) return null;
-    const parent = c.parent_id ? catById.get(String(c.parent_id)) : undefined;
-    return parent ? `${String(parent.name)} › ${String(c.name)}` : String(c.name);
-  };
+  const catPaths = categoryPathMap((cats.data ?? []).map((c) => ({ id: String(c.id), name: String(c.name), parent_id: c.parent_id ? String(c.parent_id) : null })));
+  const catLabel = (id: unknown) => (id ? (catPaths.get(String(id)) ?? null) : null);
   /** Udgift/Indtægt/Overførsel: the category's kind, or the sign when there is no category. */
   const typeOf = (t: Row): "expense" | "income" | "transfer" => {
     const c = t.category_id ? catById.get(String(t.category_id)) : undefined;

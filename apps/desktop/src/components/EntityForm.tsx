@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent, type ReactNode } from "reac
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addTextListValue,
+  categoryPaths,
   createEntity,
   listEntities,
   textListValues,
@@ -127,6 +128,15 @@ export function RefSelect(props: {
     queryKey: [props.type, "options", props.where ?? null],
     queryFn: () => listEntities(archive.db, props.type, { where: props.where, orderBy: props.labelCol }),
   });
+  // Categories are shown with their parents ("Bil › Service"), since names like "Service" repeat.
+  const paths = useQuery({
+    queryKey: ["category", "paths"],
+    queryFn: () => categoryPaths(archive.db),
+    enabled: props.type === "category",
+  });
+  const labelOf = (r: Row) => (props.type === "category" && paths.data?.get(String(r.id))) || String(r[props.labelCol] ?? r.id);
+  const options = (q.data ?? []).map((r) => ({ id: String(r.id), label: labelOf(r) }));
+  if (props.type === "category") options.sort((a, b) => a.label.localeCompare(b.label, "da"));
   const canCreate = (props.allowCreate ?? true) && !archive.readOnly && fieldsFor(props.type).length > 0;
   // A required choice with only one option (e.g. the only property) is chosen for the user.
   const only = props.required && !props.value && q.data?.length === 1 ? String(q.data[0]!.id) : null;
@@ -143,9 +153,9 @@ export function RefSelect(props: {
         onChange={(e) => (e.target.value === NEW ? setCreating(true) : props.onChange(e.target.value))}
       >
         <option value="">{props.emptyLabel ?? "– vælg –"}</option>
-        {(q.data ?? []).map((r) => (
-          <option key={String(r.id)} value={String(r.id)}>
-            {String(r[props.labelCol] ?? r.id)}
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
           </option>
         ))}
         {canCreate && <option value={NEW}>+ {newLabel(props.type)}…</option>}

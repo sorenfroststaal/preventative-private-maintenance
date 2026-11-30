@@ -5,6 +5,7 @@ import type { Row } from "../domain/registry";
 import { isValidDate } from "../domain/schemas";
 import type { Env } from "../env";
 import { importDocument } from "./documents";
+import { withCategoryPaths } from "./categories";
 import { createEntity, mustGet, updateEntity, ValidationError, type Ctx } from "./entities";
 import { monthlyAverage } from "./modules";
 import { getSetting } from "./settings";
@@ -412,12 +413,13 @@ export async function listTransactions(
   if (f.text) add("t.text LIKE ?", `%${f.text}%`);
   const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
   params.push(Math.min(f.limit ?? 500, 5000));
-  return db.select<Row>(
+  const rows = await db.select<Row>(
     `SELECT t.*, c.name AS category_name, a.name AS account_name FROM bank_transaction t
        LEFT JOIN category c ON c.id = t.category_id JOIN account a ON a.id = t.account_id
      ${where} ORDER BY t.booking_date DESC, t.rowid DESC LIMIT ?`,
     params,
   );
+  return withCategoryPaths(db, rows);
 }
 
 // ---------- Budget ----------
@@ -505,7 +507,12 @@ export async function monthFinance(db: DbAdapter, yearMonth: string): Promise<Mo
   const byId = new Map(top.map((c) => [c.id, c]));
   const rootOf = (id: string) => {
     let c = byId.get(id);
-    while (c?.parent_id && byId.get(c.parent_id)) c = byId.get(c.parent_id);
+    // Guard against a parent cycle in stored data, which would otherwise loop forever.
+    const seen = new Set<string>();
+    while (c?.parent_id && byId.get(c.parent_id) && !seen.has(c.id)) {
+      seen.add(c.id);
+      c = byId.get(c.parent_id);
+    }
     return c;
   };
   const add = (catId: string, field: "budget" | "actual", v: number) => {
@@ -581,7 +588,7 @@ export async function recurringSummary(
       WHERE ${where.join(" AND ")} ORDER BY r.name`,
     params,
   );
-  const items = rows.map((r) => ({
+  const items = (await withCategoryPaths(db, rows)).map((r) => ({
     ...r,
     monthly_minor: monthlyAverage(Number(r.amount_minor), String(r.period)),
     ended: Boolean(opts.today && r.end_date && String(r.end_date) < opts.today),

@@ -8,6 +8,8 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 - **Dokumenter:** sortér ved at klikke på kolonneoverskrifterne (titel, størrelse, kilde, importeret, koblinger), og filtrér på kobling (fx genstand, bil, ingen), filtype og importperiode. Listen viser antal og har "Nulstil filtre".
 - **Posteringer:** kategorilisten viser udgiftskategorier først for negative beløb og indtægtskategorier først for positive (resten under "Andre", fx til refusioner), som "Overkategori › Underkategori". Ny kolonne *Type* (Indtægt, Udgift, Overførsel), sortering på alle kolonner, filtre på type og kategori og summer for indtægter og udgifter.
 - Rettet: en besked (toast) kunne forsøge at forsvinde, efter at vinduet var lukket.
+- **Kategorier med samme navn:** underkategorier vises med hele stien, fx "Bil › Service" og "Ejendomsudgifter › Service", i faste udgifter, posteringer, kategoriforslag, regler, *Lister › Økonomikategorier* og alle kategorivælgere.
+- Rettet: en kategori kan ikke længere lægges under sig selv eller sine egne underkategorier, og *Overblik* hænger ikke, hvis et ældre arkiv allerede har sådan en løkke.
 
 ## 0.2.1 – 30.11.2026
 
