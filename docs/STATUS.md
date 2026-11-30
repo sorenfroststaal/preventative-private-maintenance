@@ -108,6 +108,7 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 
 - En komponent er en genstand, så en arbejdsordre kunne allerede pege på den; nu kan det også gøres fra brugerfladen. Fanen *Komponenter* har "Arbejdsordre …" på hver komponent, og genstanden har fanen *Arbejdsordrer* med sine egne og komponenternes arbejdsordrer i hele træet (mærket "på …"), med *Ny arbejdsordre …* (`workOrdersForItem` i core).
 - Når en ny arbejdsordre får en genstand som mål, vises komponenter med deres sti ("Printer › Hotend", `itemOptions`), og arbejdsordrelisten viser målet på samme måde.
+- **Dokumenter:** kolonneoverskrifterne sorterer (titel, størrelse, kilde, importeret og koblinger; tomme sidst), og nye filtre på kobling (type eller "ingen"), filtype og importperiode, med antal og "Nulstil filtre". Sorteringen er en fælles hjælper (`useSort` i `components/ui.tsx`), som *Faste udgifter* nu også bruger. Test: `rendered.test.tsx` "documents: sort …".
 - Rettet: toast-timere ryddes, når vinduet lukkes (fejl i CI: en timer fyrede efter testmiljøet var lukket).
 - Tests: `components.test.ts` "work orders on components", `rendered.test.tsx` "work orders on components …".
 

@@ -59,7 +59,7 @@ import {
 import { errorText, useSession } from "../app/session";
 import { pickFiles } from "../platform/tauri";
 import { EntityForm, RefSelect } from "../components/EntityForm";
-import { Empty, includesText, Modal, rowProps, SearchBox, Tabs } from "../components/ui";
+import { Empty, includesText, Modal, rowProps, SearchBox, Tabs, useSort } from "../components/ui";
 import { formatDate, formatMoney, MONTH_NAMES } from "../lib/format";
 import { optionLabel, PERIODS } from "../lib/entityFields";
 import { useToast } from "../layout/Shell";
@@ -820,7 +820,7 @@ function Recurring() {
   const qc = useQueryClient();
   const toast = useToast();
   const [editing, setEditing] = useState<Row | "new" | null>(null);
-  const [sort, setSort] = useState<{ key: RecSortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
+  const { head, sorted } = useSort<RecSortKey>({ key: "name", dir: 1 }, ["priority", "amount", "period", "monthly"]);
   const [personFilter, setPersonFilter] = useState("");
   const [text, setText] = useState("");
   const [catFilter, setCatFilter] = useState("");
@@ -843,12 +843,12 @@ function Recurring() {
   });
   const recLinks = useQuery({ queryKey: ["person_link", "recurring_expense"], queryFn: () => personLinks(archive.db, "recurring_expense") });
   const all = q.data?.items ?? [];
-  const sortValue = (r: (typeof all)[number]): string | number => {
-    switch (sort.key) {
+  const sortValue = (r: (typeof all)[number], key: RecSortKey): string | number | null => {
+    switch (key) {
       case "category":
-        return String(r.category_name ?? "\uffff");
+        return r.category_name == null ? null : String(r.category_name);
       case "priority":
-        return r.priority == null ? 0 : Number(r.priority);
+        return r.priority == null ? null : Number(r.priority);
       case "amount":
         return Number(r.amount_minor);
       case "period":
@@ -856,9 +856,9 @@ function Recurring() {
       case "monthly":
         return r.ended ? -1 : r.monthly_minor;
       case "payment":
-        return String(r.payment_channel_name ?? "\uffff");
+        return r.payment_channel_name == null ? null : String(r.payment_channel_name);
       case "binding":
-        return String(r.binding_until ?? r.end_date ?? "9999");
+        return (r.binding_until ?? r.end_date ?? null) as string | null;
       default:
         return String(r.name);
     }
@@ -871,23 +871,13 @@ function Recurring() {
       (!prioFilter || (prioFilter === "none" ? r.priority == null : String(r.priority) === prioFilter)) &&
       (!payFilter || (payFilter === "none" ? !r.payment_channel_id : r.payment_channel_id === payFilter)),
   );
-  const items = [...filtered].sort((x, y) => {
-    const a = sortValue(x);
-    const b = sortValue(y);
-    const c = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "da");
-    return c * sort.dir || String(x.name).localeCompare(String(y.name), "da");
-  });
+  const items = sorted(
+    [...filtered].sort((x, y) => String(x.name).localeCompare(String(y.name), "da")),
+    sortValue,
+  );
   const filtering = Boolean(personFilter || text || catFilter || prioFilter || payFilter);
   const categories = [...new Map(all.filter((r) => r.category_id).map((r) => [String(r.category_id), String(r.category_name)])).entries()].sort((x, y) => x[1].localeCompare(y[1], "da"));
   const channels = [...new Map(all.filter((r) => r.payment_channel_id).map((r) => [String(r.payment_channel_id), String(r.payment_channel_name)])).entries()].sort((x, y) => x[1].localeCompare(y[1], "da"));
-  const head = (key: RecSortKey, label: string, num = false) => (
-    <th className={num ? "num" : undefined} aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
-      <button type="button" className="sort-head" onClick={() => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === "name" || key === "category" || key === "payment" || key === "binding" ? 1 : -1 }))}>
-        {label}
-        <span aria-hidden="true">{sort.key === key ? (sort.dir === 1 ? " ▲" : " ▼") : ""}</span>
-      </button>
-    </th>
-  );
   const shownTotal = items.filter((r) => !r.ended).reduce((a, r) => a + r.monthly_minor, 0);
   const byP = q.data?.monthly_by_priority ?? {};
   const optional = (byP["1"] ?? 0) + (byP["2"] ?? 0);
@@ -952,9 +942,9 @@ function Recurring() {
             {head("name", "Navn")}
             {head("category", "Kategori")}
             {head("priority", "Prioritet")}
-            {head("amount", "Beløb", true)}
+            {head("amount", "Beløb", { num: true })}
             {head("period", "Pr.")}
-            {head("monthly", "Pr. måned", true)}
+            {head("monthly", "Pr. måned", { num: true })}
             {head("payment", "Betaling")}
             {head("binding", "Binding / slut")}
             <th>

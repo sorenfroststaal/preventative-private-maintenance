@@ -1071,6 +1071,45 @@ describe("phase 2b.9 – rendered components", () => {
     const row = (await screen.findByText("WO-hotend: skift termistor")).closest("tr")!;
     expect(row.textContent).toContain("WO-printer › WO-hotend");
   });
+  it("documents: sort by clicking the column headers and filter by link, file type and import date", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const dir = mkdtempSync(join(tmpdir(), "ppm-docsort-"));
+    const mk = async (name: string, content: string | Buffer, source: "drop" | "ai") => {
+      const f = join(dir, name);
+      writeFileSync(f, content);
+      return (await importDocument(env, archive, ctx, f, { source })).document;
+    };
+    const small = await mk("Sortdok-a-lille.pdf", "%PDF-1.4 a", "drop");
+    await mk("Sortdok-b-stor.pdf", "%PDF-1.4 " + "x".repeat(5000), "ai");
+    await mk("Sortdok-c-mellem.png", Buffer.concat([Buffer.from(photoPngBase64, "base64"), Buffer.from("y".repeat(1500))]), "drop");
+    const item = await createEntity(ctx, "item", { name: "Sortdok-genstand" });
+    await linkDocument(ctx, { document_id: String(small.id), target_type: "item", target_id: String(item.id), role: "receipt" });
+    renderAt("/dokumenter");
+    await settle("Dokumenter");
+    fireEvent.change(screen.getByPlaceholderText("Søg i titel og tekst"), { target: { value: "Sortdok" } });
+    const table = await screen.findByRole("table", { name: "Dokumenter" });
+    const titles = () => [...table.querySelectorAll("tbody tr")].map((tr) => tr.textContent?.match(/Sortdok-[abc]/)?.[0]).filter(Boolean);
+    await waitFor(() => expect(titles()).toHaveLength(3));
+    fireEvent.click(within(table).getByRole("button", { name: /^Størrelse/ }));
+    expect(titles()).toEqual(["Sortdok-b", "Sortdok-c", "Sortdok-a"]);
+    expect(within(table).getByRole("button", { name: /^Størrelse/ }).closest("th")).toHaveAttribute("aria-sort", "descending");
+    fireEvent.click(within(table).getByRole("button", { name: /^Størrelse/ }));
+    expect(titles()).toEqual(["Sortdok-a", "Sortdok-c", "Sortdok-b"]);
+    fireEvent.click(within(table).getByRole("button", { name: /^Titel/ }));
+    expect(titles()).toEqual(["Sortdok-a", "Sortdok-b", "Sortdok-c"]);
+    fireEvent.change(screen.getByLabelText("Koblet til"), { target: { value: "item" } });
+    expect(titles()).toEqual(["Sortdok-a"]);
+    fireEvent.change(screen.getByLabelText("Koblet til"), { target: { value: "none" } });
+    expect(titles()).toEqual(["Sortdok-b", "Sortdok-c"]);
+    fireEvent.change(screen.getByLabelText("Filtype"), { target: { value: "image" } });
+    expect(titles()).toEqual(["Sortdok-c"]);
+    fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre" }));
+    fireEvent.change(screen.getByPlaceholderText("Søg i titel og tekst"), { target: { value: "Sortdok" } });
+    await waitFor(() => expect(titles()).toHaveLength(3));
+    fireEvent.change(screen.getByLabelText("Importeret"), { target: { value: "last_year" } });
+    expect(titles()).toEqual([]);
+    expect(screen.getByText("Ingen dokumenter passer til filtrene.")).toBeInTheDocument();
+  });
   it("recurring expense: several persons can be chosen in the dialog; the list filters by person", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const a = await createEntity(ctx, "person", { name: "Udgift Person A" });

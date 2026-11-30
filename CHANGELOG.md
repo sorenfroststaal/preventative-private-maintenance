@@ -5,6 +5,7 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 ## 0.2.2 – 30.11.2026
 
 - **Arbejdsordrer på komponenter:** "Arbejdsordre …" på hver komponent, fanen *Arbejdsordrer* på genstanden viser også komponenternes (mærket "på Hotend"), og komponenter vises som "Printer › Hotend", når en arbejdsordre får et mål og i arbejdsordrelisten.
+- **Dokumenter:** sortér ved at klikke på kolonneoverskrifterne (titel, størrelse, kilde, importeret, koblinger), og filtrér på kobling (fx genstand, bil, ingen), filtype og importperiode. Listen viser antal og har "Nulstil filtre".
 - Rettet: en besked (toast) kunne forsøge at forsvinde, efter at vinduet var lukket.
 
 ## 0.2.1 – 30.11.2026

@@ -3,13 +3,13 @@ import { routeFor } from "../lib/routes";
 import { RowThumb } from "../components/RowThumb";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { documentLinkSummaries, documentRoles, linkDocument, linksOfDocument, listDocuments, MIME_BY_EXT, type LinkSummary, type Row } from "@ppm/core";
+import { datePeriods, documentLinkSummaries, documentRoles, linkDocument, linksOfDocument, listDocuments, MIME_BY_EXT, type LinkSummary, type Row } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { pickFiles } from "../platform/tauri";
 import { formatBytes, formatDateTime } from "../lib/format";
 import { DocumentPreview } from "../components/DocumentPreview";
 import { RefSelect } from "../components/EntityForm";
-import { includesText, rowProps, SearchBox } from "../components/ui";
+import { includesText, rowProps, SearchBox, useSort } from "../components/ui";
 import { DOC_ROLES, optionLabel } from "../lib/entityFields";
 import { useInbox, useToast } from "../layout/Shell";
 import { FileTypeIcon, PageTitle, StatusBadge } from "../components/visual";
@@ -32,14 +32,37 @@ const LINK_TARGETS: [string, string, string][] = [
   ["recurring_expense", "Fast udgift", "name"],
 ];
 
+type DocSortKey = "title" | "size" | "source" | "created" | "links";
+const LINK_LABEL: Record<string, string> = Object.fromEntries(LINK_TARGETS.map(([k, l]) => [k, l]));
+const FILE_KINDS: [string, string][] = [
+  ["pdf", "PDF"],
+  ["image", "Billeder"],
+  ["mail", "Mails"],
+  ["sheet", "Regneark og CSV"],
+  ["other", "Andre"],
+];
+function fileKindOf(ext: string): string {
+  const e = ext.toLowerCase();
+  if (e === "pdf") return "pdf";
+  if (["jpg", "jpeg", "png", "heic", "gif", "webp"].includes(e)) return "image";
+  if (["eml", "msg"].includes(e)) return "mail";
+  if (["csv", "txt", "xlsx", "xls"].includes(e)) return "sheet";
+  return "other";
+}
+
 export function Documents({ onImport }: { onImport(paths: string[]): Promise<void> }) {
-  const { archive } = useSession();
+  const { archive, env } = useSession();
   const inbox = useInbox();
   const [params, setParams] = useSearchParams();
   const [unlinkedOnly, setUnlinkedOnly] = useState(params.get("queue") === "1");
   const [source, setSource] = useState("");
   const [role, setRole] = useState("");
   const [q, setQ] = useState("");
+  const [linkType, setLinkType] = useState("");
+  const [fileKind, setFileKind] = useState("");
+  const periods = datePeriods(env.clock.today());
+  const [period, setPeriod] = useState("all");
+  const { head, sorted } = useSort<DocSortKey>({ key: "created", dir: -1 }, ["created", "size", "links"]);
   const docs = useQuery({ queryKey: ["documents", "list", unlinkedOnly], queryFn: () => listDocuments(archive.db, { unlinkedOnly }) });
   const links = useQuery({ queryKey: ["documents", "link-summaries"], queryFn: () => documentLinkSummaries(archive.db) });
   const navigate = useNavigate();
@@ -49,12 +72,38 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
   });
   const rolesByDoc = new Map<string, Set<string>>();
   for (const r of roles.data ?? []) rolesByDoc.set(r.document_id, new Set([...(rolesByDoc.get(r.document_id) ?? []), r.role]));
-  const rows = (docs.data ?? []).filter(
-    (d) =>
+  const linksOf = (d: Row) => links.data?.get(String(d.id)) ?? [];
+  const p = periods.find((x) => x.id === period);
+  const filtered = (docs.data ?? []).filter((d) => {
+    const day = String(d.created_at).slice(0, 10);
+    const ls = linksOf(d);
+    return (
       (!source || d.source === source) &&
       (!role || rolesByDoc.get(String(d.id))?.has(role)) &&
-      includesText(d, ["title", "filename", "extracted_text"], q),
-  );
+      (!linkType || (linkType === "none" ? ls.length === 0 : ls.some((l) => l.type === linkType || (linkType === "health" && l.type.startsWith("health_"))))) &&
+      (!fileKind || fileKindOf(String(d.ext)) === fileKind) &&
+      (!p?.from || day >= p.from) &&
+      (!p?.to || day <= p.to) &&
+      includesText(d, ["title", "filename", "extracted_text"], q)
+    );
+  });
+  const rows = sorted(filtered, (d, key) => {
+    switch (key) {
+      case "size":
+        return Number(d.size_bytes);
+      case "source":
+        return SOURCE_LABEL[String(d.source)] ?? String(d.source);
+      case "created":
+        return String(d.created_at);
+      case "links": {
+        const ls = linksOf(d);
+        return ls.length === 0 ? null : `${LINK_LABEL[ls[0]!.type] ?? ls[0]!.type} ${ls[0]!.name}`;
+      }
+      default:
+        return String(d.title ?? d.filename);
+    }
+  });
+  const filtering = Boolean(q || source || role || linkType || fileKind || period !== "all" || unlinkedOnly);
   const selectedId = params.get("id");
   const selected = docs.data?.find((d) => d.id === selectedId);
 
@@ -97,19 +146,65 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
             </option>
           ))}
         </select>
+        <select aria-label="Koblet til" value={linkType} onChange={(e) => setLinkType(e.target.value)}>
+          <option value="">Alle koblinger</option>
+          {LINK_TARGETS.map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+          <option value="health">Helbred</option>
+          <option value="recipe">Opskrift</option>
+          <option value="none">Ingen kobling</option>
+        </select>
+        <select aria-label="Filtype" value={fileKind} onChange={(e) => setFileKind(e.target.value)}>
+          <option value="">Alle filtyper</option>
+          {FILE_KINDS.map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Importeret" value={period} onChange={(e) => setPeriod(e.target.value)}>
+          <option value="all">Importeret når som helst</option>
+          {periods
+            .filter((x) => x.id !== "all")
+            .map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.label}
+              </option>
+            ))}
+        </select>
         <label className="inline">
           <input type="checkbox" checked={unlinkedOnly} onChange={(e) => setUnlinkedOnly(e.target.checked)} /> Importkø (uden kobling)
         </label>
+        {filtering && (
+          <button
+            className="link"
+            onClick={() => {
+              setQ("");
+              setSource("");
+              setRole("");
+              setLinkType("");
+              setFileKind("");
+              setPeriod("all");
+              setUnlinkedOnly(false);
+            }}
+          >
+            Nulstil filtre
+          </button>
+        )}
+        <span className="small muted">{rows.length === (docs.data ?? []).length ? `${rows.length} dokumenter` : `${rows.length} af ${(docs.data ?? []).length} dokumenter`}</span>
       </div>
       <div className="split">
-        <table className="list">
+        <table className="list sortable" aria-label="Dokumenter">
           <thead>
             <tr>
-              <th>Titel</th>
-              <th>Størrelse</th>
-              <th>Kilde</th>
-              <th>Importeret</th>
-              <th>Koblinger</th>
+              {head("title", "Titel")}
+              {head("size", "Størrelse", { num: true })}
+              {head("source", "Kilde")}
+              {head("created", "Importeret")}
+              {head("links", "Koblinger")}
             </tr>
           </thead>
           <tbody>
@@ -130,7 +225,7 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
                     </span>
                   </span>
                 </td>
-                <td>{formatBytes(Number(d.size_bytes))}</td>
+                <td className="num">{formatBytes(Number(d.size_bytes))}</td>
                 <td>{SOURCE_LABEL[String(d.source)] ?? String(d.source)}</td>
                 <td>{formatDateTime(String(d.created_at))}</td>
                 <td>
@@ -141,7 +236,7 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
             {rows.length === 0 && (
               <tr>
                 <td colSpan={5} className="muted">
-                  Ingen dokumenter.
+                  {filtering ? "Ingen dokumenter passer til filtrene." : "Ingen dokumenter."}
                 </td>
               </tr>
             )}
