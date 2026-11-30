@@ -106,14 +106,13 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 
 ## Ønsker 30.11.2026 (2): husstande, betalingskanaler, dyr på forsikring, sortering og renter (migration 0014)
 
-- **Migration 0014** (`docs/spec/schema-0014.sql`, foreslået i PR #7): `household` (navn, intern/ekstern), `person.household_id`, `payment_channel` (Betalingsservice, MobilePay, PayPal, kort, overførsel, faktura, kontant, andet; konto) og `recurring_expense.payment_channel_id`. Migrationen opretter "Husstanden" for de eksisterende personer i husstanden.
+- **Migration 0014** (`docs/spec/schema-0014.sql`, merget i PR #7): `household` (navn, intern/ekstern), `person.household_id`, `payment_channel` (Betalingsservice, MobilePay, PayPal, kort, overførsel, faktura, kontant, andet; konto) og `recurring_expense.payment_channel_id`. Migrationen opretter "Husstanden" for de eksisterende personer i husstanden.
 - **Husstande:** *Lister › Husstande* opretter interne og eksterne husstande; personens formular har *Husstand* med "+ Ny husstand…". Core holder `person.household` i trit med husstandens art, også når en husstand skifter art. *Lister › Personer* viser husstanden.
 - **Betalingskanaler:** *Økonomi › Konti* viser kanalerne under kontoen, de trækker fra ("+ Betalingskanal"), og *Lister › Betalingskanaler*. En fast udgift har *Betales med* ("+ Ny betalingskanal…"), og listen viser kolonnen *Betaling* (kanal og konto).
 - **Faste udgifter:** klik på en kolonneoverskrift sorterer (igen for omvendt rækkefølge, `aria-sort`); søgning og filtre på kategori, prioritet og betaling (også "uden"), "Nulstil filtre", og summen for de viste. Lån vises ikke, mens der er filtreret.
 - **Forsikring:** husdyr vælges som knapper på policen ligesom personer (det var muligt før, men gemt i listen *Dækker*).
 - **Renter:** *Økonomi › Lån* viser rente pr. måned nu, betalt i renter indtil nu (skøn: ydelser siden start minus afdrag; kræver hovedstol og startdato) og tilbage i renter (simulering med nuværende rente og ydelse), med totaler. *Før fradrag* / *Efter fradrag* skifter alle beløb; fradragets værdi er 33 % som standard og kan rettes (gemmes i `finance.interest_deduction_pct`). Lån, hvor ydelsen ikke dækker renten, markeres.
 - Tests: `households.test.ts` (migration, husstandsregler, kanaler), `finance.test.ts` "interest on loans", `rendered.test.tsx` "households, payment channels …" og "loans show interest …".
-- **Venter:** `gen:check` kræver `docs/spec/schema-0014.sql` på main (PR #7, F57).
 
 ## Ønsker 30.11.2026: Økonomi
 
