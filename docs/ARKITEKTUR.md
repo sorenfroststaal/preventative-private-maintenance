@@ -1,6 +1,6 @@
 # Arkitektur og beslutninger
 
-Dokumentet beskriver den valgte retning og begrundelserne for den. Detaljerne står i den normative [specifikation](spec/README.md), og hvis de to dokumenter er uenige, gælder specifikationen. Intet af det er implementeret endnu.
+Dokumentet beskriver den valgte retning og begrundelserne for den. Detaljerne står i den normative [specifikation](spec/README.md), og hvis de to dokumenter er uenige, gælder specifikationen. Arkitekturen er implementeret på branchen `claude/app`; [STATUS.md](STATUS.md) viser, hvad der er bygget, og [AFVIGELSER.md](AFVIGELSER.md), hvor implementeringen afviger.
 
 ## Overblik
 
@@ -17,7 +17,13 @@ Dokumentet beskriver den valgte retning og begrundelserne for den. Detaljerne st
              │                       │ læser data, skriver kun    │
              │                       │ kladder til godkendelse    │
              │                       └─────────────┬──────────────┘
-             ▼                                     ▼
+             │   ┌──────────────────────────────┐  │
+             │   │ Telefonens server (Node/TS)  │  │   iPhone-webapp
+             ├──▶│ HTTPS på det lokale netværk, │◀─┼── (parret, eget CA)
+             │   │ kun når mobiladgang er slået │  │
+             │   │ til; skriver via core        │  │
+             │   └──────────────┬───────────────┘  │
+             ▼                  ▼                  ▼
       ┌───────────────────────────────────────────────────────┐
       │ Lokalt arkiv (en mappe brugeren vælger)               │
       │   arkiv.sqlite   – struktureret data                  │
@@ -79,7 +85,9 @@ Når et værktøj kaldes, sendes data til AI-udbyderen, medmindre der bruges en 
 
 MCP-serveren åbner databasen i WAL-tilstand. Den læser direkte, men skriver kun til kladdetabellen, så den ikke konkurrerer med appen om skriveadgang.
 
-## Datamodel (udkast)
+## Datamodel (overblik)
+
+Den præcise datamodel er skemaet i `docs/spec/schema.sql` og migrationerne `schema-0002.sql`–`schema-0014.sql`. Overblikket nedenfor er det oprindelige udkast med de senere tilføjelser til sidst.
 
 Fælles:
 
@@ -98,6 +106,17 @@ Moduler:
 - **Økonomi:** `Account`, `Transaction` (importeret fra en CSV-fil fra banken eller tastet ind), `Category`, `Budget` og `BudgetLine`, `Subscription` eller fast udgift samt kategoriseringsregler. Transaktioner kan knyttes til kvitteringer og arbejdsordrer.
 - **Forsikring:** `Policy` (selskab, policenummer, type, præmie, fornyelse, selvrisiko, dækningssummer og kontakt), `PolicyCoverage` (hvilke genstande, biler og personer policen dækker), `Claim` (skadesag knyttet til en arbejdsordre).
 - **Helbred:** `Visit` (læge, tandlæge, speciallæge eller hospital, med noter og henvisninger), `Screening`, `Vaccination`, `Medication` (aktiv eller ophørt, med dato for fornyelse af recept), `Allergy`, `Measurement` (type, værdi og enhed). Alle poster hører til en `Person`.
+
+Tilføjet siden udkastet (migration 0002–0014):
+
+- **Madplan:** opskrifter, ingredienser, ugeplan og indkøbsliste.
+- **Husdyr** med dyrlæge, ejer og forsikringsdækning.
+- **Lån** med restgæld, rente og ydelse; renter beregnes før og efter rentefradrag.
+- **Udlån** og **gaver**, også til og fra personer uden for husstanden.
+- **Flere personer pr. post** (ejere af genstande, personer på faste udgifter).
+- **Komponenter:** en genstand kan høre til en anden som indbygget del, tilbehør, forbrugsstof eller reservedel med antal og lagerstatus (erstatter `item_part`).
+- **Afhændelse:** årsag, dato, pris og person, når en genstand arkiveres.
+- **Husstande** (interne og eksterne) og **betalingskanaler** på faste udgifter.
 
 Regler for data:
 
@@ -127,10 +146,14 @@ Regler for data:
 - Programmet laver kun netværkskald, når brugeren aktivt slår en funktion til, og de er dokumenteret.
 - Personlige data, databaser og bilag må aldrig lægges i repositoryet.
 
+## Besluttet siden
+
+- **Telefonen:** en webapp, som computeren serverer over HTTPS på det lokale netværk, med et lokalt CA (navnebegrænset til private adresser), QR-kode til certifikatet og parring med kode. Den starter kun automatisk på et godkendt netværk (spec 08, afvigelse A11).
+- **Lokal OCR:** Tesseract (tesseract.js) med dansk sprogdata pakket med appen; intet hentes fra nettet.
+- **Træk og slip i Windows-appen** bruger pointer-events, fordi WebView2 ikke sender HTML-træk til siden, mens vinduet selv tager imod filer fra Stifinder.
+
 ## Åbne beslutninger
 
 - Hvordan OpenAI understøttes ud over lokale MCP-klienter. ChatGPT-connectors ligger uden for v1.
-- Hvordan mobilen sender data til desktop (lokalt netværk, en delt mappe eller QR-parring).
 - Hvornår og hvordan kryptering indføres, og hvordan en mistet nøgle håndteres.
-- Valg af lokal OCR-motor (for eksempel Tesseract med dansk sprogdata).
 - Kodesignering af Windows-installationen.
