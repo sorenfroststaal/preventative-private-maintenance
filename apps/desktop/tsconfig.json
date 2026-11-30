@@ -1,0 +1,30 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "outDir": "../../node_modules/.tsbuild/desktop",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "jsx": "react-jsx",
+    "types": [
+      "vite/client",
+      "@testing-library/jest-dom"
+    ]
+  },
+  "include": [
+    "src",
+    "mobile/src",
+    "test",
+    "../../templates/da/*.json"
+  ],
+  "references": [
+    {
+      "path": "../../packages/core"
+    }
+  ]
+}

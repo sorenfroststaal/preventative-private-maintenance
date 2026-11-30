@@ -58,7 +58,7 @@ Forslagene lander i appens AI-indbakke og skrives først, når brugeren godkende
 
 ## Brugere og husstand
 
-Flere lokale brugere kan bruge samme computer. Personer (for eksempel børn) kan registreres uden eget login. Adskillelse mellem brugere er en praktisk adskillelse og ingen sikkerhedsgrænse, så længe arkivet ikke er krypteret.
+Flere lokale brugere kan bruge samme computer. Personer (for eksempel børn) kan registreres uden eget login. Personer hører til en husstand: interne husstande er familiens egne (fx hjemmet og sommerhuset), eksterne er andres (fx bedsteforældre og naboer), som man låner ud til eller giver gaver. Adskillelse mellem brugere er en praktisk adskillelse og ingen sikkerhedsgrænse, så længe arkivet ikke er krypteret.
 
 ## Import af bilag
 
@@ -66,7 +66,7 @@ Flere lokale brugere kan bruge samme computer. Personer (for eksempel børn) kan
 - En overvåget indbakkemappe, for eksempel til scannede eller downloadede kvitteringer.
 - Via AI-chat, hvor assistenten foreslår registreringen.
 
-Lokal OCR og billeder af kvitteringer taget med mobilen er senere udvidelser.
+Lokal OCR af kvitteringsbilleder (med forslag til beløb, dato og forhandler) og fotos taget med telefonen på det lokale netværk er bygget.
 
 ## Dansk indhold
 

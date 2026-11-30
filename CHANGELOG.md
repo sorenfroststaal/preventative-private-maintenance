@@ -1,0 +1,30 @@
+# Ændringer
+
+Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Programversionen står i appen under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer.
+
+## 0.2.2 – 30.11.2026
+
+- **Arbejdsordrer på komponenter:** "Arbejdsordre …" på hver komponent, fanen *Arbejdsordrer* på genstanden viser også komponenternes (mærket "på Hotend"), og komponenter vises som "Printer › Hotend", når en arbejdsordre får et mål og i arbejdsordrelisten.
+- **Dokumenter:** sortér ved at klikke på kolonneoverskrifterne (titel, størrelse, kilde, importeret, koblinger), og filtrér på kobling (fx genstand, bil, ingen), filtype og importperiode. Listen viser antal og har "Nulstil filtre".
+- **Posteringer:** kategorilisten viser udgiftskategorier først for negative beløb og indtægtskategorier først for positive (resten under "Andre", fx til refusioner), som "Overkategori › Underkategori". Ny kolonne *Type* (Indtægt, Udgift, Overførsel), sortering på alle kolonner, filtre på type og kategori og summer for indtægter og udgifter.
+- Rettet: en besked (toast) kunne forsøge at forsvinde, efter at vinduet var lukket.
+
+## 0.2.1 – 30.11.2026
+
+- **Husstande:** opret interne og eksterne husstande under *Lister › Husstande*, og vælg personens husstand (migration 0014).
+- **Betalingskanaler:** Betalingsservice, MobilePay, PayPal, kort m.fl. under den konto, de trækker fra (*Økonomi › Konti*), valgt på faste udgifter med kolonnen *Betaling*.
+- **Faste udgifter:** sortér ved at klikke på kolonneoverskrifterne, søg og filtrér på kategori, prioritet og betaling.
+- **Forsikring:** husdyr vælges som knapper på policen.
+- **Renter:** rente pr. måned, betalt og tilbage i renter på hvert lån, før eller efter rentefradrag (procenten kan rettes).
+
+## 0.2.0 – 30.11.2026
+
+Samler alt siden 0.1.0. De seneste ændringer:
+
+- **Træk og slip i træet** virker i Windows-appen (pointer-events i stedet for HTML-træk, som WebView2 ikke sender videre). Feltet "Slip her …" svæver nederst, så rækkerne ikke flytter sig under musen.
+- **Shift-klik** vælger alt fra den åbne genstand til den, der klikkes på, i liste og træ.
+- **Arkivér med årsag:** givet væk, givet til, solgt (pris), smidt ud, andet eller *Slet helt*. Fanen *Arkiv* med søgning og *Gendan* (migration 0013).
+- **Økonomi:** posteringer med *Fra*/*Til* (seneste 12 måneder som standard), "+ Ny konto…" ved import, budget med beløb pr. måned direkte i tabellen og underkategorier i overkategoriens budget, og lån under faste udgifter.
+- **Dialoger** lukker ikke længere, hvis man skriver et mellemrum, mens siden bagved opdateres.
+
+Tidligere i 0.x: komponenter og trævisning, reklamationsret og garanti med automatisk afslutning, multiselect, personer uden for husstanden og gaver, telefonen på det lokale netværk, kalender, tidslinje, udlån og meget mere – se `docs/STATUS.md`.

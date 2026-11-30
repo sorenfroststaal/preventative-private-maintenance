@@ -1,0 +1,351 @@
+# Status (branch `claude/app`)
+
+Opdateret: 30.11.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7). CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+
+## Fase 1: kriterier
+
+| # | Status | Bemærkning |
+| --- | --- | --- |
+| 1 | Opfyldt | Alle kommandoer virker lokalt og i CI. `pnpm mcp` afslutter med en forklaring og exit-kode 2 (spec 01). |
+| 2–4 | Opfyldt **[T]** | Arkiv, migrationer og lås (`archive.test.ts`) |
+| 5 | Opfyldt | Brugere, personer og PIN (core-tests og E2E) |
+| 6 | Opfyldt **[T]** | Hash og dubletter (`repo.test.ts`) |
+| 7 | Opfyldt **[T]** | Alle 8 eksempler i eksempeltabellen fra spec 04 og flere andre (`recurrence.test.ts`) |
+| 8 | Opfyldt **[T]** | Audit og søgning ved oprettelse, ændring, arkivering, gendannelse og sletning af links. `pin_hash` står aldrig i auditloggen (`modules.test.ts`). |
+| 9 | Opfyldt **[T]** | Backup og gendannelse (`backup.test.ts`) |
+| 10 | Opfyldt | `pnpm seed` (CI-røgtest) |
+
+## Fase 2: kriterier
+
+| # | Kriterium | Status | Bevis |
+| --- | --- | --- | --- |
+| 1 | Bolig og inventar **[T]** | Opfyldt | CRUD (arkivering i stedet for sletning), fotos og kvittering, forslag til reklamationsret, automatiske opgaver (`modules.test.ts`). E2E: ny genstand med forslag. |
+| 2 | Arbejdsordrer **[T]** | Opfyldt | Statusflow med tidslinje, noter (søgbare), bilag med roller, historik og km-stand fra arbejdsordre. Skadesag ved skade. |
+| 3 | Bil **[T]** | Opfyldt | Km-stand, skabelonforslag og driftsomkostninger pr. år |
+| 4 | Økonomi **[T]** | Opfyldt | `sparkron` og `generic` med forhåndsvisning. Anden import giver 0 nye rækker. Windows-1252 og danske beløb. Regler og lærte regler, budget mod faktisk forbrug og faste udgifter (`finance.test.ts`). |
+| 5 | Forsikring **[T]** | Opfyldt | Dækning (også via bolig), advarsel om underforsikring, normaliseret præmie og automatisk opgave ved fornyelse |
+| 6 | Forsikringsrapport **[T]** | Opfyldt | Antal og totalsum, filtre, fotos og kvitteringer som bilag (`documents2.test.ts`). E2E: rapporten gemmes i `eksport/`. |
+| 7 | Helbred **[T]** | Opfyldt | Seks faner, graf over målinger, privat synlighed og automatiske opgaver |
+| 8 | Dokumenter **[T]** | Opfyldt | Tekstudtræk (PDF og eml), liste med filtre, forhåndsvisning (pdf.js), importkø og kobling. Overvåget indbakke testet med falsk ur. E2E i den rigtige app. |
+| 9 | Overblik **[T]** | Opfyldt | Alle 7 sektioner med hurtighandlinger. Fortolkning i AFVIGELSER F4–F6. |
+| 10 | Global søgning | Opfyldt | Ctrl+K, grupperet pr. modul (E2E) |
+| 11 | Eksport **[T]** | Opfyldt | CSV, JSON, alt som JSON og ICS uden noter og med neutrale helbredstitler |
+| 12 | Tastatur | Delvist verificeret | Alle handlinger er knapper og felter. Tabelrækker kan fokuseres og vælges med Enter. Dialoger lukkes med Escape, og fokus vender tilbage. Der er ingen automatiseret test af hele forløbet kun med tastatur. |
+| 13 | Filadgang **[T]** | Opfyldt | Rust-tests gennem samme funktioner som kommandoerne: uden for scope, `..`, `ATTACH`, `VACUUM INTO` uden for arkivet, database uden for scope og config-sti, der ikke er valgt i en dialog. Desuden E2E gennem rigtig IPC (fase 1). |
+| 14 | Appens database-driver **[T]** | Opfyldt | Rust-tests: transaktion over flere kald (rollback og commit, isolation fra anden forbindelse), FTS5 med æøå, parametertyper og `VACUUM INTO` |
+| 15 | Streaming backup | Opfyldt | 500 MB bilag, se målingerne nedenfor |
+| 16 | Låsen fjernes ved lukning | Opfyldt | Verificeret i den rigtige app ved at lukke vinduet via en window manager (`wmctrl -c`). `.lock` er væk bagefter. |
+
+## Fase 2b: kriterier
+
+| # | Kriterium | Status | Bevis |
+| --- | --- | --- | --- |
+| 1 | Migration 0002 **[T]** | Opfyldt | `0002_meal_plan.sql` er en uændret kopi af `docs/spec/schema-0002.sql`. `pnpm gen:check` sammenligner nu både 0001 og 0002 med specifikationen. Et arkiv på `schemaVersion 1` med `ai.modules` uden `food` opgraderes til 2, og `food` sættes. En anden kørsel ændrer intet. Nye arkiver får `food.meals` og `food.default_servings` (`food.test.ts`, `archive.test.ts`). |
+| 2 | Opskrifter **[T]** | Opfyldt | CRUD med ingredienstabel, tags, pris, foto og allergener. Arkivering i stedet for sletning. Ingredienslisten erstattes i én transaktion, og hver sletning og indsættelse af en ingrediensrække får sin egen auditlinje. En fejl ruller hele ændringen tilbage. Søgning finder opskriften på ingrediensnavne efter udskiftningen. |
+| 3 | Ingrediens-parser **[T]** | Opfyldt | Alle 7 eksempler fra spec 05 samt hele enhedstabellen, brøker (`1/2`, `½`, `1½`), `500g` og noter efter komma |
+| 4 | Uge **[T]** | Opfyldt | ISO-uger (også uge 53 og årsskifte), retter og frie titler, flyt, *Kopiér sidste uge* (uden dubletter), anslået pris (`pris × portioner / servings`, retter uden pris tælles for sig) og budget for ugen (månedsbudget for "Mad og dagligvarer" og underkategorier / dage × 7, også når ugen går over to måneder) og faktisk forbrug |
+| 5 | Allergi-advarsler **[T]** | Opfyldt | Markerede og udledte allergener matches mod `health_allergy` uden forskel på store og små bogstaver. Privat helbred vises som "Allergi hos et husstandsmedlem (privat)" uden navn, stof og allergen-nøgle. Ejeren af de private data ser navn og stof. |
+| 6 | Indkøbsliste **[T]** | Opfyldt | Skalering, g/kg og ml/dl/l lægges sammen (vises som kg/l fra 1000), varer uden mængde ("salt og peber (3 retter)"), ny generering bevarer manuelle varer, afkrydsning og en afdeling, brugeren har valgt. Gruppering i afdelinger, sletning med audit og kopiér som tekst. |
+| 7 | Open Planner **[T]** | Opfyldt | Import af `fixtures/open-planner/v1.json` (ingredienser som liste og tekst, ret uden ingredienser, relativ billedsti afvist med besked) og `v2.json` (indlejret PNG som `document`, opdatering via `source_ref`, ændrede retter kan vælges fra). Eksport af version 2 med indlejrede fotos, som kan importeres igen uden ændringer. Ugyldige filer, mere end 200 retter og over 50 MB afvises. |
+| 8 | Startkatalog **[T]** | Opfyldt | "Tilføj startkatalog" opretter de 40 retter fra `templates/da/retter.json` én gang (`source = 'template'`). Tilbuddet kan afvises. En senere Open Planner-import udfylder de samme opskrifter i stedet for at lave dubletter. |
+| 9 | Visuel stil **[T]** | Opfyldt | `lucide-react` 0.468 (ISC). Ikoner i menu, sidehoveder, lister (opgaver på overblikket, dokumenter med filtypeikon), søgeresultater og status-badges (forfalden, i dag, mangler, allergi med ikon og tekst). Farvetokens pr. modul i lyst og mørkt tema. Nøgletalskort, der fører til sektionen, vandrette søjler for budget og forbrug (rød og med teksten "over budget"), graf over 6 måneders forbrug og tomme tilstande med ikon, sætning og primær handling. Tests: kontrast ≥ 4,5:1 for alle tekstpar og modultokens i begge temaer (`contrast.test.ts`). Alle 12 sider renderes med et rigtigt arkiv, og hver knap uden tekst skal have `aria-label` og `title`, og grafer skal have en tekstlig opsummering (`rendered.test.tsx`). Testen fejler, hvis `aria-label` fjernes fra ikonknapperne (afprøvet). |
+| 10 | Søgning og overblik | Opfyldt | Ctrl+K finder opskrifter (gruppen "Madplan") og åbner dem. Overblikket viser dagens og morgendagens ret med allergi-advarsel (E2E og `rendered.test.tsx`). |
+
+### E2E for fase 2b i den rigtige app (tauri-driver og WebKitWebDriver i Xvfb)
+
+`apps/desktop/e2e/phase2b.mjs` mod release-builden og et nyt seed-arkiv. Alle 19 trin bestod: login, menu med ikoner (Madplan mellem Økonomi og Forsikring), 4 nøgletalskort, graf over 6 måneders forbrug, madplankort på overblikket, nøgletalskort flytter fokus til sektionen, ugevisning, allergi-advarsel ved rejer, anslået pris, budget for ugen, fri titel via dialog, *Kopiér sidste uge*, indkøbsliste, varer uden mængde, opskrift med ingredienstabel, Ctrl+K finder en opskrift, søgeresultatet åbner opskriften og 0 ikonknapper uden `aria-label`/`title` på den levende side. Skærmbilleder af Overblik, Madplan (uge, opskrifter og indkøbsliste) og søgning er gennemset.
+
+Fundet og rettet under E2E:
+
+- Faner skiftede ikke, når URL'en ændrede sig på en side, der allerede var åben (fx "Lav indkøbsliste" eller et søgeresultat). `Tabs` kan nu styres udefra.
+- Opskriftsfotos stod i Dokumenter som "uden kobling" og lå i importkøen for evigt, fordi `document_link` ikke kan pege på `recipe`. Et foto, som en opskrift bruger, tæller nu som en kobling (F17).
+- "Grøntsagsbouillon" blev gættet som Frugt og grønt. Nu Kolonial.
+- Allergi-badgen løb ud over retkortet.
+
+## Fase 3: kriterier
+
+| # | Kriterium | Status | Bevis |
+| --- | --- | --- | --- |
+| 1 | `ppm-mcp` starter og svarer med `instructions` | Opfyldt | Instruktionerne er 379 tegn (`server.test.ts`). `ppm-mcp --archive <sti>`, eller uden `--archive` med stien fra appens `config.json`. Serveren tager ingen lås og kører ingen migrationer. |
+| 2 | Alle værktøjer korrekte mod seed-arkivet **[T]** | Opfyldt | Alle 14 værktøjer er testet mod seed-arkivet, også `overview`, `meal_plan` og `recipes` (`ai.test.ts`) |
+| 3 | Filtrering af moduler og privat helbred **[T]** | Opfyldt | Moduler, der er slået fra, giver fejlteksten fra spec 06. `search`, `get`, `list`, `document`, `health` og allergi-advarslerne i `meal_plan` filtreres. Advarslerne vises kun, når `health` er delt, og private personer maskeres. Et dokument kræver `documents` og et delt modul blandt koblingerne. |
+| 4 | Hvert kald logges **[T]** | Opfyldt | `ai_access_log` med værktøj, argumenter, returnerede `{type,id}`, klientens navn fra `initialize`, `as_user_id` og `denied_reason` (også ved ukendte værktøjer og ugyldige argumenter, fordi valideringen sker i core) |
+| 5 | `propose` **[T]** | Opfyldt | Én kladdegruppe pr. kald. Ugyldige data afvises med operationens indeks, og intet gemmes. `$n`-referencer virker (opskrift og planlægning, genstand og kvittering). `file_path` uden for de tilladte mapper og `..` afvises. |
+| 6 | MCP skriver ikke til andre tabeller **[T]** | Opfyldt | En test sammenligner alle tabeller undtagen `ai_draft` og `ai_access_log` og filerne i `bilag/` før og efter 9 læsekald og et `propose` med fil. Kun `indbakke/ai/<gruppe>-<n>.pdf` er ny. |
+| 7 | AI-indbakken **[T]** | Opfyldt | Godkend alle (via `ai_draft` i audit), godkend valgte, redigér (valideres med samme skema), afvis alle (filer i `indbakke/ai/` slettes), advarsel om konflikt med bekræftelse, og fuld tilbagerulning med `failed` og fejltekst. `attach_document` importerer filen ved godkendelse. Desuden en renderet UI-test, der godkender via knappen. |
+| 8 | Få tokens **[T]** | Opfyldt | 14 værktøjer, beskrivelser på højst 160 tegn, ingen `description` på felter, `tools/list` på 4.311 tegn, `overview` på 1.125 tegn for seed-arkivet, ingen `null`/tomme felter i svar og `ref` på 8 tegn i alle værktøjer (`ai.test.ts`, `server.test.ts`) |
+| 9 | Færdigpakket | Delvist | `ppm.mcpb` bygges i CI (artefakt `ppm-mcpb`). Claude Code-plugin og marketplace ligger i repoet. Indstillingssiden viser knap og kommandoer for de tre kanaler og datoen for seneste verifikation. **Claude Code: afprøvet** med en rigtig klient (`claude plugin validate .` bestod; `marketplace add` og `plugin install ppm@ppm` i en ren profil; `claude mcp list` viser `plugin:ppm:ppm: ppm-mcp – ✓ Connected`). **Claude Desktop: afprøvet af brugeren på Windows 25.11.2026** (forbindelse og værktøjskald virker). Formatet er kontrolleret mod MCPB `MANIFEST.md` (version 0.3), og E2E viser, at knappen bygger en gyldig `ppm.mcpb`. **Codex: ikke afprøvet og ikke verificeret.** OpenAIs dokumentation kunne ikke hentes fra dette miljø, og installation af Codex-CLI'en blev afvist. |
+| 10 | `ppm-mcp.exe` uden Node og i `PATH` | Opfyldt | CI-kørsel 45568056010: Windows-installeren er installeret lydløst. `ppm-mcp.exe` ligger i `%LOCALAPPDATA%\PPM\resources\mcp`, og den mappe står i brugerens `PATH`. `ppm-mcp.exe --version` virker, og MCP-røgtesten mod et seed-arkiv giver 14 værktøjer, `tools/list` på 4.311 tegn og `overview` på 1.125 tegn. Efter lydløs afinstallation er mappen fjernet fra `PATH`. Binæren er en Node SEA og bruger ikke en installeret Node. På Linux er den testet uden Node i `PATH`. |
+
+### E2E for fase 3 i den rigtige app
+
+`apps/desktop/e2e/phase3.mjs`: alle 12 trin bestod. Appen kører med arkivet åbent, mens en rigtig MCP-klient bruger den byggede binær (`overview` og `propose` med genstand, kvittering fra `Downloads` via `$1`, opskrift og planlægning via `$3`). AI-indbakken viser gruppen, og menuen viser antallet. Operationer kan foldes ud, og *Godkend alle* opretter genstanden og retten. Loggen viser klientens kald, og *Installér i Claude Desktop* bygger `ppm.mcpb`.
+
+Fundet og rettet under E2E: typenavne stod på engelsk i AI-indbakken ("item", "recipe"). Nu på dansk, og ingredienser vises som korte linjer.
+
+## Mobil (iPhone) på det lokale netværk (ønske 26.11.2026)
+
+PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på samme wifi som computeren. Intet går via internettet eller en sky.
+
+- **Server:** `ppm-mcp serve` (samme selvstændige binær som AI-forbindelsen, så installeren ikke får en ekstra Node-runtime). Appen starter den fra Indstillinger → *Mobil (iPhone)* og stopper den ved lukning eller *Slå fra*; valget huskes (`mobile.enabled`). Kun forbindelser fra lokale adresser (10/8, 172.16/12, 192.168/16, link-local, loopback) accepteres.
+- **HTTPS med egen CA:** computeren laver sin egen lille certifikatudsteder (node-forge 1.4.3, BSD-3-Clause) og et servercertifikat for sine LAN-adresser (SHA-256, RSA 2048, SAN, serverAuth, 800 dage, som iOS kræver). CA'en installeres én gang på iPhone via en QR-kode og en vejledningsside på en HTTP-port, der kun udleverer CA'en. Nøglerne ligger i appens konfigurationsmappe (`ppm/mobile`), ikke i arkivet. Et nyt servercertifikat laves, når IP-adressen skifter; CA'en bevares.
+- **Parring:** en 6-tegns kode (gyldig 10 minutter, annulleres efter 5 forkerte forsøg) giver telefonen en nøgle. Kun SHA-256-hashes gemmes (`mobile.pairing`, `mobile.devices`). Telefonen handler som den bruger, der lavede koden; parrede telefoner kan fjernes.
+- **Mobilappen** (React, 64 KB gzip, `apps/desktop/mobile`, bygges til `resources/mobile`): Overblik (forfaldne og kommende opgaver med *udført*, udløber snart, dagens og morgendagens ret, udlånt med *afleveret*), Kalender (dagsliste), Mad (ugens madplan og indkøbsliste med afkrydsning), Ting (genstande med fotos, fakta og bilag), Søg, og kameraknap til kvitteringer og fotos (lander i Dokumenter eller på genstanden). Fuld skærm fra hjemmeskærmen, iOS-ikon, mørk tilstand, safe areas.
+- **Privatliv:** helbred vises ikke på telefonen (kalender, opgaver, søgning), og dokumenter koblet til helbredsdata kan ikke hentes.
+- **Tests:** `mobile.test.ts` i core (parring, nøgler, LAN-adresser), `mobile.test.ts` i mcp-server (rigtig HTTPS mod demoarkivet: certifikatets egenskaber, parring, overblik, udført, kalender, indkøb, madplan, søgning, upload, helbredsspærring, HTTP-porten), `rendered.test.tsx` (Indstillinger → Mobil). E2E: `e2e/mobile.ts` (iPhone-visning i Chromium mod rigtig server, 9/9) og `e2e/mobile-desktop.mjs` (den rigtige app starter og stopper serveren, 6/6). Selve iPhone (Safari, certifikatinstallation, hjemmeskærm) er **ikke** afprøvet; det kræver en rigtig iPhone.
+
+## Ønske 27.11.2026: arkivér med årsag, Arkiv og slet helt (migration 0013)
+
+- **Migration 0013** (`docs/spec/schema-0013.sql`, merget i PR #6): `item.disposal_kind` (givet væk, givet til, solgt, smidt ud, andet), `disposal_date`, `disposal_price_minor`, `disposal_person_id` og `disposal_note`.
+- **Arkivér …** på genstanden og i værktøjslinjen for valgte genstande åbner en dialog: *Givet væk*, *Givet til* (en person, også uden for husstanden, og eventuelt *Registrér også som gave*), *Solgt* (pris og eventuelt køber), *Smidt ud*, *Andet*, *Bare arkivér* og *Slet helt*. Komponenter arkiveres med og får samme årsag og dato.
+- **Bolig og inventar › Arkiv:** alle arkiverede genstande med årsag, dato, person og pris, søgning (navn, mærke, model, kategori, note og person), filter på årsag og "Solgt for i alt". *Gendan* gendanner genstanden og de komponenter, der blev arkiveret med den, og rydder årsagen.
+- **Slet helt** er den eneste valgmulighed, der fjerner noget permanent, og kræver, at man skriver "slet". Dialogen viser, hvor mange bilag, arbejdsordrer, udlån og gaver der berøres. Koblinger og søgeindeks slettes, udlån og gaver beholder navnet, arbejdsordrer og opgaver beholdes uden genstand (opgaverne arkiveres), og selve bilagsfilerne bliver i arkivet. Komponenter slettes med eller bliver selvstændige. Sletningen auditeres med hele rækken (`deleteItemsPermanently` i core).
+- Demoarkivet har en solgt cykel og en kasseret elkedel i Arkiv.
+- Tests: `disposal.test.ts` (migration, årsager, søgning, gendan, slet med og uden komponenter), `rendered.test.tsx` "archive reasons …" og C5.
+- **Shift-klik (ønske 27.11.2026):** Shift-klik vælger alle genstande fra den åbne (eller sidst klikkede) genstand til den, der klikkes på, i den viste rækkefølge – både i listen og i træet (kun udfoldede grene, hver genstand én gang). Test: `rendered.test.tsx` "multi-select: Shift-click selects from the open item …".
+
+## Ønske 30.11.2026 (3): arbejdsordrer på komponenter
+
+- En komponent er en genstand, så en arbejdsordre kunne allerede pege på den; nu kan det også gøres fra brugerfladen. Fanen *Komponenter* har "Arbejdsordre …" på hver komponent, og genstanden har fanen *Arbejdsordrer* med sine egne og komponenternes arbejdsordrer i hele træet (mærket "på …"), med *Ny arbejdsordre …* (`workOrdersForItem` i core).
+- Når en ny arbejdsordre får en genstand som mål, vises komponenter med deres sti ("Printer › Hotend", `itemOptions`), og arbejdsordrelisten viser målet på samme måde.
+- **Dokumenter:** kolonneoverskrifterne sorterer (titel, størrelse, kilde, importeret og koblinger; tomme sidst), og nye filtre på kobling (type eller "ingen"), filtype og importperiode, med antal og "Nulstil filtre". Sorteringen er en fælles hjælper (`useSort` i `components/ui.tsx`), som *Faste udgifter* nu også bruger. Test: `rendered.test.tsx` "documents: sort …".
+- **Posteringer:** kategorivalget grupperer efter fortegn: *Udgifter* først for negative beløb, *Indtægter* først for positive, så *Overførsler* og til sidst *Andre* (en refusion kan høre til en udgiftskategori), med "Overkategori › Underkategori". Kolonnen *Type* viser kategoriens art eller fortegnet uden kategori. Alle kolonner sorterer (`useSort`), filtre på type og kategori, og summen viser også indtægter og udgifter. Test: `rendered.test.tsx` "posteringer: category choices …".
+- Rettet: toast-timere ryddes, når vinduet lukkes (fejl i CI: en timer fyrede efter testmiljøet var lukket).
+- Tests: `components.test.ts` "work orders on components", `rendered.test.tsx` "work orders on components …".
+
+## Ønsker 30.11.2026 (2): husstande, betalingskanaler, dyr på forsikring, sortering og renter (migration 0014)
+
+- **Migration 0014** (`docs/spec/schema-0014.sql`, merget i PR #7): `household` (navn, intern/ekstern), `person.household_id`, `payment_channel` (Betalingsservice, MobilePay, PayPal, kort, overførsel, faktura, kontant, andet; konto) og `recurring_expense.payment_channel_id`. Migrationen opretter "Husstanden" for de eksisterende personer i husstanden.
+- **Husstande:** *Lister › Husstande* opretter interne og eksterne husstande; personens formular har *Husstand* med "+ Ny husstand…". Core holder `person.household` i trit med husstandens art, også når en husstand skifter art. *Lister › Personer* viser husstanden.
+- **Betalingskanaler:** *Økonomi › Konti* viser kanalerne under kontoen, de trækker fra ("+ Betalingskanal"), og *Lister › Betalingskanaler*. En fast udgift har *Betales med* ("+ Ny betalingskanal…"), og listen viser kolonnen *Betaling* (kanal og konto).
+- **Faste udgifter:** klik på en kolonneoverskrift sorterer (igen for omvendt rækkefølge, `aria-sort`); søgning og filtre på kategori, prioritet og betaling (også "uden"), "Nulstil filtre", og summen for de viste. Lån vises ikke, mens der er filtreret.
+- **Forsikring:** husdyr vælges som knapper på policen ligesom personer (det var muligt før, men gemt i listen *Dækker*).
+- **Renter:** *Økonomi › Lån* viser rente pr. måned nu, betalt i renter indtil nu (skøn: ydelser siden start minus afdrag; kræver hovedstol og startdato) og tilbage i renter (simulering med nuværende rente og ydelse), med totaler. *Før fradrag* / *Efter fradrag* skifter alle beløb; fradragets værdi er 33 % som standard og kan rettes (gemmes i `finance.interest_deduction_pct`). Lån, hvor ydelsen ikke dækker renten, markeres.
+- Tests: `households.test.ts` (migration, husstandsregler, kanaler), `finance.test.ts` "interest on loans", `rendered.test.tsx` "households, payment channels …" og "loans show interest …".
+
+## Ønsker 30.11.2026: Økonomi
+
+- **Posteringer:** periode med *Fra* og *Til* og hurtigvalg (Seneste 12 måneder, Denne måned, Sidste måned, I år, Sidste år, Alle). Seneste 12 måneder er standard (`datePeriods` i core); en egen dato viser "Valgfri periode". Op til 5.000 posteringer vises.
+- **Importér kontoudtog:** kontolisten har "+ Ny konto…", der opretter kontoen og vælger den.
+- **Budget:** fundet ved gennemgang: "Hent beløb fra faste udgifter" sprang stille over faste udgifter uden kategori og meldte "har allerede en budgetlinje"; posteringer i underkategorier talte ikke med i overkategoriens budget; årsfeltet var et frit talfelt. Nu: årsvælger med ‹ ›, kolonnen *Budget pr. md.* kan skrives direkte i tabellen (gemmes ved Enter eller når feltet forlades, `setBudgetMonthly`), *Vis alle kategorier* (slået til, mens budgettet er tomt), underkategorier uden eget budget tæller med i overkategoriens, totaler for udgifter og indtægter, og "Hent beløb" siger, hvad der blev tilføjet, og hvilke udgifter der mangler kategori.
+- **Faste udgifter:** lånenes ydelser vises som en sektion *Lån (ydelser)* med link til lånet, og summen er "I alt pr. måned inkl. lån". En fast udgift med samme beløb som en låneydelse tælles kun én gang (`fixedCostsWithLoans`).
+- Tests: `finance.test.ts` (perioder, budget pr. måned, underkategorier, lån i faste udgifter), `rendered.test.tsx` "Økonomi 30.11.2026 …".
+- **Dialoger lukkede, mens man skrev (fundet af E2E `vendor`):** dialogens fokus-effekt kørte igen ved hver opdatering af siden bagved (fx når data hentes igen i baggrunden) og flyttede fokus til "Luk"; et mellemrum i teksten lukkede så dialogen, og det skrevne gik tabt. Nu sættes fokus kun, når dialogen åbner, og det første felt får fokus i stedet for "Luk". Test: `modal.test.tsx` (fejler uden rettelsen).
+- E2E: `phase3` brugte en fast søndag (29.11.2026) til madplanen og fejlede ugen efter; den bruger nu søndagen i den aktuelle uge. Scripts, der klikker i genstandstabellen, vælger *Liste* først, fordi visningen huskes mellem scripts.
+
+## Fejl fundet ved brugerens test 30.11.2026: træk og slip og Shift-klik i Windows-appen
+
+- **Årsag:** Windows-appen (WebView2) tager selv imod filer trukket ind fra Stifinder (`dragDropEnabled`), så HTML5-træk-events når aldrig siden. Trærækkerne var markeret `draggable`, så en lille musebevægelse under et klik startede et træk og slugte klikket, også ved Shift-klik. På Linux (E2E i CI) virkede det, derfor blev det ikke fanget.
+- **Rettelse:** Træet trækker nu med pointer-events (ned, flyt mindst 6 px, slip) med en mærkat ved musen, der viser målet; Escape annullerer. Rækkerne er ikke længere `draggable`, og fil-drop fra Stifinder virker som før.
+- **Tests:** `rendered.test.tsx` (træk med pointer-events), og den nye E2E `treedrag.mjs`, der bruger WebDriver-mushandlinger (træk til rum, træk ind under en genstand, Shift-klik i liste og træ) i den rigtige app.
+- **Også rettet:** feltet "Slip her for at gøre … til en hovedgenstand" dukkede op over træet, når et træk startede, og skubbede rækkerne ned, så man slap på rækken under målet. Det svæver nu nederst i vinduet. Fundet af `treedrag.mjs`.
+
+## Ønske 27.11.2026: udløbet reklamationsret
+
+- Når reklamationsretten (eller garantien) er udløbet, afsluttes den automatiske opgave af sig selv: forekomsten får status "sprunget over" på udløbsdatoen med noten "Udløbet" og auditeres som `via = 'system'` (`closeExpiredDeadlines` i core). Det sker, når appen åbner, og hver time mens den kører (mobilserveren startes af appen og gør det ikke selv).
+- Genstandslisten, fanen *Komponenter* og trævisningen viser "Reklamationsret udløbet" og "Garanti udløbet"; telefonen viser "(udløbet)" ved datoen.
+- Tests: `components.test.ts` "expired complaint period and warranty", `rendered.test.tsx` "expired complaint period".
+- **Garanti som reklamationsret:** under *Garanti til* på genstandskortet sætter knapperne 1, 2, 3, 5 og 10 år garantien fra købsdatoen. Genstanden viser øverst "Reklamationsret til … (N dage tilbage)" og "Garanti til … (ca. N år tilbage)", markeret gult de sidste 60 dage, og *Meld fejl …*, så længe en af fristerne løber. Den opretter en arbejdsordre (reparation) på genstanden med fristerne og forhandleren i beskrivelsen, så man reklamerer i tide. Den automatiske opgave minder 60 dage før.
+- **Træk og slip i trævisningen:** en linje sluppet på et rum skifter placering, på en kategori skifter kategori, på en ejer skifter ejer (fra den ejer, den blev trukket fra), og på en anden genstand bliver den en del af den (indbygget del). Feltet "Slip her …" gør den til hovedgenstand igen, og *Fortryd* tager flytningen tilbage. Kredsløb afvises som før. Tomme rum vises nu i træet (undtagen ved søgning), så man kan trække ting ind i dem (`moveItem`/`undoMove` i core).
+- **Grupper foldes sammen:** grupperne i fanen *Komponenter* (indbyggede dele, tilbehør, forbrugsstoffer, reservedele) kan foldes sammen med antal; træet foldes som før med pilene og *Fold alt ud/sammen*.
+- Tests: `components.test.ts` "drag and drop in the tree", `rendered.test.tsx` "warranty: 5 years …" og "tree: dragging …".
+- **Multiselect:** genstande vælges med afkrydsningsfelter i listen og træet, Ctrl/Cmd-klik vælger enkeltvis og Shift-klik et interval (i listen); "Vælg alle viste" i listens overskrift. En værktøjslinje for de valgte flytter dem til en placering, en kategori eller under en anden genstand (eller op som hovedgenstande), tilføjer eller fjerner en ejer, sætter rolle og lagerstatus, og arkiverer (med bekræftelse). Flytninger kan fortrydes. Trækkes én af de valgte i træet, flyttes alle. Hver handling sker samlet: fejler én, ændres ingen (`moveItems`, `undoMoves`, `editItems`, `archiveItems` i core).
+- Tests: `components.test.ts` "several items at once", `rendered.test.tsx` "multi-select …".
+
+## Ønske 26.11.2026: komponenter og trævisning (migration 0012)
+
+- **Migration 0012** (foreslået som `docs/spec/schema-0012.sql`): en genstand kan høre til en anden (`parent_item_id`) som indbygget del, tilbehør, forbrugsstof eller reservedel (`component_role`), med varenummer, antal og lagerstatus (på lager, brugt, skal købes). En brugt del peger på arbejdsordren og datoen. Reservedele fra `item_part` er flyttet til `item` med samme id, og deres bilag følger med; `item_part` står tom.
+- **Core** (`repo/components.ts`): kredsløb afvises (også fra telefonen og AI), `componentsOf`, `ancestorsOf`, `consumeComponent` (bruger en del af lageret og deler rækken, så resten står "På lager"), `componentsInStockFor` (hele træet under en genstand) og `itemTree`.
+- **Trævisning:** Bolig og inventar → Genstande har *Liste* og *Træ*. Træet grupperes efter placering (bolig › rum › underrum › genstand › komponenter), ejer eller kategori og foldes ud med pilene, *Fold alt ud* og *Fold alt sammen*. En genstand med flere ejere står under hver ejer; komponenter arver ejer fra genstanden. En komponent med egen placering står både under sin genstand og i sit eget rum, mærket "del af …". En søgning viser træfferne med vejen til dem.
+- **Genstand:** fanen *Komponenter* (erstatter *Reservedele*) grupperet efter rolle, med *Tilføj komponent* og *Brug …* (antal, arbejdsordre og dato). Øverst står "Del af 3D-printer › Hotend" med links. Listen viser kun hovedgenstande og "3 dele"; *Vis også komponenter* viser resten.
+- **Arbejdsordre:** fanen *Reservedele* viser, hvad der er brugt, og *Brug fra lager* vælger blandt reservedele og forbrugsstoffer under genstanden.
+- **Telefonen:** genstande viser komponenter og "Del af …", og *Tilføj komponent* opretter en reservedel eller andet med antal og lager.
+- **Tests:** `components.test.ts` (migration med bilag, kredsløb, sti, brug af lager, træ efter placering, ejer og kategori, søgning), `rendered.test.tsx` "components", `mobile.test.ts`.
+
+## Gennemgang 26.11.2026: top 10 rettet
+
+| Fund | Rettelse | Test |
+| --- | --- | --- |
+| E1 | Mobil-CA'en har en kritisk navnebegrænsning (private IPv4-intervaller, `localhost`, `.local`), lever 3 år og fornyes 60 dage før udløb. En ældre CA uden begrænsning udskiftes, og panelet beder om at installere certifikatet igen. CA-nøglen krypteres med DPAPI på Windows. | `tls.test.ts` (openssl: begrænsning, afvisning af et falsk certifikat for www.example.com, fornyelse, nøglelager); CI kører den på Windows mod rigtig DPAPI |
+| D1 | Fælles `QueryCache`/`MutationCache` viser en fejlbesked, når en hentning fejler, eller når en gemning uden egen fejlhåndtering fejler. Så længe en hentning på siden er fejlet, står et banner med *Prøv igen*, så en tom liste ikke ligner "ingenting". | `rendered.test.tsx` "errors" |
+| F1 | Fælles WebDriver-modul (`e2e/lib.mjs`) og `e2e/run-all.mjs`; CI-jobbet `e2e-linux` (ubuntu-24.04) kører alle 11 scripts i den rigtige app. **Windows er ikke løst:** trinnet i `build-windows` starter tauri-driver med en msedgedriver, der passer til WebView2, men WebView2 åbner ikke sin DevTools-port på GitHubs Windows-runner ("DevToolsActivePort file doesn't exist"). Trinnet kører, men blokerer ikke (`continue-on-error`), indtil årsagen er fundet. | CI |
+| C1 | Indstillinger opretter ikke længere personer og kategorier selv; de linker til Lister. Konti og Boliger og rum bruger samme `EntityForm` som Lister. | `rendered.test.tsx` "C1" |
+| C5 | Arkivering af genstande, fjernelse af bilag og fjernelse af dækning spørger først. | `rendered.test.tsx` "C5" |
+| E2 | Mobiladgang husker de netværk, hvor den blev slået til, genkendt på routerens MAC-adresse (standard-gateway via ARP), og starter kun selv dér; virtuelle netkort (Hyper-V/WSL, VirtualBox, Docker, VPN) og link-local ignoreres, også i QR-koderne. Ellers forklarer panelet hvorfor. Menuen viser, når den kører. | `network.test.ts`, `mobile.test.ts` (core), `rendered.test.tsx` "E2", Rust `parses_the_network_answer` |
+| D2 | Danske Zod-beskeder i core og danske tekster for SQLite-fejl (desktop og mobilserveren). | `gifts.test.ts` "Danish messages" |
+| B2 | En fast udgift med samme månedsbeløb som et lån (og ikke på en anden bil/bolig) tælles kun én gang i bilens omkostninger; et navnematch giver kun en advarsel. | `gifts.test.ts` "duplicate a loan" |
+| A1 | Brugerfladen skriver ingen SQL; 14 forespørgsler er flyttet til `repo/views.ts`, og en ESLint-regel afviser nye. | `gifts.test.ts` "read models", ESLint |
+| G1 | Spec-branchen er merget til `main` (PR #4, merget af brugeren) og flettet ind i `claude/app`. `gen:check` er nu streng: hver migration skal have sin spec-fil i `docs/spec/` og være byte-identisk med den. | `pnpm lint` (gen:check) |
+
+## Ønsker 26.11.2026: mere på telefonen, personer uden for husstanden og gaver (migration 0011)
+
+- **Migration 0011** (foreslået som `docs/spec/schema-0011.sql` på spec-branchen): `person.household` (1 = husstanden, standard for alle eksisterende personer; 0 = familie, venner, naboer) og tabellen `gift` (givet eller fået, person, gave, anledning, dato, pris, evt. genstand).
+- **Personer uden for husstanden** kan låne ting og få gaver. De vælges ikke som ejere af genstande, til faste udgifter, forsikringsdækning, husdyrs ejer eller helbred. Core afviser dem i `setPersonLinks`, og `healthPersons` viser kun husstanden. Lister → *Personer* viser kolonnen *Hører til*, og formularen har feltet *Hører til* (standard: husstanden). "+ Ny person" fra udlån og gaver opretter som standard en person uden for husstanden.
+- **Gaver:** Bolig og inventar → *Gaver* med filtre (givet/fået, person, år), oversigt pr. person (antal, brugt, senest givet, fået), redigering og sletning med bekræftelse. Værdilisten *Anledninger til gaver* ligger i Lister. Gaver kan vises i kalender og tidslinje (typen *Gaver*, slået fra som standard) og findes i søgning.
+- **Mobilappen:** ny fane *Folk* (husstanden og andre, med gaver og udlån pr. person, *Registrér gave*, *Lån noget ud*, *Ny person*), *Ny genstand* og *Ret* på genstande (navn, kategori, placering, mærke, model, serienummer, køb, pris, forhandler, garanti, reklamationsret, noter), *Tilføj billede* og *Kvittering* på genstanden (iOS tilbyder kamera og fotobibliotek, flere billeder ad gangen), *Lån ud* fra genstanden og redigering af gaver. Søg ligger nu som knap på Overblik. Serveren skriver kun tilladte felter og går gennem core.
+- **iPhone-vejledningen** siger nu "Indst. til certifikatgodkendelse" (iOS' navn), nævner *VPN og enhedsadministration*, og at telefonen skal parres i hjemmeskærms-ikonet, fordi Safari og ikonet husker hver for sig.
+- **Tests:** `gifts.test.ts` (migration, husstandsregler, gaver, søgning, kalender), `mobile.test.ts` i mcp-server (oprette og rette genstande, personer, gaver og udlån over HTTPS), `rendered.test.tsx` (fanen Gaver; personer uden for husstanden tilbydes ikke som ejere). E2E `e2e/mobile.ts` 14/14 (ret genstand, billede fra fotobiblioteket, udlån til ny person, gave, ny genstand).
+
+## Fejl fundet ved brugerens test 26.11.2026 (rettet)
+
+- **"Arkivet er låst – Arkivet er allerede åbent i dette program"** efter genindlæsning af vinduet: låsen med appens eget proces-id overtages nu, i stedet for at afvise (`acquireLock`). Test i `archive.test.ts`.
+- **"Ny person" under Lister viste en tom formular med "Required"**: personer havde ingen feltdefinition. Nu: navn, relation, fødselsår og noter (privat helbred sættes stadig under Indstillinger). Test i `rendered.test.tsx`.
+- **Faste udgifter kan høre til personer** (migration 0008, siden 0010 via `person_link`): personernes navne i listen, filter *Person* med sum pr. måned for den valgte, og `finance` (MCP) viser personerne.
+- **"Nyt rum" gav fejl og "Ligger i" var uklart**: fejlen var den samme genindlæsning som ved forhandleren (dialogen lå inde i genstandens formular) og er rettet med portalen; "+ Nyt rum…" er afprøvet i den rigtige app (`e2e/room.mjs`). Formularen er gjort tydeligere: overskriften bøjes ("Nyt rum", "Nyt husdyr", "Nyt lån"), en påkrævet rulleliste med kun én mulighed (fx den eneste bolig) vælges automatisk, og "Ligger i" hedder nu "Del af (valgfrit)" med en forklaring og viser kun rum i den valgte bolig.
+- **Detaljepanelet fulgte ikke med ved scroll**: layoutet er låst til vindueshøjden, så menuen står fast og indholdet scroller; detaljepanelet er "klæbende" med egen scroll (E2E `sticky.mjs`).
+- **Flere personer pr. fast udgift og pr. genstand** (migration 0010, tabellen `person_link`; erstatter enkeltfelterne fra 0008 og 0009, hvis indhold flyttes over): personknapper med initialer i dialogen *Fast udgift*, i *Ny genstand* og i genstandens detalje (gemmer med det samme). Listerne viser alle personerne, og filtrene *Person*/*Alle personer* bruger koblingerne. Tests i `lendingTimeline.test.ts` (inkl. flytning af data) og `rendered.test.tsx`.
+- Kvitteringsforslaget foreslår ikke længere produktnavnet som forhandler (fx "AirPods Pro" fra en ordrebekræftelse).
+- **Billede til venstre på rækkerne** (ønske): genstande, bygningsdele, husdyr, biler, forsikringer (policens eget billede, ellers billedet af noget, den dækker) og udlån viser det første foto (`thumbnailsFor`). Billeder skaleres ned til 96 px første gang, de vises, og først når rækken er synlig. Uden billede vises modulets ikon. Dokumenter viser et preview af billeder og et filikon for andre filer.
+- **Koblinger under Dokumenter** viser nu, hvad dokumentet er koblet til ("Genstand: Sofa", "Police: Indbo" …) som knapper, der åbner posten, i stedet for et tal. Helbredskoblinger står kun som "Helbred" (`documentLinkSummaries`). Tests i `thumbs.test.ts` og `rendered.test.tsx`, E2E `thumbs.mjs` 3/3.
+- **Kunne ikke tilføje forhandler med "+ Ny kontakt…"**: dialogen lå inde i genstandens `<form>`. I WebKit/WebView2 blev den indre formular sendt af browseren uden at blive annulleret, så appen genindlæste sig (og ramte låsefejlen ovenfor). Dialoger tegnes nu i `document.body` med en portal, formularens submit stopper sin udbredelse, felt-id'er er unikke pr. formular (`useId`), og kontakter oprettet fra et felt får en passende type (forhandler = butik, selskab = forsikringsselskab, långiver = bank, håndværker, dyrlæge/behandler). Reproduceret og verificeret i den rigtige app med `apps/desktop/e2e/vendor.mjs` (fejlede før, 2/2 efter) og testet i `rendered.test.tsx`.
+
+## Ønsker 25.11.2026: kalender, tidslinje, udlån og serienumre (migration 0007)
+
+- **Kalender** (nyt menupunkt efter Opgaver, ikon `calendar-days`, farvetoken `--c-calendar`): *Månedsvisning* med ugenumre, mandag først, i dag fremhævet, op til tre begivenheder pr. dag (+n flere) og et dagspanel, hvor hver begivenhed fører til posten. Piletasterne flytter mellem dagene. Perioder vises på første og sidste dag; igangværende perioder kun på første.
+- **Tidslinje**: SVG med en bane pr. type, zoom med rullehjul omkring markøren, +/− og forvalg (uge, måned, kvartal, år, 5 år) med blød animation, træk og piletaster for at flytte, "I dag"-linje, akse der skifter mellem dage, uger, måneder, kvartaler og år, perioder som bjælker (etiket i bjælken, hvis der er plads), punkter som prikker, forfaldne med rød kant, udførte nedtonet, værktøjstip og *Vis som liste*. Hver begivenhed er en knap med en tekst, der kan læses op.
+- **Typer, der kan vælges til og fra** (huskes pr. bruger): opgaver, arbejdsordrer, køb, garanti og reklamationsret, udlån, forsikringer, faste udgifter og bindinger, lån, madplan, helbred og dokumenter. Helbred respekterer private helbredsdata. Kernen samler begivenhederne i `timelineEvents`.
+- **Udlån** (Bolig og inventar → Udlån): ting (genstand eller fri tekst) lånes ud til en person, kontakt eller et frit navn med udlånsdato og afleveringsdato. Overskredne udlån markeres. *Markér afleveret* afslutter udlånet, og historikken kan vises. En genstand kan kun være udlånt én gang ad gangen, og genstandens detalje viser "Udlånt til …" eller *Lån ud…*. Udlån kan søges og foreslås via MCP.
+- **Serienumre**: genstande havde det allerede. Nu også serienummer, mærke og model på bygningsdele (fx varmepumpe) og serienummer på reservedele. Bygningsdele kan søges.
+- **Sparekassen Kronjylland** er standardprofilen `sparkron` ved import af kontoudtog og genkendes automatisk.
+- Tests: `lendingTimeline.test.ts` (migration 0007, udlån, begivenheder og privatliv) og `rendered.test.tsx` (måned, tidslinje og udlån). E2E `calendar.mjs` 4/4, skærmbilleder gennemset.
+
+## Fase 4: kriterier
+
+Kriterierne er udkastet på spec-branchen `claude/spec-fase-2b-praeciseringer` (07 "Fase 4: Uddybning"). Brugeren bad om at starte 25.11.2026 i rækkefølgen 2, 1, 3, 4, 6, 5, 7.
+
+| Nr. | Kriterium | Status | Test |
+| --- | --- | --- | --- |
+| 4.1 | Mindst fire bankprofiler ud over `sparkron`, genkendt på overskrifter, kan rettes som generisk profil, én beløbskolonne eller ud/ind, "ikke verificeret" i UI | Opfyldt (formaterne er ikke verificeret mod rigtige filer) | `bankPresets.test.ts` (10) med `fixtures/bank/`, `rendered.test.tsx` |
+| 4.3 | Lokal OCR af jpg/png med Tesseract og dansk sprogdata pakket med appen, uden netværk, i baggrunden, søgbar | Opfyldt (verificeret i den rigtige app på Linux; Windows ikke verificeret endnu) | `ocr.test.ts` (2) med `fixtures/ocr/kvittering-syntetisk.png`, E2E `phase4.mjs` 3/3 |
+| 4.4 | Forslag fra kvitteringer: totalbeløb, dato og forhandler fra OCR- eller PDF-tekst, udfyldes på genstanden efter bekræftelse | Opfyldt | `receipt.test.ts` (10, heraf 7 syntetiske kvitteringstekster og 4 som én linje), `ocr.test.ts` (parseren på rigtig OCR-tekst), `rendered.test.tsx` |
+| 4.5 | Skabeloner med officielle kilder | **Ikke opfyldt endnu**: kilderne kunne ikke kontrolleres, fordi miljøets netværk blokerer retsinformation.dk, borger.dk, sst.dk, brs.dk og fstyr.dk. Ingen kilder er skrevet ind uden kontrol | – |
+| 4.6 | Opstartsguide i nyt arkiv: bolig, ejer/lejer, brændeovn, regnvandsbrønd, varmepumpe, bil og børn giver skabelonforslag, der vælges til og fra og oprettes med `template_id`/`template_version` uden dubletter; kan springes over og åbnes fra Indstillinger | Opfyldt | `onboarding.test.ts` (3), `rendered.test.tsx` |
+| 4.2 | Kategoriforslag ud fra modtagernøgle, 2-eller-1-reglen, regler først, godkend enkeltvis eller alle, gør til regel | Opfyldt | `categorySuggest.test.ts` (4), `rendered.test.tsx` |
+
+**4.1 Bankprofiler:** Danske Bank, Nordea, Jyske Bank, Arbejdernes Landsbank og Lunar. Import-guiden genkender banken på overskriftsrækken og viser "Ikke verificeret", fordi formaterne er bygget ud fra syntetiske filer og ikke rigtige eksportfiler. *Ret opsætningen* åbner den generiske profil udfyldt med bankens kolonner. Den generiske profil har nu også decimaltegn (komma eller punktum), ud/ind i to kolonner og datoformaterne `DD/MM/YYYY` og `YYYY/MM/DD`. En profil markeres verificeret (`verified: true`), når den er afprøvet med en rigtig fil.
+
+**4.3 Lokal OCR:** tesseract.js 7.0.0 (Apache-2.0) med de tre LSTM-kerner og den kompakte danske model `4.0.0_best_int` fra `@tesseract.js-data/dan` (MIT, 1,8 MB). `vite.config.ts` kopierer filerne til `/ocr` i appen, så intet hentes fra nettet, og der caches ikke i IndexedDB. CSP har fået `script-src 'self' 'wasm-unsafe-eval'` og `connect-src 'self'` (kun appens egne filer). Appen kører OCR på ét billede ad gangen hvert 4. sekund (`ocrPendingDocuments`), så importen aldrig venter. Et billede, hvor OCR intet finder eller fejler, får tom tekst og prøves ikke igen. HEIC får ikke OCR (Tesseract kan ikke læse formatet). MCP-serveren har ikke OCR; billeder fra AI får tekst, næste gang appen kører. Frontend-filerne vokser med ca. 13,6 MB ukomprimeret.
+
+**4.4 Forslag fra kvitteringer:** `parseReceipt` finder totalbeløbet ud fra nøgleord med rang ("At betale" > "I alt"/"Total" > "Sum" > "Beløb"; ved samme rang vinder den sidste linje) og springer moms-, subtotal-, rabat- og byttepengelinjer over ("Total inkl. moms" tæller). Datoen er den første gyldige i formaterne `DD.MM.YYYY`, `DD-MM-YY`, `DD/MM/YYYY`, ISO og "3. februar 2026". Forhandleren er den første linje, der mest består af bogstaver og ikke er "Kvittering", "Faktura", dato, telefon eller CVR. PDF-tekst, der er gemt på én linje, deles efter hvert beløb. Genstandens detalje viser "Kvitteringen foreslår …", når en kvittering eller faktura med tekst kan udfylde et tomt felt. *Gennemse og udfyld…* viser nuværende og foreslåede værdier med afkrydsning (tomme felter er valgt på forhånd), og *Afvis* skjuler forslaget for den kvittering. Mens et kvitteringsfoto venter på OCR, står der "Kvitteringen læses …".
+
+**4.6 Opstartsguide:** Overblik viser "Kom godt i gang" i et arkiv uden opgaver og genstande. Guiden spørger om bolig, ejer/lejer, brændeovn, regnvandsbrønd, varmepumpe, bil og børn og viser forslag med begrundelse (fx "Hus, du ejer"), som vælges til og fra. De valgte oprettes som opgaver (`source = 'template'`) på den første bolig og bil, eller på "Min bolig" og "Bil", og på bygningsdelene Brændeovn, Regnvandsbrønd og Varmepumpe, som oprettes efter behov. En opgave med samme skabelon og mål oprettes ikke igen. *Spring over* og afslutning gemmer `onboarding.done`. Indstillinger → Opstartsguide åbner den igen. Fem nye skabeloner: skorstensfejning og eftersyn af brændeovn, efterse tag, rens gulvafløb og børneundersøgelse. Skabelontypen ligger nu i core (`TaskTemplate`).
+
+**4.2 Kategoriforslag:** Modtagernøglen er teksten med små bogstaver uden datoer, maskerede kortnumre og andre tal (`payeeKey`). Forslaget er den hyppigste kategori blandt kategoriserede posteringer med samme nøgle og fortegn. Det kræver mindst 2 forekomster, eller 1, hvis nøglen ikke har andre kategorier. Står to kategorier lige, gives intet forslag. Passer en regel, foreslås reglens kategori. *Posteringer* viser panelet "Forslag til kategorier" med *Godkend alle* og *Godkend* pr. postering (`category_source = 'user'`). Valget "Lav også en regel" opretter en lært `contains`-regel med den længste del af teksten uden tal (fx "dankort-nota netto").
+
+## Fejl fundet ved brugerens test på Windows (25.11.2026)
+
+**Et nyt arkiv kunne ikke oprettes i den rigtige app.** Fejlen var "VACUUM/ATTACH er ikke tilladt i scripts". Rust-kommandoen `db_execute_script` afviste ethvert script, hvis tekst indeholdt "ATTACH", og skemaet indeholder værdien `'attach_document'` i en CHECK-regel. Fejlen har været der siden fase 1. Ingen test opdagede den, fordi E2E altid åbnede et seed-arkiv (oprettet i Node), og den manuelle test på Windows ikke var gennemført. Nu tjekkes kun hele nøgleord uden for strenge, citerede navne og kommentarer. Rust-tests kører begge migrationer gennem `execute_script` (regressionstest) og afviser stadig `ATTACH` og `VACUUM` som nøgleord.
+
+**Installerens danske tekster manglede.** Siden "allerede installeret" viste radioknapper uden tekst, valget om skrivebordsgenvej var tomt, og boksen "PPM kører" havde ingen tekst. Tauri leverer NSIS-tekster til 23 sprog, men ikke dansk. Nu ligger `windows/Danish.nsh` med alle 28 nøgler fra Tauris engelske fil og er sat som `customLanguageFiles`. Filen er kompileret med `makensis -WX`.
+
+**Claude Desktop-knappen (fundet ved brugerens test):** Windows viste "Vælg en app for at åbne denne .mcpb fil", fordi filtypen ikke var knyttet til Claude Desktop. Stierne havde desuden Windows' præfiks `\\?\` (fra Tauris ressourcemappe), også i den kopierbare konfiguration. Nu fjernes præfikset (Rust-test). Knappen hedder *Lav ppm.mcpb til Claude Desktop* og viser filen markeret i Stifinder, så den kan trækkes ind i Claude Desktop. Siden forklarer begge veje (udvidelse eller `claude_desktop_config.json`). Claude Desktop er stadig ikke afprøvet med en rigtig klient.
+
+**Claude Desktop gjort let (brugerens ønske):** Indstillinger → AI-adgang har nu *Tilføj PPM til Claude Desktop*. Knappen skriver `mcpServers.ppm` ind i `claude_desktop_config.json` (`%APPDATA%\Claude`, og på Windows også Microsoft Store-versionens pakkemappe, hvis den findes). Andre indstillinger og servere bevares, og den tidligere fil gemmes som `.ppm-backup`. *Test forbindelsen* starter `ppm-mcp` som en MCP-klient og gennemfører `initialize` og `tools/list`. Rust-tests: sammenfletning af konfigurationen, afvisning af ødelagt JSON og selvtest mod den byggede binær (fejl uden arkiv, håndtryk med 14 værktøjer med arkiv). E2E i den rigtige app (`phase3.mjs`, 14/14): selvtesten svarer med 14 værktøjer, og konfigurationsfilen er skrevet med de eksisterende poster bevaret. Om Claude Desktop selv indlæser serveren, er ikke afprøvet herfra.
+
+**Claude Desktop virker (brugerens test 25.11.2026):** Claude Desktop forbandt til `ppm-mcp` og brugte værktøjerne. `propose` fejlede dog fem gange, fordi Claude ikke kunne se de gyldige feltnavne, og fordi husstand (`person`) og boliger (`property`) ikke kunne foreslås. Nu viser fejlen fra `propose` de gyldige felter, og `person`, `property` og `policy_coverage` kan foreslås, så fx en husforsikring kan kobles til huset. `dry_run` validerer uden at oprette en kladde, og alle fejlende operationer rapporteres på én gang (feedback fra brugerens Claude Desktop-session). Tests i `ai.test.ts`.
+
+**Feedback runde 2 fra udfyldningen af et rigtigt arkiv (25.11.2026), rettet:**
+
+- `attach_document` til en type, der ikke kan have bilag (fx `contact`), afvises nu i `propose` med listen over gyldige mål, også via `$n`. Før fejlede den først ved godkendelsen og rullede 27 operationer tilbage.
+- Fejler en godkendelse, rulles alt tilbage som før, men kun den fejlende operation markeres `failed`. De øvrige venter stadig og kan godkendes uden den.
+- `propose` advarer om dubletter (samme navn, policenummer eller nummerplade) i svaret og i AI-indbakken ("Findes allerede").
+- Opgaver: `recurrence` og `first_due_date` ved `create`, `due_date` (næste forekomst) og `recurrence` ved `update`.
+- Dokumenter: `update` af `title` og `doc_date`. `attach_document` accepterer `ref` på operationen som mål, og fejlen viser alle felter.
+- `inbox` forklarer filer i `indbakke/ai`, der ikke hører til et ventende forslag (mappen importeres ikke).
+- Overblikket: en faktura opfylder kravet om kvittering på genstande med pris.
+- Advarsel, når arkivet ligger i en midlertidig mappe (tmp/temp), både ved oprettelse og i Indstillinger.
+
+Venter på brugerens beslutning (kræver migration 0005): dokumentroller (garanti, kontrakt, certifikat), bilag på alle posttyper (fx kontakter), købsdato og købspris på bil, kobling, slutdato og variabelt beløb på faste udgifter samt lån.
+
+**Geninstallation, mens Claude Desktop kører (fundet ved brugerens test):** Installeren kunne ikke skrive `better_sqlite3.node`, fordi en kørende `ppm-mcp.exe` (startet af Claude Desktop) låser filen. NSIS-hooks stopper nu `ppm-mcp.exe` før installation og afinstallation (`taskkill`), og AI-klienten starter den igen efter behov. CI geninstallerer, mens `ppm-mcp.exe` kører, og kører derefter MCP-røgtesten igen.
+
+**Husdyr (godkendt af brugeren 25.11.2026):** Migration 0004 tilføjer tabellen `pet` (navn, art, race, køn, fødselsdato, chipnummer, ejer, dyrlæge og noter) og udvider `document_link` og `policy_coverage`, så fotos, bilag og forsikringsdækning kan pege på et husdyr. Bolig og inventar har fanen **Husdyr**, og Forsikring kan dække et husdyr. Husdyr kan foreslås via `propose`, listes og søges. Skemaet er foreslået på spec-branchen (`schema-0004.sql`). Tests: migrationen (data og `ON DELETE CASCADE` bevaret), søgning og audit (`lists.test.ts`), `propose` (`ai.test.ts`) og fanen (`rendered.test.tsx`).
+
+**Ønsker fra brugerens test (bygget):**
+
+- Fotos og kvittering kan vælges allerede i *Ny genstand*. Fotos kan vælges i *Ny bygningsdel*, *Ny bil* og *Tilføj reservedel*. Detaljevisningen viser fotos som miniaturer med *Flere fotos…*.
+- **Fotos på reservedele** kræver migration 0003 (`document_link` genopbygget med `item_part`). Den er foreslået i specifikationen (`schema-0003.sql` på spec-branchen) og kopieret uændret hertil. Reservedele kan nu foldes ud med fotos og redigering.
+- Genstandens **kategori** og bygningsdelens **type** vælges fra en redigerbar værdiliste med *+ Tilføj ny…*.
+- Nyt menupunkt **Lister**: rum og placeringer, boliger, kontakter, personer, konti, økonomikategorier, genstandskategorier og bygningsdelstyper. Alle rullelister, der henviser til poster, har *+ Ny …*.
+- Tests: migration 0003 (opgradering fra version 2 bevarer koblinger) og værdilister (`lists.test.ts`). Rullelister, *+ Ny rum…* og Lister i `rendered.test.tsx`.
+
+**Feedback runde 3 fra brugerens test (25.11.2026), bygget:**
+
+- **Økonomi → Overblik** (ny første fane): kurve over indtægter og udgifter for 6, 12 eller 24 måneder med gennemsnit og over-/underskud, **Madbudget** (forbrug i "Mad og dagligvarer" med underkategorier pr. måned mod budgettet, gennemsnit og et felt til at sætte madbudgettet i ét trin) og **Historik pr. kategori** (tabel med minikurver; klik viser kurven, fx for Abonnementer eller en underkategori "Streaming"). Grafer har tekstresumé og forklaring, så farve ikke bærer betydningen alene.
+- **Budget** forklarer sig selv: "Sådan virker budgettet" (åben, indtil der er budgetlinjer), antal posteringer i året og hvor mange der mangler kategori, og *Hent beløb fra faste udgifter*, som laver månedlige linjer ud fra de faste udgifter.
+- **Faste udgifter** kan arkiveres (ikon på rækken og *Arkivér* i dialogen; data bevares jf. spec README "Sletning"). Ny **prioritet 1–5** (5 = obligatorisk, 1 = kan undværes) vises som prikker med tekst, kan sorteres, og summen for prioritet 1–2 vises pr. måned og år. Kræver **migration 0005** (`recurring_expense.priority`), foreslået på spec-branchen som `schema-0005.sql`.
+- **Forsikring**: kolonnen *Dækker* viser dækkede personer som runde initialer og andre dækninger som små ikoner. Fanen *Dækning* har personknapper, der til- og fravælger personer med ét klik.
+- **Dokumenter**: filteret hedder *Alle kategorier*, og feltet hedder *Kategori* (rollerne er uændrede i data).
+- Tests: `finance.test.ts` (indtægt/udgift pr. måned, kategorihistorik, madbudget, budget fra faste udgifter, prioritet og arkivering), `modules.test.ts` (dækkede personer), `lists.test.ts` (migration 0005) og `rendered.test.tsx` (initialer og personknapper, Overblik, madbudget, prioritet og arkivering). E2E i den rigtige app: `apps/desktop/e2e/finance.mjs`, 11/11 trin OK, skærmbilleder gennemset.
+
+**Migration 0006 (godkendt af brugeren 25.11.2026), bygget:**
+
+- **Lån**: ny tabel `loan` (type, långiver, lånenummer, hovedstol, restgæld pr. dato, rente, ydelse pr. termin, start, sidste ydelse, bolig, bil og konto). Ny fane **Økonomi → Lån** med restgæld og ydelse pr. måned i alt, detalje med bilag og arkivering. Lån kan foreslås og listes via MCP (`finance` med `kind: "loans"`), søges og kobles til posteringer.
+- **Bilag på flere posttyper**: kontakter, konti og lån (personer kunne allerede). Lister → Kontakter, Personer, Konti og Boliger har fanen *Bilag*. Dokumenter kan kobles til kontakt, konto, husdyr og lån.
+- **Nye dokumentroller**: garantibevis, kontrakt/aftale og certifikat/attest.
+- **Bil**: købsdato og købspris.
+- **Faste udgifter**: kobling til bolig eller bil, slutdato (derefter vises "Ophørt" og udgiften tælles ikke med) og *Beløbet er: fast / variabelt (skøn)*, vist som "ca.". Bilens fane *Driftsomkostninger* viser bilens faste udgifter og lån pr. måned.
+- Formularerne for nyt lån og ny fast udgift har standardværdier, så påkrævede rullelister ikke står tomme.
+- Tests: migrationen (data, `ON DELETE CASCADE` og CHECK-regler, `lists.test.ts`), lån og faste udgifter (`finance.test.ts`), bilag på kontakter via `propose` (`ai.test.ts`) og Lån-fanen samt *Bilag* i Lister (`rendered.test.tsx`). E2E `finance.mjs` 13/13.
+
+CI laver nu også artefaktet `ppm-demo-backup` med syntetiske demodata, som kan gendannes i appen (Indstillinger → Backup).
+
+## Tests
+
+| Suite | Antal | Resultat |
+| --- | --- | --- |
+| core (Vitest) | 206 (heraf 29 for madplan, 18 for AI/MCP i `ai.test.ts`, 3 for personer uden for husstanden og gaver i `gifts.test.ts`) | Grøn |
+| mcp-server (Vitest) | 12 (protokol, `tools/list`, log, versionsfejl, mobilserveren over rigtig HTTPS og den lokale CA) | Grøn |
+| desktop (Vitest) | 57 (kontrast, renderede sider, AI-indbakke, AI-adgang, fotos, rullelister, Lister, husdyr, forsikringsdækning, økonomi, Mobil og Gaver) | Grøn |
+| Rust (`cargo test`) | 18 (+1 ignoreret måletest) | Grøn |
+| **I alt** | **293** | **Grøn** |
+
+ESLint, `tsc -b`, `cargo fmt --check` og `cargo clippy -D warnings` er rene.
+
+### E2E i den rigtige app, fase 2 (tauri-driver og WebKitWebDriver i Xvfb)
+
+Alle 11 trin bestod:
+
+- overblikkets sektioner
+- genstand med forhåndsvisning af PDF (pdf.js-worker under CSP)
+- ny genstand med forslag til reklamationsret, som derefter står under "Mangler oplysninger"
+- arbejdsordrens tidslinje
+- bilens driftsomkostninger og skabeloner
+- økonomifanerne
+- forsikring med advarsel om underforsikring og rapport
+- helbred
+- overvåget indbakke, inklusive advarsel om en fil, der ikke understøttes
+- Ctrl+K
+- ICS-eksport med neutral helbredstitel.
+
+Fundet og rettet under E2E: "Udløber snart" viste reklamationsret, der var udløbet for flere år siden (nu afgrænset, se F4).
+
+## Målinger
+
+| Måling | Værdi | Metode |
+| --- | --- | --- |
+| Backup og gendannelse via Rust (zip og udpakning), 500 MB | Højst 4,4 MB RSS, 4,8 s | `cargo test --release large_archive_zip_streams -- --ignored` med `/usr/bin/time -v` |
+| Backup og gendannelse via core (Node), 500 MB | Højst 159 MB RSS (132 MB før backuppen). Backup 4,1 s, gendannelse 10,0 s. | `packages/core/scripts/bench-backup.ts 500` |
+| Det samme, 100 MB | Højst 148 MB RSS (115 MB før backuppen) | Hukommelsen vokser ikke med arkivets størrelse |
+| Installerstørrelse, Windows (NSIS) | 2,92 MiB (`PPM_0.1.0_x64-setup.exe`) | CI-kørsel 45497726521 (commit 384d135), jobbet `build-windows`. Tauri-bundlerens log viser størrelsen på selve exe-filen. Artefaktets zip er 3.046.919 byte. |
+| Opstartstid til login-skærm | ca. 0,95 s (fase 1-måling) | Median af 3, release-build, Linux i Xvfb |
+| Linux-pakke (`.deb`) efter fase 2b | 3,34 MiB | `pnpm build` lokalt (release) |
+| Frontend-bundle efter fase 2b | 1,30 MB JavaScript (minificeret, før komprimering) | `vite build`. Kun de brugte Lucide-ikoner kommer med (tree-shaking). |
+| `ppm-mcp`, selvstændig binær (Linux) | 125,6 MB (`better_sqlite3.node` 2,1 MB ved siden af) | `pnpm build:mcp` (Node 22 SEA) |
+| Linux-pakke (`.deb`) efter fase 3 | 46,75 MiB | `pnpm build` lokalt. Næsten hele væksten er Node-runtimen i `ppm-mcp`. |
+| Installerstørrelse, Windows efter fase 3 | 25,31 MiB (26.541.138 byte, `PPM_0.1.0_x64-setup.exe`) | CI-kørsel 45568056010 (commit b19ef8a), trinnet "Installer size". Væksten fra 2,94 MiB er Node-runtimen i `ppm-mcp.exe`. `ppm.mcpb`-artefaktet er 34,9 MB som zip. |
+| Installerstørrelse, Windows efter fase 4 (OCR, kalender, udlån) | 30,87 MiB (32.368.916 byte) | CI-kørsel 45713196379 (commit 8716c60). Væksten fra 25,31 MiB er især OCR-motoren og den danske sprogmodel. |
+| Installerstørrelse, Windows efter fase 2b | 2,94 MiB (`PPM_0.1.0_x64-setup.exe`, +0,02 MiB i forhold til fase 2) | CI-kørsel 45512953033 (commit ff6c794), jobbet `build-windows`. Både `lint-test` og `build-windows` er grønne. |
+
+## Manuel test på Windows (spec 07)
+
+**Ikke gennemført.** Det kræver en fysisk Windows-maskine. Installeren bygges i CI-jobbet `build-windows`.
+
+## Ikke verificeret
+
+- Det manuelle testforløb på Windows (se ovenfor).
+- De native dialoger (vælg mappe og filer) lod sig ikke automatisere i Xvfb. Det gælder også bank-import via filvælgeren, men parsing og import er dækket af core-tests.
+- En fuld automatiseret test af tastaturbetjeningen (fase 2 nr. 12).
+- Filvælgeren i Open Planner-importen og ved valg af opskriftsfoto (native dialoger kan ikke automatiseres i Xvfb). Import og fotos er dækket af core-tests med fixtures.
+- Mørkt tema er kun kontrolleret ved beregning af kontrast (tests), ikke med skærmbilleder.
+- Fase 3: Claude Desktop og Codex med rigtige klienter (kriterium 9). Installation og `PATH` på Windows er verificeret i CI, ikke på en fysisk maskine.

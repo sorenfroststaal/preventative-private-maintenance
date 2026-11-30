@@ -1,0 +1,380 @@
+import type { EntityType } from "@ppm/core";
+
+export type FieldType = "text" | "textarea" | "date" | "money" | "number" | "select" | "ref" | "datetime" | "list";
+
+export interface FieldDef {
+  key: string;
+  label: string;
+  type: FieldType;
+  required?: boolean;
+  options?: [string, string][];
+  /** For type "ref": which entity and which column is shown. */
+  ref?: {
+    type: EntityType;
+    label: string;
+    where?: Record<string, string>;
+    /** Filter by the value of another field in the same form, e.g. { property_id: "property_id" }. */
+    whereFrom?: Record<string, string>;
+    createDefaults?: Record<string, unknown>;
+  };
+  help?: string;
+  /** For type "list": key of the editable value list (core TEXT_LISTS). */
+  list?: string;
+  /** Hidden in forms (set by context, e.g. person_id). */
+  hidden?: boolean;
+  /** Value in a new record's form when nothing else sets it. */
+  defaultValue?: string;
+}
+
+const t = (key: string, label: string, extra: Partial<FieldDef> = {}): FieldDef => ({ key, label, type: "text", ...extra });
+const ta = (key: string, label: string): FieldDef => ({ key, label, type: "textarea" });
+const d = (key: string, label: string, extra: Partial<FieldDef> = {}): FieldDef => ({ key, label, type: "date", ...extra });
+const m = (key: string, label: string, extra: Partial<FieldDef> = {}): FieldDef => ({ key, label, type: "money", ...extra });
+const n = (key: string, label: string, extra: Partial<FieldDef> = {}): FieldDef => ({ key, label, type: "number", ...extra });
+const s = (key: string, label: string, options: [string, string][], extra: Partial<FieldDef> = {}): FieldDef => ({
+  key,
+  label,
+  type: "select",
+  options,
+  ...extra,
+});
+const r = (key: string, label: string, type: EntityType, labelCol = "name", extra: Partial<FieldDef> = {}): FieldDef => ({
+  key,
+  label,
+  type: "ref",
+  ref: { type, label: labelCol },
+  ...extra,
+});
+
+export const CONTACT_KINDS: [string, string][] = [
+  ["craftsman", "Håndværker"],
+  ["shop", "Butik"],
+  ["insurer", "Forsikringsselskab"],
+  ["doctor", "Læge"],
+  ["dentist", "Tandlæge"],
+  ["workshop", "Værksted"],
+  ["bank", "Bank"],
+  ["other", "Andet"],
+];
+export const WO_STATUS: [string, string][] = [
+  ["registered", "Registreret"],
+  ["quote_requested", "Tilbud indhentet"],
+  ["ordered", "Bestilt"],
+  ["done", "Udført"],
+  ["invoiced", "Faktureret"],
+  ["closed", "Afsluttet"],
+  ["cancelled", "Annulleret"],
+];
+export const WO_KIND: [string, string][] = [
+  ["repair", "Reparation"],
+  ["service", "Service"],
+  ["damage", "Skade"],
+  ["improvement", "Forbedring"],
+  ["inspection", "Eftersyn"],
+];
+export const POLICY_KIND: [string, string][] = [
+  ["home_contents", "Indbo"],
+  ["building", "Hus/bygning"],
+  ["car", "Bil"],
+  ["accident", "Ulykke"],
+  ["health", "Sundhed"],
+  ["life", "Liv"],
+  ["travel", "Rejse"],
+  ["change_of_ownership", "Ejerskifte"],
+  ["pet", "Dyr"],
+  ["other", "Andet"],
+];
+export const PERIODS: [string, string][] = [
+  ["month", "Måned"],
+  ["quarter", "Kvartal"],
+  ["half_year", "Halvår"],
+  ["year", "År"],
+];
+export const CLAIM_STATUS: [string, string][] = [
+  ["reported", "Anmeldt"],
+  ["in_progress", "Under behandling"],
+  ["approved", "Godkendt"],
+  ["rejected", "Afvist"],
+  ["paid", "Udbetalt"],
+  ["closed", "Lukket"],
+];
+export const DOC_ROLES: [string, string][] = [
+  ["receipt", "Kvittering"],
+  ["invoice", "Faktura"],
+  ["quote", "Tilbud"],
+  ["photo", "Foto"],
+  ["photo_before", "Foto før"],
+  ["photo_after", "Foto efter"],
+  ["manual", "Manual"],
+  ["policy_terms", "Policevilkår"],
+  ["warranty", "Garantibevis"],
+  ["contract", "Kontrakt/aftale"],
+  ["certificate", "Certifikat/attest"],
+  ["report", "Rapport"],
+  ["letter", "Brev"],
+  ["other", "Andet"],
+];
+
+export const COMPONENT_ROLE_OPTIONS: [string, string][] = [
+  ["part", "Indbygget del"],
+  ["accessory", "Tilbehør"],
+  ["consumable", "Forbrugsstof"],
+  ["spare_part", "Reservedel"],
+];
+export const STOCK_OPTIONS: [string, string][] = [
+  ["in_stock", "På lager"],
+  ["used", "Brugt"],
+  ["to_buy", "Skal købes"],
+];
+
+/** The form for a component of an item (Komponenter → Tilføj komponent). */
+export const COMPONENT_FIELDS: FieldDef[] = [
+  t("name", "Navn", { required: true }),
+  s("component_role", "Rolle", COMPONENT_ROLE_OPTIONS, { required: true }),
+  t("part_number", "Varenummer"),
+  n("quantity", "Antal"),
+  s("stock_status", "Lagerstatus", STOCK_OPTIONS, { help: "For reservedele og forbrugsstoffer" }),
+  r("location_id", "Placering", "location"),
+  t("brand", "Mærke"),
+  t("model", "Model"),
+  t("serial_number", "Serienummer"),
+  d("purchase_date", "Købsdato"),
+  m("purchase_price_minor", "Købspris"),
+  t("vendor_name", "Forhandler"),
+  ta("notes", "Noter"),
+];
+
+export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
+  property: [
+    t("name", "Navn", { required: true }),
+    t("address", "Adresse"),
+    s("kind", "Type", [["house", "Hus"], ["apartment", "Lejlighed"], ["summerhouse", "Sommerhus"], ["other", "Andet"]], { required: true }),
+    s("owned", "Ejerforhold", [["1", "Ejer"], ["0", "Lejer"]]),
+    ta("notes", "Noter"),
+  ],
+  location: [
+    r("property_id", "Bolig", "property", "name", { required: true }),
+    t("name", "Navn", { required: true, help: "Fx Køkken, Kælder, Have eller Skab i gangen" }),
+    r("parent_id", "Del af (valgfrit)", "location", "name", {
+      ref: { type: "location", label: "name", whereFrom: { property_id: "property_id" } },
+      help: "Kun hvis stedet ligger inde i et andet rum, fx et skab i køkkenet. Lad stå tom for et almindeligt rum.",
+    }),
+  ],
+  item: [
+    t("name", "Navn", { required: true }),
+    { key: "category", label: "Kategori", type: "list", list: "item_category" },
+    r("location_id", "Placering", "location"),
+    t("brand", "Mærke"),
+    t("model", "Model"),
+    t("serial_number", "Serienummer"),
+    d("purchase_date", "Købsdato"),
+    m("purchase_price_minor", "Købspris"),
+    r("vendor_contact_id", "Forhandler (kontakt)", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "shop" } } }),
+    t("vendor_name", "Forhandler (tekst)"),
+    d("warranty_until", "Garanti til"),
+    d("complaint_until", "Reklamationsret til"),
+    ta("notes", "Noter"),
+    r("parent_item_id", "Del af (anden genstand)", "item", "name", { help: "Fx at en hotend hører til 3D-printeren" }),
+    s("component_role", "Rolle i den anden genstand", COMPONENT_ROLE_OPTIONS),
+  ],
+  person: [
+    t("name", "Navn", { required: true }),
+    r("household_id", "Husstand", "household", "name", { help: "Fx jeres eget hjem eller bedsteforældrenes. En ekstern husstand regnes som uden for husstanden." }),
+    s("household", "Hører til", [["1", "Husstanden"], ["0", "Uden for husstanden (familie, venner, naboer)"]], { required: true, defaultValue: "1", help: "Bruges, når der ikke er valgt en husstand." }),
+    t("relation", "Relation", { help: "Fx mig, partner, barn, mor, ven, nabo" }),
+    n("birth_year", "Fødselsår"),
+    ta("notes", "Noter"),
+  ],
+  household: [
+    t("name", "Navn", { required: true }),
+    s("kind", "Art", [["internal", "Intern – vores egen husstand"], ["external", "Ekstern – andres husstand (familie, venner, naboer)"]], { required: true, defaultValue: "internal" }),
+    ta("notes", "Noter"),
+  ],
+  payment_channel: [
+    t("name", "Navn", { required: true, help: "Fx \"Betalingsservice\", \"MobilePay – Annas telefon\" eller \"Visa-kort\"" }),
+    s("kind", "Type", [["betalingsservice", "Betalingsservice (PBS)"], ["mobilepay", "MobilePay"], ["paypal", "PayPal"], ["card", "Betalingskort"], ["bank_transfer", "Bankoverførsel"], ["invoice", "Faktura"], ["cash", "Kontant"], ["other", "Andet"]], { required: true, defaultValue: "betalingsservice" }),
+    r("account_id", "Trækkes fra konto", "account"),
+    ta("notes", "Noter"),
+  ],
+  pet: [
+    t("name", "Navn", { required: true }),
+    s("species", "Art", [["dog", "Hund"], ["cat", "Kat"], ["horse", "Hest"], ["rabbit", "Kanin"], ["bird", "Fugl"], ["other", "Andet"]], { required: true }),
+    t("breed", "Race"),
+    s("sex", "Køn", [["female", "Hun"], ["male", "Han"]]),
+    d("birth_date", "Født"),
+    t("chip_number", "Chipnummer"),
+    r("owner_person_id", "Ejer", "person", "name", { ref: { type: "person", label: "name", where: { household: "1" } } }),
+    r("vet_contact_id", "Dyrlæge", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "other" } } }),
+    ta("notes", "Noter"),
+  ],
+  item_part: [t("name", "Navn", { required: true }), t("part_number", "Varenummer"), t("serial_number", "Serienummer"), t("vendor", "Leverandør"), ta("notes", "Noter")],
+  lending: [
+    r("item_id", "Genstand", "item"),
+    t("title", "Eller beskriv tingen", { help: "Hvis tingen ikke er registreret som genstand, fx \"Brætspil\"" }),
+    r("borrower_person_id", "Låner (person)", "person", "name", { ref: { type: "person", label: "name", createDefaults: { household: 0 } } }),
+    r("borrower_contact_id", "Låner (kontakt)", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "other" } } }),
+    t("borrower_name", "Eller lånerens navn"),
+    d("lent_date", "Udlånt", { required: true }),
+    d("due_date", "Afleveres senest"),
+    d("returned_date", "Afleveret"),
+    ta("notes", "Noter"),
+  ],
+  building_part: [
+    r("property_id", "Bolig", "property", "name", { required: true }),
+    t("name", "Navn", { required: true, help: "Fx Regnvandsbrønd, Tag, Varmepumpe" }),
+    { key: "kind", label: "Type", type: "list", list: "building_part_kind" },
+    d("installed_date", "Installeret"),
+    t("brand", "Mærke"),
+    t("model", "Model"),
+    t("serial_number", "Serienummer"),
+    ta("notes", "Noter"),
+  ],
+  contact: [
+    t("name", "Navn", { required: true }),
+    s("kind", "Type", CONTACT_KINDS, { required: true }),
+    t("phone", "Telefon"),
+    t("email", "E-mail"),
+    t("website", "Hjemmeside"),
+    ta("notes", "Noter"),
+  ],
+  work_order: [
+    t("title", "Titel", { required: true }),
+    s("kind", "Type", WO_KIND, { required: true }),
+    s("status", "Status", WO_STATUS),
+    ta("description", "Beskrivelse"),
+    r("contact_id", "Håndværker/værksted", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "craftsman" } } }),
+    d("reported_date", "Registreret", { required: true }),
+    d("completed_date", "Udført"),
+    m("cost_minor", "Omkostning"),
+    n("odometer_km", "Km-stand", { help: "Kun for biler" }),
+  ],
+  gift: [
+    s("direction", "Retning", [["given", "Givet"], ["received", "Fået"]], { required: true, defaultValue: "given" }),
+    r("person_id", "Person", "person", "name", { required: true, ref: { type: "person", label: "name", createDefaults: { household: 0 } } }),
+    t("title", "Gave", { required: true }),
+    { key: "occasion", label: "Anledning", type: "list", list: "gift_occasion" },
+    d("gift_date", "Dato", { required: true }),
+    m("amount_minor", "Pris"),
+    r("item_id", "Genstand (modtaget gave)", "item"),
+    ta("notes", "Noter"),
+  ],
+  vehicle: [
+    t("name", "Navn", { required: true }),
+    t("registration", "Nummerplade"),
+    t("vin", "Stelnummer"),
+    t("make", "Mærke"),
+    t("model", "Model"),
+    n("model_year", "Årgang"),
+    d("first_registration_date", "Første registrering"),
+    s("fuel", "Drivmiddel", [["petrol", "Benzin"], ["diesel", "Diesel"], ["electric", "El"], ["hybrid", "Hybrid"], ["plugin_hybrid", "Plugin-hybrid"], ["other", "Andet"]]),
+    d("purchase_date", "Købsdato"),
+    m("purchase_price_minor", "Købspris"),
+    ta("notes", "Noter"),
+  ],
+  odometer_reading: [d("reading_date", "Dato", { required: true }), n("km", "Km", { required: true })],
+  policy: [
+    t("title", "Titel", { required: true }),
+    s("kind", "Type", POLICY_KIND, { required: true }),
+    r("insurer_contact_id", "Selskab (kontakt)", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "insurer" } } }),
+    t("insurer_name", "Selskab (tekst)"),
+    t("policy_number", "Policenummer"),
+    m("premium_minor", "Præmie"),
+    s("premium_period", "Betales pr.", PERIODS),
+    d("start_date", "Start"),
+    d("renewal_date", "Fornyelse"),
+    m("deductible_minor", "Selvrisiko"),
+    m("coverage_sum_minor", "Dækningssum"),
+    ta("notes", "Noter"),
+  ],
+  claim: [
+    d("incident_date", "Skadesdato", { required: true }),
+    ta("description", "Beskrivelse"),
+    t("claim_number", "Skadenummer"),
+    s("status", "Status", CLAIM_STATUS),
+    m("payout_minor", "Udbetaling"),
+  ],
+  account: [t("name", "Navn", { required: true }), t("bank", "Bank"), t("last4", "Sidste 4 cifre", { help: "Kun de sidste fire cifre" })],
+  recurring_expense: [
+    t("name", "Navn", { required: true }),
+    r("category_id", "Kategori", "category"),
+    m("amount_minor", "Beløb", { required: true }),
+    s("amount_variable", "Beløbet er", [["0", "Fast"], ["1", "Variabelt (skøn, fx el og varme)"]], { required: true }),
+    s("period", "Pr.", PERIODS, { required: true }),
+    d("next_date", "Næste betaling"),
+    d("binding_until", "Binding til"),
+    d("end_date", "Slutter", { help: "Sidste betaling, fx når en aftale udløber. Derefter tælles udgiften ikke med." }),
+    r("property_id", "Bolig", "property"),
+    r("vehicle_id", "Bil", "vehicle"),
+    r("contact_id", "Leverandør", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "other" } } }),
+    r("policy_id", "Police", "policy", "title"),
+    r("payment_channel_id", "Betales med", "payment_channel", "name", { help: "Fx Betalingsservice, MobilePay eller kort. Kanalen kan pege på kontoen, der trækkes fra." }),
+    s("priority", "Prioritet", [["5", "5 – Obligatorisk"], ["4", "4 – Vigtig"], ["3", "3 – Nyttig"], ["2", "2 – Rart at have"], ["1", "1 – Kan undværes"]], {
+      help: "Hvor nødvendig er udgiften? 5 = obligatorisk (fx husleje), 1 = kan undværes (fx en ekstra streamingtjeneste).",
+    }),
+    ta("notes", "Noter"),
+  ],
+  loan: [
+    t("name", "Navn", { required: true }),
+    s("kind", "Type", [["mortgage", "Realkreditlån"], ["bank", "Banklån"], ["car", "Billån"], ["student", "SU-lån"], ["consumer", "Forbrugslån"], ["private", "Privat lån"], ["other", "Andet"]], { required: true }),
+    r("lender_contact_id", "Långiver", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "bank" } } }),
+    t("loan_number", "Lånenummer"),
+    m("principal_minor", "Hovedstol (oprindeligt lånt)"),
+    m("balance_minor", "Restgæld"),
+    d("balance_date", "Restgæld pr."),
+    n("interest_rate", "Rente (% pr. år)"),
+    m("payment_minor", "Ydelse"),
+    s("payment_period", "Ydelse pr.", PERIODS, { required: true }),
+    d("start_date", "Startdato"),
+    d("end_date", "Sidste ydelse"),
+    r("property_id", "Bolig", "property"),
+    r("vehicle_id", "Bil", "vehicle"),
+    r("account_id", "Betales fra konto", "account"),
+    ta("notes", "Noter"),
+  ],
+  health_visit: [
+    d("visit_date", "Dato", { required: true }),
+    s("kind", "Type", [["gp", "Egen læge"], ["dentist", "Tandlæge"], ["specialist", "Speciallæge"], ["hospital", "Hospital"], ["physio", "Fysioterapeut"], ["other", "Andet"]], { required: true }),
+    r("contact_id", "Behandler", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "doctor" } } }),
+    t("reason", "Årsag"),
+    ta("notes", "Noter"),
+    t("referral", "Henvisning"),
+  ],
+  health_screening: [t("name", "Screening", { required: true }), d("screening_date", "Dato"), t("result", "Resultat"), d("next_due_date", "Næste gang"), ta("notes", "Noter")],
+  health_vaccination: [t("vaccine", "Vaccine", { required: true }), t("dose", "Dosis"), d("given_date", "Givet", { required: true }), d("next_due_date", "Næste gang"), ta("notes", "Noter")],
+  health_medication: [
+    t("name", "Medicin", { required: true }),
+    t("strength", "Styrke"),
+    t("dosage", "Dosering"),
+    d("start_date", "Start"),
+    d("end_date", "Slut"),
+    d("prescription_renewal_date", "Forny recept"),
+    ta("notes", "Noter"),
+  ],
+  health_allergy: [t("substance", "Stof", { required: true }), t("reaction", "Reaktion"), s("severity", "Sværhedsgrad", [["mild", "Mild"], ["moderate", "Moderat"], ["severe", "Svær"]])],
+  health_measurement: [t("type", "Type", { required: true, help: "Fx Blodtryk (systolisk), Vægt" }), n("value", "Værdi", { required: true }), t("unit", "Enhed", { required: true }), { key: "measured_at", label: "Tidspunkt", type: "datetime", required: true }, t("note", "Note")],
+  budget: [n("year", "År", { required: true }), t("name", "Navn", { required: true })],
+  budget_line: [r("category_id", "Kategori", "category", "name", { required: true }), n("month", "Måned (tom = hver måned)"), m("amount_minor", "Beløb", { required: true })],
+  category_rule: [
+    s("match_type", "Match", [["contains", "Indeholder"], ["starts_with", "Starter med"], ["regex", "Regulært udtryk"]], { required: true }),
+    t("pattern", "Mønster", { required: true }),
+    r("category_id", "Kategori", "category", "name", { required: true }),
+    n("priority", "Prioritet (lavest vinder)"),
+  ],
+  recipe: [
+    t("name", "Navn", { required: true }),
+    n("servings", "Portioner", { required: true }),
+    n("prep_minutes", "Tid (minutter)"),
+    m("estimated_cost_minor", "Anslået pris (hele opskriften)"),
+    ta("description", "Beskrivelse"),
+    ta("instructions", "Fremgangsmåde"),
+  ],
+  category: [t("name", "Navn", { required: true }), s("kind", "Type", [["expense", "Udgift"], ["income", "Indtægt"], ["transfer", "Overførsel"]], { required: true }), r("parent_id", "Underkategori af", "category")],
+};
+
+export function fieldsFor(type: EntityType): FieldDef[] {
+  return FIELDS[type] ?? [];
+}
+
+export function optionLabel(options: [string, string][], value: unknown): string {
+  return options.find(([k]) => k === String(value))?.[1] ?? (value === null || value === undefined ? "–" : String(value));
+}

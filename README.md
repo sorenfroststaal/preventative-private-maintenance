@@ -4,7 +4,7 @@ Et open source-desktopprogram, der samler hjemmets dokumentation, tilbagevendend
 
 Projektet er inspireret af vedligeholdelsessystemer som Sertica, men henvender sig til privatpersoner og familier i Danmark. Det har ingen tilknytning til Sertica.
 
-**Status: Idé og projektgrundlag. Der findes endnu ikke en fungerende applikation.**
+**Status (branch `claude/app`, version 0.2.2): Fase 1–4 er bygget (skabeloner med officielle kilder, 4.5, venter på kontrol af kilderne), og telefonen kan bruges på det lokale netværk. Se [docs/STATUS.md](docs/STATUS.md) og [CHANGELOG.md](CHANGELOG.md).**
 
 ## Vision
 
@@ -22,20 +22,23 @@ Med den indbyggede MCP-server kan Claude (Desktop eller Code), Codex/ChatGPT des
 
 | Modul | Indhold |
 | --- | --- |
-| Bolig og inventar | Genstande, rum, fotos, serienumre, kvitteringer, garanti, manualer, reservedele og bygningsdele |
-| Vedligehold og arbejdsordrer | Gentagne opgaver, reparationer, skader, håndværkere, tilbud, fakturaer og fotos før og efter |
+| Bolig og inventar | Genstande med fotos, kvittering, garanti og reklamationsret (opgaven afsluttes af sig selv, når fristen er udløbet), flere ejere, komponenter (tilbehør, forbrugsstoffer, reservedele på lager eller brugt), trævisning efter placering, ejer eller kategori med træk og slip og multiselect, rum, bygningsdele, husdyr, udlån, gaver og et arkiv over ting, der er givet væk, solgt eller smidt ud |
+| Vedligehold og arbejdsordrer | Gentagne opgaver, reparationer, skader, håndværkere, tilbud, fakturaer, fotos før og efter og brugte reservedele |
 | Bil | Servicebog, reparationer, km-stand, syn, dækskifte, afgifter og vejhjælp |
-| Økonomi og budget | Budget pr. kategori, faste udgifter, abonnementer og CSV-import fra banken |
+| Økonomi og budget | Budget pr. kategori og måned, faste udgifter med betalingskanal (Betalingsservice, MobilePay, kort …), sortering og filtre, lån med renter før og efter rentefradrag, posteringer pr. periode, kategoriforslag og CSV-import fra flere banker |
 | Madplan | Ugeplan, opskrifter, indkøbsliste, allergi-advarsler ud fra Helbred, pris mod budget og import fra Open Planner |
-| Forsikring | Policer, præmier, fornyelse, selvrisiko, dækning og skadesager |
+| Forsikring | Policer, præmier, fornyelse, selvrisiko, dækning (boliger, genstande, biler, personer og husdyr) og skadesager |
 | Helbred | Lægebesøg, screeninger, vaccinationer, medicin, allergier og målinger pr. familiemedlem |
+| Personer og husstande | Interne og eksterne husstande, personer uden for husstanden (låner, gaver) |
+| Kalender og tidslinje | Frister, opgaver, udlån og gaver i kalender og tidslinje |
+| Telefonen | Webapp på iPhone over det lokale netværk: overblik, opgaver, madplan, indkøbsliste, genstande med fotos, udlån, gaver og personer |
 | Egne områder | Brugerdefinerede opgaver, noter og dokumenter |
 
 Eksemplerne beskriver den ønskede funktionalitet. De er ikke en liste over gældende pligter eller frister. Programmet er ikke et bogføringssystem og erstatter ikke journalen hos lægen.
 
 ## Centrale principper
 
-- **Lokalt:** én arkivmappe med en SQLite-database og bilag. Der er ingen konto, ingen sky og ingen telemetri.
+- **Lokalt:** én arkivmappe med en SQLite-database og bilag. Der er ingen konto, ingen sky og ingen telemetri. Telefonen taler kun med computeren på det lokale netværk og kun, når mobiladgang er slået til.
 - **Ens egne data:** fuld backup og eksport i dokumenterede formater (CSV, JSON, ICS og zip).
 - **AI på brugerens præmisser:** AI-adgang slås til og fra pr. modul (helbred er slået fra som standard). Alt bliver logget, og ændringer sker kun som godkendte kladder.
 - **Flere brugere:** flere personer i husstanden kan bruge samme computer, og data kan knyttes til hvert familiemedlem.
@@ -47,6 +50,66 @@ Første version krypterer ikke arkivet. Brug diskkryptering (BitLocker), og plac
 Tauri med React/TypeScript, SQLite og en MCP-server i Node/TypeScript. Windows er det første styresystem, der understøttes.
 
 Læs [projektbeskrivelsen](docs/PROJEKTBESKRIVELSE.md), [arkitekturen](docs/ARKITEKTUR.md) og [udviklingsplanen](docs/ROADMAP.md). Den normative [specifikation](docs/spec/README.md) beskriver datamodel, skærmbilleder, MCP-værktøjer og acceptkriterier. Kodeagenter og bidragydere følger [AGENTS.md](AGENTS.md).
+
+## Kom i gang (udvikling)
+
+Krav: Node 20+, pnpm 10, Rust (stable). På Windows kræves WebView2 (følger med Windows 10/11). På Linux kræves WebKitGTK 4.1 og GTK 3 (se CI-filen).
+
+```
+pnpm install
+pnpm dev                                    # start desktop-appen
+pnpm test                                   # alle TypeScript-tests
+pnpm lint                                   # ESLint, typecheck, kontrol af migrationer
+pnpm build                                  # release-build og installer (NSIS på Windows)
+pnpm seed -- --archive ./local-data/demo    # demoarkiv med syntetiske data
+```
+
+Rust-tests køres med `cargo test` i `apps/desktop/src-tauri`.
+
+E2E mod den rigtige app (Linux, release-build) bruger `tauri-driver` og `WebKitWebDriver` i Xvfb. `run-all.mjs` laver et frisk demoarkiv til hvert script (`apps/desktop/e2e/*.mjs`) og samler resultatet:
+
+```
+cargo install tauri-driver --locked          # og apt: webkit2gtk-driver xvfb openbox
+pnpm build
+Xvfb :99 & DISPLAY=:99 openbox & DISPLAY=:99 tauri-driver &
+DISPLAY=:99 node apps/desktop/e2e/run-all.mjs --out ./local-data/e2e-ci          # alle scripts
+DISPLAY=:99 node apps/desktop/e2e/run-all.mjs --only treedrag,finance            # udvalgte
+```
+
+Scripts skriver appens `config.json`, så arkivet åbnes ved start, og gemmer skærmbilleder. `treedrag.mjs` bruger ægte WebDriver-mushandlinger (træk og Shift-klik). Til et demoarkiv vælger du "Åbn eksisterende arkiv" og peger på `local-data/demo`. Brugerne er "Anna Eksempel" (uden PIN) og "Bo Eksempel" (PIN 1234).
+
+| Mappe | Indhold |
+| --- | --- |
+| `packages/core` | Al forretningslogik: arkiv, migrationer, lås, entiteter, opgaver, dokumenter og backup |
+| `apps/desktop` | Tauri-app: React-UI (`src`), telefonens webapp (`mobile`), E2E (`e2e`) og afgrænsede Rust-kommandoer (`src-tauri`) |
+| `packages/mcp-server` | MCP-server over stdio, telefonens server på det lokale netværk (`src/mobile`), byggescript til selvstændig binær og `.mcpb` |
+| `scripts` | Generering og kontrol af migrationer, fælles versionsnummer |
+| `plugins/ppm`, `.claude-plugin` | Claude Code-plugin og marketplace |
+
+## Telefonen (iPhone)
+
+Under *Indstillinger › Mobil* slås mobiladgang til. Computeren starter en HTTPS-server på det lokale netværk med sit eget certifikat (et lokalt CA, der kun gælder private adresser). Telefonen installerer certifikatet én gang via en QR-kode og parres med en kode; derefter huskes den. Mobiladgang starter kun af sig selv på et netværk, du har godkendt (din router). Telefonens app er en webapp, der kan lægges på hjemmeskærmen. Se `docs/spec/08-mobil.md` og afvigelse A11 i `docs/AFVIGELSER.md`.
+
+## Versioner
+
+Hver installer, der leveres, får et nyt versionsnummer: `pnpm version:set 0.2.3` sætter det i alle filer, og `pnpm lint` fejler, hvis de er uenige. Se [CHANGELOG.md](CHANGELOG.md).
+
+## AI-forbindelse (MCP)
+
+Installeren lægger den selvstændige `ppm-mcp` i installationsmappen og i din `PATH`. Uden `--archive` læser den arkivstien fra appens `config.json`. Opsætningen står også i appen under Indstillinger → AI-adgang.
+
+- **Claude Desktop:** knappen *Installér i Claude Desktop* i appen, eller `ppm.mcpb` fra CI-artefaktet.
+- **Claude Code:** plugin og marketplace ligger i dette repo:
+
+  ```
+  /plugin marketplace add sorenfroststaal/preventative-private-maintenance
+  /plugin install ppm@ppm
+  ```
+
+  I nyere versioner af Claude Code kan det gøres i ét trin: `/plugin install ppm --marketplace sorenfroststaal/preventative-private-maintenance`.
+- **Codex / ChatGPT desktop:** `codex mcp add ppm -- ppm-mcp` (ikke afprøvet, se docs/STATUS.md).
+
+Under udvikling: `pnpm mcp -- --archive ./local-data/demo` starter serveren med `tsx`, og `pnpm build:mcp` bygger den selvstændige binær og `ppm.mcpb` i `packages/mcp-server/dist/`.
 
 ## Open source
 
