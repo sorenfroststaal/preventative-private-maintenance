@@ -135,3 +135,11 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - *Givet til* kan samtidig registreres som en gave (`gift.direction = 'given'`, `gift.item_id` = genstanden).
 - Afhændede genstande står i arkivet (*Bolig og inventar › Arkiv*), hvor de kan søges frem efter navn, årsag og person og gendannes. Gendannelse rydder årsagen og gendanner de komponenter, der blev arkiveret med genstanden.
 - *Slet helt* er den eneste fysiske sletning af en primær post (undtagelse fra sletteregeln i README) og kræver en ekstra bekræftelse. I samme transaktion slettes genstandens koblinger (`document_link`, `person_link`, `policy_coverage`, `transaction_link`, `entity_tag`) og søgeindeks. `lending.item_id` og `gift.item_id` sættes til `NULL`, og genstandens navn gemmes i deres titel. Arbejdsordrer og opgaver beholdes uden mål; opgaverne arkiveres. Komponenter slettes med, hvis brugeren vælger det, og bliver ellers selvstændige genstande. Selve dokumenterne bliver i arkivet. Hver sletning auditeres med `action = 'delete'` og hele rækken som `før`.
+
+## Husstande og betalingskanaler (schemaVersion 14)
+
+- `household` er en navngiven husstand. `kind = 'internal'` er brugerens egne husstande (fx hjemmet og sommerhuset), `kind = 'external'` er andres (fx bedsteforældre, naboer). Husstande oprettes og rettes under *Lister › Husstande* og direkte fra personens husstandsvalg ("+ Ny husstand…").
+- En person kan høre til én husstand (`person.household_id`). Core holder `person.household` i overensstemmelse med husstandens art (1 for intern, 0 for ekstern), også når husstandens art ændres, så reglerne for personer uden for husstanden (schemaVersion 11) gælder uændret. En person uden husstand beholder sin `household`-værdi.
+- `payment_channel` er en måde at betale på: *Betalingsservice (PBS)*, *MobilePay*, *PayPal*, *Betalingskort*, *Bankoverførsel*, *Faktura*, *Kontant* eller *Andet*, med et navn (fx "MobilePay – Annas telefon") og eventuelt den konto, der trækkes fra (`account_id`). Kanalerne vises under *Økonomi › Konti* ved deres konto.
+- En fast udgift kan pege på en kanal (`recurring_expense.payment_channel_id`). *Faste udgifter* viser kolonnen *Betaling* (kanal og konto) og kan filtreres på den.
+
