@@ -27,7 +27,6 @@ import {
   createEntity,
   decodeBankFile,
   listTransactions,
-  monthFinance,
   parseBankDate,
   parseCsv,
   parseDanishAmount,
