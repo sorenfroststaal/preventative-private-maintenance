@@ -28,9 +28,16 @@ try {
   const sel = "//aside[@aria-label='Genstand']//label[normalize-space()='Forhandler (kontakt)']/following-sibling::select";
   await find(sel);
   await js("const s = document.evaluate(arguments[0], document, null, 9, null).singleNodeValue; const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(s, '__new__'); s.dispatchEvent(new Event('change', { bubbles: true }));", sel);
-  await find("//div[@role='dialog']");
-  await type("//div[@role='dialog']//label[starts-with(normalize-space(.), 'Navn')]/following-sibling::input", "Netbutik E2E");
-  await click("//div[@role='dialog']//button[@type='submit']");
+  const dlg = "//div[@role='dialog' and @aria-label='Ny kontakt']";
+  await find(dlg, 10000);
+  await type(`${dlg}//label[starts-with(normalize-space(.), 'Navn')]/following-sibling::input`, "Netbutik E2E");
+  await sleep(300);
+  const dialogs = await js("return [...document.querySelectorAll('[role=dialog]')].map((d) => d.getAttribute('aria-label') + ': ' + [...d.querySelectorAll('button')].map((b) => b.textContent).join('/')).join(' | ')");
+  try {
+    await click(`${dlg}//button[@type='submit' or normalize-space()='Opret']`);
+  } catch (e) {
+    throw new Error(`${e.message} – dialoger: ${dialogs}`);
+  }
   await sleep(1500);
   const chosen = await js("const s = document.evaluate(arguments[0], document, null, 9, null).singleNodeValue; return s.options[s.selectedIndex].textContent", sel);
   step("Ny kontakt valgt i Forhandler", chosen === "Netbutik E2E", String(chosen));

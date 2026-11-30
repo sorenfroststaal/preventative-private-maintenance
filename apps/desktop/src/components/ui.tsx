@@ -43,24 +43,32 @@ export function Tabs({
 /** Accessible modal dialog: focus trap entry, Escape closes. */
 export function Modal({ title, onClose, children, wide }: { title: string; onClose(): void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  // The latest onClose, so the effect below runs only when the dialog opens and closes. Re-running it on
+  // every parent render (onClose is usually a new arrow function) moved focus away from the field being
+  // typed in and onto "Luk", where a space closed the dialog and lost the input.
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>("input, select, textarea, button")?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const first =
+      ref.current?.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])") ??
+      ref.current?.querySelector<HTMLElement>("button:not(.modal-close)");
+    first?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close.current();
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
       prev?.focus();
     };
-  }, [onClose]);
+  }, []);
   // Rendered in document.body, so a dialog with a form is never nested inside another form in the DOM
   // (WebKit/WebView2 then submit the inner form natively and reload the app).
   return createPortal(
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close.current()}>
       <div className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
         <div className="header-row">
           <h2>{title}</h2>
-          <button type="button" className="link" onClick={onClose} aria-label="Luk">
+          <button type="button" className="link modal-close" onClick={() => close.current()} aria-label="Luk">
             Luk
           </button>
         </div>
