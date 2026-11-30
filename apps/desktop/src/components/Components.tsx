@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { ChevronDown, ChevronRight, Package, Plus } from "lucide-react";
@@ -41,7 +41,10 @@ import { formatDate } from "../lib/format";
 
 const roleLabel = (r: unknown) => COMPONENT_ROLES.find(([k]) => k === r)?.[1] ?? "";
 const stockLabel = (s: unknown) => STOCK_STATUSES.find(([k]) => k === s)?.[1] ?? "";
-const usable = (c: Row) => (c.component_role === "spare_part" || c.component_role === "consumable") && (c.stock_status ?? "in_stock") === "in_stock" && Number(c.quantity ?? 1) > 0;
+const usable = (c: Row) =>
+  (c.component_role === "spare_part" || c.component_role === "consumable") &&
+  (c.stock_status ?? "in_stock") === "in_stock" &&
+  Number(c.quantity ?? 1) > 0;
 
 /** "Reklamationsret udløbet" / "Garanti udløbet" when the date has passed. */
 export function DeadlineBadges({ item }: { item: Row }) {
@@ -51,12 +54,18 @@ export function DeadlineBadges({ item }: { item: Row }) {
   return (
     <span className="small">
       {s.complaintExpired && (
-        <StatusBadge kind="missing" title={`Reklamationsretten udløb ${formatDate(String(item.complaint_until))}`}>
+        <StatusBadge
+          kind="missing"
+          title={`Reklamationsretten udløb ${formatDate(String(item.complaint_until))}`}
+        >
           Reklamationsret udløbet
         </StatusBadge>
       )}{" "}
       {s.warrantyExpired && (
-        <StatusBadge kind="missing" title={`Garantien udløb ${formatDate(String(item.warranty_until))}`}>
+        <StatusBadge
+          kind="missing"
+          title={`Garantien udløb ${formatDate(String(item.warranty_until))}`}
+        >
           Garanti udløbet
         </StatusBadge>
       )}
@@ -65,7 +74,15 @@ export function DeadlineBadges({ item }: { item: Row }) {
 }
 
 const timeLeft = (n: number) =>
-  n < 0 ? "udløbet" : n === 0 ? "udløber i dag" : n < 60 ? `${n} dage tilbage` : n < 730 ? `ca. ${Math.round(n / 30)} måneder tilbage` : `ca. ${Math.floor(n / 365)} år tilbage`;
+  n < 0
+    ? "udløbet"
+    : n === 0
+      ? "udløber i dag"
+      : n < 60
+        ? `${n} dage tilbage`
+        : n < 730
+          ? `ca. ${Math.round(n / 30)} måneder tilbage`
+          : `ca. ${Math.floor(n / 365)} år tilbage`;
 
 /**
  * On an item: how long the complaint period and the warranty last, and "Meld fejl …" while either is
@@ -84,21 +101,29 @@ export function DeadlinePanel({ item }: { item: Row }) {
   const vendor = String(item.vendor_name ?? "") || null;
   const description = [
     `Fejl opdaget ${formatDate(today)}.`,
-    (s.complaintDaysLeft ?? -1) >= 0 ? `Reklamationsret til ${formatDate(String(item.complaint_until))}: kontakt forhandleren${vendor ? ` (${vendor})` : ""} inden fristen.` : null,
-    (s.warrantyDaysLeft ?? -1) >= 0 ? `Garanti til ${formatDate(String(item.warranty_until))}.` : null,
+    (s.complaintDaysLeft ?? -1) >= 0
+      ? `Reklamationsret til ${formatDate(String(item.complaint_until))}: kontakt forhandleren${vendor ? ` (${vendor})` : ""} inden fristen.`
+      : null,
+    (s.warrantyDaysLeft ?? -1) >= 0
+      ? `Garanti til ${formatDate(String(item.warranty_until))}.`
+      : null,
   ]
     .filter(Boolean)
     .join(" ");
   return (
-    <div className={`deadline-panel small${soon(s.complaintDaysLeft) || soon(s.warrantyDaysLeft) ? " soon" : ""}`}>
+    <div
+      className={`deadline-panel small${soon(s.complaintDaysLeft) || soon(s.warrantyDaysLeft) ? " soon" : ""}`}
+    >
       {s.complaintDaysLeft !== null && (
         <span>
-          Reklamationsret til <strong>{formatDate(String(item.complaint_until))}</strong> ({timeLeft(s.complaintDaysLeft)})
+          Reklamationsret til <strong>{formatDate(String(item.complaint_until))}</strong> (
+          {timeLeft(s.complaintDaysLeft)})
         </span>
       )}
       {s.warrantyDaysLeft !== null && (
         <span>
-          Garanti til <strong>{formatDate(String(item.warranty_until))}</strong> ({timeLeft(s.warrantyDaysLeft)})
+          Garanti til <strong>{formatDate(String(item.warranty_until))}</strong> (
+          {timeLeft(s.warrantyDaysLeft)})
         </span>
       )}
       {active && (
@@ -112,7 +137,11 @@ export function DeadlinePanel({ item }: { item: Row }) {
           target={{ type: "item", id: String(item.id) }}
           defaults={{ title: `Fejl på ${name}`, kind: "repair", description }}
           onClose={() => setReporting(false)}
-          onCreated={() => toast("Fejlen er registreret som arbejdsordre. Reklamér hos forhandleren inden fristen.")}
+          onCreated={() =>
+            toast(
+              "Fejlen er registreret som arbejdsordre. Reklamér hos forhandleren inden fristen.",
+            )
+          }
         />
       )}
     </div>
@@ -125,8 +154,12 @@ function StockInfo({ c }: { c: Row }) {
   return (
     <span className="small">
       {Number(c.quantity ?? 1) !== 1 && <span className="muted">{String(c.quantity)} stk. </span>}
-      <StatusBadge kind={status === "used" ? "done" : status === "to_buy" ? "overdue" : "today"}>{stockLabel(status)}</StatusBadge>
-      {status === "used" && c.used_date ? <span className="muted"> {formatDate(String(c.used_date))}</span> : null}
+      <StatusBadge kind={status === "used" ? "done" : status === "to_buy" ? "overdue" : "today"}>
+        {stockLabel(status)}
+      </StatusBadge>
+      {status === "used" && c.used_date ? (
+        <span className="muted"> {formatDate(String(c.used_date))}</span>
+      ) : null}
     </span>
   );
 }
@@ -135,7 +168,10 @@ function StockInfo({ c }: { c: Row }) {
 export function ComponentPath({ itemId }: { itemId: string }) {
   const { archive } = useSession();
   const [, setParams] = useSearchParams();
-  const q = useQuery({ queryKey: ["item", "ancestors", itemId], queryFn: () => ancestorsOf(archive.db, itemId) });
+  const q = useQuery({
+    queryKey: ["item", "ancestors", itemId],
+    queryFn: () => ancestorsOf(archive.db, itemId),
+  });
   if (!q.data?.length) return null;
   return (
     <p className="small component-path">
@@ -162,71 +198,113 @@ export function ComponentsTab({ item }: { item: Row }) {
   const [adding, setAdding] = useState(false);
   const [using, setUsing] = useState<ComponentRow | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const list = useQuery({ queryKey: ["item", "components", id], queryFn: () => componentsOf(session.archive.db, id) });
+  const list = useQuery({
+    queryKey: ["item", "components", id],
+    queryFn: () => componentsOf(session.archive.db, id),
+  });
   const thumbs = useThumbnails("item");
   const ro = session.archive.readOnly;
-  const groups = COMPONENT_ROLES.map(([role, , plural]) => ({ role, plural, rows: (list.data ?? []).filter((c) => c.component_role === role) })).filter((g) => g.rows.length);
+  const groups = COMPONENT_ROLES.map(([role, , plural]) => ({
+    role,
+    plural,
+    rows: (list.data ?? []).filter((c) => c.component_role === role),
+  })).filter((g) => g.rows.length);
   const other = (list.data ?? []).filter((c) => !c.component_role);
   return (
     <div>
       <TextIconButton icon={Plus} onClick={() => setAdding(true)} disabled={ro}>
         Tilføj komponent
       </TextIconButton>
-      {list.data?.length === 0 && <Empty>Ingen komponenter. Tilføj fx tilbehør, forbrugsstoffer eller reservedele til genstanden.</Empty>}
-      {[...groups, ...(other.length ? [{ role: "other", plural: "Andet", rows: other }] : [])].map((g) => (
-        <section key={g.role} className="component-group">
-          <h3>
-            <button
-              className="group-toggle"
-              aria-expanded={!collapsed.has(g.role)}
-              onClick={() => setCollapsed((s) => (s.has(g.role) ? new Set([...s].filter((x) => x !== g.role)) : new Set([...s, g.role])))}
-            >
-              {collapsed.has(g.role) ? <ChevronRight size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />} {g.plural}{" "}
-              <span className="small muted">{g.rows.length}</span>
-            </button>
-          </h3>
-          {!collapsed.has(g.role) && (
-          <ul className="plain">
-            {g.rows.map((c) => (
-              <li key={c.id} className="line component-line">
-                <span className="with-thumb">
-                  <RowThumb doc={thumbs?.get(c.id)} icon={Package} />
-                  <button className="link text" onClick={() => setParams({ id: c.id })}>
-                    {c.name}
-                  </button>
-                  {c.children > 0 && <span className="small muted"> · {c.children === 1 ? "1 del" : `${c.children} dele`}</span>}
-                </span>
-                <span className="small muted">{String(c.part_number ?? "")}</span>
-                <span>
-                  <StockInfo c={c} /> <DeadlineBadges item={c} />
-                </span>
-                <span>
-                  {usable(c) && (
-                    <button className="link" onClick={() => setUsing(c)} disabled={ro}>
-                      Brug …
-                    </button>
-                  )}
-                  {c.stock_status === "used" && c.used_work_order_title && <span className="small muted">{String(c.used_work_order_title)}</span>}
-                </span>
-              </li>
-            ))}
-          </ul>
-          )}
-        </section>
-      ))}
+      {list.data?.length === 0 && (
+        <Empty>
+          Ingen komponenter. Tilføj fx tilbehør, forbrugsstoffer eller reservedele til genstanden.
+        </Empty>
+      )}
+      {[...groups, ...(other.length ? [{ role: "other", plural: "Andet", rows: other }] : [])].map(
+        (g) => (
+          <section key={g.role} className="component-group">
+            <h3>
+              <button
+                className="group-toggle"
+                aria-expanded={!collapsed.has(g.role)}
+                onClick={() =>
+                  setCollapsed((s) =>
+                    s.has(g.role)
+                      ? new Set([...s].filter((x) => x !== g.role))
+                      : new Set([...s, g.role]),
+                  )
+                }
+              >
+                {collapsed.has(g.role) ? (
+                  <ChevronRight size={16} aria-hidden="true" />
+                ) : (
+                  <ChevronDown size={16} aria-hidden="true" />
+                )}{" "}
+                {g.plural} <span className="small muted">{g.rows.length}</span>
+              </button>
+            </h3>
+            {!collapsed.has(g.role) && (
+              <ul className="plain">
+                {g.rows.map((c) => (
+                  <li key={c.id} className="line component-line">
+                    <span className="with-thumb">
+                      <RowThumb doc={thumbs?.get(c.id)} icon={Package} />
+                      <button className="link text" onClick={() => setParams({ id: c.id })}>
+                        {c.name}
+                      </button>
+                      {c.children > 0 && (
+                        <span className="small muted">
+                          {" "}
+                          · {c.children === 1 ? "1 del" : `${c.children} dele`}
+                        </span>
+                      )}
+                    </span>
+                    <span className="small muted">{String(c.part_number ?? "")}</span>
+                    <span>
+                      <StockInfo c={c} /> <DeadlineBadges item={c} />
+                    </span>
+                    <span>
+                      {usable(c) && (
+                        <button className="link" onClick={() => setUsing(c)} disabled={ro}>
+                          Brug …
+                        </button>
+                      )}
+                      {c.stock_status === "used" && c.used_work_order_title && (
+                        <span className="small muted">{String(c.used_work_order_title)}</span>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ),
+      )}
       {adding && (
-        <Modal title={`Ny komponent til ${String(item.name)}`} onClose={() => setAdding(false)} wide>
+        <Modal
+          title={`Ny komponent til ${String(item.name)}`}
+          onClose={() => setAdding(false)}
+          wide
+        >
           <EntityForm
             type="item"
             fields={COMPONENT_FIELDS}
             fixed={{ parent_item_id: id }}
-            defaults={{ component_role: "spare_part", stock_status: "in_stock", quantity: 1, location_id: item.location_id ?? null }}
+            defaults={{
+              component_role: "spare_part",
+              stock_status: "in_stock",
+              quantity: 1,
+              location_id: item.location_id ?? null,
+            }}
             submitLabel="Tilføj"
             invalidate={[["item"]]}
             onSaved={() => setAdding(false)}
             onCancel={() => setAdding(false)}
           />
-          <p className="small muted">Komponenten får samme placering som genstanden, men du kan vælge en anden, fx reolen med reservedele.</p>
+          <p className="small muted">
+            Komponenten får samme placering som genstanden, men du kan vælge en anden, fx reolen med
+            reservedele.
+          </p>
         </Modal>
       )}
       {using && (
@@ -248,16 +326,38 @@ export function ComponentsTab({ item }: { item: Row }) {
 }
 
 /** "Brug reservedel": quantity, the repair (work order) and the date. */
-function UseComponentDialog({ component, targetItemId, onClose, onDone, onError }: { component: Row; targetItemId?: string; onClose(): void; onDone(): void; onError(e: unknown): void }) {
+function UseComponentDialog({
+  component,
+  targetItemId,
+  onClose,
+  onDone,
+  onError,
+}: {
+  component: Row;
+  targetItemId?: string;
+  onClose(): void;
+  onDone(): void;
+  onError(e: unknown): void;
+}) {
   const session = useSession();
   const have = Number(component.quantity ?? 1);
   const [qty, setQty] = useState(String(have));
   const [wo, setWo] = useState("");
   const [date, setDate] = useState(session.env.clock.today());
-  const orders = useQuery({ queryKey: ["work_order", "list"], queryFn: () => workOrdersWithNames(session.archive.db) });
-  const relevant = (orders.data ?? []).filter((w) => !["closed", "cancelled"].includes(String(w.status)) || w.id === wo);
+  const orders = useQuery({
+    queryKey: ["work_order", "list"],
+    queryFn: () => workOrdersWithNames(session.archive.db),
+  });
+  const relevant = (orders.data ?? []).filter(
+    (w) => !["closed", "cancelled"].includes(String(w.status)) || w.id === wo,
+  );
   const run = useMutation({
-    mutationFn: () => consumeComponent(session.ctx(), String(component.id), { quantity: Number(qty), workOrderId: wo || null, date }),
+    mutationFn: () =>
+      consumeComponent(session.ctx(), String(component.id), {
+        quantity: Number(qty),
+        workOrderId: wo || null,
+        date,
+      }),
     onSuccess: onDone,
     onError,
   });
@@ -273,14 +373,24 @@ function UseComponentDialog({ component, targetItemId, onClose, onDone, onError 
       >
         <label>
           Antal (af {have})
-          <input type="number" min={1} max={have} value={qty} onChange={(e) => setQty(e.target.value)} required />
+          <input
+            type="number"
+            min={1}
+            max={have}
+            value={qty}
+            onChange={(e) => setQty(e.target.value)}
+            required
+          />
         </label>
         <label>
           Brugt i reparation (arbejdsordre)
           <select value={wo} onChange={(e) => setWo(e.target.value)}>
             <option value="">– ingen –</option>
             {relevant
-              .sort((a, b) => Number(b.target_id === targetItemId) - Number(a.target_id === targetItemId))
+              .sort(
+                (a, b) =>
+                  Number(b.target_id === targetItemId) - Number(a.target_id === targetItemId),
+              )
               .map((w) => (
                 <option key={String(w.id)} value={String(w.id)}>
                   {String(w.title)}
@@ -301,7 +411,11 @@ function UseComponentDialog({ component, targetItemId, onClose, onDone, onError 
             Annullér
           </button>
         </div>
-        {have > 1 && <p className="small muted">Bruger du kun nogle af dem, bliver resten stående som "På lager".</p>}
+        {have > 1 && (
+          <p className="small muted">
+            Bruger du kun nogle af dem, bliver resten stående som "På lager".
+          </p>
+        )}
       </form>
     </Modal>
   );
@@ -312,20 +426,35 @@ export function WorkOrderParts({ wo }: { wo: Row }) {
   const session = useSession();
   const qc = useQueryClient();
   const toast = useToast();
-  const used = useQuery({ queryKey: ["work_order", "parts", wo.id], queryFn: () => componentsUsedIn(session.archive.db, String(wo.id)) });
-  const stock = useQuery({ queryKey: ["item", "stock", wo.target_type, wo.target_id], queryFn: () => componentsInStockFor(session.archive.db, (wo.target_type as string) ?? null, (wo.target_id as string) ?? null) });
+  const used = useQuery({
+    queryKey: ["work_order", "parts", wo.id],
+    queryFn: () => componentsUsedIn(session.archive.db, String(wo.id)),
+  });
+  const stock = useQuery({
+    queryKey: ["item", "stock", wo.target_type, wo.target_id],
+    queryFn: () =>
+      componentsInStockFor(
+        session.archive.db,
+        (wo.target_type as string) ?? null,
+        (wo.target_id as string) ?? null,
+      ),
+  });
   const [pick, setPick] = useState("");
   const [using, setUsing] = useState<Row | null>(null);
   const ro = session.archive.readOnly;
   return (
     <div>
-      {used.data?.length === 0 && <Empty>Ingen reservedele eller forbrugsstoffer registreret som brugt.</Empty>}
+      {used.data?.length === 0 && (
+        <Empty>Ingen reservedele eller forbrugsstoffer registreret som brugt.</Empty>
+      )}
       <ul className="plain">
         {(used.data ?? []).map((c) => (
           <li key={String(c.id)} className="line">
             <span>
               {String(c.name)}
-              {c.parent_name ? <span className="small muted"> · {String(c.parent_name)}</span> : null}
+              {c.parent_name ? (
+                <span className="small muted"> · {String(c.parent_name)}</span>
+              ) : null}
             </span>
             <span className="small muted">{Number(c.quantity ?? 1)} stk.</span>
             <span className="small muted">{formatDate(c.used_date as string)}</span>
@@ -341,12 +470,16 @@ export function WorkOrderParts({ wo }: { wo: Row }) {
               {(stock.data ?? []).map((c) => (
                 <option key={String(c.id)} value={String(c.id)}>
                   {String(c.name)}
-                  {c.parent_name ? ` (${String(c.parent_name)})` : ""} · {Number(c.quantity ?? 1)} stk.
+                  {c.parent_name ? ` (${String(c.parent_name)})` : ""} · {Number(c.quantity ?? 1)}{" "}
+                  stk.
                 </option>
               ))}
             </select>
           </label>
-          <button disabled={!pick || ro} onClick={() => setUsing((stock.data ?? []).find((c) => c.id === pick) ?? null)}>
+          <button
+            disabled={!pick || ro}
+            onClick={() => setUsing((stock.data ?? []).find((c) => c.id === pick) ?? null)}
+          >
             Brug …
           </button>
         </div>
@@ -371,12 +504,25 @@ export function WorkOrderParts({ wo }: { wo: Row }) {
 }
 
 /** The same dialog with the work order already chosen. */
-function UseComponentDialogFixed({ component, workOrderId, onClose, onDone, onError }: { component: Row; workOrderId: string; onClose(): void; onDone(): void; onError(e: unknown): void }) {
+function UseComponentDialogFixed({
+  component,
+  workOrderId,
+  onClose,
+  onDone,
+  onError,
+}: {
+  component: Row;
+  workOrderId: string;
+  onClose(): void;
+  onDone(): void;
+  onError(e: unknown): void;
+}) {
   const session = useSession();
   const have = Number(component.quantity ?? 1);
   const [qty, setQty] = useState(String(have));
   const run = useMutation({
-    mutationFn: () => consumeComponent(session.ctx(), String(component.id), { quantity: Number(qty), workOrderId }),
+    mutationFn: () =>
+      consumeComponent(session.ctx(), String(component.id), { quantity: Number(qty), workOrderId }),
     onSuccess: onDone,
     onError,
   });
@@ -392,7 +538,14 @@ function UseComponentDialogFixed({ component, workOrderId, onClose, onDone, onEr
       >
         <label>
           Antal (af {have})
-          <input type="number" min={1} max={have} value={qty} onChange={(e) => setQty(e.target.value)} required />
+          <input
+            type="number"
+            min={1}
+            max={have}
+            value={qty}
+            onChange={(e) => setQty(e.target.value)}
+            required
+          />
         </label>
         <div className="row">
           <button type="submit" className="primary" disabled={run.isPending}>
@@ -437,7 +590,12 @@ export function ItemTree({
   const toast = useToast();
   const ro = archive.readOnly;
   // Drag and drop: drop an item on a room/category/owner to move it there, on another item to make it a component.
-  const [dragging, setDragging] = useState<{ id: string; name: string; fromKey: string; ids: string[] } | null>(null);
+  const [dragging, setDragging] = useState<{
+    id: string;
+    name: string;
+    fromKey: string;
+    ids: string[];
+  } | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [lastMove, setLastMove] = useState<{ undo: MoveUndo[]; label: string } | null>(null);
   const [groupBy, setGroupBy] = useState<TreeGroupBy>(() => {
@@ -447,17 +605,22 @@ export function ItemTree({
       return "location";
     }
   });
-  const tree = useQuery({ queryKey: ["item", "tree", groupBy, q], queryFn: () => itemTree(archive.db, { groupBy, match: q }) });
+  const tree = useQuery({
+    queryKey: ["item", "tree", groupBy, q],
+    queryFn: () => itemTree(archive.db, { groupBy, match: q }),
+  });
   const [open, setOpen] = useState<Set<string> | "all" | null>(null);
   const thumbs = useThumbnails("item");
   // By default the groups are open and items are closed; a search opens everything.
-  const isOpen = (n: TreeNode, depth: number) => (q ? true : open === "all" ? true : open ? open.has(n.key) : n.kind !== "item" && depth < 3);
+  const isOpen = (n: TreeNode, depth: number) =>
+    q ? true : open === "all" ? true : open ? open.has(n.key) : n.kind !== "item" && depth < 3;
   const toggle = (n: TreeNode, depth: number) => {
     const now = isOpen(n, depth);
     const next = new Set(open instanceof Set ? open : []);
     if (open === null || open === "all") {
       // Materialise the current state before changing one node.
-      const walk = (ns: TreeNode[], d: number) => ns.forEach((x) => (isOpen(x, d) && next.add(x.key), walk(x.children, d + 1)));
+      const walk = (ns: TreeNode[], d: number) =>
+        ns.forEach((x) => (isOpen(x, d) && next.add(x.key), walk(x.children, d + 1)));
       walk(tree.data ?? [], 0);
     }
     if (now) next.delete(n.key);
@@ -476,7 +639,11 @@ export function ItemTree({
     return out;
   };
   /** What dropping on a node means in the current grouping (null: not a drop target). */
-  const targetFor = (n: TreeNode | "root"): { target: MoveTarget; label: string } | null => {
+  const targetFor = (
+    n: TreeNode | "root",
+    d = dragging,
+  ): { target: MoveTarget; label: string } | null => {
+    const dragging = d;
     if (!dragging) return null;
     if (n === "root") return { target: { kind: "root" }, label: "hovedgenstand" };
     if (n.kind === "item") {
@@ -484,19 +651,29 @@ export function ItemTree({
       return { target: { kind: "item", parentId: String(n.item.id) }, label: `del af ${n.label}` };
     }
     const k = n.key;
-    if (k.startsWith("l:")) return { target: { kind: "location", locationId: k === "l:none" ? null : k.slice(2) }, label: k === "l:none" ? "uden placering" : n.label };
-    if (k.startsWith("c:")) return { target: { kind: "category", category: k.slice(2) || null }, label: k === "c:" ? "uden kategori" : n.label };
+    if (k.startsWith("l:"))
+      return {
+        target: { kind: "location", locationId: k === "l:none" ? null : k.slice(2) },
+        label: k === "l:none" ? "uden placering" : n.label,
+      };
+    if (k.startsWith("c:"))
+      return {
+        target: { kind: "category", category: k.slice(2) || null },
+        label: k === "c:" ? "uden kategori" : n.label,
+      };
     if (k.startsWith("p:")) {
       const from = dragging.fromKey.split("/")[0]!;
       const fromPersonId = from.startsWith("p:") && from !== "p:none" ? from.slice(2) : null;
       if (k === from) return null;
-      return { target: { kind: "owner", personId: k === "p:none" ? null : k.slice(2), fromPersonId }, label: k === "p:none" ? "uden ejer" : n.label };
+      return {
+        target: { kind: "owner", personId: k === "p:none" ? null : k.slice(2), fromPersonId },
+        label: k === "p:none" ? "uden ejer" : n.label,
+      };
     }
     return null;
   };
-  const drop = async (n: TreeNode | "root") => {
-    const t = targetFor(n);
-    const d = dragging;
+  const drop = async (n: TreeNode | "root", d = dragging) => {
+    const t = targetFor(n, d);
     setDragging(null);
     setOver(null);
     if (!t || !d) return;
@@ -514,52 +691,117 @@ export function ItemTree({
       toast(errorText(e), "error");
     }
   };
-  const dropProps = (n: TreeNode | "root", key: string) =>
-    ro || !dragging
-      ? {}
-      : {
-          onDragOver: (e: React.DragEvent) => {
-            if (!targetFor(n)) return;
-            e.preventDefault();
-            e.dataTransfer.dropEffect = "move";
-            if (over !== key) setOver(key);
-          },
-          onDragLeave: () => setOver((o) => (o === key ? null : o)),
-          onDrop: (e: React.DragEvent) => {
-            e.preventDefault();
-            void drop(n);
-          },
-        };
+  // Pointer-based drag and drop. HTML5 drag events do not reach the page in the Windows app (WebView2),
+  // because the window handles file drops from Explorer natively; pointer events always arrive.
+  const nodesByKey = useRef(new Map<string, TreeNode | "root">());
+  {
+    const m = new Map<string, TreeNode | "root">([["root", "root"]]);
+    const walk = (ns: TreeNode[]) => ns.forEach((x) => (m.set(x.key, x), walk(x.children)));
+    walk(tree.data ?? []);
+    nodesByKey.current = m;
+  }
+  const dragRef = useRef<{ id: string; name: string; fromKey: string; ids: string[] } | null>(null);
+  const overRef = useRef<string | null>(null);
+  const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null);
+  const keyAt = (x: number, y: number) =>
+    (document.elementFromPoint(x, y)?.closest("[data-drop-key]") as HTMLElement | null)?.dataset
+      .dropKey ?? null;
+  const endDrag = () => {
+    dragRef.current = null;
+    overRef.current = null;
+    setDragging(null);
+    setOver(null);
+    setGhost(null);
+    document.body.classList.remove("tree-dragging");
+  };
+  useEffect(() => () => document.body.classList.remove("tree-dragging"), []);
+  const startPointer = (e: React.PointerEvent, n: TreeNode) => {
+    if (ro || !n.item || (e.button ?? 0) > 0 || e.shiftKey || e.ctrlKey || e.metaKey) return;
+    if ((e.target as HTMLElement).closest("input, .tree-toggle")) return;
+    const sx = e.clientX;
+    const sy = e.clientY;
+    const id = String(n.item.id);
+    const ids = selection.has(id) && selection.size > 1 ? [...selection] : [id];
+    const info = {
+      id,
+      name: ids.length > 1 ? `${ids.length} genstande` : n.label,
+      fromKey: n.key,
+      ids,
+    };
+    const move = (ev: PointerEvent) => {
+      if (!dragRef.current) {
+        if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 6) return;
+        dragRef.current = info;
+        setLastMove(null);
+        setDragging(info);
+        document.body.classList.add("tree-dragging");
+      }
+      ev.preventDefault();
+      setGhost({ x: ev.clientX, y: ev.clientY });
+      const key = keyAt(ev.clientX, ev.clientY);
+      const node = key ? nodesByKey.current.get(key) : undefined;
+      const valid = node && targetFor(node, dragRef.current) ? key : null;
+      if (overRef.current !== valid) {
+        overRef.current = valid;
+        setOver(valid);
+      }
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("keydown", esc);
+      const d = dragRef.current;
+      if (!d) return;
+      // The click that follows a drag must not open the item.
+      const swallow = (c: MouseEvent) => (c.stopPropagation(), c.preventDefault());
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
+      const key = overRef.current ?? keyAt(ev.clientX, ev.clientY);
+      const node = key ? nodesByKey.current.get(key) : undefined;
+      endDrag();
+      if (node) void drop(node, d);
+    };
+    const esc = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape") return;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("keydown", esc);
+      endDrag();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("keydown", esc);
+  };
   const render = (nodes: TreeNode[], depth: number) => (
     <ul className={depth === 0 ? "tree" : "tree-sub"} role={depth === 0 ? "tree" : "group"}>
       {nodes.map((n) => {
         const expandable = n.children.length > 0;
         const expanded = expandable && isOpen(n, depth);
         return (
-          <li key={n.key} role="treeitem" aria-expanded={expandable ? expanded : undefined} aria-selected={n.item ? n.item.id === selectedId : undefined}>
+          <li
+            key={n.key}
+            role="treeitem"
+            aria-expanded={expandable ? expanded : undefined}
+            aria-selected={n.item ? n.item.id === selectedId : undefined}
+          >
             <div
               className={`tree-row ${n.kind}${n.item && n.item.id === selectedId ? " selected" : ""}${over === n.key ? " drop-over" : ""}${dragging?.fromKey === n.key ? " dragging" : ""}`}
               style={{ paddingLeft: `${depth * 1.25}rem` }}
-              draggable={Boolean(n.item) && !ro}
-              onDragStart={(e) => {
-                if (!n.item) return;
-                e.stopPropagation();
-                e.dataTransfer.setData("text/plain", String(n.item.id));
-                e.dataTransfer.effectAllowed = "move";
-                setLastMove(null);
-                const id = String(n.item.id);
-                const ids = selection.has(id) && selection.size > 1 ? [...selection] : [id];
-                setDragging({ id, name: ids.length > 1 ? `${ids.length} genstande` : n.label, fromKey: n.key, ids });
-              }}
-              onDragEnd={() => {
-                setDragging(null);
-                setOver(null);
-              }}
-              {...dropProps(n, n.key)}
+              data-drop-key={n.key}
+              onPointerDown={(e) => startPointer(e, n)}
             >
               {expandable ? (
-                <button className="tree-toggle" onClick={() => toggle(n, depth)} aria-label={`${expanded ? "Fold sammen" : "Fold ud"}: ${n.label}`} title={expanded ? "Fold sammen" : "Fold ud"}>
-                  {expanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+                <button
+                  className="tree-toggle"
+                  onClick={() => toggle(n, depth)}
+                  aria-label={`${expanded ? "Fold sammen" : "Fold ud"}: ${n.label}`}
+                  title={expanded ? "Fold sammen" : "Fold ud"}
+                >
+                  {expanded ? (
+                    <ChevronDown size={16} aria-hidden="true" />
+                  ) : (
+                    <ChevronRight size={16} aria-hidden="true" />
+                  )}
                 </button>
               ) : (
                 <span className="tree-toggle" aria-hidden="true" />
@@ -581,11 +823,17 @@ export function ItemTree({
                 <button
                   className="tree-item"
                   onMouseDown={(e) => e.shiftKey && e.preventDefault()}
-                  onClick={(e) => (onToggle && (e.ctrlKey || e.metaKey || e.shiftKey) ? onToggle(String(n.item!.id), e, shownItems()) : onSelect(String(n.item!.id)))}
+                  onClick={(e) =>
+                    onToggle && (e.ctrlKey || e.metaKey || e.shiftKey)
+                      ? onToggle(String(n.item!.id), e, shownItems())
+                      : onSelect(String(n.item!.id))
+                  }
                 >
                   <RowThumb doc={thumbs?.get(String(n.item.id))} icon={Package} />
                   <span className="text">{n.label}</span>
-                  {n.item.component_role ? <span className="chip small">{roleLabel(n.item.component_role)}</span> : null}
+                  {n.item.component_role ? (
+                    <span className="chip small">{roleLabel(n.item.component_role)}</span>
+                  ) : null}
                   {n.note && <span className="small muted">({n.note})</span>}
                   <StockInfo c={n.item} />
                   <DeadlineBadges item={n.item} />
@@ -634,7 +882,12 @@ export function ItemTree({
           Fold alt sammen
         </button>
       </div>
-      {!ro && <p className="small muted tree-hint">Træk en linje oven på et rum, en kategori eller en ejer for at flytte den, eller oven på en anden genstand for at gøre den til en del af den.</p>}
+      {!ro && (
+        <p className="small muted tree-hint">
+          Træk en linje oven på et rum, en kategori eller en ejer for at flytte den, eller oven på
+          en anden genstand for at gøre den til en del af den.
+        </p>
+      )}
       {lastMove && (
         <p className="row tree-undo" role="status">
           <span>{lastMove.label}</span>
@@ -652,16 +905,32 @@ export function ItemTree({
         </p>
       )}
       {dragging && (
-        <div className={`tree-root-drop${over === "root" ? " drop-over" : ""}`} {...dropProps("root", "root")}>
+        <div
+          className={`tree-root-drop${over === "root" ? " drop-over" : ""}`}
+          data-drop-key="root"
+        >
           Slip her for at gøre {dragging.name} til en hovedgenstand
         </div>
       )}
-      {tree.data?.length === 0 && <Empty>{q ? "Ingen genstande passer til søgningen." : "Ingen genstande endnu."}</Empty>}
+      {dragging && ghost && (
+        <div
+          className="tree-ghost"
+          style={{ left: ghost.x + 14, top: ghost.y + 10 }}
+          aria-hidden="true"
+        >
+          {dragging.name}
+          {over && over !== dragging.fromKey
+            ? ` → ${targetFor(nodesByKey.current.get(over)!)?.label ?? ""}`
+            : ""}
+        </div>
+      )}
+      {tree.data?.length === 0 && (
+        <Empty>{q ? "Ingen genstande passer til søgningen." : "Ingen genstande endnu."}</Empty>
+      )}
       {tree.data && render(tree.data, 0)}
     </div>
   );
 }
-
 
 // ---------------------------------------------------------------- several items at once
 
@@ -677,10 +946,22 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
   const [undo, setUndo] = useState<{ undos: MoveUndo[]; label: string } | null>(null);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [category, setCategory] = useState("");
-  const locations = useQuery({ queryKey: ["location", "withProperty"], queryFn: () => locationsWithProperty(db) });
-  const categories = useQuery({ queryKey: ["lists", "item_category"], queryFn: () => textListValues(db, "item_category") });
-  const persons = useQuery({ queryKey: ["person", "list", "household"], queryFn: () => listPersons(db, { household: true }) });
-  const items = useQuery({ queryKey: ["item", "list"], queryFn: () => listEntities(db, "item", { orderBy: "name" }) });
+  const locations = useQuery({
+    queryKey: ["location", "withProperty"],
+    queryFn: () => locationsWithProperty(db),
+  });
+  const categories = useQuery({
+    queryKey: ["lists", "item_category"],
+    queryFn: () => textListValues(db, "item_category"),
+  });
+  const persons = useQuery({
+    queryKey: ["person", "list", "household"],
+    queryFn: () => listPersons(db, { household: true }),
+  });
+  const items = useQuery({
+    queryKey: ["item", "list"],
+    queryFn: () => listEntities(db, "item", { orderBy: "name" }),
+  });
   const n = ids.length;
   const what = n === 1 ? "1 genstand" : `${n} genstande`;
   const refresh = async () => {
@@ -697,7 +978,8 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
       toast(errorText(e), "error");
     }
   };
-  const move = (target: MoveTarget, label: string) => run(`${what} er flyttet til ${label}.`, () => moveItems(session.ctx(), ids, target));
+  const move = (target: MoveTarget, label: string) =>
+    run(`${what} er flyttet til ${label}.`, () => moveItems(session.ctx(), ids, target));
   const ro = session.archive.readOnly;
   const selected = new Set(ids);
   return (
@@ -711,7 +993,10 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
           const v = e.target.value;
           if (!v) return;
           const l = (locations.data ?? []).find((x) => x.id === v);
-          void move({ kind: "location", locationId: v === "__none" ? null : v }, l ? l.name : "uden placering");
+          void move(
+            { kind: "location", locationId: v === "__none" ? null : v },
+            l ? l.name : "uden placering",
+          );
         }}
       >
         <option value="">Placering …</option>
@@ -723,13 +1008,28 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
         <option value="__none">Uden placering</option>
       </select>
       <span className="inline-field">
-        <input aria-label="Kategori" list="bulk-categories" placeholder="Kategori …" value={category} onChange={(e) => setCategory(e.target.value)} disabled={ro} />
+        <input
+          aria-label="Kategori"
+          list="bulk-categories"
+          placeholder="Kategori …"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          disabled={ro}
+        />
         <datalist id="bulk-categories">
           {(categories.data ?? []).map((c) => (
             <option key={c.value} value={c.value} />
           ))}
         </datalist>
-        <button disabled={ro} onClick={() => void move({ kind: "category", category: category || null }, category || "uden kategori").then(() => setCategory(""))}>
+        <button
+          disabled={ro}
+          onClick={() =>
+            void move(
+              { kind: "category", category: category || null },
+              category || "uden kategori",
+            ).then(() => setCategory(""))
+          }
+        >
           Sæt
         </button>
       </span>
@@ -741,7 +1041,11 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
           const v = e.target.value;
           if (!v) return;
           if (v === "__root") void move({ kind: "root" }, "hovedgenstande");
-          else void move({ kind: "item", parentId: v }, `dele af ${(items.data ?? []).find((i) => i.id === v)?.name ?? ""}`);
+          else
+            void move(
+              { kind: "item", parentId: v },
+              `dele af ${(items.data ?? []).find((i) => i.id === v)?.name ?? ""}`,
+            );
         }}
       >
         <option value="">Del af …</option>
@@ -762,8 +1066,16 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
           const [op, pid] = e.target.value.split(":");
           if (!pid) return;
           const name = (persons.data ?? []).find((p) => p.id === pid)?.name ?? "";
-          void run(op === "add" ? `${name} er tilføjet som ejer af ${what}.` : `${name} er fjernet som ejer af ${what}.`, () =>
-            editItems(session.ctx(), ids, op === "add" ? { addOwner: pid } : { removeOwner: pid }),
+          void run(
+            op === "add"
+              ? `${name} er tilføjet som ejer af ${what}.`
+              : `${name} er fjernet som ejer af ${what}.`,
+            () =>
+              editItems(
+                session.ctx(),
+                ids,
+                op === "add" ? { addOwner: pid } : { removeOwner: pid },
+              ),
           );
         }}
       >
@@ -790,7 +1102,9 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
         onChange={(e) => {
           const v = e.target.value;
           if (!v) return;
-          void run(`Rollen er sat for ${what}.`, () => editItems(session.ctx(), ids, { component_role: v === "__none" ? null : (v as never) }));
+          void run(`Rollen er sat for ${what}.`, () =>
+            editItems(session.ctx(), ids, { component_role: v === "__none" ? null : (v as never) }),
+          );
         }}
       >
         <option value="">Rolle …</option>
@@ -808,7 +1122,9 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
         onChange={(e) => {
           const v = e.target.value;
           if (!v) return;
-          void run(`Lagerstatus er sat for ${what}.`, () => editItems(session.ctx(), ids, { stock_status: v === "__none" ? null : (v as never) }));
+          void run(`Lagerstatus er sat for ${what}.`, () =>
+            editItems(session.ctx(), ids, { stock_status: v === "__none" ? null : (v as never) }),
+          );
         }}
       >
         <option value="">Lager …</option>
@@ -822,7 +1138,14 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
       <button onClick={() => setConfirmArchive(true)} disabled={ro}>
         Arkivér …
       </button>
-      {confirmArchive && <DisposeDialog ids={ids} what={what} onClose={() => setConfirmArchive(false)} onDone={onClear} />}
+      {confirmArchive && (
+        <DisposeDialog
+          ids={ids}
+          what={what}
+          onClose={() => setConfirmArchive(false)}
+          onDone={onClear}
+        />
+      )}
       <button className="link" onClick={onClear}>
         Ryd valg
       </button>

@@ -1791,3 +1791,25 @@ tr.chosen td {
 .choice-list .choice.danger strong {
   color: var(--danger, #b3261e);
 }
+
+/* Pointer-based drag in the item tree. */
+body.tree-dragging,
+body.tree-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.tree-row.item {
+  touch-action: none;
+}
+.tree-ghost {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  background: var(--accent);
+  color: var(--accent-text);
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 20%);
+  white-space: nowrap;
+}

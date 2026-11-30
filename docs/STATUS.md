@@ -104,6 +104,12 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - Tests: `disposal.test.ts` (migration, årsager, søgning, gendan, slet med og uden komponenter), `rendered.test.tsx` "archive reasons …" og C5.
 - **Shift-klik (ønske 27.11.2026):** Shift-klik vælger alle genstande fra den åbne (eller sidst klikkede) genstand til den, der klikkes på, i den viste rækkefølge – både i listen og i træet (kun udfoldede grene, hver genstand én gang). Test: `rendered.test.tsx` "multi-select: Shift-click selects from the open item …".
 
+## Fejl fundet ved brugerens test 30.11.2026: træk og slip og Shift-klik i Windows-appen
+
+- **Årsag:** Windows-appen (WebView2) tager selv imod filer trukket ind fra Stifinder (`dragDropEnabled`), så HTML5-træk-events når aldrig siden. Trærækkerne var markeret `draggable`, så en lille musebevægelse under et klik startede et træk og slugte klikket, også ved Shift-klik. På Linux (E2E i CI) virkede det, derfor blev det ikke fanget.
+- **Rettelse:** Træet trækker nu med pointer-events (ned, flyt mindst 6 px, slip) med en mærkat ved musen, der viser målet; Escape annullerer. Rækkerne er ikke længere `draggable`, og fil-drop fra Stifinder virker som før.
+- **Tests:** `rendered.test.tsx` (træk med pointer-events), og den nye E2E `treedrag.mjs`, der bruger WebDriver-mushandlinger (træk til rum, træk ind under en genstand, Shift-klik i liste og træ) i den rigtige app.
+
 ## Ønske 27.11.2026: udløbet reklamationsret
 
 - Når reklamationsretten (eller garantien) er udløbet, afsluttes den automatiske opgave af sig selv: forekomsten får status "sprunget over" på udløbsdatoen med noten "Udløbet" og auditeres som `via = 'system'` (`closeExpiredDeadlines` i core). Det sker, når appen åbner, og hver time mens den kører (mobilserveren startes af appen og gør det ikke selv).
