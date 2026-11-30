@@ -894,6 +894,71 @@ describe("phase 2b.9 – rendered components", () => {
     );
   });
 
+  it("Økonomi 30.11.2026: posteringer default to the last 12 months with from/to dates; import creates an account in the dropdown; the budget takes amounts per month; loans show under faste udgifter", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const acc = await createEntity(ctx, "account", { name: "Periodekonto" });
+    const cat = await createEntity(ctx, "category", { name: "Periode-kategori", kind: "expense" });
+    const sub = await createEntity(ctx, "category", { name: "Periode-under", kind: "expense", parent_id: String(cat.id) });
+    const today = env.clock.today();
+    const old = addDays(today, -400);
+    let n = 0;
+    for (const [date, text] of [[today, "Periode ny"], [addDays(today, -200), "Periode halvt år"], [old, "Periode gammel"]] as const) {
+      await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: date, text, amount_minor: -10000, category_id: String(sub.id), dedupe_hash: `per${n++}` });
+    }
+    renderAt("/okonomi?tab=tx");
+    await settle("Økonomi");
+    expect((screen.getByRole("combobox", { name: "Periode" }) as HTMLSelectElement).value).toBe("ltm");
+    expect(await screen.findByText("Periode halvt år")).toBeInTheDocument();
+    expect(screen.queryByText("Periode gammel")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Fra"), { target: { value: addDays(old, -1) } });
+    expect(await screen.findByText("Periode gammel")).toBeInTheDocument();
+    expect((screen.getByRole("combobox", { name: "Periode" }) as HTMLSelectElement).value).toBe("custom");
+    cleanup();
+
+    // Import: "+ Ny konto…" in the account dropdown.
+    renderAt("/okonomi?tab=import");
+    await settle("Økonomi");
+    const account = await screen.findByRole("combobox", { name: "Konto" });
+    fireEvent.change(account, { target: { value: (within(account).getByRole("option", { name: "+ Ny konto…" }) as HTMLOptionElement).value } });
+    const dialog = await screen.findByRole("dialog", { name: "Ny konto" });
+    fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Ny importkonto" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(() => expect((within(account).getByRole("option", { selected: true }) as HTMLOptionElement).textContent).toBe("Ny importkonto"));
+    cleanup();
+
+    // Budget: create it, type a monthly amount; the subcategory's spending counts towards it.
+    renderAt("/okonomi?tab=budget");
+    await settle("Økonomi");
+    await screen.findByRole("combobox", { name: "År" });
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Opret budget for/ }) ?? screen.queryByRole("button", { name: "Hent beløb fra faste udgifter" })).not.toBeNull());
+    const create = screen.queryByRole("button", { name: /^Opret budget for/ });
+    if (create) {
+      fireEvent.click(create);
+      const bdialog = await screen.findByRole("dialog", { name: "Nyt budget" });
+      fireEvent.click(within(bdialog).getByRole("button", { name: "Opret" }));
+    } else fireEvent.click(screen.getByRole("checkbox", { name: "Vis alle kategorier" }));
+    const input = await screen.findByLabelText("Budget pr. måned for Periode-kategori");
+    fireEvent.change(input, { target: { value: "2.500" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT month, amount_minor FROM budget_line WHERE category_id = ?", [String(cat.id)])).toEqual([{ month: null, amount_minor: 250000 }]),
+    );
+    const row = (await screen.findByLabelText("Budget pr. måned for Periode-kategori")).closest("tr")!;
+    await waitFor(() => expect(row.textContent).toContain("30.000,00 kr."));
+    expect(screen.queryByLabelText("Budget pr. måned for Periode-under")).toBeInTheDocument();
+    cleanup();
+
+    // Loans under faste udgifter, included in the total.
+    await createEntity(ctx, "recurring_expense", { name: "Periode-internet", amount_minor: 30000, period: "month" });
+    await createEntity(ctx, "loan", { name: "Periode-billån", kind: "car", payment_minor: 200000, payment_period: "month" });
+    renderAt("/okonomi?tab=recurring");
+    await settle("Økonomi");
+    const loanRow = (await screen.findByText("Periode-billån")).closest("tr")!;
+    expect(loanRow.textContent).toContain("Lån");
+    expect(loanRow.textContent).toContain("2.000,00 kr.");
+    const total = (await screen.findByText("I alt pr. måned inkl. lån")).closest("tr")!;
+    expect(total.textContent).toMatch(/kr\./);
+  });
   it("recurring expense: several persons can be chosen in the dialog; the list filters by person", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const a = await createEntity(ctx, "person", { name: "Udgift Person A" });

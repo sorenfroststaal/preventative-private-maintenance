@@ -35,6 +35,10 @@ try {
   await client.connect(new StdioClientTransport({ command: mcpBin, args: ["--archive", archive] }));
   const ov = await client.callTool({ name: "overview", arguments: {} });
   step("MCP: overview mens appen kører", !ov.isError && ov.content[0].text.length < 1500, `${ov.content[0].text.length} tegn`);
+  // Sunday of the current week (the meal plan shows the current week), from the computer's date.
+  const now = new Date();
+  const sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ((7 - now.getDay()) % 7));
+  const sundayIso = `${sunday.getFullYear()}-${String(sunday.getMonth() + 1).padStart(2, "0")}-${String(sunday.getDate()).padStart(2, "0")}`;
   const p = await client.callTool({
     name: "propose",
     arguments: {
@@ -43,7 +47,7 @@ try {
         { op: "create", type: "item", data: { name: "Robotstøvsuger", purchase_date: "2026-11-20", purchase_price_minor: 249900 } },
         { op: "attach_document", data: { file_path: receipt, target: "$1", role: "receipt" } },
         { op: "create", type: "recipe", data: { name: "Kyllingesalat", servings: 4, ingredients: ["400 g kyllingebryst", "1 salathoved", "2 dl yoghurt"] } },
-        { op: "create", type: "meal_plan_entry", data: { plan_date: "2026-11-29", recipe_id: "$3", servings: 4 } },
+        { op: "create", type: "meal_plan_entry", data: { plan_date: sundayIso, recipe_id: "$3", servings: 4 } },
       ],
     },
   });
@@ -67,6 +71,7 @@ try {
   await sleep(500);
 
   await click("//nav//a[contains(., 'Bolig og inventar')]");
+  await click("//button[normalize-space()='Liste']");
   await click("//td[contains(., 'Robotstøvsuger')]");
   step("Genstanden er oprettet", await waitText("Robotstøvsuger"));
   await click("//nav//a[contains(., 'Madplan')]");

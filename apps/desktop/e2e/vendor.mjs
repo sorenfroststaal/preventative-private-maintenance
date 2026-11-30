@@ -23,6 +23,7 @@ try {
   await click("//button[normalize-space()='Fortsæt']");
   step("Login", await waitText("Overblik"));
   await click("//nav//a[contains(., 'Bolig og inventar')]");
+  await click("//button[normalize-space()='Liste']");
   await click("//table//td[contains(., 'Sofa')]");
   const sel = "//aside[@aria-label='Genstand']//label[normalize-space()='Forhandler (kontakt)']/following-sibling::select";
   await find(sel);

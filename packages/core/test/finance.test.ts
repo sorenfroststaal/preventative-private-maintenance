@@ -6,6 +6,9 @@ import {
   loanSummary,
   budgetVsActual,
   budgetFromRecurring,
+  datePeriods,
+  fixedCostsWithLoans,
+  setBudgetMonthly,
   categoryHistory,
   categoryTrends,
   ensureBudget,
@@ -340,9 +343,59 @@ describe("categories, learned rules, budget and recurring expenses", () => {
     await createEntity(ctx, "recurring_expense", { name: "Netflix", amount_minor: 120000, period: "year", category_id: cats["Fritid"]! });
     await createEntity(ctx, "recurring_expense", { name: "Mad-abonnement", amount_minor: 1, period: "month", category_id: cats["Mad og dagligvarer"]! });
     const budgetId = await ensureBudget(ctx, 2026);
-    expect(await budgetFromRecurring(ctx, budgetId)).toBe(1);
-    expect(await budgetFromRecurring(ctx, budgetId)).toBe(0);
+    await createEntity(ctx, "recurring_expense", { name: "Uden kategori-abonnement", amount_minor: 5000, period: "month" });
+    expect(await budgetFromRecurring(ctx, budgetId)).toEqual({ added: 1, noCategory: ["Uden kategori-abonnement"], alreadyBudgeted: 1 });
+    expect(await budgetFromRecurring(ctx, budgetId)).toEqual({ added: 0, noCategory: ["Uden kategori-abonnement"], alreadyBudgeted: 2 });
     const fritid = await db.select<{ amount_minor: number }>("SELECT amount_minor FROM budget_line WHERE category_id = ?", [cats["Fritid"]!]);
     expect(fritid).toEqual([{ amount_minor: 22900 }]);
   });
 });
+
+describe("Økonomi 30.11.2026: periods, editable budget, subcategories and loans as fixed costs", () => {
+  it("offers date periods with the last 12 months first", () => {
+    const p = datePeriods("2026-11-30");
+    expect(p[0]).toEqual({ id: "ltm", label: "Seneste 12 måneder", from: "2025-12-01", to: "2026-11-30" });
+    expect(p.find((x) => x.id === "last_month")).toMatchObject({ from: "2026-10-01", to: "2026-10-31" });
+    expect(p.find((x) => x.id === "last_year")).toMatchObject({ from: "2025-01-01", to: "2025-12-31" });
+    expect(p.find((x) => x.id === "all")).toMatchObject({ from: null, to: null });
+  });
+
+  it("sets a monthly amount per category, shows all categories, and counts subcategories towards the parent's budget", async () => {
+    const { env, archive } = await newArchive();
+    const ctx = ctxFor(env, archive);
+    const db = archive.db;
+    const bolig = await createEntity(ctx, "category", { name: "Bolig-test", kind: "expense" });
+    const husleje = await createEntity(ctx, "category", { name: "Husleje-test", kind: "expense", parent_id: String(bolig.id) });
+    const acc = await createEntity(ctx, "account", { name: "Budgetkonto" });
+    const budgetId = await ensureBudget(ctx, 2026);
+    expect((await budgetVsActual(db, budgetId)).find((r) => r.category_id === bolig.id)).toBeUndefined();
+    expect((await budgetVsActual(db, budgetId, { allCategories: true })).find((r) => r.category_id === bolig.id)).toMatchObject({ per_month: null, budget_total: 0 });
+    await setBudgetMonthly(ctx, budgetId, String(bolig.id), 800000);
+    await setBudgetMonthly(ctx, budgetId, String(bolig.id), 900000);
+    await expect(setBudgetMonthly(ctx, budgetId, String(bolig.id), -1)).rejects.toThrow(/negativt/);
+    expect(await db.select("SELECT amount_minor FROM budget_line WHERE category_id = ?", [String(bolig.id)])).toEqual([{ amount_minor: 900000 }]);
+    await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: "2026-03-01", text: "Husleje marts", amount_minor: -850000, category_id: String(husleje.id), dedupe_hash: "bt-1" });
+    const rows = await budgetVsActual(db, budgetId);
+    const row = rows.find((r) => r.category_id === bolig.id)!;
+    expect(row).toMatchObject({ per_month: 900000, budget_total: 900000 * 12, actual_total: 850000 });
+    expect(row.actual[2]).toBe(850000);
+    expect(rows.find((r) => r.category_id === husleje.id)).toBeUndefined();
+  });
+
+  it("includes loan payments in the fixed costs and counts a recurring expense with the same amount once", async () => {
+    const { env, archive } = await newArchive();
+    const ctx = ctxFor(env, archive);
+    const db = archive.db;
+    await createEntity(ctx, "recurring_expense", { name: "Internet", amount_minor: 29900, period: "month" });
+    await createEntity(ctx, "recurring_expense", { name: "Ydelse billån", amount_minor: 250000, period: "month" });
+    await createEntity(ctx, "loan", { name: "Billån", kind: "car", payment_minor: 250000, payment_period: "month" });
+    await createEntity(ctx, "loan", { name: "Realkreditlån", kind: "mortgage", payment_minor: 1500000, payment_period: "quarter" });
+    await createEntity(ctx, "loan", { name: "Afbetalt lån", kind: "bank", payment_minor: 100000, end_date: "2025-01-01" });
+    const f = await fixedCostsWithLoans(db, { today: "2026-11-30" });
+    expect(f.loans.map((l) => l.name)).toEqual(["Billån", "Realkreditlån"]);
+    expect(f.loans_monthly_minor).toBe(250000 + 500000);
+    expect(f.overlap_monthly_minor).toBe(250000);
+    expect(f.total_monthly_minor).toBe(29900 + 250000 + 750000 - 250000);
+  });
+});
+

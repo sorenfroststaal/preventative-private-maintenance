@@ -26,6 +26,7 @@ try {
   await click("//button[normalize-space()='Fortsæt']");
   step("Login", await waitText("Overblik"));
   await click("//nav//a[contains(., 'Bolig og inventar')]");
+  await click("//button[normalize-space()='Liste']");
   await sleep(1500);
   const n = await js("return document.querySelectorAll('.row-thumb.has-img').length");
   step("Billeder på rækker", n >= 1, `${n}`);

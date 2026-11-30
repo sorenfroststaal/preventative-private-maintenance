@@ -3,7 +3,7 @@ import type { DbAdapter } from "../db/adapter";
 import { FOOD_CATEGORY, foodCategoryIds } from "../food/mealplan";
 import { createEntity, updateEntity, ValidationError, type Ctx } from "./entities";
 import { recurringSummary } from "./finance";
-import { addMonths } from "../recurrence/dates";
+import { addDays, addMonths } from "../recurrence/dates";
 
 /** The last `months` months ending with the month of `today`, oldest first ("YYYY-MM"). */
 export function monthRange(today: string, months: number): string[] {
@@ -143,19 +143,73 @@ export async function setFoodBudget(ctx: Ctx, year: number, monthlyMinor: number
 }
 
 /**
- * "Foreslå fra faste udgifter": adds a monthly line per category from the recurring expenses'
- * monthly averages, for categories that have no line in the budget yet. Returns the number added.
+ * Sets the monthly amount for a category in a budget: one line without month. Replaces an existing
+ * whole-year line for that category (month-specific lines are kept). Used by the editable budget table.
  */
-export async function budgetFromRecurring(ctx: Ctx, budgetId: string): Promise<number> {
-  const { items } = await recurringSummary(ctx.db);
+export async function setBudgetMonthly(ctx: Ctx, budgetId: string, categoryId: string, monthlyMinor: number): Promise<void> {
+  if (!Number.isInteger(monthlyMinor) || monthlyMinor < 0) throw new ValidationError([{ path: "amount_minor", message: "Beløbet kan ikke være negativt" }], "budget_line");
+  const [line] = await ctx.db.select<{ id: string }>("SELECT id FROM budget_line WHERE budget_id = ? AND category_id = ? AND month IS NULL ORDER BY rowid LIMIT 1", [budgetId, categoryId]);
+  if (line) await updateEntity(ctx, "budget_line", line.id, { amount_minor: monthlyMinor });
+  else await createEntity(ctx, "budget_line", { budget_id: budgetId, category_id: categoryId, amount_minor: monthlyMinor });
+}
+
+export interface BudgetFromRecurringResult {
+  /** Budget lines added. */
+  added: number;
+  /** Recurring expenses without a category: they cannot go into the budget. */
+  noCategory: string[];
+  /** Categories that already had a line (left as they are). */
+  alreadyBudgeted: number;
+}
+
+/**
+ * "Hent beløb fra faste udgifter": adds a monthly line per category from the recurring expenses'
+ * monthly averages, for categories that have no line in the budget yet. Expenses without a category
+ * are reported so the UI can say why nothing happened.
+ */
+export async function budgetFromRecurring(ctx: Ctx, budgetId: string, today?: string): Promise<BudgetFromRecurringResult> {
+  const { items } = await recurringSummary(ctx.db, { today });
   const existing = new Set((await ctx.db.select<{ category_id: string }>("SELECT category_id FROM budget_line WHERE budget_id = ?", [budgetId])).map((l) => l.category_id));
   const sums = new Map<string, number>();
+  const noCategory: string[] = [];
+  const already = new Set<string>();
   for (const i of items) {
-    if (!i.category_id || existing.has(String(i.category_id))) continue;
+    if (i.ended) continue;
+    if (!i.category_id) {
+      noCategory.push(String(i.name));
+      continue;
+    }
+    if (existing.has(String(i.category_id))) {
+      already.add(String(i.category_id));
+      continue;
+    }
     sums.set(String(i.category_id), (sums.get(String(i.category_id)) ?? 0) + i.monthly_minor);
   }
   for (const [category_id, amount] of sums) await createEntity(ctx, "budget_line", { budget_id: budgetId, category_id, amount_minor: Math.max(0, amount) });
-  return sums.size;
+  return { added: sums.size, noCategory, alreadyBudgeted: already.size };
+}
+
+/** A date period for lists such as Posteringer. */
+export interface DatePeriod {
+  id: "ltm" | "this_month" | "last_month" | "this_year" | "last_year" | "all";
+  label: string;
+  from: string | null;
+  to: string | null;
+}
+
+/** Quick choices for a date period; "Seneste 12 måneder" (LTM) first, the default. */
+export function datePeriods(today: string): DatePeriod[] {
+  const y = Number(today.slice(0, 4));
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const lastMonthStart = addMonths(monthStart, -1);
+  return [
+    { id: "ltm", label: "Seneste 12 måneder", from: addDays(addMonths(today, -12), 1), to: today },
+    { id: "this_month", label: "Denne måned", from: monthStart, to: today },
+    { id: "last_month", label: "Sidste måned", from: lastMonthStart, to: addDays(monthStart, -1) },
+    { id: "this_year", label: `I år (${y})`, from: `${y}-01-01`, to: today },
+    { id: "last_year", label: `Sidste år (${y - 1})`, from: `${y - 1}-01-01`, to: `${y - 1}-12-31` },
+    { id: "all", label: "Alle", from: null, to: null },
+  ];
 }
 
 export interface CategoryTrend {

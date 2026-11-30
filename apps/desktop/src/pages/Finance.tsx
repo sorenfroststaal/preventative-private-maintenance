@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PersonPicker } from "../components/PersonPicker";
 import { useSearchParams } from "react-router-dom";
 import { DocumentsTab } from "../components/DetailTabs";
@@ -17,6 +17,9 @@ import {
   LOAN_KINDS,
   loanSummary,
   budgetFromRecurring,
+  datePeriods,
+  fixedCostsWithLoans,
+  setBudgetMonthly,
   budgetVsActual,
   categoryTrends,
   foodHistory,
@@ -38,7 +41,6 @@ import {
   previewBankImport,
   PROFILES_KEY,
   recurringLoanOverlaps,
-  recurringSummary,
   setSetting,
   setTransactionCategory,
   suggestPattern,
@@ -93,15 +95,17 @@ function Transactions() {
   const toast = useToast();
   const [text, setText] = useState("");
   const [onlyUncat, setOnlyUncat] = useState(false);
-  const [month, setMonth] = useState(session.env.clock.today().slice(0, 7));
+  const periods = datePeriods(session.env.clock.today());
+  const [period, setPeriod] = useState<{ from: string; to: string }>({ from: periods[0]!.from!, to: periods[0]!.to! });
+  const presetId = periods.find((p) => (p.from ?? "") === period.from && (p.to ?? "") === period.to)?.id ?? "custom";
   const [learn, setLearn] = useState<{ tx: Row; categoryId: string; pattern: string } | null>(null);
   const [linkTx, setLinkTx] = useState<Row | null>(null);
   const cats = useCategories();
-  const from = month ? `${month}-01` : undefined;
-  const to = month ? `${month}-31` : undefined;
+  const from = period.from || undefined;
+  const to = period.to || undefined;
   const list = useQuery({
-    queryKey: ["bank_transaction", text, onlyUncat, month],
-    queryFn: () => listTransactions(session.archive.db, { text: text || undefined, uncategorized: onlyUncat, from, to }),
+    queryKey: ["bank_transaction", text, onlyUncat, from ?? "", to ?? ""],
+    queryFn: () => listTransactions(session.archive.db, { text: text || undefined, uncategorized: onlyUncat, from, to, limit: 5000 }),
   });
   const setCat = useMutation({
     mutationFn: (v: { id: string; categoryId: string | null; learnPattern?: string }) =>
@@ -121,8 +125,29 @@ function Transactions() {
       <div className="row filters">
         <SearchBox value={text} onChange={setText} placeholder="Søg i posteringstekst" />
         <label className="inline-label">
-          Måned
-          <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+          Periode
+          <select
+            value={presetId}
+            onChange={(e) => {
+              const p = periods.find((x) => x.id === e.target.value);
+              if (p) setPeriod({ from: p.from ?? "", to: p.to ?? "" });
+            }}
+          >
+            {periods.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+            {presetId === "custom" && <option value="custom">Valgfri periode</option>}
+          </select>
+        </label>
+        <label className="inline-label">
+          Fra
+          <input type="date" value={period.from} max={period.to || undefined} onChange={(e) => setPeriod((p) => ({ ...p, from: e.target.value }))} />
+        </label>
+        <label className="inline-label">
+          Til
+          <input type="date" value={period.to} min={period.from || undefined} onChange={(e) => setPeriod((p) => ({ ...p, to: e.target.value }))} />
         </label>
         <label className="inline">
           <input type="checkbox" checked={onlyUncat} onChange={(e) => setOnlyUncat(e.target.checked)} /> Kun uden kategori
@@ -356,20 +381,13 @@ function ImportWizard() {
       <div className="row">
         <label>
           Konto
-          <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            <option value="">– vælg konto –</option>
-            {(accounts.data ?? []).map((a) => (
-              <option key={String(a.id)} value={String(a.id)}>
-                {String(a.name)}
-              </option>
-            ))}
-          </select>
+          <RefSelect type="account" labelCol="name" value={accountId} onChange={setAccountId} emptyLabel="– vælg konto –" />
         </label>
         <button onClick={choose} disabled={session.archive.readOnly}>
           Vælg CSV-fil…
         </button>
       </div>
-      {accounts.data?.length === 0 && <p className="warning">Opret først en konto under fanen Konti.</p>}
+      {accounts.data?.length === 0 && <p className="small muted">Du har ingen konti endnu. Vælg "+ Ny konto…" i listen for at oprette en.</p>}
       {file && (
         <div className="panel">
           <p className="small muted">{file.path}</p>
@@ -560,30 +578,55 @@ function ImportWizard() {
 
 function Budget() {
   const session = useSession();
-  const year = Number(session.env.clock.today().slice(0, 4));
+  const today = session.env.clock.today();
+  const year = Number(today.slice(0, 4));
   const [selectedYear, setSelectedYear] = useState(year);
   const [adding, setAdding] = useState(false);
+  const [showAll, setShowAll] = useState<boolean | null>(null);
   const budgets = useQuery({ queryKey: ["budget", "list"], queryFn: () => listEntities(session.archive.db, "budget", { orderBy: "year", desc: true }) });
   const budget = budgets.data?.find((b) => Number(b.year) === selectedYear) ?? null;
   const rows = useQuery({
     queryKey: ["budget", "vs", budget?.id ?? null],
-    queryFn: () => (budget ? budgetVsActual(session.archive.db, String(budget.id)) : Promise.resolve([])),
+    queryFn: () => (budget ? budgetVsActual(session.archive.db, String(budget.id), { allCategories: true }) : Promise.resolve([])),
   });
   const [key, setKey] = useState(0);
   const qc = useQueryClient();
   const toast = useToast();
+  const ro = session.archive.readOnly;
   const txCount = useQuery({ queryKey: ["bank_transaction", "count", selectedYear], queryFn: () => transactionYearStats(session.archive.db, selectedYear) });
   const nTx = txCount.data?.count ?? 0;
   const nUnc = txCount.data?.uncategorized ?? 0;
   const suggest = useMutation({
-    mutationFn: () => budgetFromRecurring(session.ctx(), String(budget!.id)),
-    onSuccess: async (n) => {
-      toast(n === 0 ? "Alle kategorier med faste udgifter har allerede en budgetlinje" : `${n} budgetlinjer er tilføjet fra de faste udgifter`);
+    mutationFn: () => budgetFromRecurring(session.ctx(), String(budget!.id), today),
+    onSuccess: async (r) => {
+      const parts: string[] = [];
+      if (r.added > 0) parts.push(`${r.added} ${r.added === 1 ? "budgetlinje er tilføjet" : "budgetlinjer er tilføjet"} fra de faste udgifter`);
+      else if (r.alreadyBudgeted > 0) parts.push("Kategorierne med faste udgifter har allerede et beløb i budgettet");
+      else if (r.noCategory.length === 0) parts.push("Der er ingen faste udgifter at hente fra");
+      if (r.noCategory.length > 0) parts.push(`${r.noCategory.length} faste udgifter har ingen kategori og kan ikke komme med (${r.noCategory.slice(0, 3).join(", ")}${r.noCategory.length > 3 ? " …" : ""}). Giv dem en kategori under Faste udgifter`);
+      toast(parts.join(". ") + ".", r.added === 0 && r.noCategory.length > 0 ? "error" : undefined);
       await qc.invalidateQueries({ queryKey: ["budget"] });
     },
     onError: (e) => toast(errorText(e), "error"),
   });
-  const hasLines = (rows.data ?? []).some((r) => r.budget_total !== 0);
+  const setMonthly = useMutation({
+    mutationFn: (v: { categoryId: string; amount: number }) => setBudgetMonthly(session.ctx(), String(budget!.id), v.categoryId, v.amount),
+    onSuccess: async () => qc.invalidateQueries({ queryKey: ["budget"] }),
+    onError: (e) => toast(errorText(e), "error"),
+  });
+  const all = rows.data ?? [];
+  const hasLines = all.some((r) => r.budget_total !== 0 || r.per_month !== null);
+  // Decided once per budget when it loads (all categories while it is empty), so typing the first amount does not hide the rest.
+  useEffect(() => {
+    if (showAll === null && rows.data && budget) setShowAll(!hasLines);
+  }, [showAll, rows.data, budget, hasLines]);
+  useEffect(() => setShowAll(null), [budget?.id]);
+  const expanded = showAll ?? !hasLines;
+  const shown = expanded ? all : all.filter((r) => r.budget_total !== 0 || r.actual_total !== 0 || r.per_month !== null);
+  const years = [...new Set([year - 1, year, year + 1, ...(budgets.data ?? []).map((b) => Number(b.year))])].sort((x, y) => y - x);
+  const totals = (kind: string) => shown.filter((r) => r.kind === kind).reduce((a, r) => ({ budget: a.budget + r.budget_total, actual: a.actual + r.actual_total }), { budget: 0, actual: 0 });
+  const exp = totals("expense");
+  const inc = totals("income");
   return (
     <div>
       <details className="panel" open={!budget || !hasLines}>
@@ -592,22 +635,45 @@ function Budget() {
           Budgettet sammenligner det, du <strong>planlægger</strong> at bruge pr. kategori, med det, du <strong>faktisk</strong> har brugt ifølge posteringerne fra dine kontoudtog.
         </p>
         <ol className="small">
-          <li>Opret et budget for året (ét pr. år er nok).</li>
-          <li>Tilføj et beløb pr. kategori – fx 5.000 kr. til "Mad og dagligvarer". Lader du måneden stå tom, gælder beløbet hver måned. Du kan også hente beløbene fra dine faste udgifter.</li>
+          <li>Opret et budget for året.</li>
+          <li>Skriv et beløb pr. måned ud for hver kategori i tabellen – fx 5.000 kr. ved "Mad og dagligvarer" – eller hent beløbene fra dine faste udgifter.</li>
           <li>
-            Importér kontoudtog under fanen <em>Importér kontoudtog</em>. Posteringerne får en kategori automatisk eller af dig under <em>Posteringer</em> – først da fyldes "faktisk" ud.
+            Importér kontoudtog under <em>Importér kontoudtog</em>. Posteringer med en kategori fyldes ind som "faktisk"; posteringer i en underkategori tæller med i overkategoriens budget.
           </li>
         </ol>
       </details>
       <div className="row">
+        <button aria-label="Forrige år" onClick={() => setSelectedYear((y) => y - 1)}>
+          ‹
+        </button>
         <label className="inline-label">
           År
-          <input type="number" className="short" value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} />
+          <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
+            {(years.includes(selectedYear) ? years : [selectedYear, ...years]).map((y) => (
+              <option key={y} value={y}>
+                {y}
+                {(budgets.data ?? []).some((b) => Number(b.year) === y) ? "" : " (intet budget)"}
+              </option>
+            ))}
+          </select>
         </label>
+        <button aria-label="Næste år" onClick={() => setSelectedYear((y) => y + 1)}>
+          ›
+        </button>
         {!budget && (
-          <button className="primary" onClick={() => setAdding(true)} disabled={session.archive.readOnly}>
+          <button className="primary" onClick={() => setAdding(true)} disabled={ro}>
             Opret budget for {selectedYear}
           </button>
+        )}
+        {budget && (
+          <>
+            <button onClick={() => suggest.mutate()} disabled={ro || suggest.isPending}>
+              Hent beløb fra faste udgifter
+            </button>
+            <label className="inline">
+              <input type="checkbox" checked={expanded} onChange={(e) => setShowAll(e.target.checked)} /> Vis alle kategorier
+            </label>
+          </>
         )}
       </div>
       {adding && (
@@ -622,19 +688,15 @@ function Budget() {
             : `${nTx} posteringer i ${selectedYear}${nUnc > 0 ? `, heraf ${nUnc} uden kategori (de tælles ikke med her – giv dem en kategori under Posteringer)` : ""}.`}
         </p>
       )}
-      {budget && !hasLines && (rows.data ?? []).length === 0 && <Empty>Budgettet har ingen linjer endnu. Tilføj en budgetlinje nedenfor, eller hent dem fra de faste udgifter.</Empty>}
-      {budget && (
+      {budget && all.length === 0 && <Empty>Der er ingen kategorier. Opret dem under Lister → Økonomikategorier.</Empty>}
+      {budget && shown.length > 0 && (
         <>
-          <div className="row">
-            <button onClick={() => suggest.mutate()} disabled={session.archive.readOnly || suggest.isPending}>
-              Hent beløb fra faste udgifter
-            </button>
-          </div>
           <div className="scroll-x">
-            <table className="list budget">
+            <table className="list budget" aria-label={`Budget ${selectedYear}`}>
               <thead>
                 <tr>
                   <th>Kategori</th>
+                  <th className="num">Budget pr. md.</th>
                   {MONTH_NAMES.map((m) => (
                     <th key={m} className="num">
                       {m.slice(0, 3)}
@@ -644,9 +706,22 @@ function Budget() {
                 </tr>
               </thead>
               <tbody>
-                {(rows.data ?? []).map((r) => (
+                {shown.map((r) => (
                   <tr key={r.category_id}>
-                    <td>{r.name}</td>
+                    <td>
+                      {r.parent_name ? <span className="muted small">{r.parent_name} › </span> : null}
+                      {r.name}
+                      {r.kind === "income" && <span className="muted small"> (indtægt)</span>}
+                    </td>
+                    <td className="num">
+                      <MonthlyInput
+                        key={`${r.category_id}:${r.per_month ?? ""}`}
+                        label={`Budget pr. måned for ${r.name}`}
+                        value={r.per_month}
+                        disabled={ro}
+                        onSave={(amount) => setMonthly.mutate({ categoryId: r.category_id, amount })}
+                      />
+                    </td>
                     {r.budget.map((b, i) => {
                       const a = r.actual[i]!;
                       const over = r.kind === "expense" && b > 0 && a > b;
@@ -664,13 +739,68 @@ function Budget() {
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={14}>Udgifter i alt (faktisk / budget)</td>
+                  <td className="num">
+                    <strong>{formatMoney(exp.actual)}</strong>
+                    <div className="muted small">{formatMoney(exp.budget)}</div>
+                  </td>
+                </tr>
+                {(inc.actual !== 0 || inc.budget !== 0) && (
+                  <tr>
+                    <td colSpan={14}>Indtægter i alt (faktisk / budget)</td>
+                    <td className="num">
+                      <strong>{formatMoney(inc.actual)}</strong>
+                      <div className="muted small">{formatMoney(inc.budget)}</div>
+                    </td>
+                  </tr>
+                )}
+              </tfoot>
             </table>
           </div>
-          <p className="small muted">Øverst faktisk forbrug, nederst budget (hele kroner). Rød = over budget.</p>
-          <EntityForm key={key} type="budget_line" fixed={{ budget_id: String(budget.id) }} title="Tilføj budgetlinje" submitLabel="Tilføj" invalidate={[["budget"]]} onSaved={() => setKey((k) => k + 1)} />
+          <p className="small muted">Øverst faktisk forbrug, nederst budget (hele kroner). Rød = over budget. Skriv beløbet pr. måned og tryk Enter eller gå videre til næste felt.</p>
+          <details>
+            <summary className="small">Beløb for en enkelt måned</summary>
+            <EntityForm key={key} type="budget_line" fixed={{ budget_id: String(budget.id) }} title="Tilføj budgetlinje" submitLabel="Tilføj" invalidate={[["budget"]]} onSaved={() => setKey((k) => k + 1)} />
+          </details>
         </>
       )}
     </div>
+  );
+}
+
+/** An amount field that saves on Enter or when leaving it (kroner, Danish format). */
+function MonthlyInput({ label, value, disabled, onSave }: { label: string; value: number | null; disabled?: boolean; onSave(amountMinor: number): void }) {
+  const initial = value == null ? "" : (value / 100).toLocaleString("da-DK", { maximumFractionDigits: 2 });
+  const [text, setText] = useState(initial);
+  const [error, setError] = useState(false);
+  const save = () => {
+    if (text.trim() === initial.trim()) return;
+    const v = text.trim() === "" ? 0 : parseDanishAmount(text.trim());
+    if (v === null || v < 0) return setError(true);
+    setError(false);
+    onSave(v);
+  };
+  return (
+    <input
+      className={`amount-input${error ? " invalid" : ""}`}
+      inputMode="decimal"
+      aria-label={label}
+      aria-invalid={error || undefined}
+      placeholder="–"
+      value={text}
+      disabled={disabled}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          save();
+        }
+        if (e.key === "Escape") setText(initial);
+      }}
+    />
   );
 }
 
@@ -685,7 +815,10 @@ function Recurring() {
   const [sort, setSort] = useState<"name" | "priority" | "amount">("name");
   const [personFilter, setPersonFilter] = useState("");
   const today = session.env.clock.today();
-  const q = useQuery({ queryKey: ["recurring_expense", "summary", today], queryFn: () => recurringSummary(archive.db, { today }) });
+  const [, setParams] = useSearchParams();
+  const fixed = useQuery({ queryKey: ["recurring_expense", "with-loans", today], queryFn: () => fixedCostsWithLoans(archive.db, { today }) });
+  const q = { data: fixed.data?.recurring };
+  const loans = fixed.data?.loans ?? [];
   const overlaps = useQuery({ queryKey: ["recurring_expense", "loan-overlap", today], queryFn: () => recurringLoanOverlaps(archive.db, { today }) });
   const looksLikeLoan = new Map((overlaps.data ?? []).map((o) => [o.recurring_id, o.loan_name]));
   const archiveRow = useMutation({
@@ -776,14 +909,71 @@ function Recurring() {
             </tr>
           ))}
         </tbody>
+        {!personFilter && loans.length > 0 && (
+          <tbody aria-label="Lån">
+            <tr className="section-row">
+              <th colSpan={8}>Lån (ydelser)</th>
+            </tr>
+            {loans.map((l) => (
+              <tr key={`loan-${String(l.id)}`} tabIndex={0} className="loan-row" onClick={() => setParams({ tab: "loans", loan: String(l.id) })} onKeyDown={(e) => e.key === "Enter" && setParams({ tab: "loans", loan: String(l.id) })}>
+                <td>
+                  {String(l.name)} <StatusBadge kind="today">Lån</StatusBadge>
+                  {l.lender_name ? <div className="small muted">{l.lender_name}</div> : null}
+                </td>
+                <td>{optionLabel(LOAN_KINDS, l.kind)}</td>
+                <td />
+                <td className="num">{formatMoney(l.payment_minor as number)}</td>
+                <td>{optionLabel(PERIODS, l.payment_period)}</td>
+                <td className="num">{formatMoney(l.monthly_payment_minor)}</td>
+                <td>{l.end_date ? <span className="small muted">Slutter {formatDate(l.end_date as string)}</span> : null}</td>
+                <td />
+              </tr>
+            ))}
+          </tbody>
+        )}
         <tfoot>
-          <tr>
-            <td colSpan={5}>{personFilter ? "I alt pr. måned for den valgte person" : "I alt pr. måned"}</td>
-            <td className="num">
-              <strong>{formatMoney(personFilter ? shownTotal : (q.data?.monthly_total_minor ?? 0))}</strong>
-            </td>
-            <td colSpan={2} />
-          </tr>
+          {personFilter ? (
+            <tr>
+              <td colSpan={5}>I alt pr. måned for den valgte person</td>
+              <td className="num">
+                <strong>{formatMoney(shownTotal)}</strong>
+              </td>
+              <td colSpan={2} />
+            </tr>
+          ) : (
+            <>
+              {loans.length > 0 && (
+                <>
+                  <tr>
+                    <td colSpan={5}>Faste udgifter pr. måned</td>
+                    <td className="num">{formatMoney(fixed.data?.recurring.monthly_total_minor ?? 0)}</td>
+                    <td colSpan={2} />
+                  </tr>
+                  <tr>
+                    <td colSpan={5}>Lån pr. måned</td>
+                    <td className="num">{formatMoney(fixed.data?.loans_monthly_minor ?? 0)}</td>
+                    <td colSpan={2} />
+                  </tr>
+                  {(fixed.data?.overlap_monthly_minor ?? 0) > 0 && (
+                    <tr>
+                      <td colSpan={5} className="small muted">
+                        Fratrukket: faste udgifter med samme beløb som en låneydelse (tælles kun én gang)
+                      </td>
+                      <td className="num small muted">−{formatMoney(fixed.data!.overlap_monthly_minor)}</td>
+                      <td colSpan={2} />
+                    </tr>
+                  )}
+                </>
+              )}
+              <tr>
+                <td colSpan={5}>{loans.length > 0 ? "I alt pr. måned inkl. lån" : "I alt pr. måned"}</td>
+                <td className="num">
+                  <strong>{formatMoney(fixed.data?.total_monthly_minor ?? 0)}</strong>
+                </td>
+                <td colSpan={2} />
+              </tr>
+            </>
+          )}
         </tfoot>
       </table>
       {optional > 0 && (
@@ -792,7 +982,8 @@ function Recurring() {
         </p>
       )}
       <p className="small muted">Arkivér en udgift, du har opsagt. Den forsvinder fra listen og summerne, men historikken bevares.</p>
-      {q.data?.items.length === 0 && <Empty>Ingen faste udgifter registreret.</Empty>}
+      {q.data?.items.length === 0 && loans.length === 0 && <Empty>Ingen faste udgifter registreret.</Empty>}
+      {personFilter && loans.length > 0 && <p className="small muted">Lån vises ikke, når der er valgt en person.</p>}
       {editing && (
         <RecurringDialog row={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
       )}

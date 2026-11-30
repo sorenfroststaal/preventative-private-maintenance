@@ -96,6 +96,9 @@ try {
   await shiftClick(`${itemRow(treeNames[2])}//button[contains(@class,'tree-item')]`);
   step("Shift-klik i træet vælger et interval", await waitText("3 valgt", 3000), treeNames.join(", "));
   await shot("shift-trae");
+  // The view is remembered per computer: leave the list view for the scripts after this one.
+  if (await has("Ryd valg")) await click("//button[normalize-space()='Ryd valg']");
+  await click("//button[normalize-space()='Liste']");
 } catch (e) {
   step("Uventet fejl", false, String(e?.message ?? e));
   await shot("treedrag-fejl").catch(() => undefined);

@@ -104,6 +104,15 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - Tests: `disposal.test.ts` (migration, årsager, søgning, gendan, slet med og uden komponenter), `rendered.test.tsx` "archive reasons …" og C5.
 - **Shift-klik (ønske 27.11.2026):** Shift-klik vælger alle genstande fra den åbne (eller sidst klikkede) genstand til den, der klikkes på, i den viste rækkefølge – både i listen og i træet (kun udfoldede grene, hver genstand én gang). Test: `rendered.test.tsx` "multi-select: Shift-click selects from the open item …".
 
+## Ønsker 30.11.2026: Økonomi
+
+- **Posteringer:** periode med *Fra* og *Til* og hurtigvalg (Seneste 12 måneder, Denne måned, Sidste måned, I år, Sidste år, Alle). Seneste 12 måneder er standard (`datePeriods` i core); en egen dato viser "Valgfri periode". Op til 5.000 posteringer vises.
+- **Importér kontoudtog:** kontolisten har "+ Ny konto…", der opretter kontoen og vælger den.
+- **Budget:** fundet ved gennemgang: "Hent beløb fra faste udgifter" sprang stille over faste udgifter uden kategori og meldte "har allerede en budgetlinje"; posteringer i underkategorier talte ikke med i overkategoriens budget; årsfeltet var et frit talfelt. Nu: årsvælger med ‹ ›, kolonnen *Budget pr. md.* kan skrives direkte i tabellen (gemmes ved Enter eller når feltet forlades, `setBudgetMonthly`), *Vis alle kategorier* (slået til, mens budgettet er tomt), underkategorier uden eget budget tæller med i overkategoriens, totaler for udgifter og indtægter, og "Hent beløb" siger, hvad der blev tilføjet, og hvilke udgifter der mangler kategori.
+- **Faste udgifter:** lånenes ydelser vises som en sektion *Lån (ydelser)* med link til lånet, og summen er "I alt pr. måned inkl. lån". En fast udgift med samme beløb som en låneydelse tælles kun én gang (`fixedCostsWithLoans`).
+- Tests: `finance.test.ts` (perioder, budget pr. måned, underkategorier, lån i faste udgifter), `rendered.test.tsx` "Økonomi 30.11.2026 …".
+- E2E: `phase3` brugte en fast søndag (29.11.2026) til madplanen og fejlede ugen efter; den bruger nu søndagen i den aktuelle uge. Scripts, der klikker i genstandstabellen, vælger *Liste* først, fordi visningen huskes mellem scripts.
+
 ## Fejl fundet ved brugerens test 30.11.2026: træk og slip og Shift-klik i Windows-appen
 
 - **Årsag:** Windows-appen (WebView2) tager selv imod filer trukket ind fra Stifinder (`dragDropEnabled`), så HTML5-træk-events når aldrig siden. Trærækkerne var markeret `draggable`, så en lille musebevægelse under et klik startede et træk og slugte klikket, også ved Shift-klik. På Linux (E2E i CI) virkede det, derfor blev det ikke fanget.

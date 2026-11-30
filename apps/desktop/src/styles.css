@@ -1820,3 +1820,25 @@ body.tree-dragging * {
   box-shadow: 0 4px 14px rgb(0 0 0 / 20%);
   white-space: nowrap;
 }
+
+/* Editable monthly amounts in the budget table. */
+.amount-input {
+  width: 7.5rem;
+  text-align: right;
+  padding: 0.25rem 0.4rem;
+}
+.amount-input.invalid {
+  border-color: var(--danger);
+}
+
+/* Loans shown under Faste udgifter. */
+.list tr.section-row th {
+  text-align: left;
+  padding-top: 0.9rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.list tr.loan-row {
+  cursor: pointer;
+}

@@ -425,6 +425,10 @@ export interface BudgetRow {
   category_id: string;
   name: string;
   kind: string;
+  /** The parent category's name for a subcategory. */
+  parent_name: string | null;
+  /** The whole-year monthly amount (a line without month), null if none. */
+  per_month: number | null;
   /** index 0..11 = Jan..Dec */
   budget: number[];
   actual: number[];
@@ -432,15 +436,20 @@ export interface BudgetRow {
   actual_total: number;
 }
 
-/** Budget vs actual per category per month for a year (spec 04). Expenses are positive numbers. */
-export async function budgetVsActual(db: DbAdapter, budgetId: string): Promise<BudgetRow[]> {
+/**
+ * Budget vs actual per category per month for a year (spec 04). Expenses are positive numbers.
+ * A subcategory without its own budget counts towards its parent's budget when the parent has one.
+ * `allCategories` also returns categories with neither budget nor spending (to fill in the budget).
+ */
+export async function budgetVsActual(db: DbAdapter, budgetId: string, opts: { allCategories?: boolean } = {}): Promise<BudgetRow[]> {
   const budget = await mustGet(db, "budget", budgetId);
   const year = String(budget.year);
-  const cats = await db.select<{ id: string; name: string; kind: string }>(
-    "SELECT id, name, kind FROM category WHERE archived_at IS NULL AND kind != 'transfer' ORDER BY kind DESC, name",
+  const cats = await db.select<{ id: string; name: string; kind: string; parent_id: string | null }>(
+    "SELECT id, name, kind, parent_id FROM category WHERE archived_at IS NULL AND kind != 'transfer' ORDER BY kind DESC, name",
   );
+  const byId = new Map(cats.map((c) => [c.id, c]));
   const lines = await db.select<{ category_id: string; month: number | null; amount_minor: number }>(
-    "SELECT category_id, month, amount_minor FROM budget_line WHERE budget_id = ?",
+    "SELECT category_id, month, amount_minor FROM budget_line WHERE budget_id = ? ORDER BY rowid",
     [budgetId],
   );
   const actuals = await db.select<{ category_id: string; m: string; s: number }>(
@@ -450,16 +459,24 @@ export async function budgetVsActual(db: DbAdapter, budgetId: string): Promise<B
   );
   const rows = new Map<string, BudgetRow>();
   for (const c of cats) {
-    rows.set(c.id, { category_id: c.id, name: c.name, kind: c.kind, budget: Array(12).fill(0), actual: Array(12).fill(0), budget_total: 0, actual_total: 0 });
+    const parent = c.parent_id ? byId.get(c.parent_id) : undefined;
+    rows.set(c.id, { category_id: c.id, name: c.name, kind: c.kind, parent_name: parent?.name ?? null, per_month: null, budget: Array(12).fill(0), actual: Array(12).fill(0), budget_total: 0, actual_total: 0 });
   }
+  const budgeted = new Set<string>();
   for (const l of lines) {
     const r = rows.get(l.category_id);
     if (!r) continue;
-    if (l.month === null) r.budget = r.budget.map((v) => v + l.amount_minor);
-    else r.budget[l.month - 1]! += l.amount_minor;
+    budgeted.add(l.category_id);
+    if (l.month === null) {
+      r.budget = r.budget.map((v) => v + l.amount_minor);
+      r.per_month = (r.per_month ?? 0) + l.amount_minor;
+    } else r.budget[l.month - 1]! += l.amount_minor;
   }
   for (const a of actuals) {
-    const r = rows.get(a.category_id);
+    let id = a.category_id;
+    const c = byId.get(id);
+    if (c?.parent_id && !budgeted.has(id) && budgeted.has(c.parent_id)) id = c.parent_id;
+    const r = rows.get(id);
     if (!r) continue;
     r.actual[Number(a.m) - 1]! += r.kind === "income" ? a.s : -a.s;
   }
@@ -467,7 +484,7 @@ export async function budgetVsActual(db: DbAdapter, budgetId: string): Promise<B
     r.budget_total = r.budget.reduce((x, y) => x + y, 0);
     r.actual_total = r.actual.reduce((x, y) => x + y, 0);
   }
-  return [...rows.values()].filter((r) => r.budget_total !== 0 || r.actual_total !== 0);
+  return [...rows.values()].filter((r) => opts.allCategories || r.budget_total !== 0 || r.actual_total !== 0 || r.per_month !== null);
 }
 
 export interface MonthFinance {
@@ -656,6 +673,29 @@ export async function recurringLoanOverlaps(db: DbAdapter, opts: { today?: strin
     }
   }
   return out;
+}
+
+export interface FixedCostsWithLoans {
+  recurring: RecurringSummary;
+  /** Active loans (not ended) with a payment. */
+  loans: LoanSummary["items"];
+  loans_monthly_minor: number;
+  /** Recurring expenses whose amount matches a loan's payment: counted once (as the loan). */
+  overlap_monthly_minor: number;
+  /** Recurring expenses + loan payments per month, overlaps counted once. */
+  total_monthly_minor: number;
+}
+
+/** Faste udgifter including loan payments, so loans are visible as fixed costs (ønske 30.11.2026). */
+export async function fixedCostsWithLoans(db: DbAdapter, opts: { today?: string } = {}): Promise<FixedCostsWithLoans> {
+  const recurring = await recurringSummary(db, { today: opts.today });
+  const loans = (await loanSummary(db)).items.filter((l) => l.monthly_payment_minor > 0 && !(opts.today && l.end_date && String(l.end_date) < opts.today));
+  const loanIds = new Set(loans.map((l) => String(l.id)));
+  const overlaps = (await recurringLoanOverlaps(db, { today: opts.today })).filter((o) => o.match === "amount" && loanIds.has(o.loan_id));
+  const overlapIds = new Set(overlaps.map((o) => o.recurring_id));
+  const overlap = recurring.items.filter((r) => !r.ended && overlapIds.has(String(r.id))).reduce((a, r) => a + r.monthly_minor, 0);
+  const loansMonthly = loans.reduce((a, l) => a + l.monthly_payment_minor, 0);
+  return { recurring, loans, loans_monthly_minor: loansMonthly, overlap_monthly_minor: overlap, total_monthly_minor: recurring.monthly_total_minor + loansMonthly - overlap };
 }
 
 // ---------- Generic profiles stored in settings ----------
