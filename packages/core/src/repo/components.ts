@@ -92,6 +92,51 @@ export async function ancestorsOf(db: DbAdapter, itemId: string): Promise<{ id: 
   return out;
 }
 
+/** Active items for pickers, with the path for components ("Printer › Hotend"), sorted by that label. */
+export async function itemOptions(db: DbAdapter): Promise<{ id: string; label: string }[]> {
+  const rows = await db.select<{ id: string; name: string; parent_item_id: string | null }>("SELECT id, name, parent_item_id FROM item WHERE archived_at IS NULL");
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const label = (r: { id: string; name: string; parent_item_id: string | null }) => {
+    const parts = [r.name];
+    const seen = new Set([r.id]);
+    let p = r.parent_item_id ? byId.get(r.parent_item_id) : undefined;
+    while (p && !seen.has(p.id)) {
+      parts.unshift(p.name);
+      seen.add(p.id);
+      p = p.parent_item_id ? byId.get(p.parent_item_id) : undefined;
+    }
+    return parts.join(" › ");
+  };
+  return rows.map((r) => ({ id: r.id, label: label(r) })).sort((a, b) => a.label.localeCompare(b.label, "da"));
+}
+
+export interface ItemWorkOrderRow {
+  id: string;
+  title: string;
+  status: string;
+  kind: string;
+  reported_date: string;
+  completed_date: string | null;
+  cost_minor: number | null;
+  item_id: string;
+  item_name: string;
+  /** false: the work order is on one of the item's components. */
+  own: boolean;
+}
+
+/** Work orders on an item and on all its components (at any depth), newest first. */
+export async function workOrdersForItem(db: DbAdapter, itemId: string): Promise<ItemWorkOrderRow[]> {
+  const rows = await db.select<Omit<ItemWorkOrderRow, "own"> & { own: number }>(
+    `WITH RECURSIVE tree(id) AS (SELECT ? UNION SELECT i.id FROM item i JOIN tree t ON i.parent_item_id = t.id)
+     SELECT w.id, w.title, w.status, w.kind, w.reported_date, w.completed_date, w.cost_minor, i.id AS item_id, i.name AS item_name, (i.id = ?) AS own
+       FROM work_order w JOIN item i ON w.target_type = 'item' AND i.id = w.target_id
+      WHERE w.target_id IN (SELECT id FROM tree)
+      ORDER BY COALESCE(w.completed_date, w.reported_date) DESC, w.created_at DESC`,
+    [itemId, itemId],
+  );
+  return rows.map((r) => ({ ...r, own: Boolean(r.own) }));
+}
+
 /**
  * Uses spare parts or consumables in a repair: the used quantity is linked to the work order (if any)
  * with the date. Using part of the stock splits the row, so the rest stays "på lager".

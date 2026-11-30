@@ -53,10 +53,23 @@ export function Shell() {
   const nextId = useRef(1);
   const inboxState = useRef<InboxState>(new Map());
 
+  // Toast timers are cleared when the shell unmounts (closing the archive, tests), so none fires afterwards.
+  const toastTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const timers = toastTimers.current;
+    return () => {
+      for (const t of timers) clearTimeout(t);
+      timers.clear();
+    };
+  }, []);
   const toast = useCallback((text: string, kind: Toast["kind"] = "info") => {
     const id = nextId.current++;
     setToasts((t) => [...t, { id, text, kind }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === "error" ? 8000 : 4500);
+    const timer = setTimeout(() => {
+      toastTimers.current.delete(timer);
+      setToasts((t) => t.filter((x) => x.id !== id));
+    }, kind === "error" ? 8000 : 4500);
+    toastTimers.current.add(timer);
   }, []);
   // Failed loads and unhandled failed saves from anywhere in the app (review D1).
   useEffect(() => onReportedError((text) => toast(text, "error")), [toast]);

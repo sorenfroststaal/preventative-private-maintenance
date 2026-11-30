@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ChevronDown, ChevronRight, Package, Plus } from "lucide-react";
 import {
   ancestorsOf,
@@ -10,6 +10,7 @@ import {
   componentsUsedIn,
   deadlineState,
   itemTree,
+  workOrdersForItem,
   editItems,
   listEntities,
   listPersons,
@@ -37,7 +38,8 @@ import { Empty, Modal } from "./ui";
 import { StatusBadge, TextIconButton } from "./visual";
 import { RowThumb, useThumbnails } from "./RowThumb";
 import { COMPONENT_FIELDS } from "../lib/entityFields";
-import { formatDate } from "../lib/format";
+import { formatDate, formatMoney } from "../lib/format";
+import { optionLabel, WO_STATUS } from "../lib/entityFields";
 
 const roleLabel = (r: unknown) => COMPONENT_ROLES.find(([k]) => k === r)?.[1] ?? "";
 const stockLabel = (s: unknown) => STOCK_STATUSES.find(([k]) => k === s)?.[1] ?? "";
@@ -197,6 +199,7 @@ export function ComponentsTab({ item }: { item: Row }) {
   const id = String(item.id);
   const [adding, setAdding] = useState(false);
   const [using, setUsing] = useState<ComponentRow | null>(null);
+  const [woFor, setWoFor] = useState<ComponentRow | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const list = useQuery({
     queryKey: ["item", "components", id],
@@ -268,7 +271,10 @@ export function ComponentsTab({ item }: { item: Row }) {
                         <button className="link" onClick={() => setUsing(c)} disabled={ro}>
                           Brug …
                         </button>
-                      )}
+                      )}{" "}
+                      <button className="link" onClick={() => setWoFor(c)} disabled={ro} aria-label={`Ny arbejdsordre på ${c.name}`}>
+                        Arbejdsordre …
+                      </button>
                       {c.stock_status === "used" && c.used_work_order_title && (
                         <span className="small muted">{String(c.used_work_order_title)}</span>
                       )}
@@ -279,6 +285,15 @@ export function ComponentsTab({ item }: { item: Row }) {
             )}
           </section>
         ),
+      )}
+      {woFor && (
+        <NewWorkOrder
+          title={`Ny arbejdsordre på ${woFor.name}`}
+          target={{ type: "item", id: woFor.id }}
+          defaults={{ title: `${woFor.name}: `, kind: "repair" }}
+          onClose={() => setWoFor(null)}
+          onCreated={() => toast(`Arbejdsordren på ${woFor.name} er oprettet. Den står også under Arbejdsordrer på ${String(item.name)}.`)}
+        />
       )}
       {adding && (
         <Modal
@@ -1167,3 +1182,62 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
     </div>
   );
 }
+
+/** The item's work orders and those on its components (fanen Arbejdsordrer). */
+export function ItemWorkOrders({ item }: { item: Row }) {
+  const session = useSession();
+  const toast = useToast();
+  const [creating, setCreating] = useState(false);
+  const id = String(item.id);
+  const q = useQuery({ queryKey: ["work_order", "for-item", id], queryFn: () => workOrdersForItem(session.archive.db, id) });
+  const rows = q.data ?? [];
+  const onComponents = rows.filter((r) => !r.own).length;
+  return (
+    <div>
+      <div className="row">
+        <button className="primary" onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
+          Ny arbejdsordre …
+        </button>
+        {onComponents > 0 && <span className="small muted">Inkl. {onComponents === 1 ? "1 arbejdsordre" : `${onComponents} arbejdsordrer`} på komponenter</span>}
+      </div>
+      {q.isError && <p className="error">Arbejdsordrerne kunne ikke hentes: {errorText(q.error)}</p>}
+      {q.data && rows.length === 0 ? (
+        <p className="muted">Ingen arbejdsordrer på {String(item.name)} eller dens komponenter endnu.</p>
+      ) : (
+        <table className="list" aria-label="Arbejdsordrer på genstanden">
+          <thead>
+            <tr>
+              <th>Dato</th>
+              <th>Titel</th>
+              <th>Status</th>
+              <th className="num">Pris</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((w) => (
+              <tr key={w.id}>
+                <td>{formatDate(w.completed_date ?? w.reported_date)}</td>
+                <td>
+                  <Link to={`/arbejdsordrer?id=${w.id}`}>{w.title}</Link>
+                  {!w.own && <div className="small muted">på {w.item_name}</div>}
+                </td>
+                <td>{optionLabel(WO_STATUS, w.status)}</td>
+                <td className="num">{w.cost_minor != null ? formatMoney(w.cost_minor) : "–"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {creating && (
+        <NewWorkOrder
+          title={`Ny arbejdsordre på ${String(item.name)}`}
+          target={{ type: "item", id }}
+          defaults={{ kind: "repair" }}
+          onClose={() => setCreating(false)}
+          onCreated={() => toast("Arbejdsordren er oprettet")}
+        />
+      )}
+    </div>
+  );
+}
+

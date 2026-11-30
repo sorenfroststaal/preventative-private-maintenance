@@ -1045,6 +1045,32 @@ describe("phase 2b.9 – rendered components", () => {
       // ignore
     }
   });
+  it("work orders on components: created from the component row, listed under the item's Arbejdsordrer tab, and named by path", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const printer = await createEntity(ctx, "item", { name: "WO-printer" });
+    const hotend = await createEntity(ctx, "item", { name: "WO-hotend", parent_item_id: String(printer.id), component_role: "spare_part" });
+    await createEntity(ctx, "work_order", { title: "WO-kalibrering", kind: "service", target_type: "item", target_id: String(printer.id), reported_date: "2026-11-01" });
+    renderAt(`/bolig?id=${String(printer.id)}&tab=components`);
+    await settle("Bolig og inventar");
+    const detail = await screen.findByRole("complementary", { name: "Genstand" });
+    fireEvent.click(await within(detail).findByRole("button", { name: "Ny arbejdsordre på WO-hotend" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny arbejdsordre på WO-hotend" });
+    fireEvent.change(within(dialog).getByLabelText(/^Titel/), { target: { value: "WO-hotend: skift termistor" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT target_type, target_id FROM work_order WHERE title = 'WO-hotend: skift termistor'")).toEqual([{ target_type: "item", target_id: String(hotend.id) }]),
+    );
+    fireEvent.click(within(detail).getByRole("tab", { name: "Arbejdsordrer" }));
+    const table = await within(detail).findByRole("table", { name: "Arbejdsordrer på genstanden" });
+    await waitFor(() => expect(table.textContent).toContain("WO-hotend: skift termistor"));
+    expect(table.textContent).toContain("på WO-hotend");
+    expect(table.textContent).toContain("WO-kalibrering");
+    cleanup();
+    renderAt("/arbejdsordrer");
+    await settle("Arbejdsordrer");
+    const row = (await screen.findByText("WO-hotend: skift termistor")).closest("tr")!;
+    expect(row.textContent).toContain("WO-printer › WO-hotend");
+  });
   it("recurring expense: several persons can be chosen in the dialog; the list filters by person", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const a = await createEntity(ctx, "person", { name: "Udgift Person A" });

@@ -2,6 +2,11 @@
 
 Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Programversionen står i appen under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer.
 
+## 0.2.2 – 30.11.2026
+
+- **Arbejdsordrer på komponenter:** "Arbejdsordre …" på hver komponent, fanen *Arbejdsordrer* på genstanden viser også komponenternes (mærket "på Hotend"), og komponenter vises som "Printer › Hotend", når en arbejdsordre får et mål og i arbejdsordrelisten.
+- Rettet: en besked (toast) kunne forsøge at forsvinde, efter at vinduet var lukket.
+
 ## 0.2.1 – 30.11.2026
 
 - **Husstande:** opret interne og eksterne husstande under *Lister › Husstande*, og vælg personens husstand (migration 0014).

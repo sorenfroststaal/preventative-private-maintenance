@@ -2,7 +2,7 @@ import { WorkOrderParts } from "../components/Components";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { addWorkOrderNote, changeWorkOrderStatus, createEntity, listEntities, updateEntity, workOrderEvents, workOrdersWithNames, type Row, type WorkOrderStatus } from "@ppm/core";
+import { addWorkOrderNote, changeWorkOrderStatus, createEntity, itemOptions, listEntities, updateEntity, workOrderEvents, workOrdersWithNames, type Row, type WorkOrderStatus } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { EntityForm, RefSelect } from "../components/EntityForm";
 import { DocumentsTab } from "../components/DetailTabs";
@@ -153,7 +153,11 @@ export function NewWorkOrder({
           {targetType && (
             <label>
               {TARGET_LABEL[targetType]}
-              <RefSelect type={targetType as never} labelCol={TARGET_LABEL_COL[targetType]!} value={targetId} onChange={setTargetId} />
+              {targetType === "item" ? (
+                <ItemPathSelect value={targetId} onChange={setTargetId} />
+              ) : (
+                <RefSelect type={targetType as never} labelCol={TARGET_LABEL_COL[targetType]!} value={targetId} onChange={setTargetId} />
+              )}
             </label>
           )}
         </div>
@@ -307,3 +311,20 @@ function ClaimPanel({ wo }: { wo: Row }) {
     </div>
   );
 }
+
+/** Items and components for a work order, shown with their path ("Printer › Hotend"). */
+function ItemPathSelect({ value, onChange }: { value: string; onChange(v: string): void }) {
+  const { archive } = useSession();
+  const q = useQuery({ queryKey: ["item", "options-with-path"], queryFn: () => itemOptions(archive.db) });
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">– vælg –</option>
+      {(q.data ?? []).map((o) => (
+        <option key={o.id} value={o.id}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+

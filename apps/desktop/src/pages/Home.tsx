@@ -20,7 +20,7 @@ import { ReceiptSuggestionBanner } from "../components/ReceiptSuggest";
 import { ItemLending, LendingTab } from "../components/Lending";
 import { GiftsTab } from "../components/Gifts";
 import { ArchiveTab, DisposeButton } from "../components/Disposal";
-import { BulkBar, ComponentPath, ComponentsTab, DeadlineBadges, DeadlinePanel, ItemTree } from "../components/Components";
+import { BulkBar, ComponentPath, ComponentsTab, DeadlineBadges, DeadlinePanel, ItemTree, ItemWorkOrders } from "../components/Components";
 
 export function Home() {
   const [params, setParams] = useSearchParams();
@@ -326,6 +326,7 @@ function ItemDetail({ item, onArchived }: { item: Row; onArchived(): void }) {
           { id: "info", label: "Oplysninger", content: () => <EntityForm key={String(item.updated_at ?? "")} type="item" row={item} fields={item.parent_item_id ? [...fieldsFor("item").filter((f) => !["parent_item_id", "component_role"].includes(f.key)), ...COMPONENT_FIELDS.filter((f) => ["component_role", "part_number", "quantity", "stock_status"].includes(f.key)), ...fieldsFor("item").filter((f) => f.key === "parent_item_id")] : undefined} renderAfter={complaintSuggestion} /> },
           { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="item" targetId={id} /> },
           { id: "components", label: "Komponenter", content: () => <ComponentsTab item={item} /> },
+          { id: "wo", label: "Arbejdsordrer", content: () => <ItemWorkOrders item={item} /> },
           { id: "ins", label: "Forsikring", content: () => <ItemPolicies itemId={id} /> },
           { id: "hist", label: "Historik", content: () => <HistoryTab targetType="item" targetId={id} /> },
           { id: "tasks", label: "Opgaver", content: () => <TasksTab targetType="item" targetId={id} module="Bolig og inventar" /> },

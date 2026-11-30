@@ -13,6 +13,9 @@ import {
   setPersonLinks,
   updateEntity,
   consumeComponent,
+  itemOptions,
+  workOrdersForItem,
+  workOrdersWithNames,
   type TreeNode,
 } from "../src";
 import { ctxFor, newArchive, tempDir, testEnv } from "./helpers";
@@ -269,3 +272,30 @@ describe("several items at once", () => {
     expect((await rows()).every((r) => r.archived_at)).toBe(true);
   });
 });
+
+describe("work orders on components (30.11.2026)", () => {
+  it("lists work orders on an item and its components, and names components by their path", async () => {
+    const { env, archive } = await newArchive();
+    const ctx = ctxFor(env, archive);
+    const db = archive.db;
+    const printer = await createEntity(ctx, "item", { name: "Printer" });
+    const hotend = await createEntity(ctx, "item", { name: "Hotend", parent_item_id: String(printer.id), component_role: "spare_part" });
+    const nozzle = await createEntity(ctx, "item", { name: "Dyse", parent_item_id: String(hotend.id), component_role: "spare_part" });
+    const other = await createEntity(ctx, "item", { name: "Lampe" });
+    await createEntity(ctx, "work_order", { title: "Kalibrér printer", kind: "service", target_type: "item", target_id: String(printer.id), reported_date: "2026-11-01" });
+    await createEntity(ctx, "work_order", { title: "Skift termistor i hotend", kind: "repair", target_type: "item", target_id: String(hotend.id), reported_date: "2026-11-10" });
+    await createEntity(ctx, "work_order", { title: "Rens dyse", kind: "service", target_type: "item", target_id: String(nozzle.id), reported_date: "2026-11-20" });
+    await createEntity(ctx, "work_order", { title: "Ny pære", kind: "repair", target_type: "item", target_id: String(other.id), reported_date: "2026-11-21" });
+    expect((await workOrdersForItem(db, String(printer.id))).map((w) => [w.title, w.item_name, w.own])).toEqual([
+      ["Rens dyse", "Dyse", false],
+      ["Skift termistor i hotend", "Hotend", false],
+      ["Kalibrér printer", "Printer", true],
+    ]);
+    expect((await workOrdersForItem(db, String(hotend.id))).map((w) => w.title)).toEqual(["Rens dyse", "Skift termistor i hotend"]);
+    expect((await itemOptions(db)).map((o) => o.label)).toEqual(["Lampe", "Printer", "Printer › Hotend", "Printer › Hotend › Dyse"]);
+    const names = Object.fromEntries((await workOrdersWithNames(db)).map((w) => [w.title, w.target_name]));
+    expect(names["Skift termistor i hotend"]).toBe("Printer › Hotend");
+    expect(names["Kalibrér printer"]).toBe("Printer");
+  });
+});
+
