@@ -109,6 +109,19 @@ export const fields = {
     health_private_user_id: opt(zId),
     notes: opt(z.string()),
     household: zBool01.default(1),
+    // Households (schemaVersion 14)
+    household_id: opt(zId),
+  },
+  household: {
+    name: zText,
+    kind: z.enum(["internal", "external"]).default("internal"),
+    notes: opt(z.string()),
+  },
+  payment_channel: {
+    name: zText,
+    kind: z.enum(["betalingsservice", "mobilepay", "paypal", "card", "bank_transfer", "invoice", "cash", "other"]).default("other"),
+    account_id: opt(zId),
+    notes: opt(z.string()),
   },
   contact: {
     name: zText,
@@ -394,6 +407,8 @@ export const fields = {
     end_date: opt(zDate),
     amount_variable: z.union([z.literal(0), z.literal(1)]).default(0),
     notes: opt(z.string()),
+    // Payment channel (schemaVersion 14)
+    payment_channel_id: opt(zId),
   },
   loan: {
     name: zText,

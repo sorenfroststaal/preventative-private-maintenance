@@ -70,6 +70,7 @@ const link = (module: Module, pk: string[]): EntityMeta => plain(module, { pk })
 export const registry: Record<EntityType, EntityMeta> = {
   app_user: plain("core", { createdAt: true, archivable: true }),
   person: plain("core", { createdAt: true, archivable: true }),
+  household: plain("core", { createdAt: true, archivable: true }),
   contact: plain("core", {
     createdAt: true,
     archivable: true,
@@ -172,6 +173,7 @@ export const registry: Record<EntityType, EntityMeta> = {
   }),
   task_occurrence: plain("maintenance"),
   account: plain("finance", { archivable: true }),
+  payment_channel: plain("finance", { createdAt: true, archivable: true }),
   category: plain("finance", { archivable: true }),
   import_batch: plain("finance"),
   bank_transaction: plain("finance", {

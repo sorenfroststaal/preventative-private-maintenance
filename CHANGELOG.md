@@ -2,6 +2,14 @@
 
 Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Programversionen står i appen under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer.
 
+## 0.2.1 – 30.11.2026
+
+- **Husstande:** opret interne og eksterne husstande under *Lister › Husstande*, og vælg personens husstand (migration 0014).
+- **Betalingskanaler:** Betalingsservice, MobilePay, PayPal, kort m.fl. under den konto, de trækker fra (*Økonomi › Konti*), valgt på faste udgifter med kolonnen *Betaling*.
+- **Faste udgifter:** sortér ved at klikke på kolonneoverskrifterne, søg og filtrér på kategori, prioritet og betaling.
+- **Forsikring:** husdyr vælges som knapper på policen.
+- **Renter:** rente pr. måned, betalt og tilbage i renter på hvert lån, før eller efter rentefradrag (procenten kan rettes).
+
 ## 0.2.0 – 30.11.2026
 
 Samler alt siden 0.1.0. De seneste ændringer:

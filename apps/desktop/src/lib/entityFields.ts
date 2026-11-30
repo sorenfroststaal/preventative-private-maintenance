@@ -179,9 +179,21 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
   ],
   person: [
     t("name", "Navn", { required: true }),
-    s("household", "Hører til", [["1", "Husstanden"], ["0", "Uden for husstanden (familie, venner, naboer)"]], { required: true, defaultValue: "1" }),
+    r("household_id", "Husstand", "household", "name", { help: "Fx jeres eget hjem eller bedsteforældrenes. En ekstern husstand regnes som uden for husstanden." }),
+    s("household", "Hører til", [["1", "Husstanden"], ["0", "Uden for husstanden (familie, venner, naboer)"]], { required: true, defaultValue: "1", help: "Bruges, når der ikke er valgt en husstand." }),
     t("relation", "Relation", { help: "Fx mig, partner, barn, mor, ven, nabo" }),
     n("birth_year", "Fødselsår"),
+    ta("notes", "Noter"),
+  ],
+  household: [
+    t("name", "Navn", { required: true }),
+    s("kind", "Art", [["internal", "Intern – vores egen husstand"], ["external", "Ekstern – andres husstand (familie, venner, naboer)"]], { required: true, defaultValue: "internal" }),
+    ta("notes", "Noter"),
+  ],
+  payment_channel: [
+    t("name", "Navn", { required: true, help: "Fx \"Betalingsservice\", \"MobilePay – Annas telefon\" eller \"Visa-kort\"" }),
+    s("kind", "Type", [["betalingsservice", "Betalingsservice (PBS)"], ["mobilepay", "MobilePay"], ["paypal", "PayPal"], ["card", "Betalingskort"], ["bank_transfer", "Bankoverførsel"], ["invoice", "Faktura"], ["cash", "Kontant"], ["other", "Andet"]], { required: true, defaultValue: "betalingsservice" }),
+    r("account_id", "Trækkes fra konto", "account"),
     ta("notes", "Noter"),
   ],
   pet: [
@@ -295,6 +307,7 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     r("vehicle_id", "Bil", "vehicle"),
     r("contact_id", "Leverandør", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "other" } } }),
     r("policy_id", "Police", "policy", "title"),
+    r("payment_channel_id", "Betales med", "payment_channel", "name", { help: "Fx Betalingsservice, MobilePay eller kort. Kanalen kan pege på kontoen, der trækkes fra." }),
     s("priority", "Prioritet", [["5", "5 – Obligatorisk"], ["4", "4 – Vigtig"], ["3", "3 – Nyttig"], ["2", "2 – Rart at have"], ["1", "1 – Kan undværes"]], {
       help: "Hvor nødvendig er udgiften? 5 = obligatorisk (fx husleje), 1 = kan undværes (fx en ekstra streamingtjeneste).",
     }),

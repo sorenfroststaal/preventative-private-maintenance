@@ -959,6 +959,92 @@ describe("phase 2b.9 – rendered components", () => {
     const total = (await screen.findByText("I alt pr. måned inkl. lån")).closest("tr")!;
     expect(total.textContent).toMatch(/kr\./);
   });
+  it("households, payment channels, sorting and filters on faste udgifter, and pets on a policy (30.11.2026)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    // Households: create an external one from Lister; a person chosen into it is outside the household.
+    renderAt("/lister?liste=household");
+    await settle("Lister");
+    fireEvent.click(await screen.findByRole("button", { name: "Ny husstand" }));
+    let dialog = await screen.findByRole("dialog", { name: "Ny husstand" });
+    fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Bedsteforældre-test" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Art/), { target: { value: "external" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    expect((await screen.findAllByText("Bedsteforældre-test")).length).toBeGreaterThan(0);
+    const [hh] = await archive.db.select<{ id: string }>("SELECT id FROM household WHERE name = 'Bedsteforældre-test'");
+    const mormor = await createEntity(ctx, "person", { name: "Mormor-test", household_id: hh!.id });
+    expect((await archive.db.select<{ household: number }>("SELECT household FROM person WHERE id = ?", [String(mormor.id)]))[0]!.household).toBe(0);
+    cleanup();
+
+    // Payment channels under Konti, chosen on a recurring expense and shown in the Betaling column.
+    const acc = await createEntity(ctx, "account", { name: "Kanalkonto" });
+    renderAt("/okonomi?tab=accounts");
+    await settle("Økonomi");
+    const panel = (await screen.findByText("Kanalkonto")).closest("li")!;
+    fireEvent.click(within(panel as HTMLElement).getByRole("button", { name: "+ Betalingskanal" }));
+    dialog = await screen.findByRole("dialog", { name: "Ny betalingskanal" });
+    fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "PBS-test" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () => expect(await archive.db.select("SELECT name, kind, account_id FROM payment_channel WHERE name = 'PBS-test'")).toEqual([{ name: "PBS-test", kind: "betalingsservice", account_id: String(acc.id) }]));
+    const [pbs] = await archive.db.select<{ id: string }>("SELECT id FROM payment_channel WHERE name = 'PBS-test'");
+    cleanup();
+    await createEntity(ctx, "recurring_expense", { name: "Sort-A el", amount_minor: 90000, period: "month", priority: 5, payment_channel_id: pbs!.id });
+    await createEntity(ctx, "recurring_expense", { name: "Sort-B streaming", amount_minor: 12900, period: "month", priority: 1 });
+    await createEntity(ctx, "recurring_expense", { name: "Sort-C forsikring", amount_minor: 300000, period: "year", priority: 4 });
+    renderAt("/okonomi?tab=recurring");
+    await settle("Økonomi");
+    fireEvent.change(await screen.findByPlaceholderText("Søg i faste udgifter"), { target: { value: "Sort-" } });
+    const names = () => [...document.querySelectorAll("table.sortable tbody tr td:first-child")].map((td) => td.textContent?.match(/Sort-[ABC]/)?.[0]).filter(Boolean);
+    await waitFor(() => expect(names()).toEqual(["Sort-A", "Sort-B", "Sort-C"]));
+    const elRow = screen.getByText("Sort-A el").closest("tr")!;
+    expect(elRow.textContent).toContain("PBS-test");
+    expect(elRow.textContent).toContain("Kanalkonto");
+    fireEvent.click(screen.getByRole("button", { name: /^Pr\. måned/ }));
+    expect(names()).toEqual(["Sort-A", "Sort-C", "Sort-B"]);
+    expect(screen.getByRole("button", { name: /^Pr\. måned/ }).closest("th")).toHaveAttribute("aria-sort", "descending");
+    fireEvent.click(screen.getByRole("button", { name: /^Pr\. måned/ }));
+    expect(names()).toEqual(["Sort-B", "Sort-C", "Sort-A"]);
+    fireEvent.change(screen.getByLabelText("Filtrér på betaling"), { target: { value: pbs!.id } });
+    expect(names()).toEqual(["Sort-A"]);
+    fireEvent.change(screen.getByLabelText("Filtrér på betaling"), { target: { value: "none" } });
+    fireEvent.change(screen.getByLabelText("Filtrér på prioritet"), { target: { value: "1" } });
+    expect(names()).toEqual(["Sort-B"]);
+    expect(screen.getByText(/I alt pr\. måned for de viste \(1\)/)).toBeInTheDocument();
+    cleanup();
+
+    // Pets as buttons on a policy.
+    const dog = await createEntity(ctx, "pet", { name: "Fido-test", species: "dog" });
+    const pol = await createEntity(ctx, "policy", { kind: "pet", title: "Hundeforsikring-test" });
+    renderAt(`/forsikring?id=${String(pol.id)}`);
+    await settle("Forsikring");
+    const group = await screen.findByRole("group", { name: "Dækkede husdyr" });
+    fireEvent.click(within(group).getByRole("button", { name: /Fido-test/ }));
+    await waitFor(async () => expect(await archive.db.select("SELECT target_type, target_id FROM policy_coverage WHERE policy_id = ?", [String(pol.id)])).toEqual([{ target_type: "pet", target_id: String(dog.id) }]));
+    await waitFor(() => expect(within(group).getByRole("button", { name: /Fido-test/ })).toHaveAttribute("aria-pressed", "true"));
+  });
+  it("loans show interest now, paid and left, before or after the interest deduction", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    await createEntity(ctx, "loan", { name: "Rente-boliglån", kind: "mortgage", principal_minor: 100_000_000, balance_minor: 90_000_000, balance_date: "2026-01-01", interest_rate: 4, payment_minor: 600_000, payment_period: "month", start_date: "2024-01-01" });
+    renderAt("/okonomi?tab=loans");
+    await settle("Økonomi");
+    const row = (await screen.findByText("Rente-boliglån")).closest("tr")!;
+    expect(row.textContent).toContain("3.000,00 kr.");
+    expect(row.textContent).toContain("ca. 44.000,00 kr.");
+    const group = screen.getByRole("group", { name: "Renter før eller efter rentefradrag" });
+    fireEvent.click(within(group).getByRole("button", { name: "Efter fradrag" }));
+    await waitFor(() => expect(row.textContent).toContain("2.010,00 kr."));
+    expect(row.textContent).toContain("ca. 29.480,00 kr.");
+    const input = screen.getByLabelText("Rentefradragets værdi i procent");
+    fireEvent.change(input, { target: { value: "25" } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(row.textContent).toContain("2.250,00 kr."));
+    fireEvent.click(within(group).getByRole("button", { name: "Før fradrag" }));
+    await waitFor(() => expect(row.textContent).toContain("3.000,00 kr."));
+    try {
+      localStorage.removeItem("ppm.loans.afterDeduction");
+    } catch {
+      // ignore
+    }
+  });
   it("recurring expense: several persons can be chosen in the dialog; the list filters by person", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const a = await createEntity(ctx, "person", { name: "Udgift Person A" });

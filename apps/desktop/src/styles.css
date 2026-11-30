@@ -1842,3 +1842,34 @@ body.tree-dragging * {
 .list tr.loan-row {
   cursor: pointer;
 }
+
+/* Sortable column headers (Faste udgifter). */
+.list .sort-head {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: inherit;
+  color: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.list th.num .sort-head {
+  text-align: right;
+}
+.list .sort-head:hover,
+.list .sort-head:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.channel-list {
+  margin: 0.3rem 0 0 1rem;
+}
+
+/* Interest on loans. */
+.interest-summary {
+  margin: 0.4rem 0 0.8rem;
+}
+.danger-text {
+  color: var(--danger);
+}

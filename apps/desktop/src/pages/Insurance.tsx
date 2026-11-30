@@ -156,6 +156,8 @@ const COVER_TYPES: [string, string, string][] = [
   ["person", "Person", "name"],
   ["pet", "Husdyr", "name"],
 ];
+/** Persons and pets are chosen with the buttons above; the dropdown adds the rest. */
+const PICK_TYPES = COVER_TYPES.filter(([k]) => k !== "person" && k !== "pet");
 
 function Coverage({ policyId }: { policyId: string }) {
   const session = useSession();
@@ -169,6 +171,16 @@ function Coverage({ policyId }: { policyId: string }) {
   });
   const persons = useQuery({ queryKey: ["person", "list", "household"], queryFn: () => listEntities(session.archive.db, "person", { where: { household: 1 }, orderBy: "name" }) });
   const coveredPersons = new Set((covered.data ?? []).filter((c) => c.target_type === "person").map((c) => c.target_id));
+  const pets = useQuery({ queryKey: ["pet", "list"], queryFn: () => listEntities(session.archive.db, "pet", { orderBy: "name" }) });
+  const coveredPets = new Set((covered.data ?? []).filter((c) => c.target_type === "pet").map((c) => c.target_id));
+  const togglePet = useMutation({
+    mutationFn: async (petId: string) => {
+      if (coveredPets.has(petId)) await deleteLink(session.ctx(), "policy_coverage", { policy_id: policyId, target_type: "pet", target_id: petId });
+      else await createEntity(session.ctx(), "policy_coverage", { policy_id: policyId, target_type: "pet", target_id: petId });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["policy_coverage"] }).then(() => qc.invalidateQueries({ queryKey: ["pet"] })),
+    onError: (e) => toast(errorText(e), "error"),
+  });
   const togglePerson = useMutation({
     mutationFn: async (personId: string): Promise<unknown> =>
       coveredPersons.has(personId)
@@ -226,8 +238,26 @@ function Coverage({ policyId }: { policyId: string }) {
           </div>
         </div>
       )}
+      {(pets.data ?? []).length > 0 && (
+        <div>
+          <div className="small">Husdyr, policen dækker (klik for at til- eller fravælge)</div>
+          <div className="row" role="group" aria-label="Dækkede husdyr">
+            {(pets.data ?? []).map((p) => {
+              const on = coveredPets.has(String(p.id));
+              return (
+                <button key={String(p.id)} className="person-toggle" aria-pressed={on} disabled={session.archive.readOnly || togglePet.isPending} onClick={() => togglePet.mutate(String(p.id))}>
+                  <span className={`avatar${on ? "" : " other"}`} aria-hidden="true">
+                    <PawPrint size={14} />
+                  </span>
+                  {String(p.name)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <ul className="plain">
-        {(covered.data ?? []).filter((c) => c.target_type !== "person").map((c) => (
+        {(covered.data ?? []).filter((c) => c.target_type !== "person" && c.target_type !== "pet").map((c) => (
           <li key={`${c.target_type}:${c.target_id}`} className="line">
             <span>{String(c.name ?? "?")}</span>
             <span className="muted">{COVER_TYPES.find(([k]) => k === c.target_type)?.[1]}</span>
@@ -241,7 +271,7 @@ function Coverage({ policyId }: { policyId: string }) {
         <label>
           Dækker
           <select value={type} onChange={(e) => (setType(e.target.value), setTarget(""))}>
-            {COVER_TYPES.map(([k, l]) => (
+            {PICK_TYPES.map(([k, l]) => (
               <option key={k} value={k}>
                 {l}
               </option>

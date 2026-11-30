@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { addTextListValue, fields, masterListRows, removeTextListValue, renameTextListValue, TEXT_LISTS, textListValues, type EntityType, type Row } from "@ppm/core";
+import { addTextListValue, fields, HOUSEHOLD_KINDS, masterListRows, PAYMENT_KINDS, removeTextListValue, renameTextListValue, TEXT_LISTS, textListValues, type EntityType, type Row } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { EntityForm, newLabel, TYPE_SINGULAR } from "../components/EntityForm";
@@ -54,8 +54,40 @@ const ENTITY_LISTS: EntityList[] = [
     ],
     search: ["name", "phone", "email"],
   },
-  { id: "person", label: "Personer", type: "person", columns: [{ key: "name", label: "Navn" }, { key: "relation", label: "Relation" }, { key: "household", label: "Hører til", render: (r) => (Number(r.household) === 1 ? "Husstanden" : "Uden for husstanden") }], search: ["name", "relation"] },
+  {
+    id: "person",
+    label: "Personer",
+    type: "person",
+    columns: [
+      { key: "name", label: "Navn" },
+      { key: "relation", label: "Relation" },
+      { key: "household_name", label: "Husstand", render: (r) => String(r.household_name ?? (Number(r.household) === 1 ? "Husstanden (ingen valgt)" : "Uden for husstanden")) },
+    ],
+    search: ["name", "relation", "household_name"],
+  },
+  {
+    id: "household",
+    label: "Husstande",
+    type: "household",
+    columns: [
+      { key: "name", label: "Navn" },
+      { key: "kind", label: "Art", render: (r) => optionLabel(HOUSEHOLD_KINDS, r.kind) },
+      { key: "persons", label: "Personer" },
+    ],
+    search: ["name"],
+  },
   { id: "account", label: "Konti", type: "account", columns: [{ key: "name", label: "Navn" }, { key: "bank", label: "Bank" }], search: ["name", "bank"] },
+  {
+    id: "payment_channel",
+    label: "Betalingskanaler",
+    type: "payment_channel",
+    columns: [
+      { key: "name", label: "Navn" },
+      { key: "kind", label: "Type", render: (r) => optionLabel(PAYMENT_KINDS, r.kind) },
+      { key: "account_name", label: "Konto" },
+    ],
+    search: ["name", "account_name"],
+  },
   {
     id: "category",
     label: "Økonomikategorier",

@@ -5,6 +5,11 @@ import {
   archiveEntity,
   loanSummary,
   budgetVsActual,
+  afterDeduction,
+  setSetting,
+  interestOverview,
+  loanInterest,
+  INTEREST_DEDUCTION_KEY,
   budgetFromRecurring,
   datePeriods,
   fixedCostsWithLoans,
@@ -396,6 +401,38 @@ describe("Økonomi 30.11.2026: periods, editable budget, subcategories and loans
     expect(f.loans_monthly_minor).toBe(250000 + 500000);
     expect(f.overlap_monthly_minor).toBe(250000);
     expect(f.total_monthly_minor).toBe(29900 + 250000 + 750000 - 250000);
+  });
+});
+
+describe("interest on loans (30.11.2026)", () => {
+  it("computes interest now, paid so far and left to pay, and the amount after the deduction", async () => {
+    const loan = { id: "l1", name: "Boliglån", principal_minor: 100_000_000, balance_minor: 90_000_000, balance_date: "2026-01-01", interest_rate: 4, payment_minor: 600_000, payment_period: "month", start_date: "2024-01-01" };
+    const r = loanInterest(loan, "2026-11-30");
+    expect(r.monthly_now_minor).toBe(300_000);
+    expect(r.yearly_now_minor).toBe(3_600_000);
+    // 24 payments of 6.000 kr minus 100.000 kr repaid = 44.000 kr interest.
+    expect(r.paid_minor).toBe(4_400_000);
+    // Paid off after about 208 months: about 349.800 kr interest left.
+    expect(Math.abs(r.remaining_minor! - 34_980_000)).toBeLessThan(300_000);
+    expect(r.payment_below_interest).toBe(false);
+    expect(afterDeduction(300_000, 33)).toBe(201_000);
+    // A payment below the interest never pays the loan off.
+    expect(loanInterest({ id: "l2", name: "X", balance_minor: 10_000_000, interest_rate: 10, payment_minor: 50_000, payment_period: "month" }, "2026-11-30")).toMatchObject({ remaining_minor: null, payment_below_interest: true, paid_minor: null });
+    // Without a rate or balance nothing is guessed.
+    expect(loanInterest({ id: "l3", name: "Y", balance_minor: 100 }, "2026-11-30")).toMatchObject({ monthly_now_minor: null, remaining_minor: null });
+  });
+
+  it("sums the loans and reads the deduction percentage from the settings (33 % by default)", async () => {
+    const { env, archive } = await newArchive();
+    const ctx = ctxFor(env, archive);
+    await createEntity(ctx, "loan", { name: "Billån", kind: "car", balance_minor: 12_000_000, interest_rate: 6, payment_minor: 300_000, payment_period: "month" });
+    await createEntity(ctx, "loan", { name: "SU-lån", kind: "student", balance_minor: 6_000_000, interest_rate: 4, payment_minor: 100_000, payment_period: "month" });
+    let o = await interestOverview(archive.db, { today: "2026-11-30" });
+    expect(o.deduction_pct).toBe(33);
+    expect(o.totals.monthly_now_minor).toBe(60_000 + 20_000);
+    await setSetting(ctx, INTEREST_DEDUCTION_KEY, 25);
+    o = await interestOverview(archive.db, { today: "2026-11-30" });
+    expect(o.deduction_pct).toBe(25);
   });
 });
 

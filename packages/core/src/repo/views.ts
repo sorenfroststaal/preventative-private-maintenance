@@ -90,8 +90,13 @@ const MASTER_LIST_SQL: Record<string, string> = {
                LEFT JOIN location pl ON pl.id = l.parent_id WHERE l.archived_at IS NULL ORDER BY p.name, l.name`,
   property: "SELECT * FROM property WHERE archived_at IS NULL ORDER BY name",
   contact: "SELECT * FROM contact WHERE archived_at IS NULL ORDER BY name",
-  person: "SELECT * FROM person WHERE archived_at IS NULL ORDER BY household DESC, name",
+  person: `SELECT p.*, h.name AS household_name FROM person p LEFT JOIN household h ON h.id = p.household_id
+             WHERE p.archived_at IS NULL ORDER BY p.household DESC, h.name, p.name`,
+  household: `SELECT h.*, (SELECT count(*) FROM person p WHERE p.household_id = h.id AND p.archived_at IS NULL) AS persons
+                FROM household h WHERE h.archived_at IS NULL ORDER BY h.kind = 'external', h.name`,
   account: "SELECT * FROM account WHERE archived_at IS NULL ORDER BY name",
+  payment_channel: `SELECT c.*, a.name AS account_name FROM payment_channel c LEFT JOIN account a ON a.id = c.account_id
+                      WHERE c.archived_at IS NULL ORDER BY a.name IS NULL, a.name, c.name`,
   category: `SELECT c.*, p.name AS parent_name FROM category c LEFT JOIN category p ON p.id = c.parent_id WHERE c.archived_at IS NULL
                ORDER BY COALESCE(p.name, c.name), c.parent_id IS NOT NULL, c.name`,
 };

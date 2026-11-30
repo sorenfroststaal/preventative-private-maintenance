@@ -85,6 +85,8 @@ export const TYPE_SINGULAR: Partial<Record<EntityType, string>> = {
   contact: "kontakt",
   person: "person",
   account: "konto",
+  household: "husstand",
+  payment_channel: "betalingskanal",
   category: "kategori",
   vehicle: "bil",
   pet: "husdyr",

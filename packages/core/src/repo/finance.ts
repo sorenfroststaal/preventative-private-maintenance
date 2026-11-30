@@ -7,6 +7,7 @@ import type { Env } from "../env";
 import { importDocument } from "./documents";
 import { createEntity, mustGet, updateEntity, ValidationError, type Ctx } from "./entities";
 import { monthlyAverage } from "./modules";
+import { getSetting } from "./settings";
 
 // ---------- Parsing primitives ----------
 
@@ -571,10 +572,12 @@ export async function recurringSummary(
   }
   const rows = await db.select<Row>(
     `SELECT r.*, c.name AS category_name, p.name AS property_name, v.name AS vehicle_name,
+       pc.name AS payment_channel_name, pc.kind AS payment_channel_kind, pa.name AS payment_account_name,
        (SELECT group_concat(name, ', ') FROM (SELECT pe.name FROM person_link pl JOIN person pe ON pe.id = pl.person_id
           WHERE pl.target_type = 'recurring_expense' AND pl.target_id = r.id ORDER BY pe.name)) AS person_name
        FROM recurring_expense r
        LEFT JOIN category c ON c.id = r.category_id LEFT JOIN property p ON p.id = r.property_id LEFT JOIN vehicle v ON v.id = r.vehicle_id
+       LEFT JOIN payment_channel pc ON pc.id = r.payment_channel_id LEFT JOIN account pa ON pa.id = pc.account_id
       WHERE ${where.join(" AND ")} ORDER BY r.name`,
     params,
   );
@@ -697,6 +700,82 @@ export async function fixedCostsWithLoans(db: DbAdapter, opts: { today?: string 
   const loansMonthly = loans.reduce((a, l) => a + l.monthly_payment_minor, 0);
   return { recurring, loans, loans_monthly_minor: loansMonthly, overlap_monthly_minor: overlap, total_monthly_minor: recurring.monthly_total_minor + loansMonthly - overlap };
 }
+
+export const INTEREST_DEDUCTION_KEY = "finance.interest_deduction_pct";
+/** Default value of the Danish rentefradrag as a percentage of the interest (roughly a third for most). */
+export const DEFAULT_INTEREST_DEDUCTION_PCT = 33;
+
+export interface LoanInterest {
+  loan_id: string;
+  name: string;
+  /** Interest per month with today's balance and rate. */
+  monthly_now_minor: number | null;
+  yearly_now_minor: number | null;
+  /** Paid in interest since the start (estimate: payments made minus principal repaid), null if unknown. */
+  paid_minor: number | null;
+  /** Interest left until the loan is paid off with the current payment (simulation), null if unknown. */
+  remaining_minor: number | null;
+  /** The payment does not cover the interest: the loan is never paid off at this rate. */
+  payment_below_interest: boolean;
+}
+
+export interface InterestOverview {
+  deduction_pct: number;
+  loans: LoanInterest[];
+  totals: { monthly_now_minor: number; yearly_now_minor: number; paid_minor: number; remaining_minor: number };
+}
+
+const PERIOD_MONTHS: Record<string, number> = { month: 1, quarter: 3, half_year: 6, year: 12 };
+const monthsFrom = (a: string, b: string) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)) - (Number(b.slice(8, 10)) < Number(a.slice(8, 10)) ? 1 : 0);
+
+/** Interest a loan costs now, has cost and will cost (ønske 30.11.2026). Amounts before the deduction. */
+export function loanInterest(l: Row, today: string): LoanInterest {
+  const rate = l.interest_rate == null ? null : Number(l.interest_rate) / 100;
+  const balance = l.balance_minor == null ? null : Number(l.balance_minor);
+  const monthly = rate != null && balance != null ? Math.round((balance * rate) / 12) : null;
+  let paid: number | null = null;
+  const principal = l.principal_minor == null ? null : Number(l.principal_minor);
+  const payment = l.payment_minor == null ? null : Number(l.payment_minor);
+  if (principal != null && balance != null && payment != null && l.start_date) {
+    const until = String(l.balance_date ?? today);
+    const periods = Math.max(0, Math.floor(monthsFrom(String(l.start_date), until) / (PERIOD_MONTHS[String(l.payment_period)] ?? 1)));
+    const p = periods * payment - (principal - balance);
+    paid = periods > 0 && p >= 0 ? p : null;
+  }
+  let remaining: number | null = null;
+  let below = false;
+  if (rate != null && balance != null && payment != null && balance > 0) {
+    const perMonth = monthlyAverage(payment, String(l.payment_period));
+    let bal = balance;
+    let sum = 0;
+    for (let i = 0; i < 1200 && bal > 0; i++) {
+      const interest = (bal * rate) / 12;
+      if (perMonth <= interest) {
+        below = true;
+        break;
+      }
+      sum += interest;
+      bal -= perMonth - interest;
+    }
+    remaining = below ? null : Math.round(sum);
+  }
+  return { loan_id: String(l.id), name: String(l.name), monthly_now_minor: monthly, yearly_now_minor: monthly == null ? null : monthly * 12, paid_minor: paid, remaining_minor: remaining, payment_below_interest: below };
+}
+
+/** Interest for all active loans with totals, and the deduction percentage from the settings. */
+export async function interestOverview(db: DbAdapter, opts: { today: string }): Promise<InterestOverview> {
+  const loans = (await loanSummary(db)).items.map((l) => loanInterest(l, opts.today));
+  const sum = (k: "monthly_now_minor" | "yearly_now_minor" | "paid_minor" | "remaining_minor") => loans.reduce((a, l) => a + (l[k] ?? 0), 0);
+  const pct = await getSetting<number>(db, INTEREST_DEDUCTION_KEY);
+  return {
+    deduction_pct: typeof pct === "number" && pct >= 0 && pct <= 100 ? pct : DEFAULT_INTEREST_DEDUCTION_PCT,
+    loans,
+    totals: { monthly_now_minor: sum("monthly_now_minor"), yearly_now_minor: sum("yearly_now_minor"), paid_minor: sum("paid_minor"), remaining_minor: sum("remaining_minor") },
+  };
+}
+
+/** An amount after the interest deduction (the deduction is worth `pct` % of the interest). */
+export const afterDeduction = (minor: number, pct: number) => Math.round(minor * (1 - pct / 100));
 
 // ---------- Generic profiles stored in settings ----------
 

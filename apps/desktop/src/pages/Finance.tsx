@@ -17,6 +17,12 @@ import {
   LOAN_KINDS,
   loanSummary,
   budgetFromRecurring,
+  afterDeduction,
+  interestOverview,
+  INTEREST_DEDUCTION_KEY,
+  listPaymentChannels,
+  paymentKindLabel,
+  type PaymentChannelRow,
   datePeriods,
   fixedCostsWithLoans,
   setBudgetMonthly,
@@ -53,7 +59,7 @@ import {
 import { errorText, useSession } from "../app/session";
 import { pickFiles } from "../platform/tauri";
 import { EntityForm, RefSelect } from "../components/EntityForm";
-import { Empty, Modal, rowProps, SearchBox, Tabs } from "../components/ui";
+import { Empty, includesText, Modal, rowProps, SearchBox, Tabs } from "../components/ui";
 import { formatDate, formatMoney, MONTH_NAMES } from "../lib/format";
 import { optionLabel, PERIODS } from "../lib/entityFields";
 import { useToast } from "../layout/Shell";
@@ -806,14 +812,20 @@ function MonthlyInput({ label, value, disabled, onSave }: { label: string; value
 
 const priorityLabel = (p: unknown) => RECURRING_PRIORITY.find(([n]) => n === Number(p))?.[1] ?? "";
 
+type RecSortKey = "name" | "category" | "priority" | "amount" | "period" | "monthly" | "payment" | "binding";
+
 function Recurring() {
   const session = useSession();
   const { archive } = session;
   const qc = useQueryClient();
   const toast = useToast();
   const [editing, setEditing] = useState<Row | "new" | null>(null);
-  const [sort, setSort] = useState<"name" | "priority" | "amount">("name");
+  const [sort, setSort] = useState<{ key: RecSortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
   const [personFilter, setPersonFilter] = useState("");
+  const [text, setText] = useState("");
+  const [catFilter, setCatFilter] = useState("");
+  const [prioFilter, setPrioFilter] = useState("");
+  const [payFilter, setPayFilter] = useState("");
   const today = session.env.clock.today();
   const [, setParams] = useSearchParams();
   const fixed = useQuery({ queryKey: ["recurring_expense", "with-loans", today], queryFn: () => fixedCostsWithLoans(archive.db, { today }) });
@@ -830,12 +842,51 @@ function Recurring() {
     onError: (e) => toast(errorText(e), "error"),
   });
   const recLinks = useQuery({ queryKey: ["person_link", "recurring_expense"], queryFn: () => personLinks(archive.db, "recurring_expense") });
-  const items = [...(q.data?.items ?? [])].filter((r) => !personFilter || (recLinks.data?.get(String(r.id)) ?? []).some((p) => p.id === personFilter)).sort((a, b) =>
-    sort === "priority"
-      ? Number(a.priority ?? 0) - Number(b.priority ?? 0) || b.monthly_minor - a.monthly_minor
-      : sort === "amount"
-        ? b.monthly_minor - a.monthly_minor
-        : String(a.name).localeCompare(String(b.name), "da"),
+  const all = q.data?.items ?? [];
+  const sortValue = (r: (typeof all)[number]): string | number => {
+    switch (sort.key) {
+      case "category":
+        return String(r.category_name ?? "\uffff");
+      case "priority":
+        return r.priority == null ? 0 : Number(r.priority);
+      case "amount":
+        return Number(r.amount_minor);
+      case "period":
+        return ["month", "quarter", "half_year", "year"].indexOf(String(r.period));
+      case "monthly":
+        return r.ended ? -1 : r.monthly_minor;
+      case "payment":
+        return String(r.payment_channel_name ?? "\uffff");
+      case "binding":
+        return String(r.binding_until ?? r.end_date ?? "9999");
+      default:
+        return String(r.name);
+    }
+  };
+  const filtered = all.filter(
+    (r) =>
+      (!personFilter || (recLinks.data?.get(String(r.id)) ?? []).some((p) => p.id === personFilter)) &&
+      (!text || includesText(r, ["name", "category_name", "payment_channel_name", "payment_account_name", "notes", "property_name", "vehicle_name", "person_name"], text)) &&
+      (!catFilter || (catFilter === "none" ? !r.category_id : r.category_id === catFilter)) &&
+      (!prioFilter || (prioFilter === "none" ? r.priority == null : String(r.priority) === prioFilter)) &&
+      (!payFilter || (payFilter === "none" ? !r.payment_channel_id : r.payment_channel_id === payFilter)),
+  );
+  const items = [...filtered].sort((x, y) => {
+    const a = sortValue(x);
+    const b = sortValue(y);
+    const c = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "da");
+    return c * sort.dir || String(x.name).localeCompare(String(y.name), "da");
+  });
+  const filtering = Boolean(personFilter || text || catFilter || prioFilter || payFilter);
+  const categories = [...new Map(all.filter((r) => r.category_id).map((r) => [String(r.category_id), String(r.category_name)])).entries()].sort((x, y) => x[1].localeCompare(y[1], "da"));
+  const channels = [...new Map(all.filter((r) => r.payment_channel_id).map((r) => [String(r.payment_channel_id), String(r.payment_channel_name)])).entries()].sort((x, y) => x[1].localeCompare(y[1], "da"));
+  const head = (key: RecSortKey, label: string, num = false) => (
+    <th className={num ? "num" : undefined} aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
+      <button type="button" className="sort-head" onClick={() => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === "name" || key === "category" || key === "payment" || key === "binding" ? 1 : -1 }))}>
+        {label}
+        <span aria-hidden="true">{sort.key === key ? (sort.dir === 1 ? " ▲" : " ▼") : ""}</span>
+      </button>
+    </th>
   );
   const shownTotal = items.filter((r) => !r.ended).reduce((a, r) => a + r.monthly_minor, 0);
   const byP = q.data?.monthly_by_priority ?? {};
@@ -847,28 +898,65 @@ function Recurring() {
           Ny fast udgift
         </button>
         <label className="inline-label">
-          Sortér efter
-          <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
-            <option value="name">Navn</option>
-            <option value="priority">Prioritet (laveste først)</option>
-            <option value="amount">Beløb pr. måned</option>
-          </select>
-        </label>
-        <label className="inline-label">
           Person
           <RefSelect type="person" labelCol="name" where={{ household: "1" }} value={personFilter === "none" ? "" : personFilter} onChange={setPersonFilter} emptyLabel="Alle" allowCreate={false} />
         </label>
       </div>
-      <table className="list">
+      <div className="row filters">
+        <SearchBox value={text} onChange={setText} placeholder="Søg i faste udgifter" />
+        <select aria-label="Filtrér på kategori" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
+          <option value="">Alle kategorier</option>
+          {categories.map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+          <option value="none">Uden kategori</option>
+        </select>
+        <select aria-label="Filtrér på prioritet" value={prioFilter} onChange={(e) => setPrioFilter(e.target.value)}>
+          <option value="">Alle prioriteter</option>
+          {RECURRING_PRIORITY.map(([n, l]) => (
+            <option key={n} value={String(n)}>
+              {n} – {l}
+            </option>
+          ))}
+          <option value="none">Ikke vurderet</option>
+        </select>
+        <select aria-label="Filtrér på betaling" value={payFilter} onChange={(e) => setPayFilter(e.target.value)}>
+          <option value="">Alle betalingsmåder</option>
+          {channels.map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+          <option value="none">Uden betalingsmåde</option>
+        </select>
+        {filtering && (
+          <button
+            className="link"
+            onClick={() => {
+              setText("");
+              setCatFilter("");
+              setPrioFilter("");
+              setPayFilter("");
+              setPersonFilter("");
+            }}
+          >
+            Nulstil filtre
+          </button>
+        )}
+      </div>
+      <table className="list sortable">
         <thead>
           <tr>
-            <th>Navn</th>
-            <th>Kategori</th>
-            <th>Prioritet</th>
-            <th className="num">Beløb</th>
-            <th>Pr.</th>
-            <th className="num">Pr. måned</th>
-            <th>Binding / slut</th>
+            {head("name", "Navn")}
+            {head("category", "Kategori")}
+            {head("priority", "Prioritet")}
+            {head("amount", "Beløb", true)}
+            {head("period", "Pr.")}
+            {head("monthly", "Pr. måned", true)}
+            {head("payment", "Betaling")}
+            {head("binding", "Binding / slut")}
             <th>
               <span className="sr-only">Handlinger</span>
             </th>
@@ -895,6 +983,10 @@ function Recurring() {
               <td>{optionLabel(PERIODS, r.period)}</td>
               <td className="num">{r.ended ? <StatusBadge kind="missing">Ophørt</StatusBadge> : formatMoney(r.monthly_minor)}</td>
               <td>
+                {r.payment_channel_name ? String(r.payment_channel_name) : <span className="muted small">–</span>}
+                {r.payment_account_name ? <div className="small muted">{String(r.payment_account_name)}</div> : null}
+              </td>
+              <td>
                 {formatDate(r.binding_until as string)}
                 {r.end_date ? <div className="small muted">Slutter {formatDate(r.end_date as string)}</div> : null}
               </td>
@@ -909,10 +1001,10 @@ function Recurring() {
             </tr>
           ))}
         </tbody>
-        {!personFilter && loans.length > 0 && (
+        {!filtering && loans.length > 0 && (
           <tbody aria-label="Lån">
             <tr className="section-row">
-              <th colSpan={8}>Lån (ydelser)</th>
+              <th colSpan={9}>Lån (ydelser)</th>
             </tr>
             {loans.map((l) => (
               <tr key={`loan-${String(l.id)}`} tabIndex={0} className="loan-row" onClick={() => setParams({ tab: "loans", loan: String(l.id) })} onKeyDown={(e) => e.key === "Enter" && setParams({ tab: "loans", loan: String(l.id) })}>
@@ -925,6 +1017,7 @@ function Recurring() {
                 <td className="num">{formatMoney(l.payment_minor as number)}</td>
                 <td>{optionLabel(PERIODS, l.payment_period)}</td>
                 <td className="num">{formatMoney(l.monthly_payment_minor)}</td>
+                <td />
                 <td>{l.end_date ? <span className="small muted">Slutter {formatDate(l.end_date as string)}</span> : null}</td>
                 <td />
               </tr>
@@ -932,13 +1025,13 @@ function Recurring() {
           </tbody>
         )}
         <tfoot>
-          {personFilter ? (
+          {filtering ? (
             <tr>
-              <td colSpan={5}>I alt pr. måned for den valgte person</td>
+              <td colSpan={5}>{personFilter && !text && !catFilter && !prioFilter && !payFilter ? "I alt pr. måned for den valgte person" : `I alt pr. måned for de viste (${items.length})`}</td>
               <td className="num">
                 <strong>{formatMoney(shownTotal)}</strong>
               </td>
-              <td colSpan={2} />
+              <td colSpan={3} />
             </tr>
           ) : (
             <>
@@ -947,12 +1040,12 @@ function Recurring() {
                   <tr>
                     <td colSpan={5}>Faste udgifter pr. måned</td>
                     <td className="num">{formatMoney(fixed.data?.recurring.monthly_total_minor ?? 0)}</td>
-                    <td colSpan={2} />
+                    <td colSpan={3} />
                   </tr>
                   <tr>
                     <td colSpan={5}>Lån pr. måned</td>
                     <td className="num">{formatMoney(fixed.data?.loans_monthly_minor ?? 0)}</td>
-                    <td colSpan={2} />
+                    <td colSpan={3} />
                   </tr>
                   {(fixed.data?.overlap_monthly_minor ?? 0) > 0 && (
                     <tr>
@@ -960,7 +1053,7 @@ function Recurring() {
                         Fratrukket: faste udgifter med samme beløb som en låneydelse (tælles kun én gang)
                       </td>
                       <td className="num small muted">−{formatMoney(fixed.data!.overlap_monthly_minor)}</td>
-                      <td colSpan={2} />
+                      <td colSpan={3} />
                     </tr>
                   )}
                 </>
@@ -970,7 +1063,7 @@ function Recurring() {
                 <td className="num">
                   <strong>{formatMoney(fixed.data?.total_monthly_minor ?? 0)}</strong>
                 </td>
-                <td colSpan={2} />
+                <td colSpan={3} />
               </tr>
             </>
           )}
@@ -983,7 +1076,7 @@ function Recurring() {
       )}
       <p className="small muted">Arkivér en udgift, du har opsagt. Den forsvinder fra listen og summerne, men historikken bevares.</p>
       {q.data?.items.length === 0 && loans.length === 0 && <Empty>Ingen faste udgifter registreret.</Empty>}
-      {personFilter && loans.length > 0 && <p className="small muted">Lån vises ikke, når der er valgt en person.</p>}
+      {filtering && loans.length > 0 && <p className="small muted">Lån vises ikke, mens der er filtreret.</p>}
       {editing && (
         <RecurringDialog row={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
       )}
@@ -994,18 +1087,70 @@ function Recurring() {
 function Accounts() {
   const { archive } = useSession();
   const [key, setKey] = useState(0);
+  const [newChannel, setNewChannel] = useState<string | null>(null);
+  const [editChannel, setEditChannel] = useState<Row | null>(null);
   const q = useQuery({ queryKey: ["account", "list"], queryFn: () => listEntities(archive.db, "account", { orderBy: "name" }) });
-  return (
-    <div>
-      <ul className="plain">
-        {(q.data ?? []).map((a) => (
-          <li key={String(a.id)} className="line">
-            <span>{String(a.name)}</span>
-            <span className="muted">{String(a.bank ?? "")}</span>
-            <span className="muted">{a.last4 ? `…${a.last4}` : ""}</span>
+  const channels = useQuery({ queryKey: ["payment_channel", "list"], queryFn: () => listPaymentChannels(archive.db) });
+  const byAccount = (id: string | null) => (channels.data ?? []).filter((c) => (c.account_id ?? null) === id);
+  const loose = byAccount(null);
+  const channelList = (list: PaymentChannelRow[]) =>
+    list.length > 0 && (
+      <ul className="plain channel-list" aria-label="Betalingskanaler">
+        {list.map((c) => (
+          <li key={c.id} className="line">
+            <button className="link" onClick={() => setEditChannel(c as unknown as Row)}>
+              {c.name}
+            </button>
+            <span className="chip small">{paymentKindLabel(c.kind)}</span>
+            <span className="muted small">{c.used > 0 ? `${c.used} faste udgifter` : "Ikke i brug"}</span>
           </li>
         ))}
       </ul>
+    );
+  return (
+    <div>
+      <p className="small muted">Betalingskanaler er måder at betale på (Betalingsservice, MobilePay, kort …). Knyt dem til den konto, der trækkes fra, og vælg dem under Faste udgifter.</p>
+      <ul className="plain accounts">
+        {(q.data ?? []).map((a) => (
+          <li key={String(a.id)} className="panel">
+            <div className="line">
+              <strong>{String(a.name)}</strong>
+              <span className="muted">{String(a.bank ?? "")}</span>
+              <span className="muted">{a.last4 ? `…${a.last4}` : ""}</span>
+              <button className="link" disabled={archive.readOnly} onClick={() => setNewChannel(String(a.id))}>
+                + Betalingskanal
+              </button>
+            </div>
+            {channelList(byAccount(String(a.id)))}
+          </li>
+        ))}
+        {loose.length > 0 && (
+          <li className="panel">
+            <div className="line">
+              <strong>Uden konto</strong>
+            </div>
+            {channelList(loose)}
+          </li>
+        )}
+      </ul>
+      <div className="row">
+        <button disabled={archive.readOnly} onClick={() => setNewChannel("")}>
+          + Betalingskanal uden konto
+        </button>
+      </div>
+      {newChannel !== null && (
+        <Modal title="Ny betalingskanal" onClose={() => setNewChannel(null)}>
+          <EntityForm type="payment_channel" defaults={newChannel ? { account_id: newChannel } : undefined} invalidate={[["payment_channel"], ["recurring_expense"]]} onSaved={() => setNewChannel(null)} onCancel={() => setNewChannel(null)} />
+        </Modal>
+      )}
+      {editChannel && (
+        <Modal title={String(editChannel.name)} onClose={() => setEditChannel(null)}>
+          <EntityForm type="payment_channel" row={editChannel} invalidate={[["payment_channel"], ["recurring_expense"]]} onSaved={() => setEditChannel(null)} onCancel={() => setEditChannel(null)} />
+          <div className="row">
+            <ArchiveButton type="payment_channel" id={String(editChannel.id)} label="Betalingskanalen" onDone={() => setEditChannel(null)} />
+          </div>
+        </Modal>
+      )}
       <EntityForm key={key} type="account" title="Ny konto" invalidate={[["account"]]} onSaved={() => setKey((k) => k + 1)} />
     </div>
   );
@@ -1178,6 +1323,33 @@ function Loans() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
   const q = useQuery({ queryKey: ["loan", "summary"], queryFn: () => loanSummary(session.archive.db) });
+  const today = session.env.clock.today();
+  const interest = useQuery({ queryKey: ["loan", "interest", today], queryFn: () => interestOverview(session.archive.db, { today }) });
+  const [afterTax, setAfterTax] = useState(() => {
+    try {
+      return localStorage.getItem("ppm.loans.afterDeduction") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const chooseAfterTax = (v: boolean) => {
+    setAfterTax(v);
+    try {
+      localStorage.setItem("ppm.loans.afterDeduction", v ? "1" : "0");
+    } catch {
+      // Not remembered in private mode.
+    }
+  };
+  const qc = useQueryClient();
+  const toast = useToast();
+  const pct = interest.data?.deduction_pct ?? 33;
+  const savePct = useMutation({
+    mutationFn: (v: number) => setSetting(session.ctx(), INTEREST_DEDUCTION_KEY, v),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["loan", "interest"] }),
+    onError: (e) => toast(errorText(e), "error"),
+  });
+  const byLoan = new Map((interest.data?.loans ?? []).map((l) => [l.loan_id, l]));
+  const money = (v: number | null | undefined) => (v == null ? "–" : formatMoney(afterTax ? afterDeduction(v, pct) : v));
   const selectedId = params.get("loan");
   const sel = q.data?.items.find((l) => l.id === selectedId) ?? null;
   const select = (id: string | null) => setParams(id ? { tab: "loans", loan: id } : { tab: "loans" });
@@ -1187,7 +1359,42 @@ function Loans() {
         <button className="primary" onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
           Nyt lån
         </button>
+        <div className="segmented" role="group" aria-label="Renter før eller efter rentefradrag">
+          <button aria-pressed={!afterTax} onClick={() => chooseAfterTax(false)}>
+            Før fradrag
+          </button>
+          <button aria-pressed={afterTax} onClick={() => chooseAfterTax(true)}>
+            Efter fradrag
+          </button>
+        </div>
+        {afterTax && (
+          <label className="inline-label">
+            Fradragets værdi
+            <input
+              key={pct}
+              type="number"
+              className="short"
+              min={0}
+              max={100}
+              defaultValue={pct}
+              aria-label="Rentefradragets værdi i procent"
+              disabled={session.archive.readOnly}
+              onBlur={(e) => {
+                const v = Number(e.target.value);
+                if (Number.isFinite(v) && v >= 0 && v <= 100 && v !== pct) savePct.mutate(v);
+              }}
+            />
+            %
+          </label>
+        )}
       </div>
+      {(interest.data?.totals.yearly_now_minor ?? 0) > 0 && (
+        <p className="interest-summary">
+          Renter lige nu: <strong>{money(interest.data!.totals.monthly_now_minor)}</strong> pr. måned, <strong>{money(interest.data!.totals.yearly_now_minor)}</strong> pr. år
+          {afterTax ? ` efter rentefradrag (${pct.toLocaleString("da-DK")} %)` : " før rentefradrag"}.
+          {interest.data!.totals.paid_minor > 0 && <> Betalt i renter indtil nu: ca. <strong>{money(interest.data!.totals.paid_minor)}</strong>.</>}
+        </p>
+      )}
       <div className="split">
         <table className="list">
           <thead>
@@ -1197,6 +1404,9 @@ function Loans() {
               <th className="num">Restgæld</th>
               <th className="num">Rente</th>
               <th className="num">Ydelse pr. måned</th>
+              <th className="num">Rente pr. md.</th>
+              <th className="num">Betalt i renter</th>
+              <th className="num">Tilbage i renter</th>
               <th>Sidste ydelse</th>
             </tr>
           </thead>
@@ -1214,6 +1424,13 @@ function Loans() {
                 </td>
                 <td className="num">{l.interest_rate == null ? "–" : `${Number(l.interest_rate).toLocaleString("da-DK")} %`}</td>
                 <td className="num">{formatMoney(l.monthly_payment_minor)}</td>
+                <td className="num">{money(byLoan.get(String(l.id))?.monthly_now_minor)}</td>
+                <td className="num" title="Skøn: ydelser betalt siden start minus det, der er afdraget">
+                  {byLoan.get(String(l.id))?.paid_minor != null ? `ca. ${money(byLoan.get(String(l.id))?.paid_minor)}` : <span className="muted small" title="Kræver hovedstol, startdato og ydelse">–</span>}
+                </td>
+                <td className="num" title="Skøn med nuværende rente og ydelse">
+                  {byLoan.get(String(l.id))?.payment_below_interest ? <span className="small danger-text">Ydelsen dækker ikke renten</span> : byLoan.get(String(l.id))?.remaining_minor != null ? `ca. ${money(byLoan.get(String(l.id))?.remaining_minor)}` : "–"}
+                </td>
                 <td>{formatDate(l.end_date as string)}</td>
               </tr>
             ))}
@@ -1227,6 +1444,15 @@ function Loans() {
               <td />
               <td className="num">
                 <strong>{formatMoney(q.data?.monthly_payment_total_minor ?? 0)}</strong>
+              </td>
+              <td className="num">
+                <strong>{money(interest.data?.totals.monthly_now_minor ?? 0)}</strong>
+              </td>
+              <td className="num">
+                <strong>{money(interest.data?.totals.paid_minor ?? 0)}</strong>
+              </td>
+              <td className="num">
+                <strong>{money(interest.data?.totals.remaining_minor ?? 0)}</strong>
               </td>
               <td />
             </tr>
@@ -1248,7 +1474,10 @@ function Loans() {
         )}
       </div>
       {q.data?.items.length === 0 && <Empty>Ingen lån registreret. Opret fx boliglån, billån eller SU-lån med restgæld, rente og ydelse.</Empty>}
-      <p className="small muted">Ret restgælden, når du får en årsopgørelse. Posteringer med afdrag kan kobles til lånet.</p>
+      <p className="small muted">
+        Ret restgælden, når du får en årsopgørelse. Renterne er skøn ud fra restgæld, rente og ydelse; "betalt i renter" kræver hovedstol og startdato. Rentefradraget er
+        værd ca. en tredjedel af renterne for de fleste (lavere for den del, der overstiger grænsen) – ret procenten, så den passer til dig.
+      </p>
       {creating && (
         <Modal title="Nyt lån" onClose={() => setCreating(false)} wide>
           <EntityForm
