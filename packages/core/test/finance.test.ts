@@ -5,6 +5,9 @@ import {
   archiveEntity,
   loanSummary,
   budgetVsActual,
+  dashboard,
+  updateEntity,
+  monthFinance,
   afterDeduction,
   setSetting,
   interestOverview,
@@ -433,6 +436,26 @@ describe("interest on loans (30.11.2026)", () => {
     await setSetting(ctx, INTEREST_DEDUCTION_KEY, 25);
     o = await interestOverview(archive.db, { today: "2026-11-30" });
     expect(o.deduction_pct).toBe(25);
+  });
+});
+
+describe("overview with odd data (30.11.2026)", () => {
+  it("loads even when categories already point at each other, and refuses new cycles", async () => {
+    const { env, archive } = await newArchive();
+    const ctx = ctxFor(env, archive);
+    const db = archive.db;
+    const a = await createEntity(ctx, "category", { name: "Cyklus-A", kind: "expense" });
+    const b = await createEntity(ctx, "category", { name: "Cyklus-B", kind: "expense", parent_id: String(a.id) });
+    await expect(updateEntity(ctx, "category", String(a.id), { parent_id: String(b.id) })).rejects.toThrow(/under sig selv/);
+    await expect(updateEntity(ctx, "category", String(a.id), { parent_id: String(a.id) })).rejects.toThrow(/under sig selv/);
+    // Data written before the rule (or by hand) may already have a cycle: the overview must still load.
+    await db.execute("UPDATE category SET parent_id = ? WHERE id = ?", [String(b.id), String(a.id)]);
+    const acc = await createEntity(ctx, "account", { name: "Cykluskonto" });
+    await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: "2026-11-10", text: "Cyklus", amount_minor: -10000, category_id: String(b.id), dedupe_hash: "cy1" });
+    const m = await monthFinance(db, "2026-11");
+    expect(m.rows.length).toBe(1);
+    const d = await dashboard(db, { today: "2026-11-24", userId: null });
+    expect(d.errors).toEqual([]);
   });
 });
 

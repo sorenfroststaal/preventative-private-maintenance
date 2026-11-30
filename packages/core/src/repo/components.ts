@@ -231,13 +231,17 @@ export async function itemTree(db: DbAdapter, opts: { groupBy: TreeGroupBy; matc
       if (![i.name, i.brand, i.model, i.serial_number, i.part_number, i.category].some((v) => v && String(v).toLocaleLowerCase("da").includes(q))) continue;
       // The match, its parents (the path) and all its components.
       let cur: ItemRow | undefined = i;
-      while (cur) {
+      while (cur && !keep.has(cur.id)) {
         keep.add(cur.id);
         cur = cur.parent_item_id ? byId.get(cur.parent_item_id) : undefined;
       }
+      keep.add(i.id);
       const stack = [...(kids.get(i.id) ?? [])];
+      const seen = new Set<string>();
       while (stack.length) {
         const c = stack.pop()!;
+        if (seen.has(c.id)) continue;
+        seen.add(c.id);
         keep.add(c.id);
         stack.push(...(kids.get(c.id) ?? []));
       }

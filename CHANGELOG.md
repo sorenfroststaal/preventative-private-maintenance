@@ -2,6 +2,11 @@
 
 Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Programversionen står i appen under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer.
 
+## 0.2.3 – 30.11.2026
+
+- **Overblik hang på "Indlæser…" efter opdatering til 0.2.2.** Overblik viser nu fejlen og *Prøv igen* i stedet for at vente for evigt, og hver del (økonomi, forbrug, madplan) hentes for sig, så én del med en fejl ikke blokerer resten.
+- Kategorier, der peger på hinanden (A under B under A), fik Overbliks økonomidel til at løbe i ring og fryse appen. Den tåler det nu, og core afviser at oprette sådan en kæde.
+
 ## 0.2.2 – 30.11.2026
 
 - **Arbejdsordrer på komponenter:** "Arbejdsordre …" på hver komponent, fanen *Arbejdsordrer* på genstanden viser også komponenternes (mærket "på Hotend"), og komponenter vises som "Printer › Hotend", når en arbejdsordre får et mål og i arbejdsordrelisten.

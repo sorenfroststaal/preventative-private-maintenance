@@ -33,6 +33,8 @@ export interface Dashboard {
   /** Today's and tomorrow's dishes; null when this week's meal plan is empty. */
   meals: { today: PlannedDish[]; tomorrow: PlannedDish[] } | null;
   backup: { lastAt: string | null; due: boolean };
+  /** Sections that could not be computed (shown as a warning; the rest of the overview still works). */
+  errors: string[];
   horizonDays: number;
 }
 
@@ -83,6 +85,16 @@ async function openTasks(db: DbAdapter, userId: string | null): Promise<Dashboar
 
 export async function dashboard(db: DbAdapter, opts: { today: string; userId: string | null }): Promise<Dashboard> {
   const { today } = opts;
+  const errors: string[] = [];
+  // One failing section (odd data) must not keep the whole overview from loading.
+  const section = async <T>(name: string, fn: () => Promise<T>, fallback: T): Promise<T> => {
+    try {
+      return await fn();
+    } catch (e) {
+      errors.push(`${name}: ${e instanceof Error ? e.message : String(e)}`);
+      return fallback;
+    }
+  };
   const horizonDays = (await getSetting<number>(db, "dashboard.horizon_days")) ?? 30;
   const until = addDays(today, horizonDays);
   const expiringUntil = addDays(today, EXPIRING_DAYS);
@@ -120,10 +132,11 @@ export async function dashboard(db: DbAdapter, opts: { today: string; userId: st
       vehiclesWithoutOdometer,
     },
     aiPending: ai[0]?.n ?? 0,
-    finance: await monthFinance(db, today.slice(0, 7)),
-    spending: await monthlySpending(db, today),
-    meals: await mealsTodayTomorrow(db, today, opts.userId),
+    finance: await section("Økonomi denne måned", () => monthFinance(db, today.slice(0, 7)), { rows: [], uncategorized: 0 }),
+    spending: await section("Forbrug pr. måned", () => monthlySpending(db, today), []),
+    meals: await section("Madplan", () => mealsTodayTomorrow(db, today, opts.userId), null),
     backup: { lastAt, due: backupDue },
     horizonDays,
+    errors,
   };
 }

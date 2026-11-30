@@ -26,6 +26,17 @@ export function Overview() {
   const today = session.env.clock.today();
   const q = useQuery({ queryKey: ["dashboard", today, session.user.id], queryFn: () => dashboard(session.archive.db, { today, userId: session.user.id }) });
   const d = q.data;
+  if (q.isError && !d)
+    return (
+      <section>
+        <h1>Overblik</h1>
+        <div className="banner error" role="alert">
+          <p>Overblikket kunne ikke hentes: {errorText(q.error)}</p>
+          <p className="small">De andre sider virker. Send gerne fejlteksten, så kan den rettes.</p>
+          <button onClick={() => void q.refetch()}>Prøv igen</button>
+        </div>
+      </section>
+    );
   if (!d) return <section><h1>Overblik</h1><p className="muted">Indlæser…</p></section>;
   const m = d.missing;
   const missingCount = m.itemsWithoutReceipt.length + m.tasksWithoutDate.length + m.policiesWithoutRenewal.length + m.vehiclesWithoutOdometer.length;
@@ -35,6 +46,11 @@ export function Overview() {
   return (
     <section>
       <PageTitle />
+      {d.errors.length > 0 && (
+        <div className="banner error" role="alert">
+          Dele af overblikket kunne ikke vises: {d.errors.join(" · ")}
+        </div>
+      )}
       <OnboardingOffer />
       <div className="kpis">
         <KpiCard module="tasks" icon={TriangleAlert} n={d.overdue.length} label="Forfaldne" target="forfaldne" />

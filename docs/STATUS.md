@@ -1,6 +1,6 @@
 # Status (branch `claude/app`)
 
-Opdateret: 30.11.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7). CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 30.11.2026, version 0.2.3. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7). CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
 ## Fase 1: kriterier
 
@@ -103,6 +103,11 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - Demoarkivet har en solgt cykel og en kasseret elkedel i Arkiv.
 - Tests: `disposal.test.ts` (migration, årsager, søgning, gendan, slet med og uden komponenter), `rendered.test.tsx` "archive reasons …" og C5.
 - **Shift-klik (ønske 27.11.2026):** Shift-klik vælger alle genstande fra den åbne (eller sidst klikkede) genstand til den, der klikkes på, i den viste rækkefølge – både i listen og i træet (kun udfoldede grene, hver genstand én gang). Test: `rendered.test.tsx` "multi-select: Shift-click selects from the open item …".
+
+## Fejl fundet ved brugerens test 30.11.2026: Overblik hænger efter 0.2.2
+
+- Brugeren så "Indlæser…" på Overblik efter opdatering til 0.2.2, mens resten af appen svarede. Årsagen kunne ikke genskabes med demodata. Rettet og gjort synligt: Overblik viser fejlen med *Prøv igen* i stedet for "Indlæser…" for evigt; `dashboard` henter økonomi, forbrug og madplan hver for sig og lægger fejl i `errors` (vises som banner), så resten vises.
+- Fundet ved gennemgangen: `monthFinance` fandt en kategoris øverste overkategori med en løkke, der kørte for evigt ved en kæde, der peger på sig selv (fryser appen). Løkken stopper nu, og core afviser at oprette kæden (`category` after-write). Det samme for stien i genstandstræet ved søgning. Test: `finance.test.ts` "overview with odd data".
 
 ## Ønske 30.11.2026 (3): arbejdsordrer på komponenter
 

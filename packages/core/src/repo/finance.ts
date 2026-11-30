@@ -5,7 +5,7 @@ import type { Row } from "../domain/registry";
 import { isValidDate } from "../domain/schemas";
 import type { Env } from "../env";
 import { importDocument } from "./documents";
-import { createEntity, mustGet, updateEntity, ValidationError, type Ctx } from "./entities";
+import { createEntity, mustGet, registerAfterWrite, updateEntity, ValidationError, type Ctx } from "./entities";
 import { monthlyAverage } from "./modules";
 import { getSetting } from "./settings";
 
@@ -494,6 +494,19 @@ export interface MonthFinance {
 }
 
 /** "Økonomi denne måned" on the dashboard: top-level categories (spec 04). */
+// A category may not be its own parent, directly or through others (the overview walks the chain).
+registerAfterWrite("category", async (ctx, row, action, before) => {
+  if (!row.parent_id || (action !== "create" && action !== "update") || (action === "update" && before?.parent_id === row.parent_id)) return;
+  const seen = new Set<string>([String(row.id)]);
+  let cur: string | null = String(row.parent_id);
+  while (cur) {
+    if (seen.has(cur)) throw new ValidationError([{ path: "parent_id", message: "En kategori kan ikke ligge under sig selv eller sine egne underkategorier" }], "category");
+    seen.add(cur);
+    const [p]: { parent_id: string | null }[] = await ctx.db.select("SELECT parent_id FROM category WHERE id = ?", [cur]);
+    cur = p?.parent_id ?? null;
+  }
+});
+
 export async function monthFinance(db: DbAdapter, yearMonth: string): Promise<MonthFinance> {
   const year = Number(yearMonth.slice(0, 4));
   const month = Number(yearMonth.slice(5, 7));
@@ -505,7 +518,12 @@ export async function monthFinance(db: DbAdapter, yearMonth: string): Promise<Mo
   const byId = new Map(top.map((c) => [c.id, c]));
   const rootOf = (id: string) => {
     let c = byId.get(id);
-    while (c?.parent_id && byId.get(c.parent_id)) c = byId.get(c.parent_id);
+    const seen = new Set<string>();
+    // A cycle in the parent chain (bad data) stops instead of looping forever.
+    while (c?.parent_id && byId.get(c.parent_id) && !seen.has(c.id)) {
+      seen.add(c.id);
+      c = byId.get(c.parent_id);
+    }
     return c;
   };
   const add = (catId: string, field: "budget" | "actual", v: number) => {

@@ -4,7 +4,7 @@ Et open source-desktopprogram, der samler hjemmets dokumentation, tilbagevendend
 
 Projektet er inspireret af vedligeholdelsessystemer som Sertica, men henvender sig til privatpersoner og familier i Danmark. Det har ingen tilknytning til Sertica.
 
-**Status (branch `claude/app`, version 0.2.2): Fase 1–4 er bygget (skabeloner med officielle kilder, 4.5, venter på kontrol af kilderne), og telefonen kan bruges på det lokale netværk. Se [docs/STATUS.md](docs/STATUS.md) og [CHANGELOG.md](CHANGELOG.md).**
+**Status (branch `claude/app`, version 0.2.3): Fase 1–4 er bygget (skabeloner med officielle kilder, 4.5, venter på kontrol af kilderne), og telefonen kan bruges på det lokale netværk. Se [docs/STATUS.md](docs/STATUS.md) og [CHANGELOG.md](CHANGELOG.md).**
 
 ## Vision
 
@@ -92,7 +92,7 @@ Under *Indstillinger › Mobil* slås mobiladgang til. Computeren starter en HTT
 
 ## Versioner
 
-Hver installer, der leveres, får et nyt versionsnummer: `pnpm version:set 0.2.3` sætter det i alle filer, og `pnpm lint` fejler, hvis de er uenige. Se [CHANGELOG.md](CHANGELOG.md).
+Hver installer, der leveres, får et nyt versionsnummer: `pnpm version:set 0.2.4` sætter det i alle filer, og `pnpm lint` fejler, hvis de er uenige. Se [CHANGELOG.md](CHANGELOG.md).
 
 ## AI-forbindelse (MCP)
 
