@@ -168,6 +168,8 @@ function PageTitle() {
   );
 }
 
+const READ_ONLY_HINT = "Arkivet er åbnet skrivebeskyttet, fordi det er lavet med en nyere version af programmet. Installér den nyeste version.";
+
 function TaskSection({ id, title, rows, today, empty }: { id: string; title: string; rows: DashboardTask[]; today: string; empty: string }) {
   const session = useSession();
   const qc = useQueryClient();
@@ -218,7 +220,7 @@ function TaskSection({ id, title, rows, today, empty }: { id: string; title: str
                   ) : null}
                 </span>
                 <span className="row tight">
-                  <button onClick={() => done.mutate(t)} disabled={session.archive.readOnly}>
+                  <button onClick={() => done.mutate(t)} disabled={session.archive.readOnly || done.isPending} title={session.archive.readOnly ? READ_ONLY_HINT : undefined}>
                     Udført
                   </button>
                   <button
@@ -227,6 +229,7 @@ function TaskSection({ id, title, rows, today, empty }: { id: string; title: str
                       setDate(t.due_date ?? today);
                     }}
                     disabled={session.archive.readOnly}
+                    title={session.archive.readOnly ? READ_ONLY_HINT : undefined}
                   >
                     Udskyd
                   </button>
