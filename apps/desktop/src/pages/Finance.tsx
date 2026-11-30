@@ -95,6 +95,31 @@ function useCategories() {
   return useQuery({ queryKey: ["category", "all"], queryFn: () => listEntities(archive.db, "category", { orderBy: "name" }) });
 }
 
+type TxSortKey = "date" | "text" | "type" | "amount" | "category";
+const TX_TYPE_LABEL = { expense: "Udgift", income: "Indtægt", transfer: "Overførsel" } as const;
+
+/**
+ * Category choices for a transaction: expense categories first for money out, income categories first
+ * for money in, then transfers, then the rest (a refund can belong to an expense category).
+ */
+function CategoryOptions({ options, negative }: { options: { id: string; kind: string; label: string }[]; negative: boolean }) {
+  const main = negative ? "expense" : "income";
+  const group = (kinds: string[]) => options.filter((o) => kinds.includes(o.kind));
+  const opts = (list: typeof options) =>
+    list.map((o) => (
+      <option key={o.id} value={o.id}>
+        {o.label}
+      </option>
+    ));
+  return (
+    <>
+      <optgroup label={negative ? "Udgifter" : "Indtægter"}>{opts(group([main]))}</optgroup>
+      {group(["transfer"]).length > 0 && <optgroup label="Overførsler">{opts(group(["transfer"]))}</optgroup>}
+      <optgroup label={negative ? "Andre (indtægter)" : "Andre (udgifter, fx refusion)"}>{opts(group([negative ? "income" : "expense"]))}</optgroup>
+    </>
+  );
+}
+
 function Transactions() {
   const session = useSession();
   const qc = useQueryClient();
@@ -123,7 +148,44 @@ function Transactions() {
     },
     onError: (e) => toast(errorText(e), "error"),
   });
-  const sum = (list.data ?? []).reduce((a, t) => a + Number(t.amount_minor), 0);
+  const [typeFilter, setTypeFilter] = useState("");
+  const [catFilter, setCatFilter] = useState("");
+  const { head, sorted } = useSort<TxSortKey>({ key: "date", dir: -1 }, ["date", "amount"]);
+  const catById = new Map((cats.data ?? []).map((c) => [String(c.id), c]));
+  const catLabel = (id: unknown) => {
+    const c = id ? catById.get(String(id)) : undefined;
+    if (!c) return null;
+    const parent = c.parent_id ? catById.get(String(c.parent_id)) : undefined;
+    return parent ? `${String(parent.name)} › ${String(c.name)}` : String(c.name);
+  };
+  /** Udgift/Indtægt/Overførsel: the category's kind, or the sign when there is no category. */
+  const typeOf = (t: Row): "expense" | "income" | "transfer" => {
+    const c = t.category_id ? catById.get(String(t.category_id)) : undefined;
+    if (c) return String(c.kind) as "expense" | "income" | "transfer";
+    return Number(t.amount_minor) < 0 ? "expense" : "income";
+  };
+  const catOptions = [...(cats.data ?? [])].map((c) => ({ id: String(c.id), kind: String(c.kind), label: catLabel(c.id)! })).sort((x, y) => x.label.localeCompare(y.label, "da"));
+  const rows = sorted(
+    (list.data ?? []).filter((t) => (!typeFilter || typeOf(t) === typeFilter) && (!catFilter || (catFilter === "none" ? !t.category_id : String(t.category_id ?? "") === catFilter))),
+    (t, key) => {
+      switch (key) {
+        case "text":
+          return String(t.text);
+        case "type":
+          return TX_TYPE_LABEL[typeOf(t)];
+        case "amount":
+          return Number(t.amount_minor);
+        case "category":
+          return catLabel(t.category_id);
+        default:
+          return String(t.booking_date);
+      }
+    },
+  );
+  const sum = rows.reduce((a, t) => a + Number(t.amount_minor), 0);
+  const income = rows.filter((t) => typeOf(t) === "income").reduce((a, t) => a + Number(t.amount_minor), 0);
+  const expense = rows.filter((t) => typeOf(t) === "expense").reduce((a, t) => a + Number(t.amount_minor), 0);
+  const filtering = Boolean(typeFilter || catFilter);
 
   return (
     <div>
@@ -155,25 +217,55 @@ function Transactions() {
           Til
           <input type="date" value={period.to} min={period.from || undefined} onChange={(e) => setPeriod((p) => ({ ...p, to: e.target.value }))} />
         </label>
+        <select aria-label="Filtrér på type" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+          <option value="">Indtægter og udgifter</option>
+          <option value="income">Indtægter</option>
+          <option value="expense">Udgifter</option>
+          <option value="transfer">Overførsler</option>
+        </select>
+        <select aria-label="Filtrér på kategori" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
+          <option value="">Alle kategorier</option>
+          <option value="none">Uden kategori</option>
+          {catOptions.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.label}
+            </option>
+          ))}
+        </select>
         <label className="inline">
           <input type="checkbox" checked={onlyUncat} onChange={(e) => setOnlyUncat(e.target.checked)} /> Kun uden kategori
         </label>
+        {filtering && (
+          <button
+            className="link"
+            onClick={() => {
+              setTypeFilter("");
+              setCatFilter("");
+            }}
+          >
+            Nulstil filtre
+          </button>
+        )}
       </div>
-      <table className="list">
+      <table className="list sortable" aria-label="Posteringer">
         <thead>
           <tr>
-            <th>Dato</th>
-            <th>Tekst</th>
-            <th className="num">Beløb</th>
-            <th>Kategori</th>
+            {head("date", "Dato")}
+            {head("text", "Tekst")}
+            {head("type", "Type")}
+            {head("amount", "Beløb", { num: true })}
+            {head("category", "Kategori")}
             <th />
           </tr>
         </thead>
         <tbody>
-          {(list.data ?? []).map((t) => (
+          {rows.map((t) => (
             <tr key={String(t.id)}>
               <td>{formatDate(t.booking_date as string)}</td>
               <td>{String(t.text)}</td>
+              <td>
+                <span className={`tx-type ${typeOf(t)}`}>{TX_TYPE_LABEL[typeOf(t)]}</span>
+              </td>
               <td className={`num ${Number(t.amount_minor) < 0 ? "" : "positive"}`}>{formatMoney(t.amount_minor as number)}</td>
               <td>
                 <select
@@ -187,11 +279,7 @@ function Transactions() {
                   }}
                 >
                   <option value="">– ingen –</option>
-                  {(cats.data ?? []).map((c) => (
-                    <option key={String(c.id)} value={String(c.id)}>
-                      {String(c.name)}
-                    </option>
-                  ))}
+                  <CategoryOptions options={catOptions} negative={Number(t.amount_minor) < 0} />
                 </select>
                 {t.category_source === "rule" && <span className="small muted"> (regel)</span>}
               </td>
@@ -202,17 +290,25 @@ function Transactions() {
               </td>
             </tr>
           ))}
-          {list.data?.length === 0 && (
+          {list.data && rows.length === 0 && (
             <tr>
-              <td colSpan={5} className="muted">
-                Ingen posteringer. Importér et kontoudtog.
+              <td colSpan={6} className="muted">
+                {list.data.length === 0 ? "Ingen posteringer i perioden. Importér et kontoudtog, eller vælg en anden periode." : "Ingen posteringer passer til filtrene."}
               </td>
             </tr>
           )}
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={2}>I alt ({list.data?.length ?? 0})</td>
+            <td colSpan={3}>
+              I alt ({rows.length})
+              {(income !== 0 || expense !== 0) && (
+                <span className="small muted">
+                  {" "}
+                  · indtægter {formatMoney(income)} · udgifter {formatMoney(expense)}
+                </span>
+              )}
+            </td>
             <td className="num">{formatMoney(sum)}</td>
             <td colSpan={2} />
           </tr>

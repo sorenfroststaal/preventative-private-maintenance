@@ -1110,6 +1110,46 @@ describe("phase 2b.9 – rendered components", () => {
     expect(titles()).toEqual([]);
     expect(screen.getByText("Ingen dokumenter passer til filtrene.")).toBeInTheDocument();
   });
+  it("posteringer: category choices follow the sign, a type column, and sorting and filters on the columns", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const acc = await createEntity(ctx, "account", { name: "Typekonto" });
+    const exp = await createEntity(ctx, "category", { name: "Tx-udgiftskat", kind: "expense" });
+    const inc = await createEntity(ctx, "category", { name: "Tx-indtægtskat", kind: "income" });
+    const today = env.clock.today();
+    let n = 0;
+    const tx = (text: string, amount: number, category_id?: string) =>
+      createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: addDays(today, -n), text, amount_minor: amount, category_id: category_id ?? null, dedupe_hash: `txt${n++}` });
+    await tx("Txtest løn", 2_500_000, String(inc.id));
+    await tx("Txtest supermarked", -45_000);
+    await tx("Txtest refusion", 12_000);
+    await tx("Txtest husleje", -800_000, String(exp.id));
+    renderAt("/okonomi?tab=tx");
+    await settle("Økonomi");
+    fireEvent.change(screen.getByPlaceholderText("Søg i posteringstekst"), { target: { value: "Txtest" } });
+    const table = await screen.findByRole("table", { name: "Posteringer" });
+    const texts = () => [...table.querySelectorAll("tbody tr td:nth-child(2)")].map((td) => td.textContent?.replace("Txtest ", ""));
+    await waitFor(() => expect(texts()).toHaveLength(4));
+    // Money out offers expense categories first, money in income categories first.
+    const groups = (label: string) => [...(screen.getByLabelText(`Kategori for ${label}`) as HTMLSelectElement).querySelectorAll("optgroup")].map((g) => g.label);
+    expect(groups("Txtest supermarked")[0]).toBe("Udgifter");
+    expect(groups("Txtest refusion")[0]).toBe("Indtægter");
+    const firstGroup = (screen.getByLabelText("Kategori for Txtest supermarked") as HTMLSelectElement).querySelector("optgroup")!;
+    expect([...firstGroup.querySelectorAll("option")].map((o) => o.textContent)).toContain("Tx-udgiftskat");
+    expect([...firstGroup.querySelectorAll("option")].map((o) => o.textContent)).not.toContain("Tx-indtægtskat");
+    // The type column: the category's kind, or the sign without a category.
+    const typeOf = (t: string) => screen.getByText(`Txtest ${t}`).closest("tr")!.querySelector(".tx-type")!.textContent;
+    expect([typeOf("løn"), typeOf("supermarked"), typeOf("refusion"), typeOf("husleje")]).toEqual(["Indtægt", "Udgift", "Indtægt", "Udgift"]);
+    fireEvent.click(within(table).getByRole("button", { name: /^Beløb/ }));
+    expect(texts()).toEqual(["løn", "refusion", "supermarked", "husleje"]);
+    fireEvent.click(within(table).getByRole("button", { name: /^Beløb/ }));
+    expect(texts()).toEqual(["husleje", "supermarked", "refusion", "løn"]);
+    fireEvent.change(screen.getByLabelText("Filtrér på type"), { target: { value: "expense" } });
+    expect(texts()).toEqual(["husleje", "supermarked"]);
+    fireEvent.change(screen.getByLabelText("Filtrér på kategori"), { target: { value: "none" } });
+    expect(texts()).toEqual(["supermarked"]);
+    fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre" }));
+    expect(texts()).toHaveLength(4);
+  });
   it("recurring expense: several persons can be chosen in the dialog; the list filters by person", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const a = await createEntity(ctx, "person", { name: "Udgift Person A" });

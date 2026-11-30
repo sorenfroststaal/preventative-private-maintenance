@@ -1873,3 +1873,19 @@ body.tree-dragging * {
 .danger-text {
   color: var(--danger);
 }
+
+/* Indtægt/Udgift in Posteringer. */
+.tx-type {
+  font-size: 0.85rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+}
+.tx-type.income {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+.tx-type.expense {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
