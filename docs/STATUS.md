@@ -109,6 +109,7 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - **Årsag:** Windows-appen (WebView2) tager selv imod filer trukket ind fra Stifinder (`dragDropEnabled`), så HTML5-træk-events når aldrig siden. Trærækkerne var markeret `draggable`, så en lille musebevægelse under et klik startede et træk og slugte klikket, også ved Shift-klik. På Linux (E2E i CI) virkede det, derfor blev det ikke fanget.
 - **Rettelse:** Træet trækker nu med pointer-events (ned, flyt mindst 6 px, slip) med en mærkat ved musen, der viser målet; Escape annullerer. Rækkerne er ikke længere `draggable`, og fil-drop fra Stifinder virker som før.
 - **Tests:** `rendered.test.tsx` (træk med pointer-events), og den nye E2E `treedrag.mjs`, der bruger WebDriver-mushandlinger (træk til rum, træk ind under en genstand, Shift-klik i liste og træ) i den rigtige app.
+- **Også rettet:** feltet "Slip her for at gøre … til en hovedgenstand" dukkede op over træet, når et træk startede, og skubbede rækkerne ned, så man slap på rækken under målet. Det svæver nu nederst i vinduet. Fundet af `treedrag.mjs`.
 
 ## Ønske 27.11.2026: udløbet reklamationsret
 

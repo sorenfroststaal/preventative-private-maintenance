@@ -3,35 +3,45 @@
 // uses the same input path as a person. Only synthetic data (pnpm seed).
 //   DISPLAY=:99 node apps/desktop/e2e/treedrag.mjs ./local-data/e2e ./local-data/screens
 import { resolve } from "node:path";
-import { ELEM, startApp } from "./lib.mjs";
+import { startApp } from "./lib.mjs";
 
 const archive = resolve(process.argv[2] ?? "./local-data/e2e");
 const shots = resolve(process.argv[3] ?? "./local-data/screens");
 const { wd, S, find, click, js, shot, has, waitText, step, sleep, finish } = await startApp({ archive, shots });
 
 const mouse = (actions) => wd("POST", S("/actions"), { actions: [{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions }] });
-const at = (el, x = 0, y = 0) => ({ type: "pointerMove", origin: { [ELEM]: el }, x, y, duration: 80 });
+// WebKitWebDriver does not take an element as origin: move to viewport coordinates of the element's left part.
+async function pos(xpath, dx, scroll = true) {
+  const r = await js(`const e = document.evaluate(arguments[0], document, null, 9, null).singleNodeValue; if (arguments[2]) e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(); return [Math.round(b.left + Math.min(arguments[1], b.width / 2)), Math.round(b.top + b.height / 2)];`, xpath, dx, scroll);
+  return r;
+}
+const at = ([x, y]) => ({ type: "pointerMove", origin: "viewport", x, y, duration: 80 });
 async function drag(fromXpath, toXpath) {
-  const from = await find(fromXpath);
-  const to = await find(toXpath);
+  await find(fromXpath);
+  await find(toXpath);
+  // Scroll the target into view first, then measure both without scrolling again.
+  await pos(toXpath, 120);
+  const from = await pos(fromXpath, 160, false);
+  const to = await pos(toXpath, 120, false);
   await mouse([
-    at(from, 40),
+    at(from),
     { type: "pointerDown", button: 0 },
     { type: "pause", duration: 80 },
     { type: "pointerMove", origin: "pointer", x: 12, y: 14, duration: 120 },
     { type: "pointerMove", origin: "pointer", x: 10, y: 30, duration: 120 },
-    at(to, 20),
+    at(to),
     { type: "pause", duration: 150 },
     { type: "pointerUp", button: 0 },
   ]);
   await wd("DELETE", S("/actions")).catch(() => undefined);
 }
 async function shiftClick(xpath) {
-  const el = await find(xpath);
+  await find(xpath);
+  const p = await pos(xpath, 30);
   await wd("POST", S("/actions"), {
     actions: [
       { type: "key", id: "kbd", actions: [{ type: "keyDown", value: "" }, { type: "pause" }, { type: "pause" }, { type: "pause" }, { type: "keyUp", value: "" }] },
-      { type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions: [{ type: "pause" }, at(el, 30), { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }, { type: "pause" }] },
+      { type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions: [{ type: "pause" }, at(p), { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }, { type: "pause" }] },
     ],
   });
   await wd("DELETE", S("/actions")).catch(() => undefined);
