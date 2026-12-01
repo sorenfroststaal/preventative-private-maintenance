@@ -96,7 +96,7 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 
 ## Ønske 01.12.2026: ikoner med farve på poster i listerne
 
-- Ingen migration: ikonet gemmes i `setting` under `record_icon:<type>:<id>` som `{"icon","color"}` (AFVIGELSER F55). Core (`recordIcons.ts`) validerer type, ikon (66 Lucide-ikoner med danske navne) og farve (`#rrggbb`), auditlogger og sletter ikonet, når en genstand slettes helt.
+- Ingen migration: ikonet gemmes i `setting` under `record_icon:<type>:<id>` som `{"icon","color"}` (AFVIGELSER F56). Core (`recordIcons.ts`) validerer type, ikon (66 Lucide-ikoner med danske navne) og farve (`#rrggbb`), auditlogger og sletter ikonet, når en genstand slettes helt.
 - Formularerne for genstande, bygningsdele, husdyr, biler, policer, rum, boliger, kontakter, personer, husstande, konti, betalingskanaler og kategorier har *Ikon i listen*: et gitter af ikoner, 9 færdige farver, *Temaets farve* og *Egen farve*. *Intet ikon* går tilbage til standarden.
 - Ikonet erstatter modulets ikon og postens foto i rækken (Bolig og inventar, komponenter, træet, Bil, Forsikring, Udlån). *Lister* viser nu et ikon foran navnet i alle postlister.
 - Tests: `recordIcons.test.ts` (sæt, ret, fjern med audit, validering, slet helt), `rendered.test.tsx` "record icons: …".

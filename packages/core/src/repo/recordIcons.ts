@@ -2,7 +2,7 @@
  * Icons chosen by the user for records in the lists (wish 01.12.2026), with an optional color.
  *
  * Stored in `setting` under `record_icon:<type>:<id>` as {"icon": "...", "color": "#rrggbb" | null}, so no
- * migration is needed (AFVIGELSER F55). One key per record keeps audit diffs small. The icon replaces the
+ * migration is needed (AFVIGELSER F56). One key per record keeps audit diffs small. The icon replaces the
  * module's default icon and the record's photo at the left of a list row.
  */
 import type { DbAdapter } from "../db/adapter";
