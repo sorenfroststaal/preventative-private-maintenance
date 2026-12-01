@@ -112,6 +112,13 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 | Egne farver | Opfyldt | Accentfarven og alle 14 modulfarver kan vælges for lyst og mørkt tema hver for sig og nulstilles enkeltvis eller samlet. Tekst og ikoner på en egen farve bliver automatisk hvide eller mørke (mindst 4,5:1), og en farve, der er svær at se mod baggrunden, giver en advarsel (`appearance.test.ts`). |
 | Gemmes pr. bruger | Opfyldt | Indstillingen `appearance:<bruger-id>` i tabellen `setting` med audit, så der er ingen ny migration. Det sidste valg huskes også lokalt, så start- og loginskærmen har samme tema. E2E i jsdom: `rendered.test.tsx` ("Udseende"). |
 
+## Ønske 01.12.2026: note på posteringer
+
+- Ingen migration: `bank_transaction.note` findes allerede i skemaet (0001). MCP kunne i forvejen foreslå en note via kladder.
+- *Økonomi › Posteringer* har knappen *Note* på hver postering. Dialogen *Note på postering* gemmer, retter og fjerner noten (`setTransactionNote` i core; tom tekst rydder feltet, og ændringen auditlogges). Noten vises under posteringsteksten.
+- Søgefeltet søger nu i både posteringstekst og noter (`listTransactions`), og noten var allerede med i den globale søgning.
+- Tests: `finance.test.ts` "a note on a transaction …", `rendered.test.tsx` "posteringer: a note can be added …".
+
 ## Ønske 30.11.2026 (3): arbejdsordrer på komponenter
 
 - En komponent er en genstand, så en arbejdsordre kunne allerede pege på den; nu kan det også gøres fra brugerfladen. Fanen *Komponenter* har "Arbejdsordre …" på hver komponent, og genstanden har fanen *Arbejdsordrer* med sine egne og komponenternes arbejdsordrer i hele træet (mærket "på …"), med *Ny arbejdsordre …* (`workOrdersForItem` i core).
