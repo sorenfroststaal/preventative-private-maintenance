@@ -7,6 +7,7 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 - **Note på posteringer:** knappen *Note* under *Økonomi › Posteringer* tilføjer, retter eller fjerner en note. Noten vises under teksten, og søgefeltet finder også posteringer på noten.
 - **Fødselsdato på personer:** feltet *Fødselsdato* på personen (migration 0015). Fødselsåret udfyldes ud fra datoen, og *Lister › Personer* og *Indstillinger* viser datoen med alder.
 - **Kontaktoplysninger og billeder på personer:** *Telefon*, *E-mail* og *Adresse* i personformularen (migration 0016). Personens detalje har *Vælg billede* / *Skift billede* / *Fjern billede*, og *Lister › Personer* viser billedet og telefon/e-mail.
+- **Ikoner med farve i listerne:** giv en post sit eget ikon (66 at vælge imellem) og en farve (9 færdige eller en egen) under *Ikon i listen* i formularen. Ikonet vises i rækken i stedet for standardikonet og fotoet, i Bolig og inventar (genstande, komponenter, bygningsdele, husdyr), Bil, Forsikring, Udlån og alle lister under *Lister*, som nu også har ikoner.
 - **Udseende:** vælg lyst eller mørkt tema, eller følg Windows, under *Indstillinger › Udseende*. Accentfarven og modulernes farver kan ændres for hvert tema, og tekst og ikoner på farverne tilpasser sig, så de kan læses. Valget gemmes pr. bruger.
 
 ## 0.2.2 – 30.11.2026
@@ -14,6 +15,7 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 - **Arbejdsordrer på komponenter:** "Arbejdsordre …" på hver komponent, fanen *Arbejdsordrer* på genstanden viser også komponenternes (mærket "på Hotend"), og komponenter vises som "Printer › Hotend", når en arbejdsordre får et mål og i arbejdsordrelisten.
 - **Dokumenter:** sortér ved at klikke på kolonneoverskrifterne (titel, størrelse, kilde, importeret, koblinger), og filtrér på kobling (fx genstand, bil, ingen), filtype og importperiode. Listen viser antal og har "Nulstil filtre".
 - **Posteringer:** kategorilisten viser udgiftskategorier først for negative beløb og indtægtskategorier først for positive (resten under "Andre", fx til refusioner), som "Overkategori › Underkategori". Ny kolonne *Type* (Indtægt, Udgift, Overførsel), sortering på alle kolonner, filtre på type og kategori og summer for indtægter og udgifter.
+- **Arbejdsordrer:** sortér ved at klikke på kolonneoverskrifterne (titel, mål, status, registreret, pris). Nye filtre: den konkrete genstand, bolig, bygningsdel eller bil, når et mål er valgt, "Intet bestemt mål" og med eller uden pris. Listen viser antal og har "Nulstil filtre".
 - Rettet: en besked (toast) kunne forsøge at forsvinde, efter at vinduet var lukket.
 
 ## 0.2.1 – 30.11.2026
