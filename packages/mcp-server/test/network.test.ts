@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isVirtualAdapter, lanAddresses, networkKey, parseLinuxGateway, parseWindowsGateway } from "../src/mobile/network";
+import { isVirtualAdapter, lanAddresses, networkKey, parseLinuxGateway, parseMacGateway, parseWindowsGateway } from "../src/mobile/network";
 
 const v4 = (address: string) => ({ address, family: "IPv4" as const, internal: false, netmask: "255.255.255.0", mac: "00:00:00:00:00:00", cidr: null });
 
@@ -26,6 +26,15 @@ describe("which network the computer is on (review E2)", () => {
     expect(parseLinuxGateway("Iface\tDestination\tGateway\tFlags\ndocker0\t00000000\t010011AC\t0003\n", "")).toBeNull();
     // Without a MAC the network cannot be told, so there is no autostart.
     expect(networkKey(parseLinuxGateway(route, ""))).toBeNull();
+  });
+
+  it("reads the gateway from route and arp on macOS", () => {
+    const route = "   route to: default\ndestination: default\n       mask: default\n    gateway: 192.168.1.1\n  interface: en0\n      flags: <UP,GATEWAY,DONE,STATIC,PRCLONING>\n";
+    const arp = "? (192.168.1.1) at a4:2b:b0:1:2:3 on en0 ifscope [ethernet]\n";
+    expect(parseMacGateway(route, arp)).toEqual({ ip: "192.168.1.1", mac: "a4:2b:b0:01:02:03", iface: "en0" });
+    expect(networkKey(parseMacGateway(route, "? (192.168.1.1) at (incomplete) on en0 ifscope [ethernet]\n"))).toBeNull();
+    expect(parseMacGateway(route.replace("en0", "utun3"), arp)).toBeNull();
+    expect(parseMacGateway("route: writing to routing socket: not in table\n", "")).toBeNull();
   });
 
   it("reads the gateway from PowerShell on Windows", () => {

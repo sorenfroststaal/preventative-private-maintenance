@@ -4,6 +4,7 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 
 ## Ikke udgivet
 
+- **Mac-udgave:** CI bygger en `.dmg` til Apple Silicon og en til Intel-Mac med `ppm-mcp`. Appen er ikke signeret med et Apple-certifikat; README forklarer, hvordan den åbnes første gang. Teksterne om kryptering, Finder og firewall følger styresystemet, og mobiladgang genkender også routeren på en Mac.
 - **Pension og testamente under Økonomi:** fanen *Pension* samler pensionsordninger (fx fra PensionsInfo) med depotværdi, indbetaling, forventet udbetaling og dækninger, med summer samlet og pr. person. Fanen *Testamente* holder styr på testamenter, ægtepagter og fremtidsfuldmagter: hvor originalen ligger, hvem der er advokat og bobestyrer, og hvornår det skal gennemgås. Begge kan få bilag (migration 0021).
 - **Note på posteringer:** knappen *Note* under *Økonomi › Posteringer* tilføjer, retter eller fjerner en note. Noten vises under teksten, og søgefeltet finder også posteringer på noten.
 - **Fødselsdato på personer:** feltet *Fødselsdato* på personen (migration 0015). Fødselsåret udfyldes ud fra datoen, og *Lister › Personer* og *Indstillinger* viser datoen med alder.

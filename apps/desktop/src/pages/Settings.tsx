@@ -7,6 +7,7 @@ import { AI_MODULE_LABELS, AI_MODULES, aiAccessLog, categoryRulesWithNames, crea
 import { claudeDesktopAdd, mcpInfo, mcpSelftest, openMcpBundle } from "../platform/tauri";
 import { errorText, useSession } from "../app/session";
 import { pickDirectory, pickFiles } from "../platform/tauri";
+import { isMac } from "../platform/os";
 import { formatDateTime } from "../lib/format";
 import { useToast } from "../layout/Shell";
 import { PinFields, validatePin } from "../components/PinFields";
@@ -79,7 +80,9 @@ function ArchivePanel() {
         </p>
       )}
       <p className="small muted">
-        Arkivet er ikke krypteret. Alle med adgang til din Windows-bruger kan læse det. Brug BitLocker.
+        {isMac()
+          ? "Arkivet er ikke krypteret. Alle med adgang til din Mac-bruger kan læse det. Brug FileVault."
+          : "Arkivet er ikke krypteret. Alle med adgang til din Windows-bruger kan læse det. Brug BitLocker."}
       </p>
     </div>
   );
@@ -583,7 +586,7 @@ function AiAccessPanel() {
         </div>
         {mcpbPath && (
           <p role="status">
-            Filen ligger i <code>{mcpbPath}</code> og er vist i Stifinder. Træk den ind i Claude Desktop under indstillingerne for udvidelser.
+            Filen ligger i <code>{mcpbPath}</code> og er vist i {isMac() ? "Finder" : "Stifinder"}. Træk den ind i Claude Desktop under indstillingerne for udvidelser.
           </p>
         )}
         <CopyBlock label="Konfiguration til claude_desktop_config.json (Claude Desktop → Indstillinger → Developer → Edit Config):" text={desktopConfig} />
