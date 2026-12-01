@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { MobilePanel } from "../components/MobilePanel";
 import { OnboardingDialog } from "../components/Onboarding";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AI_MODULE_LABELS, AI_MODULES, aiAccessLog, categoryRulesWithNames, createBackup, createUser, detectCloudFolder, exportableTables, exportAllJson, exportIcs, exportTableCsv, exportTableJson, foodSettings, getSetting, isTempFolder, listEntities, listUsers, MEAL_LABELS, MEALS, readAiAccess, setPin, setSetting, updateEntity, type AiModule, type Meal } from "@ppm/core";
+import { AI_MODULE_LABELS, AI_MODULES, aiAccessLog, categoryRulesWithNames, createBackup, createUser, detectCloudFolder, exportableTables, exportAllJson, exportIcs, exportTableCsv, exportTableJson, foodSettings, getSetting, isTempFolder, listEntities, listUsers, MEAL_LABELS, MEALS, personBirthText, readAiAccess, setPin, setSetting, updateEntity, type AiModule, type Meal } from "@ppm/core";
 import { claudeDesktopAdd, mcpInfo, mcpSelftest, openMcpBundle } from "../platform/tauri";
 import { errorText, useSession } from "../app/session";
 import { pickDirectory, pickFiles } from "../platform/tauri";
@@ -250,7 +250,7 @@ function PersonsPanel() {
             <span>{String(p.name)}</span>
             <span className="muted">{String(p.relation ?? "")}</span>
             <span className="row tight">
-              <span className="muted">{p.birth_year ? `f. ${String(p.birth_year)}` : ""}</span>
+              <span className="muted">{personBirthText(p, session.env.clock.today())}</span>
               <label className="inline small">
                 <input
                   type="checkbox"

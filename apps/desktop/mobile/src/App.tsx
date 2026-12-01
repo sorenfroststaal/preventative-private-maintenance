@@ -556,7 +556,7 @@ function ItemDetail({
         ["Forhandler", it.vendor_name],
         ["Pris", it.purchase_price_minor != null ? `${(Number(it.purchase_price_minor) / 100).toLocaleString("da-DK", { minimumFractionDigits: 2 })} kr.` : null],
         ["Garanti til", it.warranty_until ? `${fmtDate(it.warranty_until as string)}${String(it.warranty_until) < today ? " (udløbet)" : ""}` : null],
-        ["Reklamationsret til", it.complaint_until ? `${fmtDate(it.complaint_until as string)}${String(it.complaint_until) < today ? " (udløbet)" : ""}` : null],
+        ["Reklamationsret til", it.complaint_until && String(it.complaint_until) >= today ? fmtDate(it.complaint_until as string) : null],
       ]
     : [];
   return (
