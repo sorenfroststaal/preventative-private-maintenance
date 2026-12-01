@@ -1507,6 +1507,30 @@ fieldset.yesno legend {
   object-fit: cover;
   display: block;
 }
+.person-photo {
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.person-photo-frame {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  overflow: hidden;
+  flex: none;
+}
+.person-photo-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 .with-thumb {
   display: flex;
   align-items: center;

@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { Pencil, Plus, Trash2 } from "lucide-react";
-import { addTextListValue, fields, HOUSEHOLD_KINDS, masterListRows, PAYMENT_KINDS, removeTextListValue, renameTextListValue, TEXT_LISTS, textListValues, type EntityType, type Row } from "@ppm/core";
+import { Pencil, Plus, Trash2, UserRound, type LucideIcon } from "lucide-react";
+import { addTextListValue, fields, HOUSEHOLD_KINDS, masterListRows, PAYMENT_KINDS, personBirthText, personContactText, removeTextListValue, renameTextListValue, TEXT_LISTS, textListValues, type EntityType, type Row } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { EntityForm, newLabel, TYPE_SINGULAR } from "../components/EntityForm";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { DocumentsTab } from "../components/DetailTabs";
+import { PersonPhoto } from "../components/PersonPhoto";
+import { RowThumb, useThumbnails } from "../components/RowThumb";
 
 /** Types that can have documents (spec 03, migration 0006): contacts, persons, accounts, properties, rooms. */
 const ATTACHABLE = new Set<string>(fields.document_link.target_type.options);
@@ -18,7 +20,7 @@ import { CONTACT_KINDS, optionLabel } from "../lib/entityFields";
 interface Column {
   key: string;
   label: string;
-  render?(r: Row): string;
+  render?(r: Row, today: string): string;
 }
 
 interface EntityList {
@@ -27,6 +29,8 @@ interface EntityList {
   type: EntityType;
   columns: Column[];
   search: string[];
+  /** Show the record's photo (first image document) at the left of each row, with this icon as fallback. */
+  thumb?: LucideIcon;
 }
 
 /** The records behind the dropdowns. Archived records are left out (they can be found in exports). */
@@ -63,9 +67,12 @@ const ENTITY_LISTS: EntityList[] = [
     columns: [
       { key: "name", label: "Navn" },
       { key: "relation", label: "Relation" },
+      { key: "birth_date", label: "Født", render: (r, today) => personBirthText(r, today) || "–" },
       { key: "household_name", label: "Husstand", render: (r) => String(r.household_name ?? (Number(r.household) === 1 ? "Husstanden (ingen valgt)" : "Uden for husstanden")) },
+      { key: "contact", label: "Kontakt", render: (r) => personContactText(r) || "–" },
     ],
-    search: ["name", "relation", "household_name"],
+    search: ["name", "relation", "household_name", "phone", "email", "address"],
+    thumb: UserRound,
   },
   {
     id: "household",
@@ -124,7 +131,8 @@ export function Lists() {
 }
 
 function EntityListTab({ list }: { list: EntityList }) {
-  const { archive } = useSession();
+  const { archive, env } = useSession();
+  const today = env.clock.today();
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -134,6 +142,7 @@ function EntityListTab({ list }: { list: EntityList }) {
   const shown = (rows.data ?? []).filter((r) => includesText(r, list.search, q));
   const sel = shown.find((r) => r.id === selected) ?? null;
   const singular = TYPE_SINGULAR[list.type] ?? list.type;
+  const thumbs = useThumbnails(list.thumb ? list.type : "");
   return (
     <div>
       <div className="row filters">
@@ -146,6 +155,7 @@ function EntityListTab({ list }: { list: EntityList }) {
         <table className="list">
           <thead>
             <tr>
+              {list.thumb && <th aria-label="Billede" />}
               {list.columns.map((c) => (
                 <th key={c.key}>{c.label}</th>
               ))}
@@ -154,14 +164,19 @@ function EntityListTab({ list }: { list: EntityList }) {
           <tbody>
             {shown.map((r) => (
               <tr key={String(r.id)} {...rowProps(r.id === selected, () => setSelected(String(r.id)))}>
+                {list.thumb && (
+                  <td>
+                    <RowThumb doc={thumbs?.get(String(r.id))} icon={list.thumb} />
+                  </td>
+                )}
                 {list.columns.map((c) => (
-                  <td key={c.key}>{c.render ? c.render(r) : String(r[c.key] ?? "–")}</td>
+                  <td key={c.key}>{c.render ? c.render(r, today) : String(r[c.key] ?? "–")}</td>
                 ))}
               </tr>
             ))}
             {shown.length === 0 && (
               <tr>
-                <td colSpan={list.columns.length} className="muted">
+                <td colSpan={list.columns.length + (list.thumb ? 1 : 0)} className="muted">
                   Ingen {list.label.toLowerCase()}.
                 </td>
               </tr>
@@ -174,6 +189,7 @@ function EntityListTab({ list }: { list: EntityList }) {
               <h2>{String(sel.name)}</h2>
               <ArchiveButton type={list.type} id={String(sel.id)} label={singular.charAt(0).toUpperCase() + singular.slice(1)} onDone={() => setSelected(null)} />
             </div>
+            {list.type === "person" && <PersonPhoto personId={String(sel.id)} name={String(sel.name)} />}
             {list.type === "contact" && (
               <p className="small">
                 <button type="button" className="link" onClick={() => setUnder(sel)} disabled={archive.readOnly}>

@@ -48,19 +48,23 @@ const usable = (c: Row) =>
   (c.stock_status ?? "in_stock") === "in_stock" &&
   Number(c.quantity ?? 1) > 0;
 
-/** "Reklamationsret udløbet" / "Garanti udløbet" when the date has passed. */
+/**
+ * "Reklamationsret" while the complaint period is running (nothing once it has passed or when there is
+ * none), and "Garanti udløbet" when the warranty date has passed.
+ */
 export function DeadlineBadges({ item }: { item: Row }) {
   const { env } = useSession();
   const s = deadlineState(item, env.clock.today());
-  if (!s.complaintExpired && !s.warrantyExpired) return null;
+  const complaintActive = s.complaintDaysLeft !== null && s.complaintDaysLeft >= 0;
+  if (!complaintActive && !s.warrantyExpired) return null;
   return (
     <span className="small">
-      {s.complaintExpired && (
+      {complaintActive && (
         <StatusBadge
-          kind="missing"
-          title={`Reklamationsretten udløb ${formatDate(String(item.complaint_until))}`}
+          kind="done"
+          title={`Reklamationsret til ${formatDate(String(item.complaint_until))}`}
         >
-          Reklamationsret udløbet
+          Reklamationsret
         </StatusBadge>
       )}{" "}
       {s.warrantyExpired && (
@@ -96,7 +100,9 @@ export function DeadlinePanel({ item }: { item: Row }) {
   const [reporting, setReporting] = useState(false);
   const today = env.clock.today();
   const s = deadlineState(item, today);
-  if (s.complaintDaysLeft === null && s.warrantyDaysLeft === null) return null;
+  // An expired complaint period is not shown: only a running one is (the user's wish, F55).
+  const complaintActive = s.complaintDaysLeft !== null && s.complaintDaysLeft >= 0;
+  if (!complaintActive && s.warrantyDaysLeft === null) return null;
   const active = (s.complaintDaysLeft ?? -1) >= 0 || (s.warrantyDaysLeft ?? -1) >= 0;
   const soon = (n: number | null) => n !== null && n >= 0 && n <= 60;
   const name = String(item.name);
@@ -116,10 +122,10 @@ export function DeadlinePanel({ item }: { item: Row }) {
     <div
       className={`deadline-panel small${soon(s.complaintDaysLeft) || soon(s.warrantyDaysLeft) ? " soon" : ""}`}
     >
-      {s.complaintDaysLeft !== null && (
+      {complaintActive && (
         <span>
           Reklamationsret til <strong>{formatDate(String(item.complaint_until))}</strong> (
-          {timeLeft(s.complaintDaysLeft)})
+          {timeLeft(s.complaintDaysLeft!)})
         </span>
       )}
       {s.warrantyDaysLeft !== null && (

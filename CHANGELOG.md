@@ -4,6 +4,8 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 
 ## Ikke udgivet
 
+- **Fødselsdato på personer:** feltet *Fødselsdato* på personen (migration 0015). Fødselsåret udfyldes ud fra datoen, og *Lister › Personer* og *Indstillinger* viser datoen med alder.
+- **Kontaktoplysninger og billeder på personer:** *Telefon*, *E-mail* og *Adresse* i personformularen (migration 0016). Personens detalje har *Vælg billede* / *Skift billede* / *Fjern billede*, og *Lister › Personer* viser billedet og telefon/e-mail.
 - **Kommunikation:** nyt menupunkt med sager mod kommune, skole, PPR, bank, arbejdsplads, virksomheder m.fl. Hver sag har kategori, status, instans, sagsnummer, næste frist, flere kontakter med rolle, en log over breve, mails, opkald og møder med bilag, og kan gøres privat. Frister og henvendelser vises i kalender, tidslinje og på Overblik (migration 0020).
 - **Kontakter i flere niveauer:** en kontakt kan ligge under en anden, fx en sagsbehandler under kommunen, med rolle eller stilling. *Lister › Kontakter* viser træet, og rullelister viser stien.
 
