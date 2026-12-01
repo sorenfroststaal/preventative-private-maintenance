@@ -21,12 +21,15 @@ describe("migration 0018 – deductibles, caps and sub-items", () => {
   it("applies a lower migration that was added after a higher one (out-of-order merges)", async () => {
     const env = testEnv();
     const db = await env.openDb(join(tempDir(), "gap.sqlite"));
-    const fake = { version: 16, name: "0016_fake.sql", sql: "CREATE TABLE fake_late (id TEXT);" };
-    await migrate(db, () => env.clock.nowIso(), migrations);
-    const r = await migrate(db, () => env.clock.nowIso(), [...migrations, fake]);
-    expect(r.applied).toEqual([16]);
-    expect(await db.select("SELECT count(*) AS n FROM fake_late")).toEqual([{ n: 0 }]);
-    expect((await migrate(db, () => env.clock.nowIso(), [...migrations, fake])).applied).toEqual([]);
+    // Pretend the archive got the highest migration before a lower one was merged.
+    const max = Math.max(...migrations.map((m) => m.version));
+    const lower = migrations.filter((m) => m.version > 1 && m.version < max).map((m) => m.version).slice(-1)[0]!;
+    await migrate(db, () => env.clock.nowIso(), migrations.filter((m) => m.version !== lower));
+    expect(await getSchemaVersion(db)).toBe(max);
+    const r = await migrate(db, () => env.clock.nowIso(), migrations);
+    expect(r.applied).toEqual([lower]);
+    expect((await db.select("SELECT version FROM schema_migrations")).length).toBe(migrations.length);
+    expect((await migrate(db, () => env.clock.nowIso(), migrations)).applied).toEqual([]);
   });
 });
 

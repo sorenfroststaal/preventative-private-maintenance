@@ -1,6 +1,6 @@
 # Status (branch `claude/app`)
 
-Opdateret: 30.11.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0018 er foreslået. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 30.11.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018 er foreslået i PR #16. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
 ## Fase 1: kriterier
 
@@ -115,12 +115,25 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 
 ## Ønske 01.12.2026: selvrisiko, dækningsloft og underpunkter på forsikringer (migration 0018)
 
-- **Migration 0018** (`docs/spec/schema-0018.sql`, foreslået i denne PR; 0015–0017 er taget af andre åbne PR'er): `policy.annual_deductible_minor`, `claim_cap_minor`, `period_cap_minor`, `period_reset_md`, tabellen `policy_section` (underpunkter med egen selvrisiko, evt. gratis og uden om den samlede selvrisiko, og eget loft) og `claim.amount_minor` og `claim.section_id`.
+- **Migration 0018** (`docs/spec/schema-0018.sql`, foreslået i denne PR; 0015 og 0016 er merget, 0017 er reserveret): `policy.annual_deductible_minor`, `claim_cap_minor`, `period_cap_minor`, `period_reset_md`, tabellen `policy_section` (underpunkter med egen selvrisiko, evt. gratis og uden om den samlede selvrisiko, og eget loft) og `claim.amount_minor` og `claim.section_id`.
 - Migrationskøreren kører nu alle migrationer, der ikke er registreret, også lavere numre end den højeste. Så skader det ikke, at 0018 merges før 0015–0017.
 - *Forsikring › Selvrisiko og dækning* viser periode, betalt og resterende samlet selvrisiko, brugt og resterende dækning og underpunkterne. Skadesager har *Beløb* og *Underpunkt*, viser selvrisiko og dækket beløb pr. sag og kan rettes.
 - Fornyelsesdatoen er valgfri: policer uden fornyelse står ikke længere under "Mangler oplysninger" (F57).
 - Rettet: *Ny skadesag* krævede, at man valgte en status; nu er "Anmeldt" forvalgt.
 - Tests: `deductibles.test.ts` (migration, rækkefølge af migrationer, perioder, tandforsikring, lofter og udbetalinger), `documents2.test.ts` (ingen "mangler" for fornyelse), `rendered.test.tsx` "a policy tracks a yearly deductible …".
+
+## Ønske 01.12.2026: kontaktoplysninger og billeder på personer (migration 0016)
+
+- **Migration 0016** (`docs/spec/schema-0016.sql`, foreslået i denne PR, bygger oven på 0015): `person.phone`, `person.email` og `person.address` (valgfri fri tekst).
+- Personens billede er et bilag med rollen *Foto* (ingen ny kolonne). `setPersonPhoto` i core erstatter tidligere fotolinks i én transaktion; dokumenterne bevares under *Dokumenter*. Kun JPG og PNG.
+- *Lister › Personer*: miniature, kolonnen *Kontakt* (telefon · e-mail), søgning i telefon, e-mail og adresse. Detaljen viser billedet med *Vælg/Skift/Fjern billede*.
+- Tests: `persons.test.ts` (migration 0016, kontaktfelter, billede erstattes og fjernes, kun billedfiler), `rendered.test.tsx` "a person gets contact information and a photo …".
+
+## Ønske 01.12.2026: fødselsdato på personer (migration 0015)
+
+- **Migration 0015** (`docs/spec/schema-0015.sql`, foreslået i denne PR): `person.birth_date` (valgfri, ÅÅÅÅ-MM-DD). `birth_year` beholdes til personer, hvor kun året kendes; eksisterende personer beholder deres fødselsår.
+- Personformularen har *Fødselsdato*; core holder *Fødselsår* lig med datoens år. *Lister › Personer* har kolonnen *Født*, og *Indstillinger › Personer i husstanden* viser fødselsdatoen med alder (fx "f. 20.05.2018 (8 år)").
+- Tests: `persons.test.ts` (migration, validering, synkronisering af år, alder), `rendered.test.tsx` "a person's birth date is saved …".
 
 ## Ønsker 30.11.2026 (2): husstande, betalingskanaler, dyr på forsikring, sortering og renter (migration 0014)
 
@@ -358,3 +371,9 @@ Fundet og rettet under E2E: "Udløber snart" viste reklamationsret, der var udl�
 - Filvælgeren i Open Planner-importen og ved valg af opskriftsfoto (native dialoger kan ikke automatiseres i Xvfb). Import og fotos er dækket af core-tests med fixtures.
 - Mørkt tema er kun kontrolleret ved beregning af kontrast (tests), ikke med skærmbilleder.
 - Fase 3: Claude Desktop og Codex med rigtige klienter (kriterium 9). Installation og `PATH` på Windows er verificeret i CI, ikke på en fysisk maskine.
+
+## Ønske 1.12.2026: vis kun aktiv reklamationsret
+
+- Listen og trævisningen i Bolig og inventar samt komponentoversigten viser mærket **Reklamationsret** (med datoen som værktøjstip), mens reklamationsretten løber, og intet, når den er udløbet eller ikke er udfyldt. Mærket "Reklamationsret udløbet" er fjernet (F55).
+- Genstandens fristpanel og telefonens visning af en genstand udelader en udløbet reklamationsret. "Garanti udløbet" og garantiens frist vises som før.
+- Tests: `rendered.test.tsx` "complaint period: a running one is shown …" og "complaint period: the item's deadline panel leaves out an expired complaint period".

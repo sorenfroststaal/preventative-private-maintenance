@@ -77,6 +77,7 @@ Listen dækker de steder, hvor implementeringen afviger fra specifikationen elle
 | F54 | 03 Datamodel | `item_part` bruges ikke efter migration 0012 (rækkerne er flyttet til `item`); tabellen og Zod-skemaet beholdes, men AI kan ikke længere foreslå `item_part`. |
 | F57 | 04 Overblik | Policer uden `renewal_date` står ikke længere under "Mangler oplysninger"; fornyelsesdatoen er valgfri efter brugerens ønske 01.12.2026. Ændringen er foreslået i spec 04 i samme PR. |
 | F48 | 03 Audit | Ændringer fra telefonen auditeres med `via = 'ui'` og den parrede brugers id, fordi `audit_log.via` ikke har værdien "mobil" (CHECK i skemaet). |
+| F55 | 03 Reklamationsret, "Lister og komponentoversigter viser \"Reklamationsret udløbet\"" | Lister, trævisning og komponentoversigter viser mærket "Reklamationsret", mens reklamationsretten løber, og intet, når den er udløbet eller mangler. Genstandens fristpanel og telefonens visning udelader også en udløbet reklamationsret (datoen står stadig i formularens felt). "Garanti udløbet" vises som før. | Ønske fra brugeren 1.12.2026: vis kun, når der ER reklamationsret. Foreslået spec-tekst: "Lister og komponentoversigter viser \"Reklamationsret\", mens `complaint_until` ikke er passeret, og \"Garanti udløbet\", når `warranty_until` er passeret." |
 
 ## Fjernet efter PR #2 (nu en del af specifikationen)
 

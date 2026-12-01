@@ -4,6 +4,8 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 
 ## Ikke udgivet
 
+- **Fødselsdato på personer:** feltet *Fødselsdato* på personen (migration 0015). Fødselsåret udfyldes ud fra datoen, og *Lister › Personer* og *Indstillinger* viser datoen med alder.
+- **Kontaktoplysninger og billeder på personer:** *Telefon*, *E-mail* og *Adresse* i personformularen (migration 0016). Personens detalje har *Vælg billede* / *Skift billede* / *Fjern billede*, og *Lister › Personer* viser billedet og telefon/e-mail.
 - **Selvrisiko og dækningsloft på forsikringer:** selvrisiko pr. skade og samlet selvrisiko pr. periode (fx 1.000 kr. om året på tandforsikringen), maks. dækning pr. skade og pr. periode og underpunkter med deres egen selvrisiko (dyrere, billigere eller gratis). Fanen *Selvrisiko og dækning* viser, hvor meget der er brugt og tilbage (migration 0018).
 - **Fornyelsesdato er valgfri:** en police uden fornyelsesdato står ikke længere under "Mangler oplysninger".
 - Rettet: *Ny skadesag* kunne ikke gemmes uden at vælge status.
