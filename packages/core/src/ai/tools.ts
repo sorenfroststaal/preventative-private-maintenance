@@ -177,6 +177,7 @@ const LIST_TYPES: Record<string, string | null> = {
   health_vaccination: "given_date",
   health_medication: "start_date",
   health_allergy: null,
+  health_diagnosis: "diagnosed_date",
   health_measurement: "measured_at",
   document: "doc_date",
   recipe: null,
@@ -466,17 +467,18 @@ async function healthTool(c: Call, a: { person: string }) {
   const q = (sql: string) => c.db.select<Row>(sql, [p.id]);
   const meds = await q("SELECT * FROM health_medication WHERE person_id = ? AND (end_date IS NULL OR end_date >= date('now')) ORDER BY name");
   const allergies = await q("SELECT * FROM health_allergy WHERE person_id = ? ORDER BY substance");
+  const diagnoses = await q("SELECT * FROM health_diagnosis WHERE person_id = ? ORDER BY end_date IS NOT NULL, diagnosed_date DESC, name");
   const screenings = await q("SELECT * FROM health_screening WHERE person_id = ? AND next_due_date IS NOT NULL ORDER BY next_due_date");
   const vaccinations = await q("SELECT * FROM health_vaccination WHERE person_id = ? AND next_due_date IS NOT NULL ORDER BY next_due_date");
   const visits = await q("SELECT * FROM health_visit WHERE person_id = ? ORDER BY visit_date DESC LIMIT 10");
   const measurements = await q(
     `SELECT m.* FROM health_measurement m WHERE person_id = ? AND measured_at = (SELECT max(measured_at) FROM health_measurement x WHERE x.person_id = m.person_id AND x.type = m.type) ORDER BY type`,
   );
-  for (const [t, rows] of [["health_medication", meds], ["health_allergy", allergies], ["health_screening", screenings], ["health_vaccination", vaccinations], ["health_visit", visits], ["health_measurement", measurements]] as const) {
+  for (const [t, rows] of [["health_medication", meds], ["health_allergy", allergies], ["health_diagnosis", diagnoses], ["health_screening", screenings], ["health_vaccination", vaccinations], ["health_visit", visits], ["health_measurement", measurements]] as const) {
     for (const r of rows) seen(c, t, r.id);
   }
   const strip = (rows: Row[]) => rows.map((r) => ({ ...r, person_id: undefined }));
-  return compact({ person: p.id, medication: strip(meds), allergies: strip(allergies), screenings: strip(screenings), vaccinations: strip(vaccinations), visits: strip(visits), measurements: strip(measurements) }) ?? {};
+  return compact({ person: p.id, medication: strip(meds), allergies: strip(allergies), diagnoses: strip(diagnoses), screenings: strip(screenings), vaccinations: strip(vaccinations), visits: strip(visits), measurements: strip(measurements) }) ?? {};
 }
 
 async function mealPlanTool(c: Call, a: { week?: string }) {

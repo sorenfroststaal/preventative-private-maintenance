@@ -822,6 +822,31 @@ describe("phase 2b.9 – rendered components", () => {
     await screen.findByRole("heading", { level: 1, name: "Bolig og inventar" });
   });
 
+  it("Helbred: the Diagnoser tab adds a diagnosis and shows it as active, then as ended", async () => {
+    renderAt("/helbred");
+    await settle("Helbred");
+    fireEvent.click(await screen.findByRole("tab", { name: "Diagnoser" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tilføj" }));
+    const dialog = await screen.findByRole("dialog", { name: "Tilføj" });
+    fireEvent.change(within(dialog).getByLabelText(/^Diagnose/), { target: { value: "Astma" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Kode/), { target: { value: "J45" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Stillet$/), { target: { value: "2024-03-01" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT name, code, diagnosed_date, end_date FROM health_diagnosis")).toEqual([
+        { name: "Astma", code: "J45", diagnosed_date: "2024-03-01", end_date: null },
+      ]),
+    );
+    expect(await screen.findByRole("columnheader", { name: "Status" })).toBeInTheDocument();
+    const row = (await screen.findByText("Astma")).closest("tr")!;
+    expect(within(row).getByText("Aktiv")).toBeInTheDocument();
+    fireEvent.click(row);
+    const edit = await screen.findByRole("dialog", { name: "Redigér" });
+    fireEvent.change(within(edit).getByLabelText(/^Ophørt/), { target: { value: "2026-11-01" } });
+    fireEvent.click(within(edit).getByRole("button", { name: /Gem/ }));
+    expect(await screen.findByText("Ophørt 01.11.2026")).toBeInTheDocument();
+  });
+
   it("Nyt rum: the only property is chosen, 'Del af' lists only rooms in that property and is optional", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const props = await archive.db.select<{ id: string }>(

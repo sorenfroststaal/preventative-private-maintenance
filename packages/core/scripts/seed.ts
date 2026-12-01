@@ -289,6 +289,7 @@ export async function createDemoArchive(env: Env, root: string): Promise<DemoInf
   await createEntity(ctx, "health_allergy", { person_id: String(ida.id), substance: "Birkepollen", reaction: "Høfeber", severity: "mild" });
   // Triggers an allergy warning in the meal plan (shellfish).
   await createEntity(ctx, "health_allergy", { person_id: String(ida.id), substance: "Rejer", reaction: "Udslæt (syntetisk)", severity: "moderate" });
+  await createEntity(ctx, "health_diagnosis", { person_id: String(ida.id), name: "Astma", code: "J45", diagnosed_date: "2024-03-01", notes: "Syntetisk eksempel" });
   for (const [d, v] of [["2026-01-10", 128], ["2026-06-10", 124], ["2026-11-10", 121]] as const) {
     await createEntity(ctx, "health_measurement", { person_id: String(boP!.id), type: "blood_pressure_sys", value: v, unit: "mmHg", measured_at: `${d}T08:00:00.000Z` });
   }

@@ -143,3 +143,10 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - `payment_channel` er en måde at betale på: *Betalingsservice (PBS)*, *MobilePay*, *PayPal*, *Betalingskort*, *Bankoverførsel*, *Faktura*, *Kontant* eller *Andet*, med et navn (fx "MobilePay – Annas telefon") og eventuelt den konto, der trækkes fra (`account_id`). Kanalerne vises under *Økonomi › Konti* ved deres konto.
 - En fast udgift kan pege på en kanal (`recurring_expense.payment_channel_id`). *Faste udgifter* viser kolonnen *Betaling* (kanal og konto) og kan filtreres på den.
 
+## Diagnoser under helbred (schemaVersion 19)
+
+- `health_diagnosis` er en diagnose for en person i husstanden: `name` (påkrævet), `code` (fx ICD-10, valgfri), `diagnosed_date`, `contact_id` (lægen eller klinikken, der stillede diagnosen), `notes` og `end_date`. `end_date IS NULL` betyder, at diagnosen er aktiv; ellers er den ophørt eller afkræftet på datoen.
+- Modulet er `health`, og `person.health_private_user_id` gælder som for de øvrige helbredstabeller, både i UI og i MCP. Diagnoser søges på navn, kode, behandler og noter.
+- Rækker slettes ikke; en diagnose, der ikke længere gælder, får `end_date`. Diagnoser opretter ingen automatiske opgaver.
+- MCP-værktøjet `health` returnerer personens diagnoser (`diagnoses`), aktive først. AI kan foreslå `health_diagnosis` med `propose`.
+- Diagnoser kan endnu ikke få bilag, fordi `document_link.target_type` ikke tillader typen. Det kræver en senere migration, der genopbygger `document_link`.

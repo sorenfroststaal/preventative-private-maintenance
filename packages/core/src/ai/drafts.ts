@@ -41,6 +41,7 @@ export const PROPOSE_TYPES = [
   "health_vaccination",
   "health_medication",
   "health_allergy",
+  "health_diagnosis",
   "health_measurement",
   "recipe",
   "meal_plan_entry",
