@@ -5,6 +5,7 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 ## Ikke udgivet
 
 - **Note på posteringer:** knappen *Note* under *Økonomi › Posteringer* tilføjer, retter eller fjerner en note. Noten vises under teksten, og søgefeltet finder også posteringer på noten.
+- **Fødselsdato på personer:** feltet *Fødselsdato* på personen (migration 0015). Fødselsåret udfyldes ud fra datoen, og *Lister › Personer* og *Indstillinger* viser datoen med alder.
 
 ## 0.2.2 – 30.11.2026
 

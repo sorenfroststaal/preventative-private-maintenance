@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { addTextListValue, fields, HOUSEHOLD_KINDS, masterListRows, PAYMENT_KINDS, removeTextListValue, renameTextListValue, TEXT_LISTS, textListValues, type EntityType, type Row } from "@ppm/core";
+import { addTextListValue, fields, HOUSEHOLD_KINDS, masterListRows, PAYMENT_KINDS, personBirthText, removeTextListValue, renameTextListValue, TEXT_LISTS, textListValues, type EntityType, type Row } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { EntityForm, newLabel, TYPE_SINGULAR } from "../components/EntityForm";
@@ -18,7 +18,7 @@ import { CONTACT_KINDS, optionLabel } from "../lib/entityFields";
 interface Column {
   key: string;
   label: string;
-  render?(r: Row): string;
+  render?(r: Row, today: string): string;
 }
 
 interface EntityList {
@@ -61,6 +61,7 @@ const ENTITY_LISTS: EntityList[] = [
     columns: [
       { key: "name", label: "Navn" },
       { key: "relation", label: "Relation" },
+      { key: "birth_date", label: "Født", render: (r, today) => personBirthText(r, today) || "–" },
       { key: "household_name", label: "Husstand", render: (r) => String(r.household_name ?? (Number(r.household) === 1 ? "Husstanden (ingen valgt)" : "Uden for husstanden")) },
     ],
     search: ["name", "relation", "household_name"],
@@ -122,7 +123,8 @@ export function Lists() {
 }
 
 function EntityListTab({ list }: { list: EntityList }) {
-  const { archive } = useSession();
+  const { archive, env } = useSession();
+  const today = env.clock.today();
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -151,7 +153,7 @@ function EntityListTab({ list }: { list: EntityList }) {
             {shown.map((r) => (
               <tr key={String(r.id)} {...rowProps(r.id === selected, () => setSelected(String(r.id)))}>
                 {list.columns.map((c) => (
-                  <td key={c.key}>{c.render ? c.render(r) : String(r[c.key] ?? "–")}</td>
+                  <td key={c.key}>{c.render ? c.render(r, today) : String(r[c.key] ?? "–")}</td>
                 ))}
               </tr>
             ))}

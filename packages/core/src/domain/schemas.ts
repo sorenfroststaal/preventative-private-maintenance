@@ -111,6 +111,8 @@ export const fields = {
     household: zBool01.default(1),
     // Households (schemaVersion 14)
     household_id: opt(zId),
+    // Birth date (schemaVersion 15)
+    birth_date: opt(zDate),
   },
   household: {
     name: zText,
