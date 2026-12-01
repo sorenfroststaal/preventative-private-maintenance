@@ -4,6 +4,8 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 
 ## Ikke udgivet
 
+- **Fødselsdato på personer:** feltet *Fødselsdato* på personen (migration 0015). Fødselsåret udfyldes ud fra datoen, og *Lister › Personer* og *Indstillinger* viser datoen med alder.
+- **Kontaktoplysninger og billeder på personer:** *Telefon*, *E-mail* og *Adresse* i personformularen (migration 0016). Personens detalje har *Vælg billede* / *Skift billede* / *Fjern billede*, og *Lister › Personer* viser billedet og telefon/e-mail.
 - **Tidslinje på Overblik:** øverst på overblikket er der en stor tidslinje, der kombinerer søjler, kurver, områder, trapper og markører for begivenheder i samme graf, med venstre og højre akse, når enhederne er forskellige. Vælg periode (3 mdr. til 5 år, I år, og op til 12 mdr. frem), opdeling (uge, måned, kvartal) og konti. Træk hen over grafen for at zoome, brug piletasterne eller musen for at se værdierne, og vis tallene som tabel. Under *Tilpas* trækkes dataelementer (udgifter, indtægter, netto, kategorier, budget, indkøb, kørte km, opgaver og alle slags begivenheder) ind i tidslinjen, og for hver serie vælges visning, farve, akse, løbende total, stiplet og blød kurve. Layouts gemmes med navn, kan vælges pr. bruger og kommer med i backup.
 
 ## 0.2.2 – 30.11.2026
