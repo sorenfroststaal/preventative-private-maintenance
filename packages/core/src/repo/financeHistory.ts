@@ -2,6 +2,7 @@
 import type { DbAdapter } from "../db/adapter";
 import { FOOD_CATEGORY, foodCategoryIds } from "../food/mealplan";
 import { createEntity, updateEntity, ValidationError, type Ctx } from "./entities";
+import { categoryPathMap } from "./categories";
 import { recurringSummary } from "./finance";
 import { addDays, addMonths } from "../recurrence/dates";
 
@@ -234,9 +235,9 @@ export async function categoryTrends(db: DbAdapter, today: string, months = 12):
     [range[0]!, range[range.length - 1]!],
   );
   const rows = new Map<string, CategoryTrend>();
+  const paths = categoryPathMap(cats);
   for (const c of cats) {
-    const parent = c.parent_id ? byId.get(c.parent_id) : undefined;
-    rows.set(c.id, { category_id: c.id, name: parent ? `${parent.name} › ${c.name}` : c.name, kind: c.kind, values: range.map(() => 0), total_minor: 0 });
+    rows.set(c.id, { category_id: c.id, name: paths.get(c.id) ?? c.name, kind: c.kind, values: range.map(() => 0), total_minor: 0 });
   }
   for (const t of tx) {
     const i = range.indexOf(t.m);

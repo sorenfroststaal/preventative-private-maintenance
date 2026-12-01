@@ -1,5 +1,6 @@
 /** Category suggestions from earlier categorised transactions (phase 4.2). */
 import type { DbAdapter } from "../db/adapter";
+import { categoryPaths } from "./categories";
 import { matchRule } from "./finance";
 import { createEntity, updateEntity, type Ctx } from "./entities";
 
@@ -58,9 +59,9 @@ export async function suggestCategories(db: DbAdapter, opts: { limit?: number } 
   const rules = await db.select<{ match_type: "contains" | "starts_with" | "regex"; pattern: string; category_id: string }>(
     "SELECT match_type, pattern, category_id FROM category_rule ORDER BY priority, rowid",
   );
-  const cats = new Map(
-    (await db.select<{ id: string; name: string }>("SELECT id, name FROM category WHERE archived_at IS NULL")).map((c) => [c.id, c.name]),
-  );
+  const active = new Set((await db.select<{ id: string }>("SELECT id FROM category WHERE archived_at IS NULL")).map((c) => c.id));
+  const paths = await categoryPaths(db);
+  const cats = new Map([...paths].filter(([id]) => active.has(id)));
   const known = await db.select<{ text: string; amount_minor: number; category_id: string }>(
     "SELECT text, amount_minor, category_id FROM bank_transaction WHERE category_id IS NOT NULL",
   );
