@@ -33,6 +33,7 @@ import {
   previewBankImport,
   recurringSummary,
   setTransactionCategory,
+  setTransactionNote,
   suggestPattern,
   ValidationError,
 } from "../src";
@@ -185,6 +186,23 @@ describe("categories, learned rules, budget and recurring expenses", () => {
     const p2 = await writeTempFile("b.csv", "Dato;Posteringstekst;Beløb\n20-11-2026;Q8 Benzin 9999;-450,00\n");
     const r = await commitBankImport(env, archive, ctx, { accountId: String(acc.id), parsed: parseSparkron(readFileSync(p2, "utf8")), filePath: p2 });
     expect(r.categorized).toBe(1);
+  });
+
+  it("a note on a transaction is saved, searchable, audited and cleared when blank", async () => {
+    const { env, archive } = await newArchive();
+    const ctx = ctxFor(env, archive);
+    const acc = await createEntity(ctx, "account", { name: "K" });
+    const tx = await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: "2026-11-05", text: "Byggemarked 1234", amount_minor: -89500, dedupe_hash: "note1" });
+    await setTransactionNote(ctx, String(tx.id), "  Maling til carporten  ");
+    expect((await listTransactions(archive.db))[0]).toMatchObject({ note: "Maling til carporten" });
+    expect(await listTransactions(archive.db, { text: "carporten" })).toHaveLength(1);
+    const hits = await archive.db.select<{ entity_id: string }>("SELECT entity_id FROM search_index WHERE search_index MATCH 'carporten'");
+    expect(hits.map((h) => h.entity_id)).toEqual([String(tx.id)]);
+    const audit = await archive.db.select<{ diff_json: string }>("SELECT diff_json FROM audit_log WHERE entity_type = 'bank_transaction' AND action = 'update'");
+    expect(JSON.parse(audit[0]!.diff_json)).toEqual({ note: [null, "Maling til carporten"] });
+    await setTransactionNote(ctx, String(tx.id), "   ");
+    expect((await listTransactions(archive.db))[0]!.note).toBeNull();
+    expect(await listTransactions(archive.db, { text: "carporten" })).toHaveLength(0);
   });
 
   it("budget vs actual per month and dashboard month summary", async () => {

@@ -1505,6 +1505,77 @@ fieldset.yesno legend {
   object-fit: cover;
   display: block;
 }
+.row-thumb.small {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+.row-thumb.custom-icon {
+  color: var(--accent);
+  background: var(--surface);
+}
+/* Icon and color picker for a record (spec: wish 01.12.2026). */
+.icon-picker-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.icon-picker-current .row-thumb {
+  color: var(--accent);
+}
+.icon-picker-panel {
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  gap: 0.25rem;
+}
+.icon-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0;
+  color: var(--text);
+}
+.icon-choice.on,
+.color-choice.on {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.color-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.color-choice {
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+}
+.color-choice.default {
+  background: linear-gradient(135deg, var(--accent) 50%, var(--surface) 50%);
+}
+.color-choice:disabled {
+  opacity: 0.4;
+}
+.color-row input[type="color"] {
+  width: 32px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: none;
+}
 .person-photo {
   align-items: center;
   gap: 1rem;
