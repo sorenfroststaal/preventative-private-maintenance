@@ -94,6 +94,14 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - **Privatliv:** helbred vises ikke på telefonen (kalender, opgaver, søgning), og dokumenter koblet til helbredsdata kan ikke hentes.
 - **Tests:** `mobile.test.ts` i core (parring, nøgler, LAN-adresser), `mobile.test.ts` i mcp-server (rigtig HTTPS mod demoarkivet: certifikatets egenskaber, parring, overblik, udført, kalender, indkøb, madplan, søgning, upload, helbredsspærring, HTTP-porten), `rendered.test.tsx` (Indstillinger → Mobil). E2E: `e2e/mobile.ts` (iPhone-visning i Chromium mod rigtig server, 9/9) og `e2e/mobile-desktop.mjs` (den rigtige app starter og stopper serveren, 6/6). Selve iPhone (Safari, certifikatinstallation, hjemmeskærm) er **ikke** afprøvet; det kræver en rigtig iPhone.
 
+## Ønske 01.12.2026: pension og testamente (migration 0021)
+
+- **Migration 0021** (`docs/spec/schema-0021.sql`, foreslået i denne PR): tabellerne `pension` og `testament`, og `document_link` genopbygges, så begge kan få bilag. Nummeret er valgt, så det ikke støder sammen med 0015–0020 fra andre åbne ændringer; listen over bilagsmål tager også `comm_case` og `comm_entry` fra 0020 med (F62).
+- **Økonomi › Pension:** ordninger med ejer, type, selskab, depotværdi pr. dato, indbetaling og forventet udbetaling pr. måned, udbetaling fra (alder eller dato, år beregnes ud fra fødselsåret), dækninger ved død, tab af erhvervsevne og kritisk sygdom og begunstigede. Øverst summer, og en tabel pr. person, når flere har ordninger. En værdi over et år gammel markeres. Detaljen har *Oplysninger* og *Bilag* (fx PDF fra PensionsInfo).
+- **Økonomi › Testamente:** testamenter, gensidige testamenter, ægtepagter og fremtidsfuldmagter med form, personer, underskriftsdato, registrering i Centralregistret, hvor originalen ligger, advokat, bobestyrer, arvinger, næste gennemgang og tilbagekaldelse. Status er *Gældende*, *Gennemgå* eller *Tilbagekaldt*. Detaljen har *Oplysninger* og *Bilag*.
+- Søgning, dokumentlisten (filtrér på kobling *Pension* og *Testamente*), MCP (`finance` med `kind: "pensions"` og `"testaments"`, `list`, `propose`). Demoarkivet har tre syntetiske ordninger og et gensidigt testamente.
+- Tests: `pension.test.ts` (migration og bevarede bilag, summer pr. person, gammel værdi, udbetalingsår, validering, søgning, testamentestatus og bilag), `ai.test.ts` (finance pensions/testaments), `rendered.test.tsx` "Økonomi › Pension …" og "Økonomi › Testamente …".
+
 ## Ønske 27.11.2026: arkivér med årsag, Arkiv og slet helt (migration 0013)
 
 - **Migration 0013** (`docs/spec/schema-0013.sql`, merget i PR #6): `item.disposal_kind` (givet væk, givet til, solgt, smidt ud, andet), `disposal_date`, `disposal_price_minor`, `disposal_person_id` og `disposal_note`.

@@ -17,6 +17,7 @@ import { addDays } from "../recurrence/dates";
 import { dashboard } from "../repo/dashboard";
 import { documentRelPath, MIME_BY_EXT } from "../repo/documents";
 import { budgetVsActual, loanSummary, monthFinance, recurringSummary } from "../repo/finance";
+import { pensionSummary, testamentList } from "../repo/pension";
 import { getHistory } from "../repo/modules";
 import { search } from "../repo/search";
 import {
@@ -90,7 +91,7 @@ export const TOOL_INPUTS = {
     module: z.string().optional(),
   },
   history: { ref: zRefStr },
-  finance: { kind: z.enum(["budget", "month", "recurring", "loans"]), year: z.number().int().optional(), month: z.number().int().min(1).max(12).optional() },
+  finance: { kind: z.enum(["budget", "month", "recurring", "loans", "pensions", "testaments"]), year: z.number().int().optional(), month: z.number().int().min(1).max(12).optional() },
   health: { person: zRefStr },
   meal_plan: { week: zYmd.optional() },
   recipes: { q: z.string().optional(), tag: z.string().optional(), limit: zLimit },
@@ -123,7 +124,7 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
   list: "List records of a type with simple field=value filters and from/to on the main date. Paginated with cursor.",
   tasks: "Task occurrences by status (overdue, upcoming, open, done), date range and module.",
   history: "Work orders and completed tasks for a target (item, vehicle, property, building_part), newest first.",
-  finance: "Budget vs actual per category for a year, one month's figures, recurring expenses, or loans.",
+  finance: "Budget vs actual per category for a year, one month's figures, recurring expenses, loans, pension schemes (value, payouts, cover) or testaments.",
   health: "Health overview for a person: medication, allergies, upcoming checks, recent visits and measurements.",
   meal_plan: "Meal plan for a week (Monday date): dishes, estimated price, budget, allergy warnings and shopping list.",
   recipes: "Recipes with ingredients in short form, filtered by text or tag.",
@@ -159,6 +160,8 @@ const LIST_TYPES: Record<string, string | null> = {
   vehicle: null,
   pet: "birth_date",
   loan: "end_date",
+  pension: "value_date",
+  testament: "signed_date",
   lending: "lent_date",
   gift: "gift_date",
   odometer_reading: "reading_date",
@@ -440,6 +443,60 @@ async function financeTool(c: Call, a: { kind: string; year?: number; month?: nu
         balance_total: r.balance_total_minor,
         monthly_payment_total: r.monthly_payment_total_minor,
         items: r.items.map((i) => ({ ref: i.id, name: i.name, kind: i.kind, lender: i.lender_name, balance: i.balance_minor, balance_date: i.balance_date, rate: i.interest_rate, payment: i.payment_minor, period: i.payment_period, end: i.end_date })),
+      }) ?? {}
+    );
+  }
+  if (a.kind === "pensions") {
+    const r = await pensionSummary(c.db, { today: c.today });
+    for (const i of r.items) seen(c, "pension", i.id);
+    return (
+      compact({
+        value_total: r.totals.value_minor,
+        contribution_monthly_total: r.totals.contribution_monthly_minor,
+        payout_monthly_total: r.totals.payout_monthly_minor,
+        items: r.items.map((i) => ({
+          ref: i.id,
+          name: i.name,
+          kind: i.kind,
+          person: i.person_name,
+          provider: i.provider_name,
+          value: i.value_minor,
+          value_date: i.value_date,
+          value_stale: i.value_stale || undefined,
+          contribution_monthly: i.contribution_monthly_minor,
+          payout_monthly: i.payout_monthly_minor,
+          payout_from: i.payout_start_year,
+          payout_years: i.payout_years,
+          death_cover: i.death_cover_minor,
+          disability_monthly: i.disability_monthly_minor,
+          critical_illness: i.critical_illness_minor,
+          beneficiaries: i.beneficiaries,
+        })),
+      }) ?? {}
+    );
+  }
+  if (a.kind === "testaments") {
+    const r = await testamentList(c.db, { today: c.today });
+    for (const i of r) seen(c, "testament", i.id);
+    return (
+      compact({
+        items: r.map((i) => ({
+          ref: i.id,
+          title: i.title,
+          kind: i.kind,
+          status: i.status,
+          person: i.person_name,
+          co_person: i.co_person_name,
+          form: i.form,
+          signed: i.signed_date,
+          registered: i.registered ? true : undefined,
+          stored: i.storage_location,
+          lawyer: i.lawyer_name,
+          executor: i.executor_name,
+          heirs: i.heirs,
+          review: i.review_date,
+          revoked: i.revoked_date,
+        })),
       }) ?? {}
     );
   }

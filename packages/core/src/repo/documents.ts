@@ -251,7 +251,7 @@ export interface LinkSummary {
 
 const LINK_NAME_SQL = `SELECT l.document_id, l.target_type AS type, l.target_id AS id, l.role,
   COALESCE(pr.name, lo.name, it.name, ip.name, bp.name, ve.name, pe.name, wo.title, cl.description, po.title,
-           ps.name, co.name, ac.name, ln.name, re.name, bt.text, tk.title) AS name
+           ps.name, co.name, ac.name, ln.name, pn.name, tm.title, re.name, bt.text, tk.title) AS name
   FROM document_link l
   LEFT JOIN property pr ON l.target_type = 'property' AND pr.id = l.target_id
   LEFT JOIN location lo ON l.target_type = 'location' AND lo.id = l.target_id
@@ -267,6 +267,8 @@ const LINK_NAME_SQL = `SELECT l.document_id, l.target_type AS type, l.target_id 
   LEFT JOIN contact co ON l.target_type = 'contact' AND co.id = l.target_id
   LEFT JOIN account ac ON l.target_type = 'account' AND ac.id = l.target_id
   LEFT JOIN loan ln ON l.target_type = 'loan' AND ln.id = l.target_id
+  LEFT JOIN pension pn ON l.target_type = 'pension' AND pn.id = l.target_id
+  LEFT JOIN testament tm ON l.target_type = 'testament' AND tm.id = l.target_id
   LEFT JOIN recurring_expense re ON l.target_type = 'recurring_expense' AND re.id = l.target_id
   LEFT JOIN bank_transaction bt ON l.target_type = 'bank_transaction' AND bt.id = l.target_id
   LEFT JOIN task_occurrence tko ON l.target_type = 'task_occurrence' AND tko.id = l.target_id

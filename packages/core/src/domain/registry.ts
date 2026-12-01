@@ -195,6 +195,23 @@ export const registry: Record<EntityType, EntityMeta> = {
       body: async (r, db) => join(r.loan_number, await nameOf(db, "contact", r.lender_contact_id), r.notes),
     },
   }),
+  pension: plain("finance", {
+    createdAt: true,
+    archivable: true,
+    search: {
+      title: (r) => s(r.name),
+      body: async (r, db) => join(r.policy_number, await nameOf(db, "contact", r.provider_contact_id), await nameOf(db, "person", r.person_id), r.beneficiaries, r.notes),
+    },
+  }),
+  testament: plain("finance", {
+    createdAt: true,
+    archivable: true,
+    search: {
+      title: (r) => s(r.title),
+      body: async (r, db) =>
+        join(await nameOf(db, "person", r.person_id), await nameOf(db, "person", r.co_person_id), r.storage_location, await nameOf(db, "contact", r.lawyer_contact_id), await nameOf(db, "contact", r.executor_contact_id), r.heirs, r.notes),
+    },
+  }),
   health_visit: plain("health", {
     createdAt: true,
     search: { title: (r) => s(r.reason) || "Besøg", body: async (r) => join(r.notes, r.referral) },

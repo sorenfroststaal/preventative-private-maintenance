@@ -26,6 +26,8 @@ export const PROPOSE_TYPES = [
   "vehicle",
   "pet",
   "loan",
+  "pension",
+  "testament",
   "lending",
   "gift",
   "odometer_reading",

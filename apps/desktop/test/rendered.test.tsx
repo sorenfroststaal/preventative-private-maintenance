@@ -1045,6 +1045,56 @@ describe("phase 2b.9 – rendered components", () => {
       // ignore
     }
   });
+  it("Økonomi › Pension: a new scheme is saved and counted in the totals, with an old value flagged", async () => {
+    renderAt("/okonomi?tab=pension");
+    await settle("Økonomi");
+    fireEvent.click(await screen.findByRole("button", { name: "Ny pensionsordning" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny pensionsordning" });
+    fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Pens-test arbejdsmarked" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Depotværdi/), { target: { value: "123.456,00" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Værdi pr\./), { target: { value: "2020-01-01" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Indbetaling pr\. måned/), { target: { value: "2.500" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Forventet udbetaling pr\. måned/), { target: { value: "8.000" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Dækning ved død/), { target: { value: "400.000" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT kind, value_minor, contribution_monthly_minor, payout_monthly_minor, death_cover_minor FROM pension WHERE name = 'Pens-test arbejdsmarked'")).toEqual([
+        { kind: "labour_market", value_minor: 12_345_600, contribution_monthly_minor: 250_000, payout_monthly_minor: 800_000, death_cover_minor: 40_000_000 },
+      ]),
+    );
+    const totals = await screen.findByRole("region", { name: "Pension i alt" });
+    await waitFor(() => expect(totals.textContent).toContain("123.456,00 kr."));
+    expect(totals.textContent).toContain("Forventet udbetaling pr. måned");
+    const row = (await screen.findAllByText("Pens-test arbejdsmarked")).map((e) => e.closest("tr")).find(Boolean)!;
+    expect(within(row).getByText("Arbejdsmarkedspension")).toBeInTheDocument();
+    expect(within(row).getByText("Over et år gammel")).toBeInTheDocument();
+    expect(row.textContent).toContain("Død 400.000,00 kr.");
+    expect(await screen.findByRole("complementary", { name: "Pensionsordning" })).toBeInTheDocument();
+  });
+  it("Økonomi › Testamente: a new will is saved and shown with where the original is kept and a review status", async () => {
+    renderAt("/okonomi?tab=testament");
+    await settle("Økonomi");
+    fireEvent.click(await screen.findByRole("button", { name: "Nyt testamente" }));
+    const dialog = await screen.findByRole("dialog", { name: "Nyt testamente" });
+    fireEvent.change(within(dialog).getByLabelText(/^Titel/), { target: { value: "Test-testamente" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Form$/), { target: { value: "notarial" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Underskrevet/), { target: { value: "2019-04-01" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Originalen opbevares/), { target: { value: "Brandboks i kælderen" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Gennemgå igen/), { target: { value: "2020-01-01" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT kind, form, registered, storage_location, revoked_date FROM testament WHERE title = 'Test-testamente'")).toEqual([
+        { kind: "will", form: "notarial", registered: 0, storage_location: "Brandboks i kælderen", revoked_date: null },
+      ]),
+    );
+    const table = await screen.findByRole("table", { name: "Testamenter" });
+    const row = (await within(table).findByText("Test-testamente")).closest("tr")!;
+    expect(within(row).getByText("Notartestamente")).toBeInTheDocument();
+    expect(within(row).getByText("Brandboks i kælderen")).toBeInTheDocument();
+    expect(within(row).getByText("Gennemgå")).toBeInTheDocument();
+    const detail = await screen.findByRole("complementary", { name: "Testamente" });
+    expect(within(detail).getByRole("tab", { name: "Bilag" })).toBeInTheDocument();
+  });
   it("work orders on components: created from the component row, listed under the item's Arbejdsordrer tab, and named by path", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const printer = await createEntity(ctx, "item", { name: "WO-printer" });

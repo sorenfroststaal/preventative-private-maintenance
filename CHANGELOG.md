@@ -2,6 +2,10 @@
 
 Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Programversionen står i appen under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer.
 
+## Ikke udgivet
+
+- **Pension og testamente under Økonomi:** fanen *Pension* samler pensionsordninger (fx fra PensionsInfo) med depotværdi, indbetaling, forventet udbetaling og dækninger, med summer samlet og pr. person. Fanen *Testamente* holder styr på testamenter, ægtepagter og fremtidsfuldmagter: hvor originalen ligger, hvem der er advokat og bobestyrer, og hvornår det skal gennemgås. Begge kan få bilag (migration 0021).
+
 ## 0.2.2 – 30.11.2026
 
 - **Arbejdsordrer på komponenter:** "Arbejdsordre …" på hver komponent, fanen *Arbejdsordrer* på genstanden viser også komponenternes (mærket "på Hotend"), og komponenter vises som "Printer › Hotend", når en arbejdsordre får et mål og i arbejdsordrelisten.
