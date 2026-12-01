@@ -1,6 +1,7 @@
 # Status (branch `claude/app`)
 
 Opdateret: 30.11.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018 er foreslået i PR #16. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 30.11.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015, 0016 og 0019 (diagnoser) er foreslået. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
 ## Fase 1: kriterier
 
@@ -142,6 +143,13 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 Tests: `packages/core/test/timelineChart.test.ts` (perioder, ISO-uger over årsskiftet, økonomi med kontofilter, kumuleret og budget pr. uge, km interpoleret uden ekstrapolation, opgaver og begivenheder, ukendt dataelement, lagring, backup og gendannelse) og `apps/desktop/test/timeline.test.tsx` (tekstopsummering, forklaring, periode, kvartal, tabel, piletaster, træk og slip, dialog, gem som nyt og skift layout). Grafen er også gennemset som skærmbillede i lyst og mørkt tema.
 
 Senere: flere dataelementer (helbredsmålinger, forbrugsaflæsninger, saldo pr. konto), flere grafer på samme overblik (små multipler), eksport af grafen som billede, deling af layouts som fil, og at klikke på en markør åbner posten.
+## Ønske 01.12.2026: diagnoser under helbred (migration 0019)
+
+- **Migration 0019** (`docs/spec/schema-0019.sql`, foreslået i denne PR): tabellen `health_diagnosis` med diagnose, kode (fx ICD-10), dato, behandler (kontakt), noter og ophørsdato (tom = aktiv). Nummeret springer 0017–0018 over, som er reserveret til andre åbne ændringer.
+- **Helbred › Diagnoser** (ny fane efter *Besøg*): diagnose, kode, *Stillet* og *Status* (*Aktiv* eller *Ophørt dd.mm.åååå*), aktive først. Formularen har også *Stillet af* (kontakt, "+ Ny" opretter en læge) og *Noter*.
+- Diagnoser følger reglerne for private helbredsdata, søges på navn, kode, behandler og noter, og kommer med i MCP-værktøjet `health` (`diagnoses`), `list` og `propose`. Demoarkivet har en syntetisk diagnose (Astma, J45) på Ida.
+- Diagnoser kan endnu ikke få bilag (`document_link.target_type` tillader ikke typen; kræver en senere migration).
+- Tests: `diagnoses.test.ts` (migration, validering, rækkefølge, søgning, privat synlighed), `ai.test.ts` "with health shared …", `rendered.test.tsx` "Helbred: the Diagnoser tab …".
 
 ## Ønske 30.11.2026 (3): arbejdsordrer på komponenter
 

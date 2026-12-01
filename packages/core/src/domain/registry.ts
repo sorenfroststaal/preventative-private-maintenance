@@ -212,6 +212,10 @@ export const registry: Record<EntityType, EntityMeta> = {
   health_allergy: plain("health", {
     search: { title: (r) => s(r.substance), body: async (r) => join(r.reaction) },
   }),
+  health_diagnosis: plain("health", {
+    createdAt: true,
+    search: { title: (r) => s(r.name), body: async (r, db) => join(r.code, await nameOf(db, "contact", r.contact_id), r.notes) },
+  }),
   health_measurement: plain("health"),
   document: plain("documents", {
     createdAt: true,

@@ -114,7 +114,8 @@ Opgavelisten kan filtreres på modul, ansvarlig, status og periode. Den kan ogs�
 ## Helbred
 
 - Vælg først en person. Visningen respekterer `health_private_user_id`.
-- Fanerne er: *Besøg, Screeninger, Vaccinationer, Medicin, Allergier og Målinger*.
+- Fanerne er: *Besøg, Diagnoser, Screeninger, Vaccinationer, Medicin, Allergier og Målinger*.
+- *Diagnoser* viser diagnose, kode, dato og status (*Aktiv* eller *Ophørt* med datoen), aktive diagnoser først. Se 03, schemaVersion 19.
 - Målinger vises som en tabel og en simpel linjegraf pr. type.
 - En fast tekst øverst i modulet: *"Dine egne noter og påmindelser. Erstatter ikke journal eller rådgivning fra sundhedspersonale."*
 

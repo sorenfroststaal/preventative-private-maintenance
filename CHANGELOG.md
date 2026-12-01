@@ -13,6 +13,7 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 - **Selvrisiko og dækningsloft på forsikringer:** selvrisiko pr. skade og samlet selvrisiko pr. periode (fx 1.000 kr. om året på tandforsikringen), maks. dækning pr. skade og pr. periode og underpunkter med deres egen selvrisiko (dyrere, billigere eller gratis). Fanen *Selvrisiko og dækning* viser, hvor meget der er brugt og tilbage (migration 0018).
 - **Fornyelsesdato er valgfri:** en police uden fornyelsesdato står ikke længere under "Mangler oplysninger".
 - Rettet: *Ny skadesag* kunne ikke gemmes uden at vælge status.
+- **Diagnoser under Helbred:** ny fane *Diagnoser* med diagnose, kode (fx ICD-10), dato, hvem der stillede den, noter og status (*Aktiv* eller *Ophørt*). Aktive diagnoser står først, og private helbredsdata gælder også her (migration 0019).
 
 ## 0.2.2 – 30.11.2026
 

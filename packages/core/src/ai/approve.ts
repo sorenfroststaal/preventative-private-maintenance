@@ -279,6 +279,7 @@ export const DRAFT_TYPE_LABELS: Record<string, string> = {
   health_vaccination: "vaccination",
   health_medication: "medicin",
   health_allergy: "allergi",
+  health_diagnosis: "diagnose",
   health_measurement: "måling",
   recipe: "opskrift",
   meal_plan_entry: "ret i madplanen",

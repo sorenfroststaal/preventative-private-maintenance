@@ -143,7 +143,6 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - `payment_channel` er en måde at betale på: *Betalingsservice (PBS)*, *MobilePay*, *PayPal*, *Betalingskort*, *Bankoverførsel*, *Faktura*, *Kontant* eller *Andet*, med et navn (fx "MobilePay – Annas telefon") og eventuelt den konto, der trækkes fra (`account_id`). Kanalerne vises under *Økonomi › Konti* ved deres konto.
 - En fast udgift kan pege på en kanal (`recurring_expense.payment_channel_id`). *Faste udgifter* viser kolonnen *Betaling* (kanal og konto) og kan filtreres på den.
 
-
 ## Fødselsdato på personer (schemaVersion 15)
 
 - `person.birth_date` er personens fødselsdato (ÅÅÅÅ-MM-DD) og er valgfri. `person.birth_year` beholdes til personer, hvor kun året kendes.
@@ -164,3 +163,10 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - `claim.amount_minor` er skadens eller behandlingens beløb før selvrisiko, og `claim.section_id` er underpunktet (kun policens egne underpunkter vælges).
 - Core beregner for hver skadesag i rækkefølge efter `incident_date` inden for dens periode: (1) selvrisiko pr. skade, (2) det resterende bruger først af den samlede selvrisiko, (3) resten dækkes, begrænset af loftet pr. skade og det, der er tilbage af loftet for perioden. En registreret udbetaling (`payout_minor`) bruges i stedet for det beregnede i trin 3 og tæller mod loftet. Afviste sager og sager uden beløb bruger ikke af selvrisikoen; en udbetaling på en sag uden beløb tæller mod loftet.
 - `policy.renewal_date` er valgfri (F57).
+## Diagnoser under helbred (schemaVersion 19)
+
+- `health_diagnosis` er en diagnose for en person i husstanden: `name` (påkrævet), `code` (fx ICD-10, valgfri), `diagnosed_date`, `contact_id` (lægen eller klinikken, der stillede diagnosen), `notes` og `end_date`. `end_date IS NULL` betyder, at diagnosen er aktiv; ellers er den ophørt eller afkræftet på datoen.
+- Modulet er `health`, og `person.health_private_user_id` gælder som for de øvrige helbredstabeller, både i UI og i MCP. Diagnoser søges på navn, kode, behandler og noter.
+- Rækker slettes ikke; en diagnose, der ikke længere gælder, får `end_date`. Diagnoser opretter ingen automatiske opgaver.
+- MCP-værktøjet `health` returnerer personens diagnoser (`diagnoses`), aktive først. AI kan foreslå `health_diagnosis` med `propose`.
+- Diagnoser kan endnu ikke få bilag, fordi `document_link.target_type` ikke tillader typen. Det kræver en senere migration, der genopbygger `document_link`.

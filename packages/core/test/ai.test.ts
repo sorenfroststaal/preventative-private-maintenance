@@ -165,13 +165,17 @@ describe("phase 3.3 – modules switched off and private health data are filtere
     const mp = json(await runTool(deps, "meal_plan", {}));
     expect(mp.dishes.find((d: { t: string }) => d.t === "Indbagte rejer med ris").warnings).toEqual(["Rejer (Ida Eksempel)"]);
     const [ida] = await ai.db.select<{ id: string }>("SELECT id FROM person WHERE name = 'Ida Eksempel'");
-    expect(json(await runTool(deps, "health", { person: ida!.id })).allergies).toHaveLength(2);
+    const health = json(await runTool(deps, "health", { person: ida!.id }));
+    expect(health.allergies).toHaveLength(2);
+    expect(health.diagnoses).toMatchObject([{ name: "Astma", code: "J45", diagnosed_date: "2024-03-01" }]);
 
     // Ida's health data becomes private to Bo; AI acts as Anna.
     await ai.db.execute("UPDATE person SET health_private_user_id = ? WHERE id = ?", [info.boUserId, ida!.id]);
     expect(errText(await runTool(deps, "health", { person: ida!.id }))).toMatch(/private/);
     expect(json(await runTool(deps, "search", { q: "Birkepollen" })).n).toBe(0);
     expect(json(await runTool(deps, "list", { type: "health_allergy" })).n).toBe(0);
+    expect(json(await runTool(deps, "list", { type: "health_diagnosis" })).n).toBe(0);
+    expect(json(await runTool(deps, "search", { q: "Astma" })).n).toBe(0);
     const masked = json(await runTool(deps, "meal_plan", {}));
     expect(masked.dishes.find((d: { t: string }) => d.t === "Indbagte rejer med ris").warnings).toEqual(["Allergi hos et husstandsmedlem (privat)"]);
     expect(JSON.stringify(masked)).not.toMatch(/Ida|Rejer \(/);

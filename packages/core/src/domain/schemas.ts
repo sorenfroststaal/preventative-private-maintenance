@@ -491,6 +491,16 @@ export const fields = {
     reaction: opt(z.string()),
     severity: opt(z.enum(["mild", "moderate", "severe"])),
   },
+  // Diagnoses (schemaVersion 19)
+  health_diagnosis: {
+    person_id: zId,
+    name: zText,
+    code: opt(z.string()),
+    diagnosed_date: opt(zDate),
+    end_date: opt(zDate),
+    contact_id: opt(zId),
+    notes: opt(z.string()),
+  },
   health_measurement: {
     person_id: zId,
     type: zText,
