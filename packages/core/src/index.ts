@@ -26,6 +26,7 @@ export * from "./repo/lending";
 export * from "./repo/gifts";
 export * from "./repo/views";
 export * from "./repo/components";
+export * from "./repo/defects";
 export * from "./repo/disposal";
 export * from "./repo/households";
 export * from "./repo/persons";

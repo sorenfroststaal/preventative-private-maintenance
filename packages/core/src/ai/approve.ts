@@ -270,6 +270,7 @@ export const DRAFT_TYPE_LABELS: Record<string, string> = {
   gift: "gave",
   odometer_reading: "km-stand",
   work_order: "arbejdsordre",
+  defect: "fejl eller mangel",
   task: "opgave",
   policy: "police",
   claim: "skadesag",

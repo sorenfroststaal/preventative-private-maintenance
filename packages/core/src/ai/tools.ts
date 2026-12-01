@@ -168,6 +168,7 @@ const LIST_TYPES: Record<string, string | null> = {
   policy: "renewal_date",
   claim: "incident_date",
   work_order: "reported_date",
+  defect: "found_date",
   task: null,
   account: null,
   category: null,

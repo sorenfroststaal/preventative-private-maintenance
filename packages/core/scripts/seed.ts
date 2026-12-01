@@ -144,7 +144,9 @@ export async function createDemoArchive(env: Env, root: string): Promise<DemoInf
   // Components (migration 0012): spare parts in stock, a consumable and an accessory.
   await createEntity(ctx, "item", { name: "Kulfilter", parent_item_id: String(items[2]!.id), component_role: "spare_part", part_number: "KF-100", quantity: 2, stock_status: "in_stock", location_id: String(kitchen.id) });
   await createEntity(ctx, "item", { name: "Afspændingsmiddel", parent_item_id: String(items[0]!.id), component_role: "consumable", quantity: 1, stock_status: "in_stock", location_id: String(kitchen.id) });
-  await createEntity(ctx, "item", { name: "Fjernbetjening", parent_item_id: String(items[3]!.id), component_role: "accessory", location_id: String(living.id) });
+  const remote = await createEntity(ctx, "item", { name: "Fjernbetjening", parent_item_id: String(items[3]!.id), component_role: "accessory", location_id: String(living.id) });
+  await createEntity(ctx, "defect", { item_id: String(remote.id), title: "Lydstyrkeknappen reagerer ikke", severity: "minor", found_date: "2026-10-12", description: "Syntetisk eksempel" });
+  await createEntity(ctx, "defect", { item_id: String(items[3]!.id), title: "Lille ridse i rammen", severity: "cosmetic", status: "accepted", found_date: "2025-12-01", resolved_date: "2025-12-05" });
   // Disposal (migration 0013): an old bike sold to a neighbour and a broken kettle thrown out, both in Arkiv.
   const neighbour = await createOutsidePerson(ctx, "Nabo Eksempel", "nabo");
   const oldBike = await createEntity(ctx, "item", { name: "Gammel cykel (eksempel)", category: "Sport og fritid", purchase_date: "2015-05-01" });

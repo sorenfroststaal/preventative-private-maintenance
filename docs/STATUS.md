@@ -119,6 +119,12 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - **Økonomi › Testamente:** testamenter, gensidige testamenter, ægtepagter og fremtidsfuldmagter med form, personer, underskriftsdato, registrering i Centralregistret, hvor originalen ligger, advokat, bobestyrer, arvinger, næste gennemgang og tilbagekaldelse. Status er *Gældende*, *Gennemgå* eller *Tilbagekaldt*. Detaljen har *Oplysninger* og *Bilag*.
 - Søgning, dokumentlisten (filtrér på kobling *Pension* og *Testamente*), MCP (`finance` med `kind: "pensions"` og `"testaments"`, `list`, `propose`). Demoarkivet har tre syntetiske ordninger og et gensidigt testamente.
 - Tests: `pension.test.ts` (migration og bevarede bilag, summer pr. person, gammel værdi, udbetalingsår, validering, søgning, testamentestatus og bilag), `ai.test.ts` (finance pensions/testaments), `rendered.test.tsx` "Økonomi › Pension …" og "Økonomi › Testamente …".
+## Ønske 01.12.2026: fejl og mangler på komponenter (migration 0023)
+
+- **Migration 0023** (`docs/spec/schema-0023.sql`, foreslået i denne ændring): tabellen `defect` med genstand eller komponent, titel, beskrivelse, alvor, status, fundet- og udbedringsdato, arbejdsordre, reklamationsdato og forsikringsskade. `document_link` genopbygges med `defect` (og typerne fra 0020 og 0021, så genopbygningen ikke fjerner dem). Nummeret er valgt, så det ikke støder sammen med 0015–0022 fra andre åbne ændringer.
+- **Fanen Fejl og mangler** på genstanden viser genstandens og komponenternes fejl (mærket "på …"), åbne og alvorlige først, med *Vis lukkede*, *Ny fejl eller mangel*, *Opret arbejdsordre* og reklamationsstatus. En fejl åbnes i en dialog med *Fotos og bilag*. Komponenterne har "Fejl …" og et mærke med antallet af åbne fejl.
+- Core: `defectsForItem`, `openDefectCounts`, `defectsForWorkOrder` og `createWorkOrderForDefect`; udbedringsdatoen sættes og ryddes med status. Søgning, MCP `list` og `propose` kender `defect`. Demoarkivet har to syntetiske fejl.
+- Tests: `defects.test.ts` (migration, rækkefølge, stier, reklamation, datoregler, arbejdsordre, bilag) og `rendered.test.tsx` "defects on components …".
 
 ## Ønske 27.11.2026: arkivér med årsag, Arkiv og slet helt (migration 0013)
 

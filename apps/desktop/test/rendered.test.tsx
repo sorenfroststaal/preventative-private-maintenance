@@ -1464,6 +1464,43 @@ describe("phase 2b.9 – rendered components", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre" }));
     expect(texts()).toHaveLength(4);
   });
+  it("defects on components: registered from the component row, listed under the item's Fejl og mangler tab, and a work order is created from the defect", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const washer = await createEntity(ctx, "item", { name: "FM-vaskemaskine", complaint_until: "2099-01-01" });
+    const pump = await createEntity(ctx, "item", { name: "FM-pumpe", parent_item_id: String(washer.id), component_role: "part" });
+    await createEntity(ctx, "defect", { item_id: String(washer.id), title: "FM-ridse", severity: "cosmetic", found_date: "2026-10-01", status: "resolved" });
+    renderAt(`/bolig?id=${String(washer.id)}&tab=components`);
+    await settle("Bolig og inventar");
+    const detail = await screen.findByRole("complementary", { name: "Genstand" });
+    fireEvent.click(await within(detail).findByRole("button", { name: "Ny fejl eller mangel på FM-pumpe" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny fejl eller mangel på FM-pumpe" });
+    fireEvent.change(within(dialog).getByLabelText(/^Fejl eller mangel/), { target: { value: "FM-pumpen larmer" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Alvor/), { target: { value: "major" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT item_id, severity, status FROM defect WHERE title = 'FM-pumpen larmer'")).toEqual([
+        { item_id: String(pump.id), severity: "major", status: "open" },
+      ]),
+    );
+    expect(await within(detail).findByText("1 åben fejl")).toBeInTheDocument();
+    fireEvent.click(within(detail).getByRole("tab", { name: "Fejl og mangler" }));
+    const table = await within(detail).findByRole("table", { name: "Fejl og mangler på genstanden" });
+    await waitFor(() => expect(table.textContent).toContain("FM-pumpen larmer"));
+    expect(table.textContent).toContain("på FM-vaskemaskine › FM-pumpe");
+    expect(table.textContent).toContain("Væsentlig");
+    expect(table.textContent).not.toContain("FM-ridse");
+    fireEvent.click(within(detail).getByLabelText(/Vis lukkede/));
+    await waitFor(() => expect(table.textContent).toContain("FM-ridse"));
+    expect(table.textContent).toContain("Inden for reklamationsretten");
+    fireEvent.click(within(table).getByRole("button", { name: "Opret arbejdsordre for FM-pumpen larmer" }));
+    await waitFor(async () =>
+      expect(
+        await archive.db.select("SELECT d.status, w.title, w.target_id FROM defect d JOIN work_order w ON w.id = d.work_order_id WHERE d.title = 'FM-pumpen larmer'"),
+      ).toEqual([{ status: "in_progress", title: "Udbedring: FM-pumpen larmer", target_id: String(pump.id) }]),
+    );
+    await waitFor(() => expect(table.textContent).toContain("Under udbedring"));
+    expect(within(table).getByRole("link", { name: "Udbedring: FM-pumpen larmer" })).toBeInTheDocument();
+  });
   it("posteringer: a note can be added, shown, found by search, edited and removed", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const acc = await createEntity(ctx, "account", { name: "Notekonto" });

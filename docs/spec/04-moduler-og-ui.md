@@ -216,6 +216,7 @@ Under **Bolig og inventar** har fanen **Husdyr** en liste (navn, art og race, ch
 - Genstande har fanen **Komponenter** grupperet efter rolle (indbyggede dele, tilbehør, forbrugsstoffer, reservedele) med *Tilføj komponent* og *Brug …* (antal, arbejdsordre, dato). En komponent viser "Del af …" med links til genstandene over den.
 - Bolig og inventar → Genstande kan vises som **Liste** (hovedgenstande med antal dele; komponenter kan slås til) eller **Træ**, grupperet efter placering (bolig › rum › underrum › genstand › komponenter), ejer eller kategori, og foldes ud og sammen. En genstand med flere ejere står under hver ejer. En komponent med egen placering står også i sit eget rum, mærket "del af …". En søgning viser træfferne med vejen til dem.
 - Arbejdsordrer har fanen **Reservedele** med de brugte dele og *Brug fra lager*.
+- Genstande har fanen **Fejl og mangler** med genstandens og alle dens komponenters fejl (mærket "på Vaskemaskine › Pumpe"): fundet, titel, alvor, status, arbejdsordre og reklamation. Åbne fejl står først, de alvorligste øverst; lukkede vises med *Vis lukkede*. *Ny fejl eller mangel* opretter en fejl, og hver komponent i fanen *Komponenter* har "Fejl …" og et mærke med antallet af åbne fejl. En fejl åbnes i en dialog med felterne og *Fotos og bilag*. En åben fejl uden arbejdsordre har *Opret arbejdsordre*. Se 03, schemaVersion 23.
 
 ## Gaver og personer uden for husstanden
 

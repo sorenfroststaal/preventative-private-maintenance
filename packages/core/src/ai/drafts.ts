@@ -32,6 +32,7 @@ export const PROPOSE_TYPES = [
   "gift",
   "odometer_reading",
   "work_order",
+  "defect",
   "task",
   "policy",
   "claim",

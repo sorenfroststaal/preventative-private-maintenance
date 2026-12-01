@@ -18,6 +18,7 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 - **Kommunikation:** nyt menupunkt med sager mod kommune, skole, PPR, bank, arbejdsplads, virksomheder m.fl. Hver sag har kategori, status, instans, sagsnummer, næste frist, flere kontakter med rolle, en log over breve, mails, opkald og møder med bilag, og kan gøres privat. Frister og henvendelser vises i kalender, tidslinje og på Overblik (migration 0020).
 - **Kontakter i flere niveauer:** en kontakt kan ligge under en anden, fx en sagsbehandler under kommunen, med rolle eller stilling. *Lister › Kontakter* viser træet, og rullelister viser stien.
 - **BBR på boligen:** *Bolig og inventar › Boliger og rum* har afsnittet BBR med BFE-nummer, matrikel, kommune og grundareal, og en liste over bygningerne (hus, garage, carport …) med opførelsesår, arealer, tag, ydervæg, varme, vand, afløb og antal rum. Summen af arealerne og opmærksomhedspunkter for vedligehold (fx asbest, PCB, oliefyr, egen boring) vises (migration 0022).
+- **Fejl og mangler på komponenter:** ny fane *Fejl og mangler* på genstande med genstandens og komponenternes fejl: alvor, status, fundet- og udbedringsdato, arbejdsordre, reklamation og forsikringsskade, plus fotos og bilag. "Fejl …" på hver komponent, et mærke med åbne fejl og *Opret arbejdsordre* direkte fra fejlen (migration 0023).
 
 ## 0.2.2 – 30.11.2026
 

@@ -31,6 +31,7 @@ import {
 } from "@ppm/core";
 import { DisposeDialog } from "./Disposal";
 import { NewWorkOrder } from "../pages/WorkOrders";
+import { DefectBadge, NewDefect, useOpenDefectCounts } from "./Defects";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { EntityForm } from "./EntityForm";
@@ -207,6 +208,8 @@ export function ComponentsTab({ item }: { item: Row }) {
   const [adding, setAdding] = useState(false);
   const [using, setUsing] = useState<ComponentRow | null>(null);
   const [woFor, setWoFor] = useState<ComponentRow | null>(null);
+  const [defectFor, setDefectFor] = useState<ComponentRow | null>(null);
+  const defectCounts = useOpenDefectCounts();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const list = useQuery({
     queryKey: ["item", "components", id],
@@ -272,7 +275,7 @@ export function ComponentsTab({ item }: { item: Row }) {
                     </span>
                     <span className="small muted">{String(c.part_number ?? "")}</span>
                     <span>
-                      <StockInfo c={c} /> <DeadlineBadges item={c} />
+                      <StockInfo c={c} /> <DeadlineBadges item={c} /> <DefectBadge count={defectCounts?.get(c.id)} />
                     </span>
                     <span>
                       {usable(c) && (
@@ -282,6 +285,9 @@ export function ComponentsTab({ item }: { item: Row }) {
                       )}{" "}
                       <button className="link" onClick={() => setWoFor(c)} disabled={ro} aria-label={`Ny arbejdsordre på ${c.name}`}>
                         Arbejdsordre …
+                      </button>{" "}
+                      <button className="link" onClick={() => setDefectFor(c)} disabled={ro} aria-label={`Ny fejl eller mangel på ${c.name}`}>
+                        Fejl …
                       </button>
                       {c.stock_status === "used" && c.used_work_order_title && (
                         <span className="small muted">{String(c.used_work_order_title)}</span>
@@ -294,6 +300,7 @@ export function ComponentsTab({ item }: { item: Row }) {
           </section>
         ),
       )}
+      {defectFor && <NewDefect item={defectFor} onClose={() => setDefectFor(null)} />}
       {woFor && (
         <NewWorkOrder
           title={`Ny arbejdsordre på ${woFor.name}`}
