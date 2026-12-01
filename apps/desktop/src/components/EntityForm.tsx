@@ -102,6 +102,7 @@ export const TYPE_SINGULAR: Partial<Record<EntityType, string>> = {
   policy: "police",
   item: "genstand",
   building_part: "bygningsdel",
+  property_building: "bygning",
   budget: "budget",
   claim: "skadesag",
   policy_section: "underpunkt",

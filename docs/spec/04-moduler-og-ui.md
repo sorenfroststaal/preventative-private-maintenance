@@ -75,6 +75,8 @@ Opgavelisten kan filtreres på modul, ansvarlig, status og periode. Den kan ogs�
 - Fanen *Reservedele* (`item_part`).
 - Fanen *Forsikring* viser de policer, der dækker genstanden, direkte eller via dens bolig.
 - Policevisningen sammenligner `coverage_sum_minor` med summen af `purchase_price_minor` for de dækkede genstande og advarer, hvis summen er større.
+- Hver bolig under *Boliger og rum* har afsnittet **BBR**: BFE-nummer, matrikel, kommune, grundareal og BBR-meddelelsens dato (*Redigér BBR-oplysninger*), og en liste over bygningerne med anvendelse, opførelses- og ombygningsår, arealer, etager, ydervæg, tag, varme, vand, afløb og antal rum (*Tilføj bygning*). Afsnittet viser summen af bebygget areal, boligareal og erhvervsareal og den ældste bygnings opførelsesår.
+- Afsnittet viser opmærksomhedspunkter for vedligehold ud fra BBR-værdierne: tag eller ydervæg af fibercement med asbest; ellers opført før 1986 (mulig asbest); opført eller ombygget 1950–1977 (mulig PCB); stråtag; oliefyr; egen boring eller brønd; privat spildevandsanlæg. **[T]**
 
 ## Arbejdsordrer
 

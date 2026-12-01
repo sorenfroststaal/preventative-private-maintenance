@@ -17,6 +17,7 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 - **Diagnoser under Helbred:** ny fane *Diagnoser* med diagnose, kode (fx ICD-10), dato, hvem der stillede den, noter og status (*Aktiv* eller *Ophørt*). Aktive diagnoser står først, og private helbredsdata gælder også her (migration 0019).
 - **Kommunikation:** nyt menupunkt med sager mod kommune, skole, PPR, bank, arbejdsplads, virksomheder m.fl. Hver sag har kategori, status, instans, sagsnummer, næste frist, flere kontakter med rolle, en log over breve, mails, opkald og møder med bilag, og kan gøres privat. Frister og henvendelser vises i kalender, tidslinje og på Overblik (migration 0020).
 - **Kontakter i flere niveauer:** en kontakt kan ligge under en anden, fx en sagsbehandler under kommunen, med rolle eller stilling. *Lister › Kontakter* viser træet, og rullelister viser stien.
+- **BBR på boligen:** *Bolig og inventar › Boliger og rum* har afsnittet BBR med BFE-nummer, matrikel, kommune og grundareal, og en liste over bygningerne (hus, garage, carport …) med opførelsesår, arealer, tag, ydervæg, varme, vand, afløb og antal rum. Summen af arealerne og opmærksomhedspunkter for vedligehold (fx asbest, PCB, oliefyr, egen boring) vises (migration 0022).
 
 ## 0.2.2 – 30.11.2026
 

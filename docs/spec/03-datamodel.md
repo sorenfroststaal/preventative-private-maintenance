@@ -170,3 +170,10 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - Rækker slettes ikke; en diagnose, der ikke længere gælder, får `end_date`. Diagnoser opretter ingen automatiske opgaver.
 - MCP-værktøjet `health` returnerer personens diagnoser (`diagnoses`), aktive først. AI kan foreslå `health_diagnosis` med `propose`.
 - Diagnoser kan endnu ikke få bilag, fordi `document_link.target_type` ikke tillader typen. Det kræver en senere migration, der genopbygger `document_link`.
+## BBR-oplysninger på boligen (schemaVersion 22)
+
+- [schema-0022.sql](schema-0022.sql) giver `property` ejendommens BBR-stamdata (`bfe_number`, `cadastral_number`, `municipality`, `plot_area_m2`, `bbr_date`) og tilføjer tabellen `property_building` med bygningerne på ejendommen (hus, garage, carport, udhus …).
+- Oplysningerne tastes ind af brugeren fra BBR-meddelelsen. Appen henter intet fra BBR eller Datafordeleren, fordi den ikke laver netværkskald.
+- De kodede felter (`use_code`, `wall_material`, `roof_material`, `heating_installation`, `heating_medium`, `supplementary_heating`, `water_supply`, `drainage`) gemmes som de nøgler, Zod-skemaet kender (core `domain/bbr.ts`), ikke som BBR's talkoder. Skemaet har ingen CHECK på dem, så listerne kan udvides uden en ny migration.
+- Arealer er hele m² og kan ikke være negative. Årstal er hele tal mellem 1000 og 2200.
+- En bygning arkiveres i stedet for at blive slettet. Arkiverede bygninger tælles ikke med i summerne.

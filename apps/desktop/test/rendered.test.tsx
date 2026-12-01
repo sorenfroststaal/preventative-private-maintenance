@@ -1000,6 +1000,43 @@ describe("phase 2b.9 – rendered components", () => {
       await archive.db.execute("UPDATE property SET archived_at = NULL WHERE id = ?", [p.id]);
   });
 
+  it("BBR: the property shows its BBR data, buildings with totals and hints, and a building can be added", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const house = await createEntity(ctx, "property", { name: "BBR-testhus", kind: "house", bfe_number: "7654321", plot_area_m2: 900 });
+    await createEntity(ctx, "property_building", {
+      property_id: String(house.id),
+      name: "BBR-stuehus",
+      use_code: "detached_house",
+      construction_year: 1968,
+      built_area_m2: 120,
+      roof_material: "fibre_cement_asbestos",
+    });
+    const { container } = renderAt("/bolig?tab=property");
+    await settle("Bolig og inventar");
+    const panel = (await screen.findByRole("heading", { level: 3, name: "BBR-testhus" })).closest(".panel") as HTMLElement;
+    await within(panel).findByText("7654321");
+    expect(within(panel).getByText("900 m²")).toBeTruthy();
+    expect(within(panel).getByText("BBR-stuehus")).toBeTruthy();
+    const hints = await within(panel).findByRole("note", { name: "Opmærksomhedspunkter fra BBR" });
+    expect(hints.textContent).toContain("fibercement med asbest");
+    expect(hints.textContent).toContain("PCB");
+    checkButtons(container, "BBR");
+    fireEvent.click(within(panel).getByRole("button", { name: "Tilføj bygning" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny bygning" });
+    fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "BBR-garage" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Anvendelse/), { target: { value: "garage" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Bebygget areal/), { target: { value: "30" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT name, use_code, built_area_m2 FROM property_building WHERE property_id = ? ORDER BY name", [String(house.id)])).toEqual([
+        { name: "BBR-garage", use_code: "garage", built_area_m2: 30 },
+        { name: "BBR-stuehus", use_code: "detached_house", built_area_m2: 120 },
+      ]),
+    );
+    await within(panel).findByText("150 m²");
+    await archive.db.execute("UPDATE property SET archived_at = 'x' WHERE id = ?", [String(house.id)]);
+  });
+
   it("items: several owners can be chosen; the list can be filtered by person and shows the owner's initials", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const owner = await createEntity(ctx, "person", { name: "Ejer Testesen" });
