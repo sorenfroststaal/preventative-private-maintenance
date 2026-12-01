@@ -14,6 +14,7 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 - **Arbejdsordrer på komponenter:** "Arbejdsordre …" på hver komponent, fanen *Arbejdsordrer* på genstanden viser også komponenternes (mærket "på Hotend"), og komponenter vises som "Printer › Hotend", når en arbejdsordre får et mål og i arbejdsordrelisten.
 - **Dokumenter:** sortér ved at klikke på kolonneoverskrifterne (titel, størrelse, kilde, importeret, koblinger), og filtrér på kobling (fx genstand, bil, ingen), filtype og importperiode. Listen viser antal og har "Nulstil filtre".
 - **Posteringer:** kategorilisten viser udgiftskategorier først for negative beløb og indtægtskategorier først for positive (resten under "Andre", fx til refusioner), som "Overkategori › Underkategori". Ny kolonne *Type* (Indtægt, Udgift, Overførsel), sortering på alle kolonner, filtre på type og kategori og summer for indtægter og udgifter.
+- **Arbejdsordrer:** sortér ved at klikke på kolonneoverskrifterne (titel, mål, status, registreret, pris). Nye filtre: den konkrete genstand, bolig, bygningsdel eller bil, når et mål er valgt, "Intet bestemt mål" og med eller uden pris. Listen viser antal og har "Nulstil filtre".
 - Rettet: en besked (toast) kunne forsøge at forsvinde, efter at vinduet var lukket.
 
 ## 0.2.1 – 30.11.2026
