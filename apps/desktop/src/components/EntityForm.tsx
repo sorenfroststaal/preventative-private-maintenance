@@ -4,17 +4,22 @@ import {
   addTextListValue,
   contactOptions,
   createEntity,
+  getRecordIcon,
+  isRecordIconType,
   listEntities,
+  setRecordIcon,
   textListValues,
   parseDanishAmount,
   updateEntity,
   ValidationError,
   type EntityType,
+  type RecordIcon,
   type Row,
 } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { fieldsFor, type FieldDef } from "../lib/entityFields";
 import { Modal } from "./ui";
+import { IconPicker } from "./RecordIcon";
 
 type Values = Record<string, string>;
 
@@ -289,6 +294,8 @@ interface Props {
   renderAfter?(key: string, values: Values, set: (k: string, v: string) => void): ReactNode;
   /** Invalidate these query keys after save (in addition to [type]). */
   invalidate?: unknown[][];
+  /** Hide "Ikon i listen" for types that can have an icon (e.g. small inline forms). */
+  noIcon?: boolean;
 }
 
 /** Generic create/update form driven by FieldDefs; validation is core's Zod schema (spec 04). */
@@ -305,6 +312,16 @@ export function EntityForm(props: Props) {
   const [general, setGeneral] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: string, v: string) => setValues((x) => ({ ...x, [k]: v }));
+  // The record's icon in the lists (stored apart from the record; saved after it). undefined = unchanged.
+  const withIcon = isRecordIconType(props.type) && !props.noIcon;
+  const rowId = props.row ? String(props.row.id) : null;
+  const storedIcon = useQuery({
+    queryKey: [props.type, "record_icon", rowId],
+    queryFn: () => getRecordIcon(session.archive.db, props.type, rowId!),
+    enabled: withIcon && rowId !== null,
+  });
+  const [icon, setIcon] = useState<RecordIcon | null | undefined>(undefined);
+  const shownIcon = icon === undefined ? (storedIcon.data ?? null) : icon;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -320,6 +337,7 @@ export function EntityForm(props: Props) {
       const saved = props.row
         ? await updateEntity(session.ctx(), props.type, String(props.row.id), payload as never)
         : await createEntity(session.ctx(), props.type, payload as never);
+      if (withIcon && icon !== undefined) await setRecordIcon(session.ctx(), props.type, String(saved.id), icon);
       await qc.invalidateQueries({ queryKey: [props.type] });
       for (const k of props.invalidate ?? []) await qc.invalidateQueries({ queryKey: k });
       await qc.invalidateQueries({ queryKey: ["dashboard"] });
@@ -359,6 +377,12 @@ export function EntityForm(props: Props) {
             {props.renderAfter?.(f.key, values, set)}
           </div>
         ))}
+        {withIcon && (
+          <div className="span2">
+            <label htmlFor={`f${uid}-record-icon`}>Ikon i listen</label>
+            <IconPicker id={`f${uid}-record-icon`} value={shownIcon} onChange={setIcon} disabled={session.archive.readOnly} />
+          </div>
+        )}
       </div>
       {general && <p className="error" role="alert">{general}</p>}
       <div className="row">

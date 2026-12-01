@@ -383,6 +383,12 @@ export async function setTransactionCategory(
   });
 }
 
+/** Sets or clears the user's own note on a transaction. Blank text clears it; the note is searchable. */
+export async function setTransactionNote(ctx: Ctx, transactionId: string, note: string | null): Promise<Row> {
+  const text = note?.trim() ? note.trim() : null;
+  return updateEntity(ctx, "bank_transaction", transactionId, { note: text });
+}
+
 /** Suggested pattern for a learned rule: the text without trailing numbers/dates. */
 export function suggestPattern(text: string): string {
   return text
@@ -409,7 +415,10 @@ export async function listTransactions(
   if (f.to) add("t.booking_date <= ?", f.to);
   if (f.categoryId) add("t.category_id = ?", f.categoryId);
   if (f.uncategorized) add("t.category_id IS NULL");
-  if (f.text) add("t.text LIKE ?", `%${f.text}%`);
+  if (f.text) {
+    conds.push("(t.text LIKE ? OR t.note LIKE ?)");
+    params.push(`%${f.text}%`, `%${f.text}%`);
+  }
   const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
   params.push(Math.min(f.limit ?? 500, 5000));
   return db.select<Row>(

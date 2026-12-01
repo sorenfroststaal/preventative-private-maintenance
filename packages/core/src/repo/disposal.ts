@@ -7,6 +7,7 @@ import type { DbAdapter } from "../db/adapter";
 import type { Row } from "../domain/registry";
 import { archiveEntity, deleteLink, mustGet, restoreEntity, updateEntity, ValidationError, writeAudit, type Ctx } from "./entities";
 import { createGift } from "./gifts";
+import { setRecordIcon } from "./recordIcons";
 
 export type DisposalKind = "given_away" | "given_to" | "sold" | "discarded" | "other";
 export const DISPOSAL_KINDS: [DisposalKind, string][] = [
@@ -221,6 +222,7 @@ export async function deleteItemsPermanently(ctx: Ctx, itemIds: string[], opts: 
       for (const k of await tx.select<{ id: string }>("SELECT id FROM item WHERE parent_item_id = ?", [id])) {
         await updateEntity(c, "item", k.id, { parent_item_id: null, component_role: null });
       }
+      await setRecordIcon(c, "item", id, null);
       await tx.execute("DELETE FROM item_part WHERE item_id = ?", [id]);
       await tx.execute("DELETE FROM item WHERE id = ?", [id]);
       await tx.execute("DELETE FROM search_index WHERE entity_type = 'item' AND entity_id = ?", [id]);

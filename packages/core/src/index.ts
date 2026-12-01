@@ -30,6 +30,7 @@ export * from "./repo/households";
 export * from "./repo/persons";
 export { danishErrorMap, friendlyDbError, safeParseDanish } from "./domain/messages";
 export * from "./repo/personLinks";
+export * from "./repo/recordIcons";
 export * from "./repo/timeline";
 export * from "./repo/eml";
 export * from "./repo/inbox";
@@ -59,3 +60,4 @@ export function makeCtx(env: Env, db: DbAdapter, userId: string | null, via: Via
 }
 export * from "./onboarding";
 export * from "./mobile";
+export * from "./appearance";

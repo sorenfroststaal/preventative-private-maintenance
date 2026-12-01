@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MODULES } from "../src/lib/modules";
+import { COLOR_TOKENS, DEFAULT_THEME_COLORS, THEME_SURFACE, tokenVar } from "@ppm/core";
 
 /** WCAG 2.x relative luminance and contrast ratio. */
 function luminance(hex: string): number {
@@ -23,7 +24,9 @@ function tokens(block: string): Record<string, string> {
 }
 const lightBlock = css.slice(css.indexOf(":root {"), css.indexOf("}", css.indexOf(":root {")));
 const darkStart = css.indexOf("@media (prefers-color-scheme: dark)");
-const darkBlock = css.slice(darkStart, css.indexOf("}", css.indexOf(":root {", darkStart)));
+const darkBlock = css.slice(darkStart, css.indexOf("}", darkStart));
+const chosenDarkStart = css.indexOf(':root[data-theme="dark"] {');
+const chosenDarkBlock = css.slice(chosenDarkStart, css.indexOf("}", chosenDarkStart));
 const light = tokens(lightBlock);
 const dark = { ...light, ...tokens(darkBlock) };
 
@@ -79,6 +82,26 @@ describe("phase 2b.9 – contrast of at least 4.5:1 in light and dark theme", ()
     for (const m of MODULES) {
       expect(tokens(lightBlock)[m.token], m.token).toBeTruthy();
       expect(tokens(darkBlock)[m.token], m.token).toBeTruthy();
+    }
+  });
+});
+
+describe("appearance: a chosen theme uses the same colours as the system theme", () => {
+  it("the dark block for data-theme=\"dark\" equals the prefers-color-scheme block", () => {
+    expect(chosenDarkStart).toBeGreaterThan(0);
+    expect(tokens(chosenDarkBlock)).toEqual(tokens(darkBlock));
+    expect(css).toContain(':root:not([data-theme="light"])');
+  });
+
+  it("the built-in colours in core equal the CSS tokens, so custom colours start from what is shown", () => {
+    for (const [name, theme] of [
+      ["light", light],
+      ["dark", dark],
+    ] as const) {
+      for (const token of COLOR_TOKENS) {
+        expect(DEFAULT_THEME_COLORS[name][token], `${name} ${token}`).toBe(theme[tokenVar(token)]);
+      }
+      expect(THEME_SURFACE[name]).toBe(theme["--surface"]);
     }
   });
 });

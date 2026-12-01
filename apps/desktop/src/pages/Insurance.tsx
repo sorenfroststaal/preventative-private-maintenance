@@ -22,6 +22,7 @@ import { useToast } from "../layout/Shell";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { Avatar, EmptyState, initials, PageTitle } from "../components/visual";
 import { Car, House, Package, PawPrint, ShieldCheck } from "lucide-react";
+import { useRecordIcons } from "../components/RecordIcon";
 import { RowThumb, useThumbnails } from "../components/RowThumb";
 
 const TARGET_ICON = { property: House, item: Package, vehicle: Car, pet: PawPrint } as const;
@@ -52,6 +53,7 @@ export function Insurance() {
   const list = useQuery({ queryKey: ["policy", "list"], queryFn: () => listEntities(archive.db, "policy", { orderBy: "title" }) });
   const coverages = useQuery({ queryKey: ["policy_coverage", "all"], queryFn: () => policyCoverages(archive.db) });
   const thumbs = useThumbnails("policy");
+  const icons = useRecordIcons("policy");
   const coverBy = new Map<string, CoveredTarget[]>();
   for (const c of coverages.data ?? []) coverBy.set(c.policy_id, [...(coverBy.get(c.policy_id) ?? []), c]);
   const total = (list.data ?? []).reduce((a, p) => a + (annualAmount(p.premium_minor as number, p.premium_period as string) ?? 0), 0);
@@ -85,7 +87,7 @@ export function Insurance() {
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ id: String(p.id) }))}>
                 <td>
                   <span className="with-thumb">
-                    <RowThumb doc={thumbs?.get(String(p.id))} icon={ShieldCheck} />
+                    <RowThumb doc={thumbs?.get(String(p.id))} icon={ShieldCheck} custom={icons?.get(String(p.id))} />
                     <span className="text">{String(p.title)}</span>
                   </span>
                 </td>

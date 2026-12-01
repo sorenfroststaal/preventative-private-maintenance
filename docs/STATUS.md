@@ -105,6 +105,13 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - **Privatliv:** helbred vises ikke på telefonen (kalender, opgaver, søgning), og dokumenter koblet til helbredsdata kan ikke hentes.
 - **Tests:** `mobile.test.ts` i core (parring, nøgler, LAN-adresser), `mobile.test.ts` i mcp-server (rigtig HTTPS mod demoarkivet: certifikatets egenskaber, parring, overblik, udført, kalender, indkøb, madplan, søgning, upload, helbredsspærring, HTTP-porten), `rendered.test.tsx` (Indstillinger → Mobil). E2E: `e2e/mobile.ts` (iPhone-visning i Chromium mod rigtig server, 9/9) og `e2e/mobile-desktop.mjs` (den rigtige app starter og stopper serveren, 6/6). Selve iPhone (Safari, certifikatinstallation, hjemmeskærm) er **ikke** afprøvet; det kræver en rigtig iPhone.
 
+## Ønske 01.12.2026: ikoner med farve på poster i listerne
+
+- Ingen migration: ikonet gemmes i `setting` under `record_icon:<type>:<id>` som `{"icon","color"}` (AFVIGELSER F56). Core (`recordIcons.ts`) validerer type, ikon (66 Lucide-ikoner med danske navne) og farve (`#rrggbb`), auditlogger og sletter ikonet, når en genstand slettes helt.
+- Formularerne for genstande, bygningsdele, husdyr, biler, policer, rum, boliger, kontakter, personer, husstande, konti, betalingskanaler og kategorier har *Ikon i listen*: et gitter af ikoner, 9 færdige farver, *Temaets farve* og *Egen farve*. *Intet ikon* går tilbage til standarden.
+- Ikonet erstatter modulets ikon og postens foto i rækken (Bolig og inventar, komponenter, træet, Bil, Forsikring, Udlån). *Lister* viser nu et ikon foran navnet i alle postlister.
+- Tests: `recordIcons.test.ts` (sæt, ret, fjern med audit, validering, slet helt), `rendered.test.tsx` "record icons: …".
+
 ## Ønske 27.11.2026: arkivér med årsag, Arkiv og slet helt (migration 0013)
 
 - **Migration 0013** (`docs/spec/schema-0013.sql`, merget i PR #6): `item.disposal_kind` (givet væk, givet til, solgt, smidt ud, andet), `disposal_date`, `disposal_price_minor`, `disposal_person_id` og `disposal_note`.
@@ -115,12 +122,28 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - Tests: `disposal.test.ts` (migration, årsager, søgning, gendan, slet med og uden komponenter), `rendered.test.tsx` "archive reasons …" og C5.
 - **Shift-klik (ønske 27.11.2026):** Shift-klik vælger alle genstande fra den åbne (eller sidst klikkede) genstand til den, der klikkes på, i den viste rækkefølge – både i listen og i træet (kun udfoldede grene, hver genstand én gang). Test: `rendered.test.tsx` "multi-select: Shift-click selects from the open item …".
 
+## Ønske 01.12.2026: lyst og mørkt tema og egne farver
+
+| Ønske | Status | Bevis |
+| --- | --- | --- |
+| Skift mellem lyst og mørkt tema | Opfyldt | *Indstillinger › Udseende*: *Følg Windows*, *Lyst* eller *Mørkt*. Valget sættes som `data-theme` på `<html>`, og det mørke tema bruger de samme farver som før (`contrast.test.ts` sammenligner de to blokke). |
+| Egne farver | Opfyldt | Accentfarven og alle 14 modulfarver kan vælges for lyst og mørkt tema hver for sig og nulstilles enkeltvis eller samlet. Tekst og ikoner på en egen farve bliver automatisk hvide eller mørke (mindst 4,5:1), og en farve, der er svær at se mod baggrunden, giver en advarsel (`appearance.test.ts`). |
+| Gemmes pr. bruger | Opfyldt | Indstillingen `appearance:<bruger-id>` i tabellen `setting` med audit, så der er ingen ny migration. Det sidste valg huskes også lokalt, så start- og loginskærmen har samme tema. E2E i jsdom: `rendered.test.tsx` ("Udseende"). |
+
+## Ønske 01.12.2026: note på posteringer
+
+- Ingen migration: `bank_transaction.note` findes allerede i skemaet (0001). MCP kunne i forvejen foreslå en note via kladder.
+- *Økonomi › Posteringer* har knappen *Note* på hver postering. Dialogen *Note på postering* gemmer, retter og fjerner noten (`setTransactionNote` i core; tom tekst rydder feltet, og ændringen auditlogges). Noten vises under posteringsteksten.
+- Søgefeltet søger nu i både posteringstekst og noter (`listTransactions`), og noten var allerede med i den globale søgning.
+- Tests: `finance.test.ts` "a note on a transaction …", `rendered.test.tsx` "posteringer: a note can be added …".
+
 ## Ønske 30.11.2026 (3): arbejdsordrer på komponenter
 
 - En komponent er en genstand, så en arbejdsordre kunne allerede pege på den; nu kan det også gøres fra brugerfladen. Fanen *Komponenter* har "Arbejdsordre …" på hver komponent, og genstanden har fanen *Arbejdsordrer* med sine egne og komponenternes arbejdsordrer i hele træet (mærket "på …"), med *Ny arbejdsordre …* (`workOrdersForItem` i core).
 - Når en ny arbejdsordre får en genstand som mål, vises komponenter med deres sti ("Printer › Hotend", `itemOptions`), og arbejdsordrelisten viser målet på samme måde.
 - **Dokumenter:** kolonneoverskrifterne sorterer (titel, størrelse, kilde, importeret og koblinger; tomme sidst), og nye filtre på kobling (type eller "ingen"), filtype og importperiode, med antal og "Nulstil filtre". Sorteringen er en fælles hjælper (`useSort` i `components/ui.tsx`), som *Faste udgifter* nu også bruger. Test: `rendered.test.tsx` "documents: sort …".
 - **Posteringer:** kategorivalget grupperer efter fortegn: *Udgifter* først for negative beløb, *Indtægter* først for positive, så *Overførsler* og til sidst *Andre* (en refusion kan høre til en udgiftskategori), med "Overkategori › Underkategori". Kolonnen *Type* viser kategoriens art eller fortegnet uden kategori. Alle kolonner sorterer (`useSort`), filtre på type og kategori, og summen viser også indtægter og udgifter. Test: `rendered.test.tsx` "posteringer: category choices …".
+- **Arbejdsordrer:** alle kolonner sorterer (`useSort`; status i arbejdsgangens rækkefølge, pris og registreret nyeste/højeste først, tomme sidst). Nye filtre: konkret mål (fx den enkelte genstand) under det valgte måltype, "Intet bestemt mål" og med/uden pris, med antal og "Nulstil filtre". Test: `rendered.test.tsx` "work orders: sort …".
 - Rettet: toast-timere ryddes, når vinduet lukkes (fejl i CI: en timer fyrede efter testmiljøet var lukket).
 - Tests: `components.test.ts` "work orders on components", `rendered.test.tsx` "work orders on components …".
 
