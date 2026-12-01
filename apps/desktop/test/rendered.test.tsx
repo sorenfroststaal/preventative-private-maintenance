@@ -24,6 +24,9 @@ import {
   setSetting,
   setRecordIcon,
   createTask,
+  createCase,
+  createEntry,
+  addCaseContact,
   createPairingCode,
   createUser,
   redeemPairingCode,
@@ -2120,5 +2123,56 @@ describe("phase 2b.9 – rendered components", () => {
     } catch {
       // ignore
     }
+  });
+});
+
+describe("Kommunikation (migration 0020)", () => {
+  it("lists cases, logs a reply that reopens a waiting case, shows contacts nested and the case on Overblik", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const kommune = await createEntity(ctx, "contact", { name: "Kommune Test", kind: "other" });
+    const mette = await createEntity(ctx, "contact", { name: "Sagsbehandler Test", kind: "other", parent_id: String(kommune.id), role: "Sagsbehandler" });
+    const c = await createCase(ctx, { title: "Sag om støtte", category: "municipality", contact_id: String(kommune.id), opened_date: "2026-11-01", next_date: addDays(TODAY, 3), next_action: "Svar på brev" });
+    await addCaseContact(ctx, String(c.id), String(mette.id));
+    await createEntry(ctx, { case_id: String(c.id), entry_date: "2026-11-02", direction: "out", channel: "digital_post", subject: "Ansøgning sendt" }, { waitForReply: true });
+
+    const { container } = renderAt("/kommunikation");
+    await settle("Kommunikation");
+    const row = (await screen.findByText("Sag om støtte", { selector: "td" })).closest("tr")!;
+    expect(within(row).getByText("Kommune")).toBeInTheDocument();
+    expect(within(row).getByText("Afventer svar")).toBeInTheDocument();
+    fireEvent.click(row);
+    const detail = await screen.findByRole("complementary", { name: "Sag om støtte" });
+    expect(await within(detail).findByText("Ansøgning sendt")).toBeInTheDocument();
+    checkButtons(container, "Kommunikation");
+
+    // Log a reply through the form: the case goes back to open.
+    fireEvent.click(within(detail).getByRole("button", { name: "Modtaget" }));
+    const dialog = await screen.findByRole("dialog", { name: "Modtaget henvendelse" });
+    fireEvent.change(within(dialog).getByLabelText(/Emne/), { target: { value: "Svar fra kommunen" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
+    expect(await within(detail).findByText("Svar fra kommunen")).toBeInTheDocument();
+    await waitFor(async () => expect((await archive.db.select<{ status: string }>("SELECT status FROM comm_case WHERE id = ?", [String(c.id)]))[0]!.status).toBe("open"));
+
+    // Several contacts per case, shown with the body they belong to.
+    fireEvent.click(within(detail).getByRole("tab", { name: "Kontakter" }));
+    expect(await within(detail).findByText("Kommune Test › Sagsbehandler Test")).toBeInTheDocument();
+    expect(within(detail).getByRole("button", { name: "+ Ny person under Kommune Test" })).toBeInTheDocument();
+    checkButtons(container, "Kommunikation/Kontakter");
+    cleanup();
+
+    // Lister → Kontakter: the caseworker indented under the municipality, and a contact can be added under one.
+    renderAt("/lister?liste=contact");
+    await settle("Lister");
+    expect(await screen.findByText("└ Sagsbehandler Test", { selector: "td, td span.text" })).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Kommune Test", { selector: "td, td span.text" }));
+    expect(await screen.findByRole("button", { name: "+ Ny kontakt under Kommune Test" })).toBeInTheDocument();
+    cleanup();
+
+    // Overblik: the deadline within 14 days.
+    renderAt("/");
+    await settle("Overblik");
+    const panel = (await screen.findByRole("heading", { level: 2, name: /Kommunikation/ })).closest(".panel")!;
+    expect(within(panel as HTMLElement).getByText("Sag om støtte")).toBeInTheDocument();
+    expect(within(panel as HTMLElement).getByText("· Svar på brev")).toBeInTheDocument();
   });
 });

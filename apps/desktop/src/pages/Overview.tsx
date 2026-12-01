@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { OnboardingOffer } from "../components/Onboarding";
+import { CommunicationPanel } from "../components/CommunicationPanel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { completeOccurrence, dashboard, setOccurrenceDueDate, type DashboardTask } from "@ppm/core";
@@ -109,6 +110,8 @@ export function Overview() {
           ))}
         </ul>
       </div>
+
+      <CommunicationPanel />
 
       <div className="panel module" style={moduleStyle("ai")}>
         <h2>

@@ -17,10 +17,11 @@ export const TIMELINE_KINDS = [
   { id: "meal", label: "Madplan", module: "food" },
   { id: "health", label: "Helbred", module: "health" },
   { id: "document", label: "Dokumenter", module: "documents" },
+  { id: "communication", label: "Kommunikation", module: "communication" },
 ] as const;
 
 export type TimelineKind = (typeof TIMELINE_KINDS)[number]["id"];
-export const DEFAULT_TIMELINE_KINDS: TimelineKind[] = ["task", "work_order", "purchase", "warranty", "lending", "policy", "recurring", "loan"];
+export const DEFAULT_TIMELINE_KINDS: TimelineKind[] = ["task", "work_order", "purchase", "warranty", "lending", "policy", "recurring", "loan", "communication"];
 
 export interface TimelineEvent {
   id: string;
@@ -172,6 +173,23 @@ export async function timelineEvents(db: DbAdapter, o: Opts): Promise<TimelineEv
   if (kinds.has("document")) {
     for (const r of await sel("SELECT id, COALESCE(title, filename) AS title, doc_date FROM document WHERE doc_date BETWEEN ? AND ?", [o.from, o.to]))
       push({ id: `document:${r.id}`, kind: "document", start: String(r.doc_date), end: null, title: String(r.title), detail: null, status: null, ref: { type: "document", id: String(r.id) } });
+  }
+  if (kinds.has("communication")) {
+    // Cases private to another user are left out, with their entries (migration 0020).
+    const visible = "(c.private_user_id IS NULL OR c.private_user_id IS ?)";
+    const DIR: Record<string, string> = { in: "Fra", out: "Til", note: "Note" };
+    const rows = await sel(
+      `SELECT e.id, e.entry_date, e.direction, e.subject, c.id AS case_id, c.title AS case_title, k.name AS contact
+         FROM comm_entry e JOIN comm_case c ON c.id = e.case_id LEFT JOIN contact k ON k.id = COALESCE(e.contact_id, c.contact_id)
+        WHERE c.archived_at IS NULL AND ${visible} AND e.entry_date BETWEEN ? AND ?`,
+      [o.userId, o.from, o.to],
+    );
+    for (const r of rows) {
+      const who = r.direction === "note" ? "Note" : r.contact ? `${DIR[String(r.direction)]} ${r.contact}` : null;
+      push({ id: `communication:entry:${r.id}`, kind: "communication", start: String(r.entry_date), end: null, title: String(r.subject), detail: [r.case_title, who].filter(Boolean).join(" · "), status: null, ref: { type: "comm_case", id: String(r.case_id) } });
+    }
+    for (const r of await sel(`SELECT c.id, c.title, c.next_date, c.next_action FROM comm_case c WHERE c.archived_at IS NULL AND c.status != 'closed' AND ${visible} AND c.next_date BETWEEN ? AND ?`, [o.userId, o.from, o.to]))
+      push({ id: `communication:next:${r.id}`, kind: "communication", start: String(r.next_date), end: null, title: `Frist: ${r.title}`, detail: str(r.next_action), status: String(r.next_date) < o.today ? "overdue" : "open", ref: { type: "comm_case", id: String(r.id) } });
   }
   return out.sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title, "da"));
 }

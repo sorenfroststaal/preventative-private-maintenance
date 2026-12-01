@@ -64,12 +64,14 @@ const ENTITY_LISTS: EntityList[] = [
     id: "contact",
     label: "Kontakter",
     type: "contact",
+    // Nested (migration 0020): a caseworker is listed right under the municipality, indented.
     columns: [
-      { key: "name", label: "Navn" },
+      { key: "name", label: "Navn", render: (r) => (Number(r.depth) > 0 ? `${"\u00a0\u00a0\u00a0".repeat(Number(r.depth) - 1)}└ ${String(r.name)}` : String(r.name)) },
+      { key: "role", label: "Rolle" },
       { key: "kind", label: "Type", render: (r) => optionLabel(CONTACT_KINDS, r.kind) },
       { key: "phone", label: "Telefon" },
     ],
-    search: ["name", "phone", "email"],
+    search: ["path", "role", "phone", "email"],
   },
   {
     id: "person",
@@ -147,6 +149,8 @@ function EntityListTab({ list }: { list: EntityList }) {
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  // A contact can be created under the selected one (a caseworker under the municipality, migration 0020).
+  const [under, setUnder] = useState<Row | null>(null);
   const rows = useQuery({ queryKey: [list.type, "lists", list.id], queryFn: () => masterListRows(archive.db, list.id) });
   const shown = (rows.data ?? []).filter((r) => includesText(r, list.search, q));
   const sel = shown.find((r) => r.id === selected) ?? null;
@@ -213,6 +217,13 @@ function EntityListTab({ list }: { list: EntityList }) {
               <ArchiveButton type={list.type} id={String(sel.id)} label={singular.charAt(0).toUpperCase() + singular.slice(1)} onDone={() => setSelected(null)} />
             </div>
             {list.type === "person" && <PersonPhoto personId={String(sel.id)} name={String(sel.name)} />}
+            {list.type === "contact" && (
+              <p className="small">
+                <button type="button" className="link" onClick={() => setUnder(sel)} disabled={archive.readOnly}>
+                  + Ny kontakt under {String(sel.name)}
+                </button>
+              </p>
+            )}
             {ATTACHABLE.has(list.type) ? (
               <Tabs
                 tabs={[
@@ -226,6 +237,19 @@ function EntityListTab({ list }: { list: EntityList }) {
           </aside>
         )}
       </div>
+      {under && (
+        <Modal title={`Ny kontakt under ${String(under.name)}`} onClose={() => setUnder(null)}>
+          <EntityForm
+            type="contact"
+            defaults={{ kind: under.kind, parent_id: under.id }}
+            onSaved={(r) => {
+              setUnder(null);
+              setSelected(String(r.id));
+            }}
+            onCancel={() => setUnder(null)}
+          />
+        </Modal>
+      )}
       {creating && (
         <Modal title={newLabel(list.type)} onClose={() => setCreating(false)}>
           <EntityForm

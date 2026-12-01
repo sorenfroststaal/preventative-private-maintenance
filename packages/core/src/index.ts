@@ -38,6 +38,7 @@ export * from "./repo/inbox";
 export * from "./repo/dashboard";
 export * from "./repo/export";
 export * from "./repo/lists";
+export * from "./repo/communication";
 export * from "./report/insurance";
 export * from "./food";
 export * from "./ai";
@@ -45,8 +46,10 @@ export { closeExpiredDeadlines, deadlineState, DERIVED_RULES, syncSystemTask } f
 
 import { registerDerivedRules } from "./domain/derived";
 import { registerModuleRules } from "./domain/rules";
+import { registerCommunicationRules } from "./repo/communication";
 registerDerivedRules();
 registerModuleRules();
+registerCommunicationRules();
 
 import type { DbAdapter } from "./db/adapter";
 import type { Env } from "./env";

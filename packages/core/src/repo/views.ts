@@ -2,6 +2,7 @@
  * Read models for lists in the desktop app (review A1): the UI no longer writes SQL itself.
  * Each function returns rows shaped for one screen.
  */
+import { contactTree } from "./communication";
 import type { DbAdapter } from "../db/adapter";
 import type { Row } from "../domain/registry";
 
@@ -90,7 +91,7 @@ const MASTER_LIST_SQL: Record<string, string> = {
   location: `SELECT l.*, p.name AS property_name, pl.name AS parent_name FROM location l JOIN property p ON p.id = l.property_id
                LEFT JOIN location pl ON pl.id = l.parent_id WHERE l.archived_at IS NULL ORDER BY p.name, l.name`,
   property: "SELECT * FROM property WHERE archived_at IS NULL ORDER BY name",
-  contact: "SELECT * FROM contact WHERE archived_at IS NULL ORDER BY name",
+  contact: `SELECT c.*, p.name AS parent_name FROM contact c LEFT JOIN contact p ON p.id = c.parent_id WHERE c.archived_at IS NULL ORDER BY c.name`,
   person: `SELECT p.*, h.name AS household_name FROM person p LEFT JOIN household h ON h.id = p.household_id
              WHERE p.archived_at IS NULL ORDER BY p.household DESC, h.name, p.name`,
   household: `SELECT h.*, (SELECT count(*) FROM person p WHERE p.household_id = h.id AND p.archived_at IS NULL) AS persons
@@ -106,5 +107,12 @@ export const MASTER_LISTS = Object.keys(MASTER_LIST_SQL);
 export function masterListRows(db: DbAdapter, listId: string): Promise<Row[]> {
   const sql = MASTER_LIST_SQL[listId];
   if (!sql) throw new Error(`Ukendt liste: ${listId}`);
+  // Contacts in tree order: a caseworker right under the municipality (migration 0020).
+  if (listId === "contact") {
+    return Promise.all([db.select<Row>(sql), contactTree(db)]).then(([rows, tree]) => {
+      const byId = new Map(rows.map((r) => [String(r.id), r]));
+      return tree.map((t) => ({ ...byId.get(t.id), path: t.path, depth: t.depth }));
+    });
+  }
   return db.select<Row>(sql);
 }

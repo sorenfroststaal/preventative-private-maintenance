@@ -14,6 +14,8 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 - **Fornyelsesdato er valgfri:** en police uden fornyelsesdato står ikke længere under "Mangler oplysninger".
 - Rettet: *Ny skadesag* kunne ikke gemmes uden at vælge status.
 - **Diagnoser under Helbred:** ny fane *Diagnoser* med diagnose, kode (fx ICD-10), dato, hvem der stillede den, noter og status (*Aktiv* eller *Ophørt*). Aktive diagnoser står først, og private helbredsdata gælder også her (migration 0019).
+- **Kommunikation:** nyt menupunkt med sager mod kommune, skole, PPR, bank, arbejdsplads, virksomheder m.fl. Hver sag har kategori, status, instans, sagsnummer, næste frist, flere kontakter med rolle, en log over breve, mails, opkald og møder med bilag, og kan gøres privat. Frister og henvendelser vises i kalender, tidslinje og på Overblik (migration 0020).
+- **Kontakter i flere niveauer:** en kontakt kan ligge under en anden, fx en sagsbehandler under kommunen, med rolle eller stilling. *Lister › Kontakter* viser træet, og rullelister viser stien.
 
 ## 0.2.2 – 30.11.2026
 
