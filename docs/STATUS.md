@@ -111,7 +111,7 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 | BBR-stamdata på boligen (BFE, matrikel, kommune, grundareal, dato) | Opfyldt **[T]** | `bbr.test.ts`, `rendered.test.tsx` |
 | Bygninger med år, arealer, materialer, varme, vand, afløb og rum; arkivering | Opfyldt **[T]** | `bbr.test.ts` (validering, summer, arkiverede tælles ikke), `rendered.test.tsx` (opret bygning i UI) |
 | Opmærksomhedspunkter for vedligehold ud fra BBR | Opfyldt **[T]** | `bbr.test.ts` (asbest, PCB, stråtag, olie, vand, afløb) |
-| Import fra offentlige BBR-data | Ikke bygget | Ingen netværkskald (AGENTS.md). Se AFVIGELSER F60. |
+| Import fra offentlige BBR-data | Ikke bygget | Ingen netværkskald (AGENTS.md). Se AFVIGELSER F63. |
 
 ## Ønske 30.11.2026 (3): arbejdsordrer på komponenter
 
