@@ -104,6 +104,13 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - Tests: `disposal.test.ts` (migration, årsager, søgning, gendan, slet med og uden komponenter), `rendered.test.tsx` "archive reasons …" og C5.
 - **Shift-klik (ønske 27.11.2026):** Shift-klik vælger alle genstande fra den åbne (eller sidst klikkede) genstand til den, der klikkes på, i den viste rækkefølge – både i listen og i træet (kun udfoldede grene, hver genstand én gang). Test: `rendered.test.tsx` "multi-select: Shift-click selects from the open item …".
 
+## Ønske 01.12.2026: note på posteringer
+
+- Ingen migration: `bank_transaction.note` findes allerede i skemaet (0001). MCP kunne i forvejen foreslå en note via kladder.
+- *Økonomi › Posteringer* har knappen *Note* på hver postering. Dialogen *Note på postering* gemmer, retter og fjerner noten (`setTransactionNote` i core; tom tekst rydder feltet, og ændringen auditlogges). Noten vises under posteringsteksten.
+- Søgefeltet søger nu i både posteringstekst og noter (`listTransactions`), og noten var allerede med i den globale søgning.
+- Tests: `finance.test.ts` "a note on a transaction …", `rendered.test.tsx` "posteringer: a note can be added …".
+
 ## Ønske 30.11.2026 (3): arbejdsordrer på komponenter
 
 - En komponent er en genstand, så en arbejdsordre kunne allerede pege på den; nu kan det også gøres fra brugerfladen. Fanen *Komponenter* har "Arbejdsordre …" på hver komponent, og genstanden har fanen *Arbejdsordrer* med sine egne og komponenternes arbejdsordrer i hele træet (mærket "på …"), med *Ny arbejdsordre …* (`workOrdersForItem` i core).
