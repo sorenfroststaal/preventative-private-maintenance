@@ -1,6 +1,6 @@
 # Status (branch `claude/app`)
 
-Opdateret: 30.11.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 er foreslået. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 30.11.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er foreslået. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
 ## Fase 1: kriterier
 
@@ -119,6 +119,13 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - **Posteringer:** kategorivalget grupperer efter fortegn: *Udgifter* først for negative beløb, *Indtægter* først for positive, så *Overførsler* og til sidst *Andre* (en refusion kan høre til en udgiftskategori), med "Overkategori › Underkategori". Kolonnen *Type* viser kategoriens art eller fortegnet uden kategori. Alle kolonner sorterer (`useSort`), filtre på type og kategori, og summen viser også indtægter og udgifter. Test: `rendered.test.tsx` "posteringer: category choices …".
 - Rettet: toast-timere ryddes, når vinduet lukkes (fejl i CI: en timer fyrede efter testmiljøet var lukket).
 - Tests: `components.test.ts` "work orders on components", `rendered.test.tsx` "work orders on components …".
+
+## Ønske 01.12.2026: kontaktoplysninger og billeder på personer (migration 0016)
+
+- **Migration 0016** (`docs/spec/schema-0016.sql`, foreslået i denne PR, bygger oven på 0015): `person.phone`, `person.email` og `person.address` (valgfri fri tekst).
+- Personens billede er et bilag med rollen *Foto* (ingen ny kolonne). `setPersonPhoto` i core erstatter tidligere fotolinks i én transaktion; dokumenterne bevares under *Dokumenter*. Kun JPG og PNG.
+- *Lister › Personer*: miniature, kolonnen *Kontakt* (telefon · e-mail), søgning i telefon, e-mail og adresse. Detaljen viser billedet med *Vælg/Skift/Fjern billede*.
+- Tests: `persons.test.ts` (migration 0016, kontaktfelter, billede erstattes og fjernes, kun billedfiler), `rendered.test.tsx` "a person gets contact information and a photo …".
 
 ## Ønske 01.12.2026: fødselsdato på personer (migration 0015)
 

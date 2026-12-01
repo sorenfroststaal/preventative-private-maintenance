@@ -113,6 +113,10 @@ export const fields = {
     household_id: opt(zId),
     // Birth date (schemaVersion 15)
     birth_date: opt(zDate),
+    // Contact information (schemaVersion 16)
+    phone: opt(z.string()),
+    email: opt(z.string()),
+    address: opt(z.string()),
   },
   household: {
     name: zText,
