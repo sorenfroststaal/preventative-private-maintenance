@@ -206,7 +206,11 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     r("household_id", "Husstand", "household", "name", { help: "Fx jeres eget hjem eller bedsteforældrenes. En ekstern husstand regnes som uden for husstanden." }),
     s("household", "Hører til", [["1", "Husstanden"], ["0", "Uden for husstanden (familie, venner, naboer)"]], { required: true, defaultValue: "1", help: "Bruges, når der ikke er valgt en husstand." }),
     t("relation", "Relation", { help: "Fx mig, partner, barn, mor, ven, nabo" }),
-    n("birth_year", "Fødselsår"),
+    d("birth_date", "Fødselsdato"),
+    n("birth_year", "Fødselsår", { help: "Hvis kun året kendes. Udfyldes automatisk ud fra fødselsdatoen." }),
+    t("phone", "Telefon"),
+    t("email", "E-mail"),
+    ta("address", "Adresse"),
     ta("notes", "Noter"),
   ],
   household: [
