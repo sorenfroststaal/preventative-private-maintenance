@@ -2,6 +2,10 @@
 
 Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Programversionen står i appen under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer.
 
+## Ikke udgivet
+
+- **BBR på boligen:** *Bolig og inventar › Boliger og rum* har afsnittet BBR med BFE-nummer, matrikel, kommune og grundareal, og en liste over bygningerne (hus, garage, carport …) med opførelsesår, arealer, tag, ydervæg, varme, vand, afløb og antal rum. Summen af arealerne og opmærksomhedspunkter for vedligehold (fx asbest, PCB, oliefyr, egen boring) vises (migration 0022).
+
 ## 0.2.2 – 30.11.2026
 
 - **Arbejdsordrer på komponenter:** "Arbejdsordre …" på hver komponent, fanen *Arbejdsordrer* på genstanden viser også komponenternes (mærket "på Hotend"), og komponenter vises som "Printer › Hotend", når en arbejdsordre får et mål og i arbejdsordrelisten.

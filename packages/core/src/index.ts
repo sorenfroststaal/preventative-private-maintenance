@@ -6,6 +6,7 @@ export * from "./archive/lock";
 export { DEFAULT_CATEGORIES } from "./archive/defaults";
 export * from "./domain/schemas";
 export * from "./domain/registry";
+export * from "./domain/bbr";
 export * from "./repo/entities";
 export * from "./repo/search";
 export * from "./repo/settings";
@@ -55,3 +56,4 @@ export function makeCtx(env: Env, db: DbAdapter, userId: string | null, via: Via
 }
 export * from "./onboarding";
 export * from "./mobile";
+export * from "./repo/bbr";

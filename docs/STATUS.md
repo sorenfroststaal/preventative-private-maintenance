@@ -104,6 +104,15 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - Tests: `disposal.test.ts` (migration, årsager, søgning, gendan, slet med og uden komponenter), `rendered.test.tsx` "archive reasons …" og C5.
 - **Shift-klik (ønske 27.11.2026):** Shift-klik vælger alle genstande fra den åbne (eller sidst klikkede) genstand til den, der klikkes på, i den viste rækkefølge – både i listen og i træet (kun udfoldede grene, hver genstand én gang). Test: `rendered.test.tsx` "multi-select: Shift-click selects from the open item …".
 
+## Ønske 01.12.2026: BBR-oplysninger på huset (migration 0022)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| BBR-stamdata på boligen (BFE, matrikel, kommune, grundareal, dato) | Opfyldt **[T]** | `bbr.test.ts`, `rendered.test.tsx` |
+| Bygninger med år, arealer, materialer, varme, vand, afløb og rum; arkivering | Opfyldt **[T]** | `bbr.test.ts` (validering, summer, arkiverede tælles ikke), `rendered.test.tsx` (opret bygning i UI) |
+| Opmærksomhedspunkter for vedligehold ud fra BBR | Opfyldt **[T]** | `bbr.test.ts` (asbest, PCB, stråtag, olie, vand, afløb) |
+| Import fra offentlige BBR-data | Ikke bygget | Ingen netværkskald (AGENTS.md). Se AFVIGELSER F60. |
+
 ## Ønske 30.11.2026 (3): arbejdsordrer på komponenter
 
 - En komponent er en genstand, så en arbejdsordre kunne allerede pege på den; nu kan det også gøres fra brugerfladen. Fanen *Komponenter* har "Arbejdsordre …" på hver komponent, og genstanden har fanen *Arbejdsordrer* med sine egne og komponenternes arbejdsordrer i hele træet (mærket "på …"), med *Ny arbejdsordre …* (`workOrdersForItem` i core).

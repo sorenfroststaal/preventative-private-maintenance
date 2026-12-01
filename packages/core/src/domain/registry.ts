@@ -80,6 +80,15 @@ export const registry: Record<EntityType, EntityMeta> = {
     },
   }),
   property: plain("home", { createdAt: true, archivable: true }),
+  property_building: plain("home", {
+    createdAt: true,
+    updatedAt: true,
+    archivable: true,
+    search: {
+      title: (r) => s(r.name),
+      body: async (r, db) => join(await nameOf(db, "property", r.property_id), r.construction_year, r.notes),
+    },
+  }),
   location: plain("home", { archivable: true }),
   item: plain("home", {
     createdAt: true,

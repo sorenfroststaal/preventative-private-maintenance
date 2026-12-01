@@ -18,6 +18,7 @@ import { Avatar, EmptyState, PageHeader } from "../components/visual";
 import { attachPending, PendingAttachments, PhotoStrip, type PendingFile } from "../components/Attachments";
 import { ReceiptSuggestionBanner } from "../components/ReceiptSuggest";
 import { ItemLending, LendingTab } from "../components/Lending";
+import { PropertyBbr } from "../components/Bbr";
 import { GiftsTab } from "../components/Gifts";
 import { ArchiveTab, DisposeButton } from "../components/Disposal";
 import { BulkBar, ComponentPath, ComponentsTab, DeadlineBadges, DeadlinePanel, ItemTree, ItemWorkOrders } from "../components/Components";
@@ -376,6 +377,7 @@ function Properties() {
             </span>
           </div>
           <p className="muted">{String(p.address ?? "")}</p>
+          <PropertyBbr property={p} />
           <h4>Rum og områder</h4>
           <ul className="plain">
             {(locations.data ?? [])

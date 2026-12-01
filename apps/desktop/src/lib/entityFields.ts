@@ -1,4 +1,4 @@
-import type { EntityType } from "@ppm/core";
+import { BBR_LISTS, type EntityType } from "@ppm/core";
 
 export type FieldType = "text" | "textarea" | "date" | "money" | "number" | "select" | "ref" | "datetime" | "list";
 
@@ -144,6 +144,17 @@ export const COMPONENT_FIELDS: FieldDef[] = [
   ta("notes", "Noter"),
 ];
 
+const bbr = (key: keyof typeof BBR_LISTS, label: string): FieldDef => s(key, label, BBR_LISTS[key].map(([k, v]) => [k, v] as [string, string]));
+
+/** The property's own BBR data, edited from Boliger og rum › BBR (migration 0022). */
+export const PROPERTY_BBR_FIELDS: FieldDef[] = [
+  t("bfe_number", "BFE-nummer", { help: "Står øverst på BBR-meddelelsen og i tingbogen" }),
+  t("cadastral_number", "Matrikelnummer og ejerlav", { help: "Fx 12a Eksempelby By, Eksempel" }),
+  t("municipality", "Kommune"),
+  n("plot_area_m2", "Grundareal (m²)"),
+  d("bbr_date", "BBR-meddelelsens dato", { help: "Datoen på den BBR-meddelelse, du har tastet efter" }),
+];
+
 export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
   property: [
     t("name", "Navn", { required: true }),
@@ -217,6 +228,33 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     d("lent_date", "Udlånt", { required: true }),
     d("due_date", "Afleveres senest"),
     d("returned_date", "Afleveret"),
+    ta("notes", "Noter"),
+  ],
+  property_building: [
+    r("property_id", "Bolig", "property", "name", { required: true }),
+    t("name", "Navn", { required: true, help: "Fx Stuehus, Garage, Carport eller Udhus" }),
+    n("bbr_building_number", "Bygningsnummer i BBR"),
+    bbr("use_code", "Anvendelse"),
+    n("construction_year", "Opførelsesår"),
+    n("rebuild_year", "Om- eller tilbygningsår"),
+    n("built_area_m2", "Bebygget areal (m²)"),
+    n("total_floor_area_m2", "Samlet bygningsareal (m²)"),
+    n("residential_area_m2", "Boligareal (m²)"),
+    n("commercial_area_m2", "Erhvervsareal (m²)"),
+    n("basement_area_m2", "Kælder (m²)"),
+    n("attic_area_m2", "Udnyttet tagetage (m²)"),
+    n("floors", "Antal etager"),
+    bbr("wall_material", "Ydervæggens materiale"),
+    bbr("roof_material", "Tagdækning"),
+    bbr("heating_installation", "Varmeinstallation"),
+    bbr("heating_medium", "Opvarmningsmiddel"),
+    bbr("supplementary_heating", "Supplerende varme"),
+    bbr("water_supply", "Vandforsyning"),
+    bbr("drainage", "Afløbsforhold"),
+    n("units", "Antal boligenheder"),
+    n("rooms", "Antal værelser"),
+    n("toilets", "Antal toiletter"),
+    n("bathrooms", "Antal badeværelser"),
     ta("notes", "Noter"),
   ],
   building_part: [

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BBR_KEYS } from "./bbr";
 
 // ---------- Primitives ----------
 
@@ -19,6 +20,9 @@ export const zText = z.string().trim().min(1, { message: "Feltet skal udfyldes" 
 export const zCurrency = z.string().regex(/^[A-Z]{3}$/, { message: "Valuta skal være en ISO-kode, fx DKK" });
 const opt = <T extends z.ZodTypeAny>(t: T) => t.nullish();
 const zBool01 = z.union([z.literal(0), z.literal(1)]);
+const zArea = z.number().int({ message: "Arealet skal være et helt antal m²" }).min(0, { message: "Arealet kan ikke være negativt" });
+const zCount = z.number().int({ message: "Skal være et helt tal" }).min(0, { message: "Kan ikke være negativt" });
+const zYear = z.number().int({ message: "Årstallet skal være et helt tal" }).min(1000, { message: "Ugyldigt årstal" }).max(2200, { message: "Ugyldigt årstal" });
 
 // ---------- Madplan primitives ----------
 
@@ -136,6 +140,39 @@ export const fields = {
     address: opt(z.string()),
     kind: z.enum(["house", "apartment", "summerhouse", "other"]),
     owned: zBool01.default(1),
+    notes: opt(z.string()),
+    // BBR (schemaVersion 22)
+    bfe_number: opt(z.string()),
+    cadastral_number: opt(z.string()),
+    municipality: opt(z.string()),
+    plot_area_m2: opt(zArea),
+    bbr_date: opt(zDate),
+  },
+  property_building: {
+    property_id: zId,
+    name: zText,
+    bbr_building_number: opt(z.number().int().min(1)),
+    use_code: opt(z.enum(BBR_KEYS.use_code)),
+    construction_year: opt(zYear),
+    rebuild_year: opt(zYear),
+    built_area_m2: opt(zArea),
+    total_floor_area_m2: opt(zArea),
+    residential_area_m2: opt(zArea),
+    commercial_area_m2: opt(zArea),
+    basement_area_m2: opt(zArea),
+    attic_area_m2: opt(zArea),
+    floors: opt(zCount),
+    wall_material: opt(z.enum(BBR_KEYS.wall_material)),
+    roof_material: opt(z.enum(BBR_KEYS.roof_material)),
+    heating_installation: opt(z.enum(BBR_KEYS.heating_installation)),
+    heating_medium: opt(z.enum(BBR_KEYS.heating_medium)),
+    supplementary_heating: opt(z.enum(BBR_KEYS.supplementary_heating)),
+    water_supply: opt(z.enum(BBR_KEYS.water_supply)),
+    drainage: opt(z.enum(BBR_KEYS.drainage)),
+    units: opt(zCount),
+    rooms: opt(zCount),
+    toilets: opt(zCount),
+    bathrooms: opt(zCount),
     notes: opt(z.string()),
   },
   location: {
