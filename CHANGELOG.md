@@ -4,6 +4,7 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 
 ## Ikke udgivet
 
+- **Note på posteringer:** knappen *Note* under *Økonomi › Posteringer* tilføjer, retter eller fjerner en note. Noten vises under teksten, og søgefeltet finder også posteringer på noten.
 - **Fødselsdato på personer:** feltet *Fødselsdato* på personen (migration 0015). Fødselsåret udfyldes ud fra datoen, og *Lister › Personer* og *Indstillinger* viser datoen med alder.
 - **Kontaktoplysninger og billeder på personer:** *Telefon*, *E-mail* og *Adresse* i personformularen (migration 0016). Personens detalje har *Vælg billede* / *Skift billede* / *Fjern billede*, og *Lister › Personer* viser billedet og telefon/e-mail.
 - **Fejl og mangler på komponenter:** ny fane *Fejl og mangler* på genstande med genstandens og komponenternes fejl: alvor, status, fundet- og udbedringsdato, arbejdsordre, reklamation og forsikringsskade, plus fotos og bilag. "Fejl …" på hver komponent, et mærke med åbne fejl og *Opret arbejdsordre* direkte fra fejlen (migration 0023).
