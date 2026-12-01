@@ -1,0 +1,588 @@
+/* Timeline on Overblik. Colours come from the theme tokens (incl. custom colours under Udseende). */
+.ot-panel {
+  position: relative;
+  overflow: visible;
+  background:
+    radial-gradient(1200px 260px at 0% 0%, color-mix(in srgb, var(--c-overview) 9%, transparent), transparent 70%),
+    radial-gradient(900px 260px at 100% 0%, color-mix(in srgb, var(--c-finance) 7%, transparent), transparent 70%),
+    var(--surface);
+}
+.ot-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+.ot-head h2 {
+  margin: 0;
+}
+.ot-head h2 svg {
+  color: var(--c-overview);
+}
+.ot-layout-pick {
+  margin: 0;
+}
+.ot-layout-pick select {
+  font-weight: 600;
+}
+.ot-dirty {
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  color: var(--text);
+}
+.ot-head-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+button.ot-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem 0.55rem;
+}
+button.ot-icon.small {
+  padding: 0.2rem 0.35rem;
+}
+button.ot-icon[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.ot-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  margin-bottom: 0.8rem;
+}
+.ot-filters label.inline {
+  margin: 0;
+  gap: 0.4rem;
+}
+.ot-accounts {
+  position: relative;
+}
+.ot-accounts summary {
+  cursor: pointer;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  list-style: none;
+}
+.ot-pop {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 220px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 18%);
+}
+.ot-pop label.inline {
+  margin-bottom: 0.3rem;
+}
+.ot-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  animation: ot-pop 0.25s ease-out;
+}
+.ot-body {
+  display: flex;
+  gap: 1rem;
+  align-items: stretch;
+}
+.ot-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border-radius: 10px;
+  transition:
+    box-shadow 0.2s,
+    background 0.2s;
+}
+.ot-stage.drop-over {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.ot-drop-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  color: var(--accent);
+  pointer-events: none;
+  animation: ot-pulse 1.2s ease-in-out infinite;
+}
+.ot-empty {
+  display: grid;
+  place-items: center;
+  gap: 0.4rem;
+  min-height: 180px;
+  color: var(--muted);
+}
+
+/* Palette (edit mode) */
+.ot-palette {
+  width: 230px;
+  flex: none;
+  max-height: 460px;
+  overflow: auto;
+  padding-right: 0.3rem;
+  animation: ot-slide 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ot-palette h3 {
+  margin-top: 0;
+}
+.ot-group h4 {
+  margin: 0.7rem 0 0.3rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.ot-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.35rem 0.3rem 0.4rem;
+  margin-bottom: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: grab;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s,
+    border-color 0.15s;
+}
+.ot-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--mc);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--mc) 22%, transparent);
+}
+.ot-chip:active {
+  cursor: grabbing;
+}
+.ot-chip-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--mc);
+  flex: none;
+}
+.ot-chip-label {
+  flex: 1;
+  font-size: 0.9rem;
+}
+.ot-grip {
+  color: var(--muted);
+  flex: none;
+}
+
+/* Chart */
+.ot-chart {
+  position: relative;
+  outline: none;
+  border-radius: 8px;
+}
+.ot-chart:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus);
+}
+.ot-chart svg {
+  display: block;
+  max-width: 100%;
+  user-select: none;
+}
+.ot-grid {
+  stroke: var(--border);
+  stroke-dasharray: 2 4;
+}
+.ot-zero {
+  stroke: var(--muted);
+  stroke-opacity: 0.6;
+}
+.ot-tick,
+.ot-unit {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.ot-unit {
+  font-weight: 600;
+}
+.ot-hover-band {
+  fill: var(--text);
+  fill-opacity: 0.05;
+}
+.ot-bar {
+  transition: opacity 0.2s;
+}
+.ot-bar.dim {
+  opacity: 0.45;
+}
+.ot-series .ot-line {
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  filter: drop-shadow(0 2px 3px color-mix(in srgb, currentColor 30%, transparent));
+}
+.ot-series.dashed .ot-line {
+  stroke-dasharray: 0.012 0.008;
+  stroke-width: 1.8;
+  filter: none;
+}
+.ot-series.ot-step .ot-line {
+  stroke-width: 2;
+}
+.ot-dot {
+  fill: var(--surface);
+  stroke: currentColor;
+  stroke-width: 2;
+  transition: r 0.15s;
+}
+.ot-dot.on {
+  fill: currentColor;
+}
+.ot-today line {
+  stroke: var(--danger);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.ot-today text {
+  fill: var(--danger);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ot-marker-track {
+  stroke: var(--border);
+}
+.ot-marker {
+  fill: currentColor;
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+.ot-cross {
+  stroke: var(--text);
+  stroke-opacity: 0.35;
+  pointer-events: none;
+}
+.ot-brush {
+  fill: var(--accent);
+  fill-opacity: 0.14;
+  stroke: var(--accent);
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+}
+.ot-hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+.ot-tip {
+  position: absolute;
+  top: 8px;
+  transform: translateX(14px);
+  z-index: 10;
+  min-width: 200px;
+  max-width: 320px;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+  font-size: 0.85rem;
+  pointer-events: none;
+  animation: ot-fade 0.15s ease-out;
+}
+.ot-tip.left {
+  transform: translateX(calc(-100% - 14px));
+}
+.ot-tip ul {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+}
+.ot-tip li {
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  gap: 0.45rem;
+  align-items: center;
+  padding: 0.08rem 0;
+}
+.ot-tip-events {
+  border-top: 1px solid var(--border);
+  padding-top: 0.3rem !important;
+}
+.ot-tip-events li {
+  grid-template-columns: 12px 1fr;
+}
+.ot-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.ot-swatch.diamond {
+  width: 9px;
+  height: 9px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+/* Legend */
+.ot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  margin-top: 0.5rem;
+}
+.ot-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.87rem;
+  transition:
+    opacity 0.2s,
+    background 0.2s;
+}
+.ot-legend-item[aria-pressed="false"] {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+.ot-glyph {
+  display: inline-block;
+  width: 18px;
+  height: 10px;
+  flex: none;
+}
+.ot-legend-item.bar .ot-glyph {
+  width: 10px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.ot-legend-item.line .ot-glyph,
+.ot-legend-item.step .ot-glyph {
+  height: 0;
+  border-top: 3px solid currentColor;
+  border-radius: 2px;
+}
+.ot-legend-item.dashed .ot-glyph {
+  border-top-style: dashed;
+}
+.ot-legend-item.area .ot-glyph {
+  border-top: 3px solid currentColor;
+  background: linear-gradient(currentColor, transparent);
+  opacity: 0.85;
+}
+.ot-legend-item.markers .ot-glyph {
+  width: 9px;
+  height: 9px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.ot-legend-hint {
+  margin-left: auto;
+}
+
+/* Editor */
+.ot-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
+  gap: 1.2rem;
+  margin-top: 1rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--border);
+  animation: ot-slide 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ot-editor h3 {
+  margin-top: 0;
+}
+.ot-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 0.3rem;
+  background: var(--surface);
+  cursor: grab;
+}
+.ot-row.dragging {
+  opacity: 0.45;
+}
+.ot-row-label {
+  flex: 1;
+  min-width: 0;
+}
+.ot-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--danger);
+  margin-top: 0.5rem;
+}
+
+/* Series dialog */
+.ot-fieldset {
+  margin-bottom: 0.8rem;
+}
+.ot-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+button.ot-color {
+  width: 30px;
+  height: 30px;
+  padding: 3px;
+  border-radius: 50%;
+}
+button.ot-color span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+button.ot-color[aria-pressed="true"] {
+  border: 2px solid var(--text);
+  box-shadow: 0 0 0 2px var(--surface) inset;
+}
+button.ot-color.auto span {
+  background-image: linear-gradient(135deg, transparent 45%, var(--surface) 45%, var(--surface) 55%, transparent 55%) !important;
+}
+.ot-custom-color {
+  margin: 0 0 0 0.3rem;
+  gap: 0.3rem;
+}
+.ot-custom-color input {
+  width: 34px;
+  height: 30px;
+  padding: 2px;
+}
+.ot-preview {
+  margin-top: 0.4rem;
+}
+.ot-checks label {
+  margin-bottom: 0.35rem;
+}
+.ot-table-wrap {
+  max-height: 420px;
+  overflow: auto;
+}
+.ot-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.ot-table th,
+.ot-table td {
+  padding: 0.3rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+.ot-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Animations */
+.ot-anim .ot-bar {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: ot-grow 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+.ot-anim .ot-bar.neg {
+  transform-origin: 50% 0%;
+}
+.ot-anim .ot-line {
+  stroke-dasharray: 1;
+  animation: ot-draw 1.1s cubic-bezier(0.4, 0, 0.2, 1) 0.15s both;
+}
+.ot-anim .dashed .ot-line {
+  stroke-dasharray: 0.012 0.008;
+  animation: ot-fade 0.9s ease-out 0.2s both;
+}
+.ot-anim .ot-area-fill {
+  animation: ot-fade 1.1s ease-out 0.35s both;
+}
+.ot-anim .ot-dot,
+.ot-anim .ot-marker {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ot-pop 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  animation-delay: calc(0.5s + var(--i, 0) * 30ms);
+}
+@keyframes ot-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes ot-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ot-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ot-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes ot-slide {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes ot-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ot-panel *,
+  .ot-panel *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (max-width: 900px) {
+  .ot-body {
+    flex-direction: column;
+  }
+  .ot-palette {
+    width: auto;
+    max-height: 220px;
+  }
+  .ot-editor {
+    grid-template-columns: 1fr;
+  }
+}

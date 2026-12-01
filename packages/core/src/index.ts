@@ -32,6 +32,7 @@ export { danishErrorMap, friendlyDbError, safeParseDanish } from "./domain/messa
 export * from "./repo/personLinks";
 export * from "./repo/recordIcons";
 export * from "./repo/timeline";
+export * from "./timeline";
 export * from "./repo/eml";
 export * from "./repo/inbox";
 export * from "./repo/dashboard";

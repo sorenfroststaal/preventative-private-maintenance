@@ -12,6 +12,7 @@ import { HBar, LineChart } from "../components/charts";
 import { KpiCard, ModuleIcon, moduleStyle, StatusBadge } from "../components/visual";
 import { uiModuleOf, type ModuleId } from "../lib/modules";
 import { useToast } from "../layout/Shell";
+import { TimelinePanel } from "../components/timeline/TimelinePanel";
 
 const TARGET_ROUTE: Record<string, string> = {
   item: "/bolig?id=",
@@ -37,6 +38,7 @@ export function Overview() {
     <section>
       <PageTitle />
       <OnboardingOffer />
+      <TimelinePanel />
       <div className="kpis">
         <KpiCard module="tasks" icon={TriangleAlert} n={d.overdue.length} label="Forfaldne" target="forfaldne" />
         <KpiCard module="tasks" icon={CalendarClock} n={d.upcoming.length} label={`Næste ${d.horizonDays} dage`} target="naeste" />
