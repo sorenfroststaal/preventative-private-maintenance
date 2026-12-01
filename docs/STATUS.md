@@ -104,6 +104,23 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - Tests: `disposal.test.ts` (migration, årsager, søgning, gendan, slet med og uden komponenter), `rendered.test.tsx` "archive reasons …" og C5.
 - **Shift-klik (ønske 27.11.2026):** Shift-klik vælger alle genstande fra den åbne (eller sidst klikkede) genstand til den, der klikkes på, i den viste rækkefølge – både i listen og i træet (kun udfoldede grene, hver genstand én gang). Test: `rendered.test.tsx` "multi-select: Shift-click selects from the open item …".
 
+## Ønske 01.12.2026: interaktiv tidslinje på Overblik
+
+| Ønske | Status | Bevis |
+| --- | --- | --- |
+| Tidslinje øverst på overblikket | Opfyldt | `TimelinePanel` før nøgletalskortene (AFVIGELSER F59). |
+| Kurver kombineret med søjler, kategorier og overlays | Opfyldt | Søjler (side om side eller stablet), kurve, område med farveforløb, trappe og markører for begivenheder i én graf. Højre akse, når enhederne er forskellige. 9 dataelementer plus 11 slags begivenheder (`timelineSources`/`timelineData` i core, `timelineChart.test.ts`). |
+| Bestemme farver og visning | Opfyldt | Pr. serie: navn, visning, farve (14 temafarver, så egne farver under *Udseende* slår igennem, eller en egen hex-farve), akse, løbende total, stiplet og blød kurve. |
+| Dynamisk, flot og animeret | Opfyldt | Søjler vokser op, kurver tegnes, punkter og markører popper frem. Krydshår og værktøjstip med mus og piletaster, zoom ved at trække hen over grafen. Animationer kan slås fra og respekterer *reducér bevægelse*. |
+| Filtre | Opfyldt | Periode, måneder frem, opdeling (uge, måned, kvartal), konti, og serier vises/skjules fra forklaringen. |
+| Træk og slip | Opfyldt | *Tilpas* viser dataelementerne; et element trækkes ind i grafen (eller tilføjes med plus), og en dialog spørger, hvordan det skal vises. Serierne kan omarrangeres med træk eller pile. |
+| Gem layout | Opfyldt | *Gem layout*, *Gem som nyt…*, *Fortryd*, omdøb og slet. Valget af layout huskes pr. bruger. |
+| Med i backup | Opfyldt | Layouts ligger i tabellen `setting`; testen tager backup, gendanner og finder layoutet og det valgte layout igen, og tjekker JSON-eksporten (`timelineChart.test.ts`). |
+
+Tests: `packages/core/test/timelineChart.test.ts` (perioder, ISO-uger over årsskiftet, økonomi med kontofilter, kumuleret og budget pr. uge, km interpoleret uden ekstrapolation, opgaver og begivenheder, ukendt dataelement, lagring, backup og gendannelse) og `apps/desktop/test/timeline.test.tsx` (tekstopsummering, forklaring, periode, kvartal, tabel, piletaster, træk og slip, dialog, gem som nyt og skift layout). Grafen er også gennemset som skærmbillede i lyst og mørkt tema.
+
+Senere: flere dataelementer (helbredsmålinger, forbrugsaflæsninger, saldo pr. konto), flere grafer på samme overblik (små multipler), eksport af grafen som billede, deling af layouts som fil, og at klikke på en markør åbner posten.
+
 ## Ønske 30.11.2026 (3): arbejdsordrer på komponenter
 
 - En komponent er en genstand, så en arbejdsordre kunne allerede pege på den; nu kan det også gøres fra brugerfladen. Fanen *Komponenter* har "Arbejdsordre …" på hver komponent, og genstanden har fanen *Arbejdsordrer* med sine egne og komponenternes arbejdsordrer i hele træet (mærket "på …"), med *Ny arbejdsordre …* (`workOrdersForItem` i core).

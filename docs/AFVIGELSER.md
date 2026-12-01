@@ -76,6 +76,7 @@ Listen dækker de steder, hvor implementeringen afviger fra specifikationen elle
 | F53 | 03 Datamodel | En genstand har én placering. "Flere placeringer" dækkes af komponenter: en komponent kan ligge et andet sted end sin genstand og vises begge steder i trævisningen. Tallet ved en gruppe tæller en sådan komponent begge steder. |
 | F54 | 03 Datamodel | `item_part` bruges ikke efter migration 0012 (rækkerne er flyttet til `item`); tabellen og Zod-skemaet beholdes, men AI kan ikke længere foreslå `item_part`. |
 | F48 | 03 Audit | Ændringer fra telefonen auditeres med `via = 'ui'` og den parrede brugers id, fordi `audit_log.via` ikke har værdien "mobil" (CHECK i skemaet). |
+| F59 | 04 Overblik | Overblikket har en tidslinje øverst, før sektionerne i den faste rækkefølge fra spec 04. Tidslinjens layouts gemmes som indstillingen `timeline.layouts` (og det valgte layout som `timeline.active:<bruger-id>`) i tabellen `setting` med audit, så der er ingen migration, og layouts er med i backup, gendannelse og *Eksportér alt som JSON*. Layouts er fælles for husstanden; valget af layout er pr. bruger. Når serier har forskellige enheder (kr., antal, km), får grafen en højre akse. | Brugerens ønske 01.12.2026 ("PowerBI på steroider"). To akser er valgt, fordi ønsket er at lægge kurver som overlay på søjler i samme graf; begge akser har enhed, og tabelvisningen viser de præcise tal. |
 
 ## Fjernet efter PR #2 (nu en del af specifikationen)
 

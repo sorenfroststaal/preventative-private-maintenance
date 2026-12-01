@@ -2,6 +2,10 @@
 
 Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Programversionen står i appen under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer.
 
+## Ikke udgivet
+
+- **Tidslinje på Overblik:** øverst på overblikket er der en stor tidslinje, der kombinerer søjler, kurver, områder, trapper og markører for begivenheder i samme graf, med venstre og højre akse, når enhederne er forskellige. Vælg periode (3 mdr. til 5 år, I år, og op til 12 mdr. frem), opdeling (uge, måned, kvartal) og konti. Træk hen over grafen for at zoome, brug piletasterne eller musen for at se værdierne, og vis tallene som tabel. Under *Tilpas* trækkes dataelementer (udgifter, indtægter, netto, kategorier, budget, indkøb, kørte km, opgaver og alle slags begivenheder) ind i tidslinjen, og for hver serie vælges visning, farve, akse, løbende total, stiplet og blød kurve. Layouts gemmes med navn, kan vælges pr. bruger og kommer med i backup.
+
 ## 0.2.2 – 30.11.2026
 
 - **Arbejdsordrer på komponenter:** "Arbejdsordre …" på hver komponent, fanen *Arbejdsordrer* på genstanden viser også komponenternes (mærket "på Hotend"), og komponenter vises som "Printer › Hotend", når en arbejdsordre får et mål og i arbejdsordrelisten.
