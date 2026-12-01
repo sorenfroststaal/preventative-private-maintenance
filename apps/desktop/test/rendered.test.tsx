@@ -1125,7 +1125,7 @@ describe("phase 2b.9 – rendered components", () => {
     await tx("Txtest husleje", -800_000, String(exp.id));
     renderAt("/okonomi?tab=tx");
     await settle("Økonomi");
-    fireEvent.change(screen.getByPlaceholderText("Søg i posteringstekst"), { target: { value: "Txtest" } });
+    fireEvent.change(screen.getByPlaceholderText("Søg i posteringstekst og noter"), { target: { value: "Txtest" } });
     const table = await screen.findByRole("table", { name: "Posteringer" });
     const texts = () => [...table.querySelectorAll("tbody tr td:nth-child(2)")].map((td) => td.textContent?.replace("Txtest ", ""));
     await waitFor(() => expect(texts()).toHaveLength(4));
@@ -1149,6 +1149,32 @@ describe("phase 2b.9 – rendered components", () => {
     expect(texts()).toEqual(["supermarked"]);
     fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre" }));
     expect(texts()).toHaveLength(4);
+  });
+  it("posteringer: a note can be added, shown, found by search, edited and removed", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const acc = await createEntity(ctx, "account", { name: "Notekonto" });
+    const tx = await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: env.clock.today(), text: "Notetest byggemarked", amount_minor: -89_500, dedupe_hash: "notetest1" });
+    renderAt("/okonomi?tab=tx");
+    await settle("Økonomi");
+    fireEvent.click(await screen.findByRole("button", { name: "Tilføj note for Notetest byggemarked" }));
+    let dialog = await screen.findByRole("dialog", { name: "Note på postering" });
+    fireEvent.change(within(dialog).getByLabelText("Note"), { target: { value: "Maling til carporten" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Note på postering" })).toBeNull());
+    const table = screen.getByRole("table", { name: "Posteringer" });
+    expect(await within(table).findByText("Maling til carporten")).toBeInTheDocument();
+    const [row] = await archive.db.select<{ note: string | null }>("SELECT note FROM bank_transaction WHERE id = ?", [String(tx.id)]);
+    expect(row!.note).toBe("Maling til carporten");
+    fireEvent.change(screen.getByPlaceholderText("Søg i posteringstekst og noter"), { target: { value: "carporten" } });
+    await waitFor(() => expect(screen.getByText("Notetest byggemarked")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Rediger note for Notetest byggemarked" }));
+    dialog = await screen.findByRole("dialog", { name: "Note på postering" });
+    expect(within(dialog).getByLabelText("Note")).toHaveValue("Maling til carporten");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Fjern note" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Note på postering" })).toBeNull());
+    await waitFor(() => expect(within(screen.getByRole("table", { name: "Posteringer" })).queryByText("Maling til carporten")).toBeNull());
+    const [after] = await archive.db.select<{ note: string | null }>("SELECT note FROM bank_transaction WHERE id = ?", [String(tx.id)]);
+    expect(after!.note).toBeNull();
   });
   it("recurring expense: several persons can be chosen in the dialog; the list filters by person", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
