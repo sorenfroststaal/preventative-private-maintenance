@@ -75,5 +75,10 @@ export const migrations: Migration[] = [
     "version": 15,
     "name": "0015_person_birth_date.sql",
     "sql": "-- Preventative Private Maintenance: normativ migration 0015 (schemaVersion 15) – fødselsdato på personer.\n-- Implementeringer kopierer denne fil uændret til packages/core/migrations/0015_person_birth_date.sql.\n-- person.birth_date er personens fødselsdato (ÅÅÅÅ-MM-DD) og er valgfri. person.birth_year beholdes, så\n-- personer, hvor kun året kendes, fortsat kan registreres. Er birth_date udfyldt, holder core birth_year\n-- lig med årstallet i birth_date. Eksisterende personer beholder deres fødselsår og får ingen fødselsdato.\n\nALTER TABLE person ADD COLUMN birth_date TEXT CHECK (birth_date IS NULL OR birth_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]');\n"
+  },
+  {
+    "version": 16,
+    "name": "0016_person_contact.sql",
+    "sql": "-- Preventative Private Maintenance: normativ migration 0016 (schemaVersion 16) – kontaktoplysninger på personer.\n-- Implementeringer kopierer denne fil uændret til packages/core/migrations/0016_person_contact.sql.\n-- person.phone, person.email og person.address er valgfri fri tekst. Billeder af en person kræver ingen\n-- ny kolonne: de er bilag med rollen 'photo' (document_link med target_type 'person', schemaVersion 6),\n-- og det første af dem vises som personens billede.\n\nALTER TABLE person ADD COLUMN phone TEXT;\nALTER TABLE person ADD COLUMN email TEXT;\nALTER TABLE person ADD COLUMN address TEXT;\n"
   }
 ];

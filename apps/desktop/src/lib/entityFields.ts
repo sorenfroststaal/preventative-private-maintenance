@@ -184,6 +184,9 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     t("relation", "Relation", { help: "Fx mig, partner, barn, mor, ven, nabo" }),
     d("birth_date", "Fødselsdato"),
     n("birth_year", "Fødselsår", { help: "Hvis kun året kendes. Udfyldes automatisk ud fra fødselsdatoen." }),
+    t("phone", "Telefon"),
+    t("email", "E-mail"),
+    ta("address", "Adresse"),
     ta("notes", "Noter"),
   ],
   household: [
