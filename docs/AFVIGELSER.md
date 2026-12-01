@@ -75,6 +75,7 @@ Listen dækker de steder, hvor implementeringen afviger fra specifikationen elle
 | F52 | 04 Lister | Personer og økonomikategorier oprettes og rettes kun i Lister (Indstillinger linker dertil). Konti (Økonomi) og Boliger og rum (Bolig og inventar) kan stadig rettes i deres modul, men med samme formular som Lister. |
 | F53 | 03 Datamodel | En genstand har én placering. "Flere placeringer" dækkes af komponenter: en komponent kan ligge et andet sted end sin genstand og vises begge steder i trævisningen. Tallet ved en gruppe tæller en sådan komponent begge steder. |
 | F54 | 03 Datamodel | `item_part` bruges ikke efter migration 0012 (rækkerne er flyttet til `item`); tabellen og Zod-skemaet beholdes, men AI kan ikke længere foreslå `item_part`. |
+| F57 | 04 Overblik | Policer uden `renewal_date` står ikke længere under "Mangler oplysninger"; fornyelsesdatoen er valgfri efter brugerens ønske 01.12.2026. Ændringen er foreslået i spec 04 i samme PR. |
 | F48 | 03 Audit | Ændringer fra telefonen auditeres med `via = 'ui'` og den parrede brugers id, fordi `audit_log.via` ikke har værdien "mobil" (CHECK i skemaet). |
 
 ## Fjernet efter PR #2 (nu en del af specifikationen)

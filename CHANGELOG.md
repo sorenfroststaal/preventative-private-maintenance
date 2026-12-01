@@ -2,6 +2,12 @@
 
 Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Programversionen står i appen under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer.
 
+## Ikke udgivet
+
+- **Selvrisiko og dækningsloft på forsikringer:** selvrisiko pr. skade og samlet selvrisiko pr. periode (fx 1.000 kr. om året på tandforsikringen), maks. dækning pr. skade og pr. periode og underpunkter med deres egen selvrisiko (dyrere, billigere eller gratis). Fanen *Selvrisiko og dækning* viser, hvor meget der er brugt og tilbage (migration 0018).
+- **Fornyelsesdato er valgfri:** en police uden fornyelsesdato står ikke længere under "Mangler oplysninger".
+- Rettet: *Ny skadesag* kunne ikke gemmes uden at vælge status.
+
 ## 0.2.2 – 30.11.2026
 
 - **Arbejdsordrer på komponenter:** "Arbejdsordre …" på hver komponent, fanen *Arbejdsordrer* på genstanden viser også komponenternes (mærket "på Hotend"), og komponenter vises som "Printer › Hotend", når en arbejdsordre får et mål og i arbejdsordrelisten.

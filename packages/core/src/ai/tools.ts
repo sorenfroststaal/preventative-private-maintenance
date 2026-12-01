@@ -228,7 +228,6 @@ async function overview(c: Call) {
   const missing: { t: string; why: string }[] = [];
   if (c.access.modules.home) for (const i of m.itemsWithoutReceipt) missing.push({ t: i.name, why: "receipt" });
   if (c.access.modules.maintenance) for (const t of tasks(m.tasksWithoutDate)) missing.push({ t: t.title, why: "date" });
-  if (c.access.modules.insurance) for (const p of m.policiesWithoutRenewal) missing.push({ t: p.title, why: "renewal" });
   if (c.access.modules.vehicle) for (const v of m.vehiclesWithoutOdometer) missing.push({ t: v.name, why: "km" });
   out.missing = { n: missing.length, top: missing.slice(0, 5) };
   out.drafts = d.aiPending;

@@ -23,7 +23,6 @@ export interface Dashboard {
   missing: {
     itemsWithoutReceipt: { id: string; name: string }[];
     tasksWithoutDate: DashboardTask[];
-    policiesWithoutRenewal: { id: string; title: string }[];
     vehiclesWithoutOdometer: { id: string; name: string }[];
   };
   aiPending: number;
@@ -97,9 +96,6 @@ export async function dashboard(db: DbAdapter, opts: { today: string; userId: st
         AND NOT EXISTS (SELECT 1 FROM document_link l WHERE l.target_type = 'item' AND l.target_id = i.id AND l.role IN ('receipt', 'invoice'))
       ORDER BY i.name`,
   );
-  const policiesWithoutRenewal = await db.select<{ id: string; title: string }>(
-    "SELECT id, title FROM policy WHERE archived_at IS NULL AND renewal_date IS NULL ORDER BY title",
-  );
   const vehiclesWithoutOdometer = await db.select<{ id: string; name: string }>(
     `SELECT v.id, v.name FROM vehicle v WHERE v.archived_at IS NULL AND NOT EXISTS (
         SELECT 1 FROM odometer_reading r WHERE r.vehicle_id = v.id AND r.reading_date >= ?) ORDER BY v.name`,
@@ -116,7 +112,6 @@ export async function dashboard(db: DbAdapter, opts: { today: string; userId: st
     missing: {
       itemsWithoutReceipt,
       tasksWithoutDate: tasks.filter((t) => t.due_date === null),
-      policiesWithoutRenewal,
       vehiclesWithoutOdometer,
     },
     aiPending: ai[0]?.n ?? 0,

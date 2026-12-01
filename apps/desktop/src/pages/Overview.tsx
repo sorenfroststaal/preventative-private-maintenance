@@ -28,7 +28,7 @@ export function Overview() {
   const d = q.data;
   if (!d) return <section><h1>Overblik</h1><p className="muted">Indlæser…</p></section>;
   const m = d.missing;
-  const missingCount = m.itemsWithoutReceipt.length + m.tasksWithoutDate.length + m.policiesWithoutRenewal.length + m.vehiclesWithoutOdometer.length;
+  const missingCount = m.itemsWithoutReceipt.length + m.tasksWithoutDate.length + m.vehiclesWithoutOdometer.length;
 
   const financeMax = Math.max(1, ...d.finance.rows.map((r) => Math.max(r.budget, r.actual)));
 
@@ -96,13 +96,6 @@ export function Overview() {
               <span>{t.title}</span>
               <span className="muted">Dato mangler</span>
               <Link to={`/opgaver?task=${t.task_id}`}>Angiv dato</Link>
-            </li>
-          ))}
-          {m.policiesWithoutRenewal.map((p) => (
-            <li key={`p${p.id}`} className="line">
-              <span>{p.title}</span>
-              <span className="muted">Fornyelsesdato mangler</span>
-              <Link to={`/forsikring?id=${p.id}`}>Åbn</Link>
             </li>
           ))}
           {m.vehiclesWithoutOdometer.map((v) => (

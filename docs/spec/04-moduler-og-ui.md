@@ -24,7 +24,6 @@ Rækkefølgen er fast:
 4. **Mangler oplysninger:**
    - genstande med pris, men uden kvittering
    - aktive opgaver, hvor den åbne forekomst mangler `due_date`
-   - policer uden `renewal_date`
    - biler uden registreret km-stand de sidste 12 måneder.
 5. **AI-indbakke:** antal kladder, der venter.
 6. **Økonomi denne måned:** budget og faktisk forbrug pr. hovedkategori samt antal transaktioner uden kategori.
@@ -107,7 +106,9 @@ Opgavelisten kan filtreres på modul, ansvarlig, status og periode. Den kan ogs�
 
 - Policelisten viser i kolonnen *Dækker* dækkede personer som runde initialer og andre dækninger som ikoner. Personer til- og fravælges med ét klik på fanen *Dækning*.
 - Liste over policer med årlig præmie (normaliseret fra perioden), fornyelse og selvrisiko.
-- Detaljevisning med dækning (genstande, biler, personer og bolig), skadesager og policedokumenter.
+- Detaljevisning med dækning (genstande, biler, personer og bolig), selvrisiko og dækning, skadesager og policedokumenter.
+- Fornyelsesdatoen er valgfri. En police uden fornyelsesdato får ingen automatisk opgave og står ikke under "Mangler oplysninger".
+- Fanen *Selvrisiko og dækning* viser den aktuelle periode, betalt og resterende samlet selvrisiko, brugt og resterende dækning (når der er et loft) og policens underpunkter, som kan oprettes, rettes og arkiveres der. Skadesager viser for hver sag selvrisiko og dækket beløb (mærket "beregnet", når der ikke er registreret en udbetaling).
 - Knappen *Forsikringsrapport* (se 05).
 
 ## Helbred

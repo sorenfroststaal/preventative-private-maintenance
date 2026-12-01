@@ -1021,6 +1021,45 @@ describe("phase 2b.9 – rendered components", () => {
     await waitFor(async () => expect(await archive.db.select("SELECT target_type, target_id FROM policy_coverage WHERE policy_id = ?", [String(pol.id)])).toEqual([{ target_type: "pet", target_id: String(dog.id) }]));
     await waitFor(() => expect(within(group).getByRole("button", { name: /Fido-test/ })).toHaveAttribute("aria-pressed", "true"));
   });
+  it("a policy tracks a yearly deductible, caps and sub-items with their own deductible (01.12.2026)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const pol = await createEntity(ctx, "policy", { kind: "health", title: "Tandforsikring-test", annual_deductible_minor: 100000, period_cap_minor: 500000 });
+    const other = await createEntity(ctx, "policy", { kind: "travel", title: "Anden police-test" });
+    await createEntity(ctx, "policy_section", { policy_id: String(other.id), name: "Fremmed underpunkt" });
+    await createEntity(ctx, "claim", { policy_id: String(pol.id), incident_date: "2026-03-01", description: "Fyldning", amount_minor: 70000 });
+    renderAt(`/forsikring?id=${String(pol.id)}`);
+    await settle("Forsikring");
+    const row = (await screen.findByText("Tandforsikring-test", { selector: ".text" })).closest("tr")!;
+    expect(row.textContent).toContain("1.000,00 kr. pr. periode");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Selvrisiko og dækning" }));
+    const panel = await screen.findByLabelText("Selvrisiko og dækning i perioden");
+    expect(panel.textContent).toContain("01.01.2026 – 31.12.2026");
+    expect(panel.textContent).toMatch(/700,00 kr\. betalt af 1\.000,00 kr\. · 300,00 kr\. tilbage/);
+    const form = screen.getByRole("form", { name: "Nyt underpunkt" });
+    fireEvent.change(within(form).getByLabelText(/^Underpunkt/), { target: { value: "Tandrensning-test" } });
+    fireEvent.change(within(form).getByLabelText(/^Selvrisiko pr\. skade/), { target: { value: "0" } });
+    fireEvent.change(within(form).getByLabelText(/^Tæller med/), { target: { value: "0" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Opret" }));
+    const list = await screen.findByRole("list", { name: "Underpunkter" });
+    await waitFor(() => expect(list.textContent).toContain("Tandrensning-test"));
+    expect(list.textContent).toContain("Gratis · uden om samlet selvrisiko");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Skadesager" }));
+    const claimForm = await screen.findByRole("form", { name: "Ny skadesag" });
+    fireEvent.change(within(claimForm).getByLabelText(/^Skadesdato/), { target: { value: "2026-04-01" } });
+    fireEvent.change(within(claimForm).getByLabelText(/^Beskrivelse/), { target: { value: "Rens" } });
+    fireEvent.change(within(claimForm).getByLabelText(/^Beløb/), { target: { value: "500" } });
+    const section = within(claimForm).getByLabelText(/^Underpunkt/);
+    await waitFor(() => expect(within(section).getByRole("option", { name: "Tandrensning-test" })).toBeInTheDocument());
+    expect(within(section).queryByRole("option", { name: "Fremmed underpunkt" })).toBeNull();
+    const [sec] = await archive.db.select<{ id: string }>("SELECT id FROM policy_section WHERE name = 'Tandrensning-test'");
+    fireEvent.change(section, { target: { value: sec!.id } });
+    fireEvent.click(within(claimForm).getByRole("button", { name: "Opret" }));
+    await screen.findByText(/Selvrisiko 0,00 kr\. · dækket 500,00 kr\. \(beregnet\)/);
+    expect(screen.getByText(/Selvrisiko 700,00 kr\. · dækket 0,00 kr\./)).toBeInTheDocument();
+    expect(await archive.db.select("SELECT amount_minor, section_id FROM claim WHERE description = 'Rens'")).toEqual([{ amount_minor: 50000, section_id: sec!.id }]);
+  });
   it("loans show interest now, paid and left, before or after the interest deduction", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     await createEntity(ctx, "loan", { name: "Rente-boliglån", kind: "mortgage", principal_minor: 100_000_000, balance_minor: 90_000_000, balance_date: "2026-01-01", interest_rate: 4, payment_minor: 600_000, payment_period: "month", start_date: "2024-01-01" });
