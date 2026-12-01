@@ -4,6 +4,8 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 
 ## Ikke udgivet
 
+- **Fødselsdato på personer:** feltet *Fødselsdato* på personen (migration 0015). Fødselsåret udfyldes ud fra datoen, og *Lister › Personer* og *Indstillinger* viser datoen med alder.
+- **Kontaktoplysninger og billeder på personer:** *Telefon*, *E-mail* og *Adresse* i personformularen (migration 0016). Personens detalje har *Vælg billede* / *Skift billede* / *Fjern billede*, og *Lister › Personer* viser billedet og telefon/e-mail.
 - **Diagnoser under Helbred:** ny fane *Diagnoser* med diagnose, kode (fx ICD-10), dato, hvem der stillede den, noter og status (*Aktiv* eller *Ophørt*). Aktive diagnoser står først, og private helbredsdata gælder også her (migration 0019).
 
 ## 0.2.2 – 30.11.2026

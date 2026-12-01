@@ -800,6 +800,46 @@ describe("phase 2b.9 – rendered components", () => {
     );
   });
 
+  it("Lister: a person's birth date is saved, sets the birth year and is shown in the list", async () => {
+    renderAt("/lister?liste=person");
+    await settle("Lister");
+    fireEvent.click(await screen.findByRole("button", { name: "Ny person" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny person" });
+    fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Freja Eksempel" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Fødselsdato/), { target: { value: "2017-03-12" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT birth_date, birth_year FROM person WHERE name = 'Freja Eksempel'")).toEqual([
+        { birth_date: "2017-03-12", birth_year: 2017 },
+      ]),
+    );
+    expect(await screen.findByText(/^f\. 12\.03\.2017 \(\d+ år\)$/)).toBeInTheDocument();
+  });
+
+  it("Lister: a person gets contact information and a photo, shown in the list and the detail", async () => {
+    renderAt("/lister?liste=person");
+    await settle("Lister");
+    fireEvent.click(await screen.findByRole("button", { name: "Ny person" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny person" });
+    fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Karl Kontakt" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Telefon/), { target: { value: "11 22 33 44" } });
+    fireEvent.change(within(dialog).getByLabelText(/^E-mail/), { target: { value: "karl@example.invalid" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Adresse/), { target: { value: "Eksempelvej 2" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT phone, email, address FROM person WHERE name = 'Karl Kontakt'")).toEqual([
+        { phone: "11 22 33 44", email: "karl@example.invalid", address: "Eksempelvej 2" },
+      ]),
+    );
+    expect(await screen.findByText("11 22 33 44 · karl@example.invalid")).toBeInTheDocument();
+    const detail = await screen.findByRole("complementary", { name: "Karl Kontakt" });
+    picked.files = [photoPath];
+    fireEvent.click(within(detail).getByRole("button", { name: "Vælg billede" }));
+    expect(await within(detail).findByRole("button", { name: "Skift billede" })).toBeInTheDocument();
+    const [karl] = await archive.db.select<{ id: string }>("SELECT id FROM person WHERE name = 'Karl Kontakt'");
+    expect(await archive.db.select("SELECT role FROM document_link WHERE target_type = 'person' AND target_id = ?", [karl!.id])).toEqual([{ role: "photo" }]);
+  });
+
   it("documents: images get a preview and the Koblinger column names the linked records", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const item = await createEntity(ctx, "item", { name: "Koblingstest-lampe" });
@@ -1603,7 +1643,7 @@ describe("phase 2b.9 – rendered components", () => {
       // ignore
     }
   });
-  it("expired complaint period: shown on the item in the list and among an item's components", async () => {
+  it("complaint period: a running one is shown on the item in the list and among an item's components; an expired or missing one shows nothing", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const today = env.clock.today();
     const parent = await createEntity(ctx, "item", { name: "Udløbstest-printer" });
@@ -1619,13 +1659,35 @@ describe("phase 2b.9 – rendered components", () => {
       component_role: "accessory",
       complaint_until: addDays(today, 100),
     });
+    await createEntity(ctx, "item", {
+      name: "Udløbstest-rem",
+      parent_item_id: String(parent.id),
+      component_role: "accessory",
+    });
     renderAt(`/bolig?id=${String(parent.id)}&tab=components`);
     await settle("Bolig og inventar");
     const detail = await screen.findByRole("complementary", { name: "Genstand" });
     const expired = (await within(detail).findByText("Udløbstest-hotend")).closest("li")!;
-    expect(within(expired).getByText("Reklamationsret udløbet")).toBeInTheDocument();
+    expect(within(expired).queryByText(/Reklamationsret/)).toBeNull();
+    const none = within(detail).getByText("Udløbstest-rem").closest("li")!;
+    expect(within(none).queryByText(/Reklamationsret/)).toBeNull();
     const fresh = within(detail).getByText("Udløbstest-dyse").closest("li")!;
-    expect(within(fresh).queryByText("Reklamationsret udløbet")).toBeNull();
+    expect(within(fresh).getByText("Reklamationsret")).toBeInTheDocument();
+    expect(within(fresh).queryByText(/udløbet/)).toBeNull();
+  });
+  it("complaint period: the item's deadline panel leaves out an expired complaint period", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const today = env.clock.today();
+    const old = await createEntity(ctx, "item", {
+      name: "Udløbstest-kaffemaskine",
+      complaint_until: addDays(today, -10),
+    });
+    renderAt(`/bolig?id=${String(old.id)}`);
+    await settle("Bolig og inventar");
+    const detail = await screen.findByRole("complementary", { name: "Genstand" });
+    await within(detail).findByLabelText(/^Reklamationsret til/);
+    expect(within(detail).queryByText(/Reklamationsret til .*udløbet|udløbet/)).toBeNull();
+    expect(within(detail).queryByRole("button", { name: "Meld fejl …" })).toBeNull();
   });
   it("warranty: 5 years from the purchase date in one click; the item shows time left and 'Meld fejl' creates a work order", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
