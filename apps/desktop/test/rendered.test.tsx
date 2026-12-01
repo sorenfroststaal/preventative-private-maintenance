@@ -800,6 +800,22 @@ describe("phase 2b.9 – rendered components", () => {
     );
   });
 
+  it("Lister: a person's birth date is saved, sets the birth year and is shown in the list", async () => {
+    renderAt("/lister?liste=person");
+    await settle("Lister");
+    fireEvent.click(await screen.findByRole("button", { name: "Ny person" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny person" });
+    fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Freja Eksempel" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Fødselsdato/), { target: { value: "2017-03-12" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT birth_date, birth_year FROM person WHERE name = 'Freja Eksempel'")).toEqual([
+        { birth_date: "2017-03-12", birth_year: 2017 },
+      ]),
+    );
+    expect(await screen.findByText(/^f\. 12\.03\.2017 \(\d+ år\)$/)).toBeInTheDocument();
+  });
+
   it("documents: images get a preview and the Koblinger column names the linked records", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const item = await createEntity(ctx, "item", { name: "Koblingstest-lampe" });
