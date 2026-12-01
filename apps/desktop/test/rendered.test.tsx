@@ -34,6 +34,7 @@ import {
   linkDocument,
   updateEntity,
   generateShoppingList,
+  getAppearance,
   makeCtx,
   planMeal,
   runTool,
@@ -310,6 +311,39 @@ describe("phase 2b.9 – rendered components", () => {
     expect(screen.getByText(/plugin install ppm@ppm/)).toBeInTheDocument();
     expect(screen.getByText("codex mcp add ppm -- ppm-mcp")).toBeInTheDocument();
     expect(await screen.findByText("propose")).toBeInTheDocument();
+  });
+
+  it("settings: Udseende switches light/dark mode and sets custom colours per user, saved in the archive", async () => {
+    const root = document.documentElement;
+    renderAt("/indstillinger");
+    await settle("Indstillinger");
+    expect(screen.getByRole("heading", { name: "Udseende" })).toBeInTheDocument();
+    const modes = screen.getByRole("group", { name: "Tema" });
+    expect(within(modes).getByRole("button", { name: "Følg Windows" })).toHaveAttribute("aria-pressed", "true");
+    expect(root.hasAttribute("data-theme")).toBe(false);
+
+    fireEvent.click(within(modes).getByRole("button", { name: "Mørkt" }));
+    await waitFor(() => expect(root.getAttribute("data-theme")).toBe("dark"));
+    await waitFor(async () => expect((await getAppearance(archive.db, user.id)).mode).toBe("dark"));
+    // Editing follows the chosen theme.
+    expect(within(screen.getByRole("group", { name: "Rediger farver for" })).getByRole("button", { name: "Mørkt tema" })).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.change(screen.getByLabelText("Bolig og inventar", { selector: "input[type=color]" }), { target: { value: "#203040" } });
+    await waitFor(() => expect(root.style.getPropertyValue("--c-home")).toBe("#203040"));
+    expect(root.style.getPropertyValue("--c-home-on")).toBe("#ffffff");
+    // Hard to see on the dark background: a warning, but the colour is kept.
+    expect(screen.getByText(/Kontrasten mod baggrunden er/)).toBeInTheDocument();
+    await waitFor(async () => expect((await getAppearance(archive.db, user.id)).colors.dark.home).toBe("#203040"), { timeout: 2000 });
+
+    fireEvent.click(screen.getByRole("button", { name: "Nulstil Bolig og inventar" }));
+    await waitFor(() => expect(root.style.getPropertyValue("--c-home")).toBe(""));
+    await waitFor(async () => expect((await getAppearance(archive.db, user.id)).colors.dark).toEqual({}));
+
+    fireEvent.click(within(modes).getByRole("button", { name: "Lyst" }));
+    await waitFor(() => expect(root.getAttribute("data-theme")).toBe("light"));
+    fireEvent.click(within(modes).getByRole("button", { name: "Følg Windows" }));
+    await waitFor(() => expect(root.hasAttribute("data-theme")).toBe(false));
+    await waitFor(async () => expect((await getAppearance(archive.db, user.id)).mode).toBe("system"));
   });
 
   it("photos: new item offers photos and receipt; chosen files are linked after saving and shown as thumbnails", async () => {

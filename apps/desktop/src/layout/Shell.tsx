@@ -25,6 +25,7 @@ import { Food } from "../pages/Food";
 import { Lists } from "../pages/Lists";
 import { MODULES } from "../lib/modules";
 import { ModuleIcon } from "../components/visual";
+import { useApplyAppearance } from "../lib/theme";
 import { Search, Smartphone } from "lucide-react";
 
 const NAV = MODULES;
@@ -46,6 +47,7 @@ const OCR_POLL_MS = 4000;
 
 export function Shell() {
   const session = useSession();
+  useApplyAppearance();
   const qc = useQueryClient();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [searching, setSearching] = useState(false);

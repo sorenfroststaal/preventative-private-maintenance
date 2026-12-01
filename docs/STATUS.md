@@ -111,6 +111,14 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - Tests: `disposal.test.ts` (migration, årsager, søgning, gendan, slet med og uden komponenter), `rendered.test.tsx` "archive reasons …" og C5.
 - **Shift-klik (ønske 27.11.2026):** Shift-klik vælger alle genstande fra den åbne (eller sidst klikkede) genstand til den, der klikkes på, i den viste rækkefølge – både i listen og i træet (kun udfoldede grene, hver genstand én gang). Test: `rendered.test.tsx` "multi-select: Shift-click selects from the open item …".
 
+## Ønske 01.12.2026: lyst og mørkt tema og egne farver
+
+| Ønske | Status | Bevis |
+| --- | --- | --- |
+| Skift mellem lyst og mørkt tema | Opfyldt | *Indstillinger › Udseende*: *Følg Windows*, *Lyst* eller *Mørkt*. Valget sættes som `data-theme` på `<html>`, og det mørke tema bruger de samme farver som før (`contrast.test.ts` sammenligner de to blokke). |
+| Egne farver | Opfyldt | Accentfarven og alle 14 modulfarver kan vælges for lyst og mørkt tema hver for sig og nulstilles enkeltvis eller samlet. Tekst og ikoner på en egen farve bliver automatisk hvide eller mørke (mindst 4,5:1), og en farve, der er svær at se mod baggrunden, giver en advarsel (`appearance.test.ts`). |
+| Gemmes pr. bruger | Opfyldt | Indstillingen `appearance:<bruger-id>` i tabellen `setting` med audit, så der er ingen ny migration. Det sidste valg huskes også lokalt, så start- og loginskærmen har samme tema. E2E i jsdom: `rendered.test.tsx` ("Udseende"). |
+
 ## Ønske 01.12.2026: note på posteringer
 
 - Ingen migration: `bank_transaction.note` findes allerede i skemaet (0001). MCP kunne i forvejen foreslå en note via kladder.
