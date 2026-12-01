@@ -143,3 +143,15 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - `payment_channel` er en måde at betale på: *Betalingsservice (PBS)*, *MobilePay*, *PayPal*, *Betalingskort*, *Bankoverførsel*, *Faktura*, *Kontant* eller *Andet*, med et navn (fx "MobilePay – Annas telefon") og eventuelt den konto, der trækkes fra (`account_id`). Kanalerne vises under *Økonomi › Konti* ved deres konto.
 - En fast udgift kan pege på en kanal (`recurring_expense.payment_channel_id`). *Faste udgifter* viser kolonnen *Betaling* (kanal og konto) og kan filtreres på den.
 
+
+## Fødselsdato på personer (schemaVersion 15)
+
+- `person.birth_date` er personens fødselsdato (ÅÅÅÅ-MM-DD) og er valgfri. `person.birth_year` beholdes til personer, hvor kun året kendes.
+- Er `birth_date` udfyldt, holder core `birth_year` lig med årstallet i `birth_date`, også når datoen rettes. Rydder man datoen, beholdes året.
+- Personens fødselsdato (eller fødselsår, hvis datoen mangler) vises under *Lister › Personer* og *Indstillinger › Personer i husstanden*, med alderen.
+
+## Kontaktoplysninger og billeder på personer (schemaVersion 16)
+
+- `person.phone`, `person.email` og `person.address` er valgfri fri tekst og redigeres i personformularen.
+- En persons billede er et billede (JPG eller PNG), der er knyttet til personen som bilag med rollen *Foto* (`document_link.role = 'photo'`). Det første vises som personens billede i detaljen og som miniature i *Lister › Personer*.
+- *Vælg billede* / *Skift billede* importerer billedet og erstatter personens tidligere fotolinks. *Fjern billede* fjerner kun linket; selve dokumentet bevares under *Dokumenter*.

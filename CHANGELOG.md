@@ -4,6 +4,8 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 
 ## Ikke udgivet
 
+- **Fødselsdato på personer:** feltet *Fødselsdato* på personen (migration 0015). Fødselsåret udfyldes ud fra datoen, og *Lister › Personer* og *Indstillinger* viser datoen med alder.
+- **Kontaktoplysninger og billeder på personer:** *Telefon*, *E-mail* og *Adresse* i personformularen (migration 0016). Personens detalje har *Vælg billede* / *Skift billede* / *Fjern billede*, og *Lister › Personer* viser billedet og telefon/e-mail.
 - **Ikoner med farve i listerne:** giv en post sit eget ikon (66 at vælge imellem) og en farve (9 færdige eller en egen) under *Ikon i listen* i formularen. Ikonet vises i rækken i stedet for standardikonet og fotoet, i Bolig og inventar (genstande, komponenter, bygningsdele, husdyr), Bil, Forsikring, Udlån og alle lister under *Lister*, som nu også har ikoner.
 
 ## 0.2.2 – 30.11.2026
