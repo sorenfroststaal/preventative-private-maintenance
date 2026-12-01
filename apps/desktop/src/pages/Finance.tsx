@@ -49,6 +49,7 @@ import {
   recurringLoanOverlaps,
   setSetting,
   setTransactionCategory,
+  setTransactionNote,
   suggestPattern,
   ValidationError,
   type GenericProfile,
@@ -134,6 +135,7 @@ function Transactions() {
   const presetId = periods.find((p) => (p.from ?? "") === period.from && (p.to ?? "") === period.to)?.id ?? "custom";
   const [learn, setLearn] = useState<{ tx: Row; categoryId: string; pattern: string } | null>(null);
   const [linkTx, setLinkTx] = useState<Row | null>(null);
+  const [noteTx, setNoteTx] = useState<Row | null>(null);
   const cats = useCategories();
   const from = period.from || undefined;
   const to = period.to || undefined;
@@ -194,7 +196,7 @@ function Transactions() {
     <div>
       <CategorySuggestions />
       <div className="row filters">
-        <SearchBox value={text} onChange={setText} placeholder="Søg i posteringstekst" />
+        <SearchBox value={text} onChange={setText} placeholder="Søg i posteringstekst og noter" />
         <label className="inline-label">
           Periode
           <select
@@ -265,7 +267,10 @@ function Transactions() {
           {rows.map((t) => (
             <tr key={String(t.id)}>
               <td>{formatDate(t.booking_date as string)}</td>
-              <td>{String(t.text)}</td>
+              <td>
+                {String(t.text)}
+                {t.note ? <div className="small muted tx-note">{String(t.note)}</div> : null}
+              </td>
               <td>
                 <span className={`tx-type ${typeOf(t)}`}>{TX_TYPE_LABEL[typeOf(t)]}</span>
               </td>
@@ -289,6 +294,15 @@ function Transactions() {
               <td>
                 <button className="link" onClick={() => setLinkTx(t)}>
                   Kobl
+                </button>{" "}
+                <button
+                  className="link"
+                  aria-label={`${t.note ? "Rediger note" : "Tilføj note"} for ${t.text}`}
+                  onClick={() => setNoteTx(t)}
+                  disabled={session.archive.readOnly}
+                  title={session.archive.readOnly ? "Arkivet er skrivebeskyttet" : undefined}
+                >
+                  Note
                 </button>
               </td>
             </tr>
@@ -349,7 +363,46 @@ function Transactions() {
         </Modal>
       )}
       {linkTx && <LinkTransaction tx={linkTx} onClose={() => setLinkTx(null)} />}
+      {noteTx && <TransactionNote tx={noteTx} onClose={() => setNoteTx(null)} />}
     </div>
+  );
+}
+
+function TransactionNote({ tx, onClose }: { tx: Row; onClose(): void }) {
+  const session = useSession();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [note, setNote] = useState(String(tx.note ?? ""));
+  const save = useMutation({
+    mutationFn: (value: string | null) => setTransactionNote(session.ctx(), String(tx.id), value),
+    onSuccess: async (_r, value) => {
+      await qc.invalidateQueries({ queryKey: ["bank_transaction"] });
+      toast(value ? "Noten er gemt" : "Noten er fjernet");
+      onClose();
+    },
+    onError: (e) => toast(errorText(e), "error"),
+  });
+  return (
+    <Modal title="Note på postering" onClose={onClose}>
+      <p>
+        {formatDate(tx.booking_date as string)} · {String(tx.text)} · {formatMoney(tx.amount_minor as number)}
+      </p>
+      <label>
+        Note
+        <textarea rows={4} value={note} autoFocus onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <div className="row">
+        <button className="primary" disabled={save.isPending} onClick={() => save.mutate(note.trim() || null)}>
+          Gem
+        </button>
+        {tx.note ? (
+          <button disabled={save.isPending} onClick={() => save.mutate(null)}>
+            Fjern note
+          </button>
+        ) : null}
+        <button onClick={onClose}>Annuller</button>
+      </div>
+    </Modal>
   );
 }
 
