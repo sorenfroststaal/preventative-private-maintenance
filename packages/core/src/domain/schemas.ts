@@ -93,6 +93,13 @@ export const zRecurrence = z
   });
 export type Recurrence = z.infer<typeof zRecurrence>;
 
+export const COMM_CATEGORIES = ["assessment", "municipality", "job_search", "employment", "school", "ppr", "bank", "complaint", "health", "housing", "insurance", "authority", "other"] as const;
+export const COMM_STATUSES = ["open", "waiting", "closed"] as const;
+export const COMM_DIRECTIONS = ["in", "out", "note"] as const;
+export const COMM_CHANNELS = ["email", "letter", "digital_post", "phone", "meeting", "sms", "portal", "other"] as const;
+export type CommCategory = (typeof COMM_CATEGORIES)[number];
+export type CommStatus = (typeof COMM_STATUSES)[number];
+
 // ---------- Entity field schemas (columns except id/created_at/updated_at/archived_at) ----------
 
 export const fields = {
@@ -130,6 +137,9 @@ export const fields = {
     email: opt(z.string()),
     website: opt(z.string()),
     notes: opt(z.string()),
+    // Nested contacts (schemaVersion 20): a caseworker under a municipality.
+    parent_id: opt(zId),
+    role: opt(z.string()),
   },
   property: {
     name: zText,
@@ -513,6 +523,8 @@ export const fields = {
       "bank_transaction",
       "task_occurrence",
       "recurring_expense",
+      "comm_case",
+      "comm_entry",
     ]),
     target_id: zId,
     role: z.enum([
@@ -577,6 +589,35 @@ export const fields = {
     category: opt(z.string()),
     checked: zBool01.default(0),
     source: z.enum(["plan", "manual", "ai"]).default("manual"),
+  },
+  // ---------- Kommunikation (schemaVersion 20) ----------
+  comm_case: {
+    title: zText,
+    category: z.enum(COMM_CATEGORIES).default("other"),
+    status: z.enum(COMM_STATUSES).default("open"),
+    contact_id: opt(zId),
+    person_id: opt(zId),
+    reference: opt(z.string()),
+    opened_date: zDate,
+    closed_date: opt(zDate),
+    next_date: opt(zDate),
+    next_action: opt(z.string()),
+    private_user_id: opt(zId),
+    notes: opt(z.string()),
+  },
+  comm_case_contact: {
+    case_id: zId,
+    contact_id: zId,
+    role: opt(z.string()),
+  },
+  comm_entry: {
+    case_id: zId,
+    entry_date: zDate,
+    direction: z.enum(COMM_DIRECTIONS).default("in"),
+    channel: z.enum(COMM_CHANNELS).default("email"),
+    contact_id: opt(zId),
+    subject: zText,
+    summary: opt(z.string()),
   },
   tag: { name: zText },
   entity_tag: { tag_id: zId, target_type: zText, target_id: zId },

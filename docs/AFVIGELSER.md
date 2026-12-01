@@ -76,6 +76,8 @@ Listen dækker de steder, hvor implementeringen afviger fra specifikationen elle
 | F53 | 03 Datamodel | En genstand har én placering. "Flere placeringer" dækkes af komponenter: en komponent kan ligge et andet sted end sin genstand og vises begge steder i trævisningen. Tallet ved en gruppe tæller en sådan komponent begge steder. |
 | F54 | 03 Datamodel | `item_part` bruges ikke efter migration 0012 (rækkerne er flyttet til `item`); tabellen og Zod-skemaet beholdes, men AI kan ikke længere foreslå `item_part`. |
 | F48 | 03 Audit | Ændringer fra telefonen auditeres med `via = 'ui'` og den parrede brugers id, fordi `audit_log.via` ikke har værdien "mobil" (CHECK i skemaet). |
+| F60 | 06 AI og MCP | Modulet `communication` (migration 0020, menupunktet Kommunikation) er ikke et AI-modul: MCP og telefonen kan ikke læse, søge i eller foreslå sager, kontakter på sager eller henvendelser. Kontakter (`core`) kan læses som før, nu med `parent_id` og `role`. En sag med `private_user_id` vises kun for den bruger og står ikke i søgeindekset. | Den mest konservative fortolkning: sagerne kan rumme helbreds- og socialoplysninger om børn og voksne (udredning, PPR, kommune). Adgang for AI bør være et udtrykkeligt valg i spec 06 og *Indstillinger › AI*. |
+| F61 | 02 Migrationer | Migration 0020 kan komme på main før 0015–0019, hvis denne PR merges først. Core kører kun migrationer med et højere nummer end arkivets `schemaVersion`, så et arkiv på 20 ville aldrig få 0015–0019. PR'en skal derfor merges efter 0015–0019, eller migrationen omnummereres ved merge. Testen af migration 0004 sammenligner nu med det højeste nummer i stedet for antallet af migrationer. | Flere PR'er er åbne samtidig; nummeret er aftalt for at undgå sammenstød. |
 
 ## Fjernet efter PR #2 (nu en del af specifikationen)
 
@@ -100,3 +102,4 @@ Alle punkter (1–14) er nu foreslået på branchen `claude/spec-fase-2b-praecis
 12. Spec 06 `get`: angiv, hvad "historikposter" er for typer uden arbejdsordrer (F31).
 13. Spec 06 Adgangskontrol: angiv, hvilket modul opgaver med `module = 'health'` hører til, og at allergi-advarsler i `meal_plan` kræver `health` (F32).
 14. Spec 06 Kladdegrupper: angiv, hvad der sker med ikke-valgte operationer, når *Godkend valgte* fejler (F34).
+15. Spec 03 og 04: beskriv Kommunikation (schemaVersion 20) – sager, flere kontakter pr. sag, loggen, private sager, kontakter i flere niveauer, menupunktet mellem Dokumenter og AI-indbakke og begivenhedstypen *Kommunikation* i kalender og tidslinje (F60, F61). Specifikationens tekst er ikke ændret på denne branch; skemaet står i `docs/spec/schema-0020.sql`.

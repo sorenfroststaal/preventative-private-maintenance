@@ -23,6 +23,7 @@ import { Health } from "../pages/Health";
 import { SearchDialog } from "../components/SearchDialog";
 import { Food } from "../pages/Food";
 import { Lists } from "../pages/Lists";
+import { Communication } from "../pages/Communication";
 import { MODULES } from "../lib/modules";
 import { ModuleIcon } from "../components/visual";
 import { Search, Smartphone } from "lucide-react";
@@ -264,6 +265,7 @@ export function Shell() {
               <Route path="/forsikring" element={<Insurance />} />
               <Route path="/helbred" element={<Health />} />
               <Route path="/dokumenter" element={<Documents onImport={importFiles} />} />
+              <Route path="/kommunikation" element={<Communication />} />
               <Route path="/lister" element={<Lists />} />
               <Route path="/indstillinger" element={<Settings />} />
               <Route path="/ai" element={<AiInbox />} />

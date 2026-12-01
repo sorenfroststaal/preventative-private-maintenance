@@ -115,6 +115,42 @@ export const DOC_ROLES: [string, string][] = [
   ["other", "Andet"],
 ];
 
+export const COMM_CATEGORY_OPTIONS: [string, string][] = [
+  ["assessment", "Udredning"],
+  ["municipality", "Kommune"],
+  ["job_search", "Jobsøgning"],
+  ["employment", "Arbejdsplads"],
+  ["school", "Skole og dagtilbud"],
+  ["ppr", "PPR"],
+  ["bank", "Bank"],
+  ["complaint", "Reklamation"],
+  ["health", "Sundhed"],
+  ["housing", "Bolig og udlejer"],
+  ["insurance", "Forsikring"],
+  ["authority", "Anden myndighed"],
+  ["other", "Andet"],
+];
+export const COMM_STATUS_OPTIONS: [string, string][] = [
+  ["open", "Åben"],
+  ["waiting", "Afventer svar"],
+  ["closed", "Afsluttet"],
+];
+export const COMM_DIRECTION_OPTIONS: [string, string][] = [
+  ["in", "Modtaget"],
+  ["out", "Sendt"],
+  ["note", "Note"],
+];
+export const COMM_CHANNEL_OPTIONS: [string, string][] = [
+  ["email", "E-mail"],
+  ["letter", "Brev"],
+  ["digital_post", "Digital Post"],
+  ["phone", "Telefon"],
+  ["meeting", "Møde"],
+  ["sms", "Sms"],
+  ["portal", "Portal eller selvbetjening"],
+  ["other", "Andet"],
+];
+
 export const COMPONENT_ROLE_OPTIONS: [string, string][] = [
   ["part", "Indbygget del"],
   ["accessory", "Tilbehør"],
@@ -232,6 +268,10 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
   contact: [
     t("name", "Navn", { required: true }),
     s("kind", "Type", CONTACT_KINDS, { required: true }),
+    r("parent_id", "Under (valgfrit)", "contact", "name", {
+      help: "Fx en sagsbehandler under kommunen eller en lærer under skolen. Lad stå tom for en virksomhed, myndighed eller institution.",
+    }),
+    t("role", "Rolle eller stilling", { help: "Fx Sagsbehandler, Klasselærer eller Kundeservice" }),
     t("phone", "Telefon"),
     t("email", "E-mail"),
     t("website", "Hjemmeside"),
@@ -367,6 +407,27 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     m("estimated_cost_minor", "Anslået pris (hele opskriften)"),
     ta("description", "Beskrivelse"),
     ta("instructions", "Fremgangsmåde"),
+  ],
+  comm_case: [
+    t("title", "Titel", { required: true, help: "Fx Udredning af Emil, Kontanthjælp eller Reklamation over vaskemaskine" }),
+    s("category", "Kategori", COMM_CATEGORY_OPTIONS, { required: true, defaultValue: "other" }),
+    s("status", "Status", COMM_STATUS_OPTIONS, { defaultValue: "open" }),
+    r("contact_id", "Instans", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "other" } }, help: "Kommunen, skolen, banken eller virksomheden" }),
+    r("person_id", "Vedrører", "person", "name", { ref: { type: "person", label: "name", where: { household: "1" } } }),
+    t("reference", "Sagsnummer"),
+    d("opened_date", "Oprettet", { required: true }),
+    d("next_date", "Næste frist eller opfølgning"),
+    t("next_action", "Hvad skal ske", { help: "Fx Svar på partshøring eller Ring hvis intet svar" }),
+    d("closed_date", "Afsluttet"),
+    ta("notes", "Noter"),
+  ],
+  comm_entry: [
+    d("entry_date", "Dato", { required: true }),
+    s("direction", "Retning", COMM_DIRECTION_OPTIONS, { required: true, defaultValue: "in" }),
+    s("channel", "Kanal", COMM_CHANNEL_OPTIONS, { required: true, defaultValue: "email" }),
+    r("contact_id", "Kontakt", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "other" } } }),
+    t("subject", "Emne", { required: true }),
+    ta("summary", "Referat"),
   ],
   category: [t("name", "Navn", { required: true }), s("kind", "Type", [["expense", "Udgift"], ["income", "Indtægt"], ["transfer", "Overførsel"]], { required: true }), r("parent_id", "Underkategori af", "category")],
 };

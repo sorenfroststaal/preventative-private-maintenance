@@ -71,6 +71,7 @@ describe("phase 2b.9 – contrast of at least 4.5:1 in light and dark theme", ()
       "Forsikring",
       "Helbred",
       "Dokumenter",
+      "Kommunikation",
       "AI-indbakke",
       "Lister",
       "Indstillinger",

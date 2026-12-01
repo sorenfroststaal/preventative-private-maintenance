@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent, type ReactNode } from "reac
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addTextListValue,
+  contactOptions,
   createEntity,
   listEntities,
   textListValues,
@@ -98,6 +99,8 @@ export const TYPE_SINGULAR: Partial<Record<EntityType, string>> = {
   claim: "skadesag",
   work_order: "arbejdsordre",
   gift: "gave",
+  comm_case: "sag",
+  comm_entry: "henvendelse",
 };
 
 const NEW = "__new__";
@@ -125,7 +128,8 @@ export function RefSelect(props: {
   const [creating, setCreating] = useState(false);
   const q = useQuery({
     queryKey: [props.type, "options", props.where ?? null],
-    queryFn: () => listEntities(archive.db, props.type, { where: props.where, orderBy: props.labelCol }),
+    // Contacts are nested (migration 0020): shown in tree order with their path, e.g. "Aarhus Kommune › Mette Hansen".
+    queryFn: () => (props.type === "contact" && !props.where ? contactOptions(archive.db) : listEntities(archive.db, props.type, { where: props.where, orderBy: props.labelCol })),
   });
   const canCreate = (props.allowCreate ?? true) && !archive.readOnly && fieldsFor(props.type).length > 0;
   // A required choice with only one option (e.g. the only property) is chosen for the user.

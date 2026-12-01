@@ -63,6 +63,10 @@ export function aiModuleOf(type: string): AiModule | null {
   return (AI_MODULES as readonly string[]).includes(meta.module) ? (meta.module as AiModule) : null;
 }
 
+/** Core modules the AI never sees, whatever the settings (Kommunikation, migration 0020; AFVIGELSER F60). */
+const NEVER_AI = new Set<string>(["communication"]);
+export const neverAi = (type: string): boolean => NEVER_AI.has(String(registry[type as EntityType]?.module));
+
 export function assertModule(access: AiAccess, m: AiModule | null) {
   if (m && !access.modules[m]) throw moduleDenied(m);
 }
@@ -81,6 +85,7 @@ export async function hiddenHealthPersons(db: DbAdapter, access: AiAccess): Prom
  * documents at least one link in a shared module (or no links at all).
  */
 export async function canSee(db: DbAdapter, access: AiAccess, type: string, row: Row, hidden?: Set<string>): Promise<boolean> {
+  if (neverAi(type)) return false;
   const m = aiModuleOf(type);
   if (m && !access.modules[m]) return false;
   const priv = hidden ?? (await hiddenHealthPersons(db, access));
@@ -105,6 +110,7 @@ export async function documentVisible(db: DbAdapter, access: AiAccess, documentI
   if (links.length === 0) return true;
   const priv = await hiddenHealthPersons(db, access);
   for (const l of links) {
+    if (neverAi(l.target_type)) continue;
     const m = aiModuleOf(l.target_type);
     if (m && !access.modules[m]) continue;
     if (l.target_type.startsWith("health_")) {

@@ -2,6 +2,11 @@
 
 Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Programversionen står i appen under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer.
 
+## Ikke udgivet
+
+- **Kommunikation:** nyt menupunkt med sager mod kommune, skole, PPR, bank, arbejdsplads, virksomheder m.fl. Hver sag har kategori, status, instans, sagsnummer, næste frist, flere kontakter med rolle, en log over breve, mails, opkald og møder med bilag, og kan gøres privat. Frister og henvendelser vises i kalender, tidslinje og på Overblik (migration 0020).
+- **Kontakter i flere niveauer:** en kontakt kan ligge under en anden, fx en sagsbehandler under kommunen, med rolle eller stilling. *Lister › Kontakter* viser træet, og rullelister viser stien.
+
 ## 0.2.2 – 30.11.2026
 
 - **Arbejdsordrer på komponenter:** "Arbejdsordre …" på hver komponent, fanen *Arbejdsordrer* på genstanden viser også komponenternes (mærket "på Hotend"), og komponenter vises som "Printer › Hotend", når en arbejdsordre får et mål og i arbejdsordrelisten.

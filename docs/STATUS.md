@@ -2,6 +2,17 @@
 
 Opdateret: 30.11.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7). CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
+## Kommunikation (ønske 01.12.2026, migration 0020)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Fanen Kommunikation med sager mod offentlige og private instanser (udredning, kommune, jobsøgning, arbejdsplads, skole, PPR, bank, reklamation m.fl.) | Opfyldt **[T]** | `communication.test.ts`, `rendered.test.tsx` (side, liste, filtre, detalje) |
+| Flere kontakter pr. sag med rolle | Opfyldt **[T]** | `caseContacts`/`addCaseContact`; filtrering på instans finder også sager med kontakter under den |
+| Kontakter i flere niveauer (sagsbehandler under kommune) | Opfyldt **[T]** | `contact.parent_id`, cykler afvises, træ i *Lister › Kontakter* og stier i rullelister |
+| Log over henvendelser med bilag | Opfyldt **[T]** | Retning, kanal, kontakt, emne, referat; bilag via `document_link`; modtaget svar genåbner en afventende sag |
+| Kobling til Overblik og tidslinje | Opfyldt **[T]** | Begivenhedstypen `communication` i `timelineEvents` (kalender, tidslinje og PR #19's datakilde `events.communication`), panel på Overblik med frister og afventende sager |
+| Private sager | Opfyldt **[T]** | Skjult for andre brugere i liste, tidslinje, Overblik og søgning (F60) |
+
 ## Fase 1: kriterier
 
 | # | Status | Bemærkning |
