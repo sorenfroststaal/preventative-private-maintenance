@@ -36,6 +36,7 @@ import { useToast } from "../layout/Shell";
 import { EntityForm } from "./EntityForm";
 import { Empty, Modal } from "./ui";
 import { StatusBadge, TextIconButton } from "./visual";
+import { useRecordIcons } from "./RecordIcon";
 import { RowThumb, useThumbnails } from "./RowThumb";
 import { COMPONENT_FIELDS } from "../lib/entityFields";
 import { formatDate, formatMoney } from "../lib/format";
@@ -206,6 +207,7 @@ export function ComponentsTab({ item }: { item: Row }) {
     queryFn: () => componentsOf(session.archive.db, id),
   });
   const thumbs = useThumbnails("item");
+  const icons = useRecordIcons("item");
   const ro = session.archive.readOnly;
   const groups = COMPONENT_ROLES.map(([role, , plural]) => ({
     role,
@@ -251,7 +253,7 @@ export function ComponentsTab({ item }: { item: Row }) {
                 {g.rows.map((c) => (
                   <li key={c.id} className="line component-line">
                     <span className="with-thumb">
-                      <RowThumb doc={thumbs?.get(c.id)} icon={Package} />
+                      <RowThumb doc={thumbs?.get(c.id)} icon={Package} custom={icons?.get(c.id)} />
                       <button className="link text" onClick={() => setParams({ id: c.id })}>
                         {c.name}
                       </button>
@@ -626,6 +628,7 @@ export function ItemTree({
   });
   const [open, setOpen] = useState<Set<string> | "all" | null>(null);
   const thumbs = useThumbnails("item");
+  const icons = useRecordIcons("item");
   // By default the groups are open and items are closed; a search opens everything.
   const isOpen = (n: TreeNode, depth: number) =>
     q ? true : open === "all" ? true : open ? open.has(n.key) : n.kind !== "item" && depth < 3;
@@ -844,7 +847,7 @@ export function ItemTree({
                       : onSelect(String(n.item!.id))
                   }
                 >
-                  <RowThumb doc={thumbs?.get(String(n.item.id))} icon={Package} />
+                  <RowThumb doc={thumbs?.get(String(n.item.id))} icon={Package} custom={icons?.get(String(n.item.id))} />
                   <span className="text">{n.label}</span>
                   {n.item.component_role ? (
                     <span className="chip small">{roleLabel(n.item.component_role)}</span>

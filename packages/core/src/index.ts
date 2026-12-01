@@ -29,6 +29,7 @@ export * from "./repo/disposal";
 export * from "./repo/households";
 export { danishErrorMap, friendlyDbError, safeParseDanish } from "./domain/messages";
 export * from "./repo/personLinks";
+export * from "./repo/recordIcons";
 export * from "./repo/timeline";
 export * from "./repo/eml";
 export * from "./repo/inbox";

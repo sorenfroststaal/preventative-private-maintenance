@@ -2,6 +2,10 @@
 
 Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Programversionen står i appen under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer.
 
+## Ikke udgivet
+
+- **Ikoner med farve i listerne:** giv en post sit eget ikon (66 at vælge imellem) og en farve (9 færdige eller en egen) under *Ikon i listen* i formularen. Ikonet vises i rækken i stedet for standardikonet og fotoet, i Bolig og inventar (genstande, komponenter, bygningsdele, husdyr), Bil, Forsikring, Udlån og alle lister under *Lister*, som nu også har ikoner.
+
 ## 0.2.2 – 30.11.2026
 
 - **Arbejdsordrer på komponenter:** "Arbejdsordre …" på hver komponent, fanen *Arbejdsordrer* på genstanden viser også komponenternes (mærket "på Hotend"), og komponenter vises som "Printer › Hotend", når en arbejdsordre får et mål og i arbejdsordrelisten.

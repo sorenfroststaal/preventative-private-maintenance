@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { BookUser, CreditCard, House, Landmark, MapPin, Pencil, Plus, Tag, Trash2, User, Users, type LucideIcon } from "lucide-react";
 import { addTextListValue, fields, HOUSEHOLD_KINDS, masterListRows, PAYMENT_KINDS, removeTextListValue, renameTextListValue, TEXT_LISTS, textListValues, type EntityType, type Row } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { EntityForm, newLabel, TYPE_SINGULAR } from "../components/EntityForm";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { DocumentsTab } from "../components/DetailTabs";
+import { RowThumb } from "../components/RowThumb";
+import { useRecordIcons } from "../components/RecordIcon";
 
 /** Types that can have documents (spec 03, migration 0006): contacts, persons, accounts, properties, rooms. */
 const ATTACHABLE = new Set<string>(fields.document_link.target_type.options);
@@ -28,6 +30,18 @@ interface EntityList {
   columns: Column[];
   search: string[];
 }
+
+/** Standard icon in front of each record's name; the user can choose another one in the form. */
+const LIST_ICONS: Partial<Record<EntityType, LucideIcon>> = {
+  location: MapPin,
+  property: House,
+  contact: BookUser,
+  person: User,
+  household: Users,
+  account: Landmark,
+  payment_channel: CreditCard,
+  category: Tag,
+};
 
 /** The records behind the dropdowns. Archived records are left out (they can be found in exports). */
 const ENTITY_LISTS: EntityList[] = [
@@ -127,6 +141,7 @@ function EntityListTab({ list }: { list: EntityList }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const rows = useQuery({ queryKey: [list.type, "lists", list.id], queryFn: () => masterListRows(archive.db, list.id) });
+  const icons = useRecordIcons(list.type);
   const shown = (rows.data ?? []).filter((r) => includesText(r, list.search, q));
   const sel = shown.find((r) => r.id === selected) ?? null;
   const singular = TYPE_SINGULAR[list.type] ?? list.type;
@@ -150,9 +165,21 @@ function EntityListTab({ list }: { list: EntityList }) {
           <tbody>
             {shown.map((r) => (
               <tr key={String(r.id)} {...rowProps(r.id === selected, () => setSelected(String(r.id)))}>
-                {list.columns.map((c) => (
-                  <td key={c.key}>{c.render ? c.render(r) : String(r[c.key] ?? "–")}</td>
-                ))}
+                {list.columns.map((c, i) => {
+                  const text = c.render ? c.render(r) : String(r[c.key] ?? "–");
+                  return (
+                    <td key={c.key}>
+                      {i === 0 ? (
+                        <span className="with-thumb">
+                          <RowThumb icon={LIST_ICONS[list.type]} custom={icons?.get(String(r.id))} small />
+                          <span className="text">{text}</span>
+                        </span>
+                      ) : (
+                        text
+                      )}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
             {shown.length === 0 && (
