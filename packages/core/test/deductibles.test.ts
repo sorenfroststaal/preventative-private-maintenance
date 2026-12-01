@@ -9,7 +9,7 @@ describe("migration 0018 – deductibles, caps and sub-items", () => {
     const env = testEnv();
     const db = await env.openDb(join(tempDir(), "v18.sqlite"));
     await migrate(db, () => env.clock.nowIso(), migrations);
-    expect(await getSchemaVersion(db)).toBe(18);
+    expect(await getSchemaVersion(db)).toBeGreaterThanOrEqual(18);
     await db.execute("INSERT INTO policy (id, kind, title, created_at, annual_deductible_minor, period_reset_md) VALUES ('p', 'health', 'Tand', 'x', 100000, '04-01')");
     await expect(db.execute("UPDATE policy SET period_reset_md = '1. april' WHERE id = 'p'")).rejects.toThrow();
     await expect(db.execute("UPDATE policy SET period_cap_minor = -1 WHERE id = 'p'")).rejects.toThrow();
