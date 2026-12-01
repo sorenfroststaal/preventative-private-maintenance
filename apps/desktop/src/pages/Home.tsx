@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useRecordIcons } from "../components/RecordIcon";
 import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { Hammer, Package, PawPrint } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -88,6 +89,7 @@ function Items() {
   const receipts = useQuery({ queryKey: ["documents", "itemReceipts"], queryFn: () => itemsWithReceipt(archive.db) });
   const hasReceipt = receipts.data ?? new Set<string>();
   const thumbs = useThumbnails("item");
+  const icons = useRecordIcons("item");
   const componentCount = useMemo(() => {
     const m = new Map<string, number>();
     for (const i of items.data ?? []) if (i.parent_item_id) m.set(String(i.parent_item_id), (m.get(String(i.parent_item_id)) ?? 0) + 1);
@@ -205,7 +207,7 @@ function Items() {
                 </td>
                 <td>
                   <span className="with-thumb">
-                    <RowThumb doc={thumbs?.get(String(i.id))} icon={Package} />
+                    <RowThumb doc={thumbs?.get(String(i.id))} icon={Package} custom={icons?.get(String(i.id))} />
                     <span className="text">{String(i.name)}</span>
                     {componentCount.get(String(i.id)) ? <span className="small muted">{componentCount.get(String(i.id)) === 1 ? "1 del" : `${componentCount.get(String(i.id))} dele`}</span> : null}
                     <DeadlineBadges item={i} />
@@ -425,6 +427,7 @@ function BuildingParts() {
   const selectedId = params.get("part");
   const selected = parts.data?.find((p) => p.id === selectedId);
   const thumbs = useThumbnails("building_part");
+  const icons = useRecordIcons("building_part");
   return (
     <div>
       <button className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
@@ -444,7 +447,7 @@ function BuildingParts() {
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ part: String(p.id) }))}>
                 <td>
                   <span className="with-thumb">
-                    <RowThumb doc={thumbs?.get(String(p.id))} icon={Hammer} />
+                    <RowThumb doc={thumbs?.get(String(p.id))} icon={Hammer} custom={icons?.get(String(p.id))} />
                     <span className="text">{String(p.name)}</span>
                   </span>
                 </td>
@@ -512,6 +515,7 @@ function Pets() {
   const selectedId = params.get("pet");
   const selected = pets.data?.find((p) => p.id === selectedId);
   const thumbs = useThumbnails("pet");
+  const icons = useRecordIcons("pet");
   return (
     <div>
       <button className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
@@ -532,7 +536,7 @@ function Pets() {
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ tab: "pets", pet: String(p.id) }))}>
                 <td>
                   <span className="with-thumb">
-                    <RowThumb doc={thumbs?.get(String(p.id))} icon={PawPrint} />
+                    <RowThumb doc={thumbs?.get(String(p.id))} icon={PawPrint} custom={icons?.get(String(p.id))} />
                     <span className="text">{String(p.name)}</span>
                   </span>
                 </td>

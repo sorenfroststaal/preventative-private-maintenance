@@ -22,6 +22,7 @@ import {
   createGift,
   createOutsidePerson,
   setSetting,
+  setRecordIcon,
   createTask,
   createPairingCode,
   createUser,
@@ -33,6 +34,7 @@ import {
   linkDocument,
   updateEntity,
   generateShoppingList,
+  getAppearance,
   makeCtx,
   planMeal,
   runTool,
@@ -311,6 +313,39 @@ describe("phase 2b.9 – rendered components", () => {
     expect(await screen.findByText("propose")).toBeInTheDocument();
   });
 
+  it("settings: Udseende switches light/dark mode and sets custom colours per user, saved in the archive", async () => {
+    const root = document.documentElement;
+    renderAt("/indstillinger");
+    await settle("Indstillinger");
+    expect(screen.getByRole("heading", { name: "Udseende" })).toBeInTheDocument();
+    const modes = screen.getByRole("group", { name: "Tema" });
+    expect(within(modes).getByRole("button", { name: "Følg Windows" })).toHaveAttribute("aria-pressed", "true");
+    expect(root.hasAttribute("data-theme")).toBe(false);
+
+    fireEvent.click(within(modes).getByRole("button", { name: "Mørkt" }));
+    await waitFor(() => expect(root.getAttribute("data-theme")).toBe("dark"));
+    await waitFor(async () => expect((await getAppearance(archive.db, user.id)).mode).toBe("dark"));
+    // Editing follows the chosen theme.
+    expect(within(screen.getByRole("group", { name: "Rediger farver for" })).getByRole("button", { name: "Mørkt tema" })).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.change(screen.getByLabelText("Bolig og inventar", { selector: "input[type=color]" }), { target: { value: "#203040" } });
+    await waitFor(() => expect(root.style.getPropertyValue("--c-home")).toBe("#203040"));
+    expect(root.style.getPropertyValue("--c-home-on")).toBe("#ffffff");
+    // Hard to see on the dark background: a warning, but the colour is kept.
+    expect(screen.getByText(/Kontrasten mod baggrunden er/)).toBeInTheDocument();
+    await waitFor(async () => expect((await getAppearance(archive.db, user.id)).colors.dark.home).toBe("#203040"), { timeout: 2000 });
+
+    fireEvent.click(screen.getByRole("button", { name: "Nulstil Bolig og inventar" }));
+    await waitFor(() => expect(root.style.getPropertyValue("--c-home")).toBe(""));
+    await waitFor(async () => expect((await getAppearance(archive.db, user.id)).colors.dark).toEqual({}));
+
+    fireEvent.click(within(modes).getByRole("button", { name: "Lyst" }));
+    await waitFor(() => expect(root.getAttribute("data-theme")).toBe("light"));
+    fireEvent.click(within(modes).getByRole("button", { name: "Følg Windows" }));
+    await waitFor(() => expect(root.hasAttribute("data-theme")).toBe(false));
+    await waitFor(async () => expect((await getAppearance(archive.db, user.id)).mode).toBe("system"));
+  });
+
   it("photos: new item offers photos and receipt; chosen files are linked after saving and shown as thumbnails", async () => {
     const session = sessionFor();
     const r = await attachPending(session, "item", itemId, [{ path: photoPath, role: "photo" }]);
@@ -500,7 +535,7 @@ describe("phase 2b.9 – rendered components", () => {
     cleanup();
     renderAt("/lister?liste=contact");
     await settle("Lister");
-    fireEvent.click(await screen.findByText("Testkontakt", { selector: "td" }));
+    fireEvent.click(await screen.findByText("Testkontakt", { selector: "td .text" }));
     expect(await screen.findByRole("tab", { name: "Bilag" })).toBeInTheDocument();
   });
 
@@ -778,6 +813,45 @@ describe("phase 2b.9 – rendered components", () => {
         )[0],
       ).toEqual({ vendor_contact_id: c!.id }),
     );
+  });
+
+  it("record icons: an icon and a color chosen in the form show in the list and in the item's row", async () => {
+    const { container } = renderAt("/lister?liste=person");
+    await settle("Lister");
+    fireEvent.click(await screen.findByRole("button", { name: "Ny person" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny person" });
+    fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Ikon Eksempel" } });
+    fireEvent.click(within(dialog).getByLabelText("Ikon i listen"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Hund" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Rød" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    const [p] = await waitFor(async () => {
+      const r = await archive.db.select<{ id: string }>("SELECT id FROM person WHERE name = 'Ikon Eksempel'");
+      expect(r).toHaveLength(1);
+      return r;
+    });
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT value_json FROM setting WHERE key = ?", [`record_icon:person:${p!.id}`])).toEqual([
+        { value_json: JSON.stringify({ icon: "dog", color: "#dc2626" }) },
+      ]),
+    );
+    const row = (await screen.findByText("Ikon Eksempel", { selector: "td" })).closest("tr")!;
+    await waitFor(() => {
+      const svg = row.querySelector(".row-thumb.custom-icon svg.lucide-dog") as SVGElement | null;
+      expect(svg).not.toBeNull();
+      expect(svg!.getAttribute("style")).toContain("rgb(220, 38, 38)");
+    });
+    checkButtons(container, "Lister med ikoner");
+    cleanup();
+
+    // An item's own icon replaces the module icon and its photo in Bolig og inventar.
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const item = await createEntity(ctx, "item", { name: "Ikontest-cykel" });
+    await setRecordIcon(ctx, "item", String(item.id), { icon: "bike", color: "#2563eb" });
+    renderAt("/bolig");
+    await settle("Bolig og inventar");
+    const itemRow = (await screen.findByText("Ikontest-cykel")).closest("tr")!;
+    await waitFor(() => expect(itemRow.querySelector(".row-thumb.custom-icon svg.lucide-bike")).not.toBeNull());
   });
 
   it("Lister: a person can be created (the form has fields)", async () => {
@@ -1148,6 +1222,52 @@ describe("phase 2b.9 – rendered components", () => {
     const row = (await screen.findByText("WO-hotend: skift termistor")).closest("tr")!;
     expect(row.textContent).toContain("WO-printer › WO-hotend");
   });
+  it("work orders: sort by clicking the column headers and filter by target, year and price", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const pump = await createEntity(ctx, "item", { name: "Wosort-varmepumpe" });
+    const drain = await createEntity(ctx, "item", { name: "Wosort-rottespærre" });
+    const wo = (title: string, reported_date: string, status: "registered" | "invoiced", cost_minor: number | null, target_id: string | null) =>
+      createEntity(ctx, "work_order", { title, kind: "service", reported_date, status, cost_minor, target_type: target_id ? "item" : null, target_id });
+    await wo("Wosort B-service", "2025-11-06", "invoiced", 204_500, String(pump.id));
+    await wo("Wosort A-installation", "2023-06-06", "invoiced", 14_692_313, String(pump.id));
+    await wo("Wosort C-tilsyn", "2026-05-12", "registered", 100_900, String(drain.id));
+    await wo("Wosort D-tagrende", "2025-03-01", "registered", null, null);
+    renderAt("/arbejdsordrer");
+    await settle("Arbejdsordrer");
+    fireEvent.change(screen.getByPlaceholderText(/^Søg/), { target: { value: "Wosort" } });
+    const table = await screen.findByRole("table", { name: "Arbejdsordrer" });
+    const titles = () => [...table.querySelectorAll("tbody tr td:first-child")].map((td) => td.textContent?.replace("Wosort ", ""));
+    // Newest first by default.
+    await waitFor(() => expect(titles()).toEqual(["C-tilsyn", "B-service", "D-tagrende", "A-installation"]));
+    fireEvent.click(within(table).getByRole("button", { name: /^Titel/ }));
+    expect(titles()).toEqual(["A-installation", "B-service", "C-tilsyn", "D-tagrende"]);
+    fireEvent.click(within(table).getByRole("button", { name: /^Titel/ }));
+    expect(titles()).toEqual(["D-tagrende", "C-tilsyn", "B-service", "A-installation"]);
+    // Price: highest first, no price last.
+    fireEvent.click(within(table).getByRole("button", { name: /^Pris/ }));
+    expect(titles()).toEqual(["A-installation", "B-service", "C-tilsyn", "D-tagrende"]);
+    // Status in workflow order (Registreret before Faktureret).
+    fireEvent.click(within(table).getByRole("button", { name: /^Status/ }));
+    expect(titles().slice(0, 2).sort()).toEqual(["C-tilsyn", "D-tagrende"]);
+    fireEvent.click(within(table).getByRole("button", { name: /^Mål/ }));
+    expect(titles()).toEqual(["C-tilsyn", "B-service", "A-installation", "D-tagrende"]);
+    // Filters: the chosen item, year, price, and no target.
+    fireEvent.change(screen.getByLabelText("Mål"), { target: { value: "item" } });
+    fireEvent.change(screen.getByLabelText("Genstand"), { target: { value: String(pump.id) } });
+    expect(titles().sort()).toEqual(["A-installation", "B-service"]);
+    fireEvent.change(screen.getByLabelText("År"), { target: { value: "2025" } });
+    expect(titles()).toEqual(["B-service"]);
+    fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre" }));
+    fireEvent.change(screen.getByPlaceholderText(/^Søg/), { target: { value: "Wosort" } });
+    await waitFor(() => expect(titles()).toHaveLength(4));
+    fireEvent.change(screen.getByLabelText("Pris"), { target: { value: "without" } });
+    expect(titles()).toEqual(["D-tagrende"]);
+    fireEvent.change(screen.getByLabelText("Pris"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Mål"), { target: { value: "none" } });
+    expect(titles()).toEqual(["D-tagrende"]);
+    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "invoiced" } });
+    expect(screen.getByText("Ingen arbejdsordrer passer til filtrene.")).toBeInTheDocument();
+  });
   it("documents: sort by clicking the column headers and filter by link, file type and import date", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const dir = mkdtempSync(join(tmpdir(), "ppm-docsort-"));
@@ -1202,7 +1322,7 @@ describe("phase 2b.9 – rendered components", () => {
     await tx("Txtest husleje", -800_000, String(exp.id));
     renderAt("/okonomi?tab=tx");
     await settle("Økonomi");
-    fireEvent.change(screen.getByPlaceholderText("Søg i posteringstekst"), { target: { value: "Txtest" } });
+    fireEvent.change(screen.getByPlaceholderText("Søg i posteringstekst og noter"), { target: { value: "Txtest" } });
     const table = await screen.findByRole("table", { name: "Posteringer" });
     const texts = () => [...table.querySelectorAll("tbody tr td:nth-child(2)")].map((td) => td.textContent?.replace("Txtest ", ""));
     await waitFor(() => expect(texts()).toHaveLength(4));
@@ -1226,6 +1346,32 @@ describe("phase 2b.9 – rendered components", () => {
     expect(texts()).toEqual(["supermarked"]);
     fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre" }));
     expect(texts()).toHaveLength(4);
+  });
+  it("posteringer: a note can be added, shown, found by search, edited and removed", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const acc = await createEntity(ctx, "account", { name: "Notekonto" });
+    const tx = await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: env.clock.today(), text: "Notetest byggemarked", amount_minor: -89_500, dedupe_hash: "notetest1" });
+    renderAt("/okonomi?tab=tx");
+    await settle("Økonomi");
+    fireEvent.click(await screen.findByRole("button", { name: "Tilføj note for Notetest byggemarked" }));
+    let dialog = await screen.findByRole("dialog", { name: "Note på postering" });
+    fireEvent.change(within(dialog).getByLabelText("Note"), { target: { value: "Maling til carporten" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Note på postering" })).toBeNull());
+    const table = screen.getByRole("table", { name: "Posteringer" });
+    expect(await within(table).findByText("Maling til carporten")).toBeInTheDocument();
+    const [row] = await archive.db.select<{ note: string | null }>("SELECT note FROM bank_transaction WHERE id = ?", [String(tx.id)]);
+    expect(row!.note).toBe("Maling til carporten");
+    fireEvent.change(screen.getByPlaceholderText("Søg i posteringstekst og noter"), { target: { value: "carporten" } });
+    await waitFor(() => expect(screen.getByText("Notetest byggemarked")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Rediger note for Notetest byggemarked" }));
+    dialog = await screen.findByRole("dialog", { name: "Note på postering" });
+    expect(within(dialog).getByLabelText("Note")).toHaveValue("Maling til carporten");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Fjern note" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Note på postering" })).toBeNull());
+    await waitFor(() => expect(within(screen.getByRole("table", { name: "Posteringer" })).queryByText("Maling til carporten")).toBeNull());
+    const [after] = await archive.db.select<{ note: string | null }>("SELECT note FROM bank_transaction WHERE id = ?", [String(tx.id)]);
+    expect(after!.note).toBeNull();
   });
   it("recurring expense: several persons can be chosen in the dialog; the list filters by person", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");

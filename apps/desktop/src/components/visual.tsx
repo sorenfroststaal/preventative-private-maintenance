@@ -12,8 +12,11 @@ import {
 } from "lucide-react";
 import { moduleDef, type ModuleId } from "../lib/modules";
 
-/** Sets the module colour (--mc) used by icon backgrounds and card borders. */
-export const moduleStyle = (id: ModuleId): CSSProperties => ({ ["--mc" as string]: `var(${moduleDef(id).token})` });
+/** Sets the module colour (--mc) used by icon backgrounds and card borders, and the icon colour on it (--mc-on). */
+export const moduleStyle = (id: ModuleId): CSSProperties => {
+  const token = moduleDef(id).token;
+  return { ["--mc" as string]: `var(${token})`, ["--mc-on" as string]: `var(${token}-on, var(--c-on))` };
+};
 
 /** Decorative module icon on the module's colour (aria-hidden: always shown next to text). */
 export function ModuleIcon({ id, large }: { id: ModuleId; large?: boolean }) {
