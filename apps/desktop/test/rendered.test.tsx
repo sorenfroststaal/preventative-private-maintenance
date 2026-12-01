@@ -816,6 +816,30 @@ describe("phase 2b.9 – rendered components", () => {
     expect(await screen.findByText(/^f\. 12\.03\.2017 \(\d+ år\)$/)).toBeInTheDocument();
   });
 
+  it("Lister: a person gets contact information and a photo, shown in the list and the detail", async () => {
+    renderAt("/lister?liste=person");
+    await settle("Lister");
+    fireEvent.click(await screen.findByRole("button", { name: "Ny person" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny person" });
+    fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Karl Kontakt" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Telefon/), { target: { value: "11 22 33 44" } });
+    fireEvent.change(within(dialog).getByLabelText(/^E-mail/), { target: { value: "karl@example.invalid" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Adresse/), { target: { value: "Eksempelvej 2" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT phone, email, address FROM person WHERE name = 'Karl Kontakt'")).toEqual([
+        { phone: "11 22 33 44", email: "karl@example.invalid", address: "Eksempelvej 2" },
+      ]),
+    );
+    expect(await screen.findByText("11 22 33 44 · karl@example.invalid")).toBeInTheDocument();
+    const detail = await screen.findByRole("complementary", { name: "Karl Kontakt" });
+    picked.files = [photoPath];
+    fireEvent.click(within(detail).getByRole("button", { name: "Vælg billede" }));
+    expect(await within(detail).findByRole("button", { name: "Skift billede" })).toBeInTheDocument();
+    const [karl] = await archive.db.select<{ id: string }>("SELECT id FROM person WHERE name = 'Karl Kontakt'");
+    expect(await archive.db.select("SELECT role FROM document_link WHERE target_type = 'person' AND target_id = ?", [karl!.id])).toEqual([{ role: "photo" }]);
+  });
+
   it("documents: images get a preview and the Koblinger column names the linked records", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const item = await createEntity(ctx, "item", { name: "Koblingstest-lampe" });
