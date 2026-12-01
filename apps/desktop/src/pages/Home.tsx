@@ -19,9 +19,11 @@ import { Avatar, EmptyState, PageHeader } from "../components/visual";
 import { attachPending, PendingAttachments, PhotoStrip, type PendingFile } from "../components/Attachments";
 import { ReceiptSuggestionBanner } from "../components/ReceiptSuggest";
 import { ItemLending, LendingTab } from "../components/Lending";
+import { PropertyBbr } from "../components/Bbr";
 import { GiftsTab } from "../components/Gifts";
 import { ArchiveTab, DisposeButton } from "../components/Disposal";
 import { BulkBar, ComponentPath, ComponentsTab, DeadlineBadges, DeadlinePanel, ItemTree, ItemWorkOrders } from "../components/Components";
+import { ItemDefects } from "../components/Defects";
 
 export function Home() {
   const [params, setParams] = useSearchParams();
@@ -329,6 +331,7 @@ function ItemDetail({ item, onArchived }: { item: Row; onArchived(): void }) {
           { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="item" targetId={id} /> },
           { id: "components", label: "Komponenter", content: () => <ComponentsTab item={item} /> },
           { id: "wo", label: "Arbejdsordrer", content: () => <ItemWorkOrders item={item} /> },
+          { id: "defects", label: "Fejl og mangler", content: () => <ItemDefects item={item} /> },
           { id: "ins", label: "Forsikring", content: () => <ItemPolicies itemId={id} /> },
           { id: "hist", label: "Historik", content: () => <HistoryTab targetType="item" targetId={id} /> },
           { id: "tasks", label: "Opgaver", content: () => <TasksTab targetType="item" targetId={id} module="Bolig og inventar" /> },
@@ -378,6 +381,7 @@ function Properties() {
             </span>
           </div>
           <p className="muted">{String(p.address ?? "")}</p>
+          <PropertyBbr property={p} />
           <h4>Rum og områder</h4>
           <ul className="plain">
             {(locations.data ?? [])

@@ -1,6 +1,17 @@
 # Status (branch `claude/app`)
 
-Opdateret: 30.11.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er foreslået. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 30.11.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+
+## Kommunikation (ønske 01.12.2026, migration 0020)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Fanen Kommunikation med sager mod offentlige og private instanser (udredning, kommune, jobsøgning, arbejdsplads, skole, PPR, bank, reklamation m.fl.) | Opfyldt **[T]** | `communication.test.ts`, `rendered.test.tsx` (side, liste, filtre, detalje) |
+| Flere kontakter pr. sag med rolle | Opfyldt **[T]** | `caseContacts`/`addCaseContact`; filtrering på instans finder også sager med kontakter under den |
+| Kontakter i flere niveauer (sagsbehandler under kommune) | Opfyldt **[T]** | `contact.parent_id`, cykler afvises, træ i *Lister › Kontakter* og stier i rullelister |
+| Log over henvendelser med bilag | Opfyldt **[T]** | Retning, kanal, kontakt, emne, referat; bilag via `document_link`; modtaget svar genåbner en afventende sag |
+| Kobling til Overblik og tidslinje | Opfyldt **[T]** | Begivenhedstypen `communication` i `timelineEvents` (kalender, tidslinje og PR #19's datakilde `events.communication`), panel på Overblik med frister og afventende sager |
+| Private sager | Opfyldt **[T]** | Skjult for andre brugere i liste, tidslinje, Overblik og søgning (F60) |
 
 ## Fase 1: kriterier
 
@@ -100,6 +111,19 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - Formularerne for genstande, bygningsdele, husdyr, biler, policer, rum, boliger, kontakter, personer, husstande, konti, betalingskanaler og kategorier har *Ikon i listen*: et gitter af ikoner, 9 færdige farver, *Temaets farve* og *Egen farve*. *Intet ikon* går tilbage til standarden.
 - Ikonet erstatter modulets ikon og postens foto i rækken (Bolig og inventar, komponenter, træet, Bil, Forsikring, Udlån). *Lister* viser nu et ikon foran navnet i alle postlister.
 - Tests: `recordIcons.test.ts` (sæt, ret, fjern med audit, validering, slet helt), `rendered.test.tsx` "record icons: …".
+## Ønske 01.12.2026: pension og testamente (migration 0021)
+
+- **Migration 0021** (`docs/spec/schema-0021.sql`, foreslået i denne PR): tabellerne `pension` og `testament`, og `document_link` genopbygges, så begge kan få bilag. Nummeret er valgt, så det ikke støder sammen med 0015–0020 fra andre åbne ændringer; listen over bilagsmål tager også `comm_case` og `comm_entry` fra 0020 med (F62).
+- **Økonomi › Pension:** ordninger med ejer, type, selskab, depotværdi pr. dato, indbetaling og forventet udbetaling pr. måned, udbetaling fra (alder eller dato, år beregnes ud fra fødselsåret), dækninger ved død, tab af erhvervsevne og kritisk sygdom og begunstigede. Øverst summer, og en tabel pr. person, når flere har ordninger. En værdi over et år gammel markeres. Detaljen har *Oplysninger* og *Bilag* (fx PDF fra PensionsInfo).
+- **Økonomi › Testamente:** testamenter, gensidige testamenter, ægtepagter og fremtidsfuldmagter med form, personer, underskriftsdato, registrering i Centralregistret, hvor originalen ligger, advokat, bobestyrer, arvinger, næste gennemgang og tilbagekaldelse. Status er *Gældende*, *Gennemgå* eller *Tilbagekaldt*. Detaljen har *Oplysninger* og *Bilag*.
+- Søgning, dokumentlisten (filtrér på kobling *Pension* og *Testamente*), MCP (`finance` med `kind: "pensions"` og `"testaments"`, `list`, `propose`). Demoarkivet har tre syntetiske ordninger og et gensidigt testamente.
+- Tests: `pension.test.ts` (migration og bevarede bilag, summer pr. person, gammel værdi, udbetalingsår, validering, søgning, testamentestatus og bilag), `ai.test.ts` (finance pensions/testaments), `rendered.test.tsx` "Økonomi › Pension …" og "Økonomi › Testamente …".
+## Ønske 01.12.2026: fejl og mangler på komponenter (migration 0023)
+
+- **Migration 0023** (`docs/spec/schema-0023.sql`, foreslået i denne ændring): tabellen `defect` med genstand eller komponent, titel, beskrivelse, alvor, status, fundet- og udbedringsdato, arbejdsordre, reklamationsdato og forsikringsskade. `document_link` genopbygges med `defect` (og typerne fra 0020 og 0021, så genopbygningen ikke fjerner dem). Nummeret er valgt, så det ikke støder sammen med 0015–0022 fra andre åbne ændringer.
+- **Fanen Fejl og mangler** på genstanden viser genstandens og komponenternes fejl (mærket "på …"), åbne og alvorlige først, med *Vis lukkede*, *Ny fejl eller mangel*, *Opret arbejdsordre* og reklamationsstatus. En fejl åbnes i en dialog med *Fotos og bilag*. Komponenterne har "Fejl …" og et mærke med antallet af åbne fejl.
+- Core: `defectsForItem`, `openDefectCounts`, `defectsForWorkOrder` og `createWorkOrderForDefect`; udbedringsdatoen sættes og ryddes med status. Søgning, MCP `list` og `propose` kender `defect`. Demoarkivet har to syntetiske fejl.
+- Tests: `defects.test.ts` (migration, rækkefølge, stier, reklamation, datoregler, arbejdsordre, bilag) og `rendered.test.tsx` "defects on components …".
 
 ## Ønske 27.11.2026: arkivér med årsag, Arkiv og slet helt (migration 0013)
 
@@ -110,6 +134,15 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - Demoarkivet har en solgt cykel og en kasseret elkedel i Arkiv.
 - Tests: `disposal.test.ts` (migration, årsager, søgning, gendan, slet med og uden komponenter), `rendered.test.tsx` "archive reasons …" og C5.
 - **Shift-klik (ønske 27.11.2026):** Shift-klik vælger alle genstande fra den åbne (eller sidst klikkede) genstand til den, der klikkes på, i den viste rækkefølge – både i listen og i træet (kun udfoldede grene, hver genstand én gang). Test: `rendered.test.tsx` "multi-select: Shift-click selects from the open item …".
+
+## Ønske 01.12.2026: BBR-oplysninger på huset (migration 0022)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| BBR-stamdata på boligen (BFE, matrikel, kommune, grundareal, dato) | Opfyldt **[T]** | `bbr.test.ts`, `rendered.test.tsx` |
+| Bygninger med år, arealer, materialer, varme, vand, afløb og rum; arkivering | Opfyldt **[T]** | `bbr.test.ts` (validering, summer, arkiverede tælles ikke), `rendered.test.tsx` (opret bygning i UI) |
+| Opmærksomhedspunkter for vedligehold ud fra BBR | Opfyldt **[T]** | `bbr.test.ts` (asbest, PCB, stråtag, olie, vand, afløb) |
+| Import fra offentlige BBR-data | Ikke bygget | Ingen netværkskald (AGENTS.md). Se AFVIGELSER F63. |
 
 ## Ønske 01.12.2026: lyst og mørkt tema og egne farver
 
@@ -142,6 +175,13 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 Tests: `packages/core/test/timelineChart.test.ts` (perioder, ISO-uger over årsskiftet, økonomi med kontofilter, kumuleret og budget pr. uge, km interpoleret uden ekstrapolation, opgaver og begivenheder, ukendt dataelement, lagring, backup og gendannelse) og `apps/desktop/test/timeline.test.tsx` (tekstopsummering, forklaring, periode, kvartal, tabel, piletaster, træk og slip, dialog, gem som nyt og skift layout). Grafen er også gennemset som skærmbillede i lyst og mørkt tema.
 
 Senere: flere dataelementer (helbredsmålinger, forbrugsaflæsninger, saldo pr. konto), flere grafer på samme overblik (små multipler), eksport af grafen som billede, deling af layouts som fil, og at klikke på en markør åbner posten.
+## Ønske 01.12.2026: diagnoser under helbred (migration 0019)
+
+- **Migration 0019** (`docs/spec/schema-0019.sql`, foreslået i denne PR): tabellen `health_diagnosis` med diagnose, kode (fx ICD-10), dato, behandler (kontakt), noter og ophørsdato (tom = aktiv). Nummeret springer 0017–0018 over, som er reserveret til andre åbne ændringer.
+- **Helbred › Diagnoser** (ny fane efter *Besøg*): diagnose, kode, *Stillet* og *Status* (*Aktiv* eller *Ophørt dd.mm.åååå*), aktive først. Formularen har også *Stillet af* (kontakt, "+ Ny" opretter en læge) og *Noter*.
+- Diagnoser følger reglerne for private helbredsdata, søges på navn, kode, behandler og noter, og kommer med i MCP-værktøjet `health` (`diagnoses`), `list` og `propose`. Demoarkivet har en syntetisk diagnose (Astma, J45) på Ida.
+- Diagnoser kan endnu ikke få bilag (`document_link.target_type` tillader ikke typen; kræver en senere migration).
+- Tests: `diagnoses.test.ts` (migration, validering, rækkefølge, søgning, privat synlighed), `ai.test.ts` "with health shared …", `rendered.test.tsx` "Helbred: the Diagnoser tab …".
 
 ## Ønske 30.11.2026 (3): arbejdsordrer på komponenter
 
@@ -152,6 +192,15 @@ Senere: flere dataelementer (helbredsmålinger, forbrugsaflæsninger, saldo pr. 
 - **Arbejdsordrer:** alle kolonner sorterer (`useSort`; status i arbejdsgangens rækkefølge, pris og registreret nyeste/højeste først, tomme sidst). Nye filtre: konkret mål (fx den enkelte genstand) under det valgte måltype, "Intet bestemt mål" og med/uden pris, med antal og "Nulstil filtre". Test: `rendered.test.tsx` "work orders: sort …".
 - Rettet: toast-timere ryddes, når vinduet lukkes (fejl i CI: en timer fyrede efter testmiljøet var lukket).
 - Tests: `components.test.ts` "work orders on components", `rendered.test.tsx` "work orders on components …".
+
+## Ønske 01.12.2026: selvrisiko, dækningsloft og underpunkter på forsikringer (migration 0018)
+
+- **Migration 0018** (`docs/spec/schema-0018.sql`, foreslået i denne PR; 0015 og 0016 er merget, 0017 er reserveret): `policy.annual_deductible_minor`, `claim_cap_minor`, `period_cap_minor`, `period_reset_md`, tabellen `policy_section` (underpunkter med egen selvrisiko, evt. gratis og uden om den samlede selvrisiko, og eget loft) og `claim.amount_minor` og `claim.section_id`.
+- Migrationskøreren kører nu alle migrationer, der ikke er registreret, også lavere numre end den højeste. Så skader det ikke, at 0018 merges før 0015–0017.
+- *Forsikring › Selvrisiko og dækning* viser periode, betalt og resterende samlet selvrisiko, brugt og resterende dækning og underpunkterne. Skadesager har *Beløb* og *Underpunkt*, viser selvrisiko og dækket beløb pr. sag og kan rettes.
+- Fornyelsesdatoen er valgfri: policer uden fornyelse står ikke længere under "Mangler oplysninger" (F57).
+- Rettet: *Ny skadesag* krævede, at man valgte en status; nu er "Anmeldt" forvalgt.
+- Tests: `deductibles.test.ts` (migration, rækkefølge af migrationer, perioder, tandforsikring, lofter og udbetalinger), `documents2.test.ts` (ingen "mangler" for fornyelse), `rendered.test.tsx` "a policy tracks a yearly deductible …".
 
 ## Ønske 01.12.2026: kontaktoplysninger og billeder på personer (migration 0016)
 

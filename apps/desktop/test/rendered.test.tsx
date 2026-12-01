@@ -24,6 +24,9 @@ import {
   setSetting,
   setRecordIcon,
   createTask,
+  createCase,
+  createEntry,
+  addCaseContact,
   createPairingCode,
   createUser,
   redeemPairingCode,
@@ -936,6 +939,31 @@ describe("phase 2b.9 – rendered components", () => {
     await screen.findByRole("heading", { level: 1, name: "Bolig og inventar" });
   });
 
+  it("Helbred: the Diagnoser tab adds a diagnosis and shows it as active, then as ended", async () => {
+    renderAt("/helbred");
+    await settle("Helbred");
+    fireEvent.click(await screen.findByRole("tab", { name: "Diagnoser" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tilføj" }));
+    const dialog = await screen.findByRole("dialog", { name: "Tilføj" });
+    fireEvent.change(within(dialog).getByLabelText(/^Diagnose/), { target: { value: "Astma" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Kode/), { target: { value: "J45" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Stillet$/), { target: { value: "2024-03-01" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT name, code, diagnosed_date, end_date FROM health_diagnosis")).toEqual([
+        { name: "Astma", code: "J45", diagnosed_date: "2024-03-01", end_date: null },
+      ]),
+    );
+    expect(await screen.findByRole("columnheader", { name: "Status" })).toBeInTheDocument();
+    const row = (await screen.findByText("Astma")).closest("tr")!;
+    expect(within(row).getByText("Aktiv")).toBeInTheDocument();
+    fireEvent.click(row);
+    const edit = await screen.findByRole("dialog", { name: "Redigér" });
+    fireEvent.change(within(edit).getByLabelText(/^Ophørt/), { target: { value: "2026-11-01" } });
+    fireEvent.click(within(edit).getByRole("button", { name: /Gem/ }));
+    expect(await screen.findByText("Ophørt 01.11.2026")).toBeInTheDocument();
+  });
+
   it("Nyt rum: the only property is chosen, 'Del af' lists only rooms in that property and is optional", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const props = await archive.db.select<{ id: string }>(
@@ -970,6 +998,43 @@ describe("phase 2b.9 – rendered components", () => {
     );
     for (const p of props)
       await archive.db.execute("UPDATE property SET archived_at = NULL WHERE id = ?", [p.id]);
+  });
+
+  it("BBR: the property shows its BBR data, buildings with totals and hints, and a building can be added", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const house = await createEntity(ctx, "property", { name: "BBR-testhus", kind: "house", bfe_number: "7654321", plot_area_m2: 900 });
+    await createEntity(ctx, "property_building", {
+      property_id: String(house.id),
+      name: "BBR-stuehus",
+      use_code: "detached_house",
+      construction_year: 1968,
+      built_area_m2: 120,
+      roof_material: "fibre_cement_asbestos",
+    });
+    const { container } = renderAt("/bolig?tab=property");
+    await settle("Bolig og inventar");
+    const panel = (await screen.findByRole("heading", { level: 3, name: "BBR-testhus" })).closest(".panel") as HTMLElement;
+    await within(panel).findByText("7654321");
+    expect(within(panel).getByText("900 m²")).toBeTruthy();
+    expect(within(panel).getByText("BBR-stuehus")).toBeTruthy();
+    const hints = await within(panel).findByRole("note", { name: "Opmærksomhedspunkter fra BBR" });
+    expect(hints.textContent).toContain("fibercement med asbest");
+    expect(hints.textContent).toContain("PCB");
+    checkButtons(container, "BBR");
+    fireEvent.click(within(panel).getByRole("button", { name: "Tilføj bygning" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny bygning" });
+    fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "BBR-garage" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Anvendelse/), { target: { value: "garage" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Bebygget areal/), { target: { value: "30" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT name, use_code, built_area_m2 FROM property_building WHERE property_id = ? ORDER BY name", [String(house.id)])).toEqual([
+        { name: "BBR-garage", use_code: "garage", built_area_m2: 30 },
+        { name: "BBR-stuehus", use_code: "detached_house", built_area_m2: 120 },
+      ]),
+    );
+    await within(panel).findByText("150 m²");
+    await archive.db.execute("UPDATE property SET archived_at = 'x' WHERE id = ?", [String(house.id)]);
   });
 
   it("items: several owners can be chosen; the list can be filtered by person and shows the owner's initials", async () => {
@@ -1135,6 +1200,45 @@ describe("phase 2b.9 – rendered components", () => {
     await waitFor(async () => expect(await archive.db.select("SELECT target_type, target_id FROM policy_coverage WHERE policy_id = ?", [String(pol.id)])).toEqual([{ target_type: "pet", target_id: String(dog.id) }]));
     await waitFor(() => expect(within(group).getByRole("button", { name: /Fido-test/ })).toHaveAttribute("aria-pressed", "true"));
   });
+  it("a policy tracks a yearly deductible, caps and sub-items with their own deductible (01.12.2026)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const pol = await createEntity(ctx, "policy", { kind: "health", title: "Tandforsikring-test", annual_deductible_minor: 100000, period_cap_minor: 500000 });
+    const other = await createEntity(ctx, "policy", { kind: "travel", title: "Anden police-test" });
+    await createEntity(ctx, "policy_section", { policy_id: String(other.id), name: "Fremmed underpunkt" });
+    await createEntity(ctx, "claim", { policy_id: String(pol.id), incident_date: "2026-03-01", description: "Fyldning", amount_minor: 70000 });
+    renderAt(`/forsikring?id=${String(pol.id)}`);
+    await settle("Forsikring");
+    const row = (await screen.findByText("Tandforsikring-test", { selector: ".text" })).closest("tr")!;
+    expect(row.textContent).toContain("1.000,00 kr. pr. periode");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Selvrisiko og dækning" }));
+    const panel = await screen.findByLabelText("Selvrisiko og dækning i perioden");
+    expect(panel.textContent).toContain("01.01.2026 – 31.12.2026");
+    expect(panel.textContent).toMatch(/700,00 kr\. betalt af 1\.000,00 kr\. · 300,00 kr\. tilbage/);
+    const form = screen.getByRole("form", { name: "Nyt underpunkt" });
+    fireEvent.change(within(form).getByLabelText(/^Underpunkt/), { target: { value: "Tandrensning-test" } });
+    fireEvent.change(within(form).getByLabelText(/^Selvrisiko pr\. skade/), { target: { value: "0" } });
+    fireEvent.change(within(form).getByLabelText(/^Tæller med/), { target: { value: "0" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Opret" }));
+    const list = await screen.findByRole("list", { name: "Underpunkter" });
+    await waitFor(() => expect(list.textContent).toContain("Tandrensning-test"));
+    expect(list.textContent).toContain("Gratis · uden om samlet selvrisiko");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Skadesager" }));
+    const claimForm = await screen.findByRole("form", { name: "Ny skadesag" });
+    fireEvent.change(within(claimForm).getByLabelText(/^Skadesdato/), { target: { value: "2026-04-01" } });
+    fireEvent.change(within(claimForm).getByLabelText(/^Beskrivelse/), { target: { value: "Rens" } });
+    fireEvent.change(within(claimForm).getByLabelText(/^Beløb/), { target: { value: "500" } });
+    const section = within(claimForm).getByLabelText(/^Underpunkt/);
+    await waitFor(() => expect(within(section).getByRole("option", { name: "Tandrensning-test" })).toBeInTheDocument());
+    expect(within(section).queryByRole("option", { name: "Fremmed underpunkt" })).toBeNull();
+    const [sec] = await archive.db.select<{ id: string }>("SELECT id FROM policy_section WHERE name = 'Tandrensning-test'");
+    fireEvent.change(section, { target: { value: sec!.id } });
+    fireEvent.click(within(claimForm).getByRole("button", { name: "Opret" }));
+    await screen.findByText(/Selvrisiko 0,00 kr\. · dækket 500,00 kr\. \(beregnet\)/);
+    expect(screen.getByText(/Selvrisiko 700,00 kr\. · dækket 0,00 kr\./)).toBeInTheDocument();
+    expect(await archive.db.select("SELECT amount_minor, section_id FROM claim WHERE description = 'Rens'")).toEqual([{ amount_minor: 50000, section_id: sec!.id }]);
+  });
   it("loans show interest now, paid and left, before or after the interest deduction", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     await createEntity(ctx, "loan", { name: "Rente-boliglån", kind: "mortgage", principal_minor: 100_000_000, balance_minor: 90_000_000, balance_date: "2026-01-01", interest_rate: 4, payment_minor: 600_000, payment_period: "month", start_date: "2024-01-01" });
@@ -1158,6 +1262,56 @@ describe("phase 2b.9 – rendered components", () => {
     } catch {
       // ignore
     }
+  });
+  it("Økonomi › Pension: a new scheme is saved and counted in the totals, with an old value flagged", async () => {
+    renderAt("/okonomi?tab=pension");
+    await settle("Økonomi");
+    fireEvent.click(await screen.findByRole("button", { name: "Ny pensionsordning" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny pensionsordning" });
+    fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Pens-test arbejdsmarked" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Depotværdi/), { target: { value: "123.456,00" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Værdi pr\./), { target: { value: "2020-01-01" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Indbetaling pr\. måned/), { target: { value: "2.500" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Forventet udbetaling pr\. måned/), { target: { value: "8.000" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Dækning ved død/), { target: { value: "400.000" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT kind, value_minor, contribution_monthly_minor, payout_monthly_minor, death_cover_minor FROM pension WHERE name = 'Pens-test arbejdsmarked'")).toEqual([
+        { kind: "labour_market", value_minor: 12_345_600, contribution_monthly_minor: 250_000, payout_monthly_minor: 800_000, death_cover_minor: 40_000_000 },
+      ]),
+    );
+    const totals = await screen.findByRole("region", { name: "Pension i alt" });
+    await waitFor(() => expect(totals.textContent).toContain("123.456,00 kr."));
+    expect(totals.textContent).toContain("Forventet udbetaling pr. måned");
+    const row = (await screen.findAllByText("Pens-test arbejdsmarked")).map((e) => e.closest("tr")).find(Boolean)!;
+    expect(within(row).getByText("Arbejdsmarkedspension")).toBeInTheDocument();
+    expect(within(row).getByText("Over et år gammel")).toBeInTheDocument();
+    expect(row.textContent).toContain("Død 400.000,00 kr.");
+    expect(await screen.findByRole("complementary", { name: "Pensionsordning" })).toBeInTheDocument();
+  });
+  it("Økonomi › Testamente: a new will is saved and shown with where the original is kept and a review status", async () => {
+    renderAt("/okonomi?tab=testament");
+    await settle("Økonomi");
+    fireEvent.click(await screen.findByRole("button", { name: "Nyt testamente" }));
+    const dialog = await screen.findByRole("dialog", { name: "Nyt testamente" });
+    fireEvent.change(within(dialog).getByLabelText(/^Titel/), { target: { value: "Test-testamente" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Form$/), { target: { value: "notarial" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Underskrevet/), { target: { value: "2019-04-01" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Originalen opbevares/), { target: { value: "Brandboks i kælderen" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Gennemgå igen/), { target: { value: "2020-01-01" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT kind, form, registered, storage_location, revoked_date FROM testament WHERE title = 'Test-testamente'")).toEqual([
+        { kind: "will", form: "notarial", registered: 0, storage_location: "Brandboks i kælderen", revoked_date: null },
+      ]),
+    );
+    const table = await screen.findByRole("table", { name: "Testamenter" });
+    const row = (await within(table).findByText("Test-testamente")).closest("tr")!;
+    expect(within(row).getByText("Notartestamente")).toBeInTheDocument();
+    expect(within(row).getByText("Brandboks i kælderen")).toBeInTheDocument();
+    expect(within(row).getByText("Gennemgå")).toBeInTheDocument();
+    const detail = await screen.findByRole("complementary", { name: "Testamente" });
+    expect(within(detail).getByRole("tab", { name: "Bilag" })).toBeInTheDocument();
   });
   it("work orders on components: created from the component row, listed under the item's Arbejdsordrer tab, and named by path", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
@@ -1309,6 +1463,43 @@ describe("phase 2b.9 – rendered components", () => {
     expect(texts()).toEqual(["supermarked"]);
     fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre" }));
     expect(texts()).toHaveLength(4);
+  });
+  it("defects on components: registered from the component row, listed under the item's Fejl og mangler tab, and a work order is created from the defect", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const washer = await createEntity(ctx, "item", { name: "FM-vaskemaskine", complaint_until: "2099-01-01" });
+    const pump = await createEntity(ctx, "item", { name: "FM-pumpe", parent_item_id: String(washer.id), component_role: "part" });
+    await createEntity(ctx, "defect", { item_id: String(washer.id), title: "FM-ridse", severity: "cosmetic", found_date: "2026-10-01", status: "resolved" });
+    renderAt(`/bolig?id=${String(washer.id)}&tab=components`);
+    await settle("Bolig og inventar");
+    const detail = await screen.findByRole("complementary", { name: "Genstand" });
+    fireEvent.click(await within(detail).findByRole("button", { name: "Ny fejl eller mangel på FM-pumpe" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny fejl eller mangel på FM-pumpe" });
+    fireEvent.change(within(dialog).getByLabelText(/^Fejl eller mangel/), { target: { value: "FM-pumpen larmer" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Alvor/), { target: { value: "major" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT item_id, severity, status FROM defect WHERE title = 'FM-pumpen larmer'")).toEqual([
+        { item_id: String(pump.id), severity: "major", status: "open" },
+      ]),
+    );
+    expect(await within(detail).findByText("1 åben fejl")).toBeInTheDocument();
+    fireEvent.click(within(detail).getByRole("tab", { name: "Fejl og mangler" }));
+    const table = await within(detail).findByRole("table", { name: "Fejl og mangler på genstanden" });
+    await waitFor(() => expect(table.textContent).toContain("FM-pumpen larmer"));
+    expect(table.textContent).toContain("på FM-vaskemaskine › FM-pumpe");
+    expect(table.textContent).toContain("Væsentlig");
+    expect(table.textContent).not.toContain("FM-ridse");
+    fireEvent.click(within(detail).getByLabelText(/Vis lukkede/));
+    await waitFor(() => expect(table.textContent).toContain("FM-ridse"));
+    expect(table.textContent).toContain("Inden for reklamationsretten");
+    fireEvent.click(within(table).getByRole("button", { name: "Opret arbejdsordre for FM-pumpen larmer" }));
+    await waitFor(async () =>
+      expect(
+        await archive.db.select("SELECT d.status, w.title, w.target_id FROM defect d JOIN work_order w ON w.id = d.work_order_id WHERE d.title = 'FM-pumpen larmer'"),
+      ).toEqual([{ status: "in_progress", title: "Udbedring: FM-pumpen larmer", target_id: String(pump.id) }]),
+    );
+    await waitFor(() => expect(table.textContent).toContain("Under udbedring"));
+    expect(within(table).getByRole("link", { name: "Udbedring: FM-pumpen larmer" })).toBeInTheDocument();
   });
   it("posteringer: a note can be added, shown, found by search, edited and removed", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
@@ -2056,5 +2247,56 @@ describe("phase 2b.9 – rendered components", () => {
     } catch {
       // ignore
     }
+  });
+});
+
+describe("Kommunikation (migration 0020)", () => {
+  it("lists cases, logs a reply that reopens a waiting case, shows contacts nested and the case on Overblik", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const kommune = await createEntity(ctx, "contact", { name: "Kommune Test", kind: "other" });
+    const mette = await createEntity(ctx, "contact", { name: "Sagsbehandler Test", kind: "other", parent_id: String(kommune.id), role: "Sagsbehandler" });
+    const c = await createCase(ctx, { title: "Sag om støtte", category: "municipality", contact_id: String(kommune.id), opened_date: "2026-11-01", next_date: addDays(TODAY, 3), next_action: "Svar på brev" });
+    await addCaseContact(ctx, String(c.id), String(mette.id));
+    await createEntry(ctx, { case_id: String(c.id), entry_date: "2026-11-02", direction: "out", channel: "digital_post", subject: "Ansøgning sendt" }, { waitForReply: true });
+
+    const { container } = renderAt("/kommunikation");
+    await settle("Kommunikation");
+    const row = (await screen.findByText("Sag om støtte", { selector: "td" })).closest("tr")!;
+    expect(within(row).getByText("Kommune")).toBeInTheDocument();
+    expect(within(row).getByText("Afventer svar")).toBeInTheDocument();
+    fireEvent.click(row);
+    const detail = await screen.findByRole("complementary", { name: "Sag om støtte" });
+    expect(await within(detail).findByText("Ansøgning sendt")).toBeInTheDocument();
+    checkButtons(container, "Kommunikation");
+
+    // Log a reply through the form: the case goes back to open.
+    fireEvent.click(within(detail).getByRole("button", { name: "Modtaget" }));
+    const dialog = await screen.findByRole("dialog", { name: "Modtaget henvendelse" });
+    fireEvent.change(within(dialog).getByLabelText(/Emne/), { target: { value: "Svar fra kommunen" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
+    expect(await within(detail).findByText("Svar fra kommunen")).toBeInTheDocument();
+    await waitFor(async () => expect((await archive.db.select<{ status: string }>("SELECT status FROM comm_case WHERE id = ?", [String(c.id)]))[0]!.status).toBe("open"));
+
+    // Several contacts per case, shown with the body they belong to.
+    fireEvent.click(within(detail).getByRole("tab", { name: "Kontakter" }));
+    expect(await within(detail).findByText("Kommune Test › Sagsbehandler Test")).toBeInTheDocument();
+    expect(within(detail).getByRole("button", { name: "+ Ny person under Kommune Test" })).toBeInTheDocument();
+    checkButtons(container, "Kommunikation/Kontakter");
+    cleanup();
+
+    // Lister → Kontakter: the caseworker indented under the municipality, and a contact can be added under one.
+    renderAt("/lister?liste=contact");
+    await settle("Lister");
+    expect(await screen.findByText("└ Sagsbehandler Test", { selector: "td, td span.text" })).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Kommune Test", { selector: "td, td span.text" }));
+    expect(await screen.findByRole("button", { name: "+ Ny kontakt under Kommune Test" })).toBeInTheDocument();
+    cleanup();
+
+    // Overblik: the deadline within 14 days.
+    renderAt("/");
+    await settle("Overblik");
+    const panel = (await screen.findByRole("heading", { level: 2, name: /Kommunikation/ })).closest(".panel")!;
+    expect(within(panel as HTMLElement).getByText("Sag om støtte")).toBeInTheDocument();
+    expect(within(panel as HTMLElement).getByText("· Svar på brev")).toBeInTheDocument();
   });
 });

@@ -87,6 +87,7 @@ export async function reindex(db: DbAdapter, type: EntityType, row: Row): Promis
   const id = String(row.id);
   await db.execute("DELETE FROM search_index WHERE entity_type = ? AND entity_id = ?", [type, id]);
   if (meta.archivable && row.archived_at) return;
+  if (meta.search.hidden && (await meta.search.hidden(row, db))) return;
   await db.execute(
     "INSERT INTO search_index (entity_type, entity_id, module, title, body) VALUES (?,?,?,?,?)",
     [type, id, meta.module, meta.search.title(row), await meta.search.body(row, db)],

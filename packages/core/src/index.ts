@@ -6,6 +6,7 @@ export * from "./archive/lock";
 export { DEFAULT_CATEGORIES } from "./archive/defaults";
 export * from "./domain/schemas";
 export * from "./domain/registry";
+export * from "./domain/bbr";
 export * from "./repo/entities";
 export * from "./repo/search";
 export * from "./repo/settings";
@@ -26,9 +27,11 @@ export * from "./repo/lending";
 export * from "./repo/gifts";
 export * from "./repo/views";
 export * from "./repo/components";
+export * from "./repo/defects";
 export * from "./repo/disposal";
 export * from "./repo/households";
 export * from "./repo/persons";
+export * from "./repo/pension";
 export { danishErrorMap, friendlyDbError, safeParseDanish } from "./domain/messages";
 export * from "./repo/personLinks";
 export * from "./repo/recordIcons";
@@ -39,6 +42,7 @@ export * from "./repo/inbox";
 export * from "./repo/dashboard";
 export * from "./repo/export";
 export * from "./repo/lists";
+export * from "./repo/communication";
 export * from "./report/insurance";
 export * from "./food";
 export * from "./ai";
@@ -46,8 +50,10 @@ export { closeExpiredDeadlines, deadlineState, DERIVED_RULES, syncSystemTask } f
 
 import { registerDerivedRules } from "./domain/derived";
 import { registerModuleRules } from "./domain/rules";
+import { registerCommunicationRules } from "./repo/communication";
 registerDerivedRules();
 registerModuleRules();
+registerCommunicationRules();
 
 import type { DbAdapter } from "./db/adapter";
 import type { Env } from "./env";
@@ -60,3 +66,5 @@ export function makeCtx(env: Env, db: DbAdapter, userId: string | null, via: Via
 export * from "./onboarding";
 export * from "./mobile";
 export * from "./appearance";
+export * from "./repo/deductibles";
+export * from "./repo/bbr";

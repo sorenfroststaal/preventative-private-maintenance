@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   ListChecks,
   ListTree,
+  MessagesSquare,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -38,6 +39,7 @@ export type ModuleId =
   | "insurance"
   | "health"
   | "documents"
+  | "communication"
   | "ai"
   | "lists"
   | "settings";
@@ -54,6 +56,7 @@ export const MODULES: ModuleDef[] = [
   { id: "insurance", to: "/forsikring", label: "Forsikring", Icon: ShieldCheck, token: "--c-insurance" },
   { id: "health", to: "/helbred", label: "Helbred", Icon: HeartPulse, token: "--c-health" },
   { id: "documents", to: "/dokumenter", label: "Dokumenter", Icon: FileText, token: "--c-documents" },
+  { id: "communication", to: "/kommunikation", label: "Kommunikation", Icon: MessagesSquare, token: "--c-communication" },
   { id: "ai", to: "/ai", label: "AI-indbakke", Icon: Sparkles, token: "--c-ai" },
   { id: "lists", to: "/lister", label: "Lister", Icon: ListTree, token: "--c-lists" },
   { id: "settings", to: "/indstillinger", label: "Indstillinger", Icon: Settings, token: "--c-settings" },
@@ -72,6 +75,7 @@ export function uiModuleOf(coreModule: string): ModuleId {
     case "insurance":
     case "health":
     case "documents":
+    case "communication":
       return coreModule;
     case "custom":
       return "tasks";

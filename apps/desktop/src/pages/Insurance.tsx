@@ -5,10 +5,12 @@ import {
   annualAmount,
   coverageSummary,
   createEntity,
+  deductibleStatus,
   deleteLink,
   generateInsuranceReport,
   listEntities,
   policyCoverages,
+  type ClaimShare,
   type CoveredTarget,
   type Row,
 } from "@ppm/core";
@@ -97,7 +99,10 @@ export function Insurance() {
                 </td>
                 <td className="num">{formatMoney(annualAmount(p.premium_minor as number, p.premium_period as string))}</td>
                 <td>{formatDate(p.renewal_date as string)}</td>
-                <td className="num">{formatMoney(p.deductible_minor as number)}</td>
+                <td className="num">
+                  {formatMoney(p.deductible_minor as number)}
+                  {p.annual_deductible_minor != null && <div className="small muted">{formatMoney(p.annual_deductible_minor as number)} pr. periode</div>}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -142,6 +147,7 @@ function PolicyDetail({ policy }: { policy: Row }) {
       <Tabs
         tabs={[
           { id: "cov", label: "Dækning", content: () => <Coverage policyId={id} /> },
+          { id: "deductible", label: "Selvrisiko og dækning", content: () => <DeductiblePanel policyId={id} /> },
           { id: "claims", label: "Skadesager", content: () => <Claims policyId={id} /> },
           { id: "docs", label: "Dokumenter", content: () => <DocumentsTab targetType="policy" targetId={id} roles={["policy_terms", "contract", "letter", "invoice", "certificate", "other"]} /> },
           { id: "info", label: "Oplysninger", content: () => <EntityForm type="policy" row={policy} /> },
@@ -293,25 +299,133 @@ function Coverage({ policyId }: { policyId: string }) {
   );
 }
 
-function Claims({ policyId }: { policyId: string }) {
-  const { archive } = useSession();
+/** Used and remaining deductible and coverage in the current period, and the policy's sub-items (schemaVersion 18). */
+function DeductiblePanel({ policyId }: { policyId: string }) {
+  const session = useSession();
+  const today = session.env.clock.today();
   const [key, setKey] = useState(0);
-  const q = useQuery({ queryKey: ["claim", policyId], queryFn: () => listEntities(archive.db, "claim", { where: { policy_id: policyId }, orderBy: "incident_date", desc: true }) });
+  const [editing, setEditing] = useState<Row | null>(null);
+  const status = useQuery({ queryKey: ["claim", "deductible", policyId, today], queryFn: () => deductibleStatus(session.archive.db, policyId, today) });
+  const sections = useQuery({
+    queryKey: ["policy_section", policyId],
+    queryFn: () => listEntities(session.archive.db, "policy_section", { where: { policy_id: policyId }, orderBy: "name" }),
+  });
+  const s = status.data;
+  const meter = (label: string, used: number, total: number | null, left: number | null, usedText: string) =>
+    total !== null && (
+      <div>
+        <div className="row">
+          <strong>{label}</strong>
+          <span className="muted">
+            {formatMoney(used)} {usedText} af {formatMoney(total)} · {formatMoney(left ?? 0)} tilbage
+          </span>
+        </div>
+        <progress max={Math.max(total, 1)} value={Math.min(used, total)} aria-label={label} />
+      </div>
+    );
   return (
     <div>
-      <ul className="plain">
-        {(q.data ?? []).map((c) => (
-          <li key={String(c.id)} className="line">
-            <span>
-              {formatDate(c.incident_date as string)} · {String(c.description)}
+      {s && (
+        <div className="panel" aria-label="Selvrisiko og dækning i perioden">
+          <p>
+            Periode: {formatDate(s.period.start)} – {formatDate(s.period.end)} · {s.claims_in_period} {s.claims_in_period === 1 ? "skadesag" : "skadesager"}
+          </p>
+          <p className="small">
+            Selvrisiko pr. skade: {s.claim_deductible_minor === null ? "ingen" : formatMoney(s.claim_deductible_minor)}
+            {s.claim_cap_minor !== null && <> · Maks. pr. skade: {formatMoney(s.claim_cap_minor)}</>}
+          </p>
+          {meter("Samlet selvrisiko", s.annual_deductible_used_minor, s.annual_deductible_minor, s.annual_deductible_left_minor, "betalt")}
+          {s.annual_deductible_minor !== null && s.annual_deductible_left_minor === 0 && (
+            <p className="small">Selvrisikoen er nået. Policen dækker resten af perioden (til {formatDate(s.period.end)}).</p>
+          )}
+          {meter("Dækning", s.covered_in_period_minor, s.period_cap_minor, s.period_cap_left_minor, "brugt")}
+          {s.period_cap_minor === null && <p className="small">Dækket i perioden: {formatMoney(s.covered_in_period_minor)}</p>}
+          <p className="small muted">Udfyld beløbet på skadesagerne, så regner PPM selvrisiko og dækning ud. En registreret udbetaling bruges i stedet for det beregnede.</p>
+        </div>
+      )}
+      <h3>Underpunkter</h3>
+      <p className="small muted">Dele af policen med en anden selvrisiko, fx gratis tandrensning eller en dyrere selvrisiko på cykeltyveri.</p>
+      <ul className="plain" aria-label="Underpunkter">
+        {(sections.data ?? []).map((x) => (
+          <li key={String(x.id)} className="line">
+            <span>{String(x.name)}</span>
+            <span className="muted">
+              {x.deductible_minor == null ? "Policens selvrisiko" : Number(x.deductible_minor) === 0 ? "Gratis" : `Selvrisiko ${formatMoney(x.deductible_minor as number)}`}
+              {Number(x.annual_deductible) === 0 && " · uden om samlet selvrisiko"}
+              {x.claim_cap_minor != null && ` · maks. ${formatMoney(x.claim_cap_minor as number)}`}
             </span>
-            <span className="muted">{optionLabel(CLAIM_STATUS, c.status)}</span>
-            <span>{formatMoney(c.payout_minor as number)}</span>
+            <button className="link" onClick={() => setEditing(x)}>
+              Ret
+            </button>
+            <ArchiveButton type="policy_section" id={String(x.id)} label="Underpunktet" />
           </li>
         ))}
       </ul>
+      {sections.data?.length === 0 && <Empty>Ingen underpunkter.</Empty>}
+      <EntityForm key={key} type="policy_section" fixed={{ policy_id: policyId }} title="Nyt underpunkt" invalidate={[["claim"]]} onSaved={() => setKey((k) => k + 1)} />
+      {editing && (
+        <Modal title="Ret underpunkt" onClose={() => setEditing(null)}>
+          <EntityForm type="policy_section" row={editing} invalidate={[["claim"]]} onSaved={() => setEditing(null)} onCancel={() => setEditing(null)} />
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function ShareText({ share }: { share: ClaimShare }) {
+  if (share.rejected || share.amount_minor === null) return null;
+  const own = share.claim_deductible_minor + share.period_deductible_minor;
+  return (
+    <span className="small muted">
+      Selvrisiko {formatMoney(own)} · dækket {formatMoney(share.covered_minor)}
+      {share.estimated && " (beregnet)"}
+      {share.capped_by === "claim" && " · begrænset af loftet pr. skade"}
+      {share.capped_by === "period" && " · begrænset af loftet for perioden"}
+    </span>
+  );
+}
+
+function Claims({ policyId }: { policyId: string }) {
+  const { archive, env } = useSession();
+  const [key, setKey] = useState(0);
+  const [editing, setEditing] = useState<Row | null>(null);
+  const q = useQuery({ queryKey: ["claim", policyId], queryFn: () => listEntities(archive.db, "claim", { where: { policy_id: policyId }, orderBy: "incident_date", desc: true }) });
+  const today = env.clock.today();
+  const status = useQuery({ queryKey: ["claim", "deductible", policyId, today], queryFn: () => deductibleStatus(archive.db, policyId, today) });
+  const shares = new Map((status.data?.claims ?? []).map((c) => [c.claim_id, c]));
+  return (
+    <div>
+      <ul className="plain">
+        {(q.data ?? []).map((c) => {
+          const share = shares.get(String(c.id));
+          return (
+            <li key={String(c.id)} className="line">
+              <span>
+                {formatDate(c.incident_date as string)} · {String(c.description)}
+                {share?.section_name && <span className="muted"> · {share.section_name}</span>}
+                {share && (
+                  <>
+                    <br />
+                    <ShareText share={share} />
+                  </>
+                )}
+              </span>
+              <span className="muted">{optionLabel(CLAIM_STATUS, c.status)}</span>
+              <span className="num">{formatMoney((c.amount_minor ?? c.payout_minor) as number)}</span>
+              <button className="link" onClick={() => setEditing(c)}>
+                Ret
+              </button>
+            </li>
+          );
+        })}
+      </ul>
       {q.data?.length === 0 && <Empty>Ingen skadesager.</Empty>}
       <EntityForm key={key} type="claim" fixed={{ policy_id: policyId }} title="Ny skadesag" invalidate={[["claim"]]} onSaved={() => setKey((k) => k + 1)} />
+      {editing && (
+        <Modal title="Ret skadesag" onClose={() => setEditing(null)}>
+          <EntityForm type="claim" row={editing} invalidate={[["claim"]]} onSaved={() => setEditing(null)} onCancel={() => setEditing(null)} />
+        </Modal>
+      )}
     </div>
   );
 }

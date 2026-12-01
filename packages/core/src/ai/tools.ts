@@ -17,6 +17,7 @@ import { addDays } from "../recurrence/dates";
 import { dashboard } from "../repo/dashboard";
 import { documentRelPath, MIME_BY_EXT } from "../repo/documents";
 import { budgetVsActual, loanSummary, monthFinance, recurringSummary } from "../repo/finance";
+import { pensionSummary, testamentList } from "../repo/pension";
 import { getHistory } from "../repo/modules";
 import { search } from "../repo/search";
 import {
@@ -90,7 +91,7 @@ export const TOOL_INPUTS = {
     module: z.string().optional(),
   },
   history: { ref: zRefStr },
-  finance: { kind: z.enum(["budget", "month", "recurring", "loans"]), year: z.number().int().optional(), month: z.number().int().min(1).max(12).optional() },
+  finance: { kind: z.enum(["budget", "month", "recurring", "loans", "pensions", "testaments"]), year: z.number().int().optional(), month: z.number().int().min(1).max(12).optional() },
   health: { person: zRefStr },
   meal_plan: { week: zYmd.optional() },
   recipes: { q: z.string().optional(), tag: z.string().optional(), limit: zLimit },
@@ -123,7 +124,7 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
   list: "List records of a type with simple field=value filters and from/to on the main date. Paginated with cursor.",
   tasks: "Task occurrences by status (overdue, upcoming, open, done), date range and module.",
   history: "Work orders and completed tasks for a target (item, vehicle, property, building_part), newest first.",
-  finance: "Budget vs actual per category for a year, one month's figures, recurring expenses, or loans.",
+  finance: "Budget vs actual per category for a year, one month's figures, recurring expenses, loans, pension schemes (value, payouts, cover) or testaments.",
   health: "Health overview for a person: medication, allergies, upcoming checks, recent visits and measurements.",
   meal_plan: "Meal plan for a week (Monday date): dishes, estimated price, budget, allergy warnings and shopping list.",
   recipes: "Recipes with ingredients in short form, filtered by text or tag.",
@@ -159,12 +160,15 @@ const LIST_TYPES: Record<string, string | null> = {
   vehicle: null,
   pet: "birth_date",
   loan: "end_date",
+  pension: "value_date",
+  testament: "signed_date",
   lending: "lent_date",
   gift: "gift_date",
   odometer_reading: "reading_date",
   policy: "renewal_date",
   claim: "incident_date",
   work_order: "reported_date",
+  defect: "found_date",
   task: null,
   account: null,
   category: null,
@@ -177,6 +181,7 @@ const LIST_TYPES: Record<string, string | null> = {
   health_vaccination: "given_date",
   health_medication: "start_date",
   health_allergy: null,
+  health_diagnosis: "diagnosed_date",
   health_measurement: "measured_at",
   document: "doc_date",
   recipe: null,
@@ -228,7 +233,6 @@ async function overview(c: Call) {
   const missing: { t: string; why: string }[] = [];
   if (c.access.modules.home) for (const i of m.itemsWithoutReceipt) missing.push({ t: i.name, why: "receipt" });
   if (c.access.modules.maintenance) for (const t of tasks(m.tasksWithoutDate)) missing.push({ t: t.title, why: "date" });
-  if (c.access.modules.insurance) for (const p of m.policiesWithoutRenewal) missing.push({ t: p.title, why: "renewal" });
   if (c.access.modules.vehicle) for (const v of m.vehiclesWithoutOdometer) missing.push({ t: v.name, why: "km" });
   out.missing = { n: missing.length, top: missing.slice(0, 5) };
   out.drafts = d.aiPending;
@@ -443,6 +447,60 @@ async function financeTool(c: Call, a: { kind: string; year?: number; month?: nu
       }) ?? {}
     );
   }
+  if (a.kind === "pensions") {
+    const r = await pensionSummary(c.db, { today: c.today });
+    for (const i of r.items) seen(c, "pension", i.id);
+    return (
+      compact({
+        value_total: r.totals.value_minor,
+        contribution_monthly_total: r.totals.contribution_monthly_minor,
+        payout_monthly_total: r.totals.payout_monthly_minor,
+        items: r.items.map((i) => ({
+          ref: i.id,
+          name: i.name,
+          kind: i.kind,
+          person: i.person_name,
+          provider: i.provider_name,
+          value: i.value_minor,
+          value_date: i.value_date,
+          value_stale: i.value_stale || undefined,
+          contribution_monthly: i.contribution_monthly_minor,
+          payout_monthly: i.payout_monthly_minor,
+          payout_from: i.payout_start_year,
+          payout_years: i.payout_years,
+          death_cover: i.death_cover_minor,
+          disability_monthly: i.disability_monthly_minor,
+          critical_illness: i.critical_illness_minor,
+          beneficiaries: i.beneficiaries,
+        })),
+      }) ?? {}
+    );
+  }
+  if (a.kind === "testaments") {
+    const r = await testamentList(c.db, { today: c.today });
+    for (const i of r) seen(c, "testament", i.id);
+    return (
+      compact({
+        items: r.map((i) => ({
+          ref: i.id,
+          title: i.title,
+          kind: i.kind,
+          status: i.status,
+          person: i.person_name,
+          co_person: i.co_person_name,
+          form: i.form,
+          signed: i.signed_date,
+          registered: i.registered ? true : undefined,
+          stored: i.storage_location,
+          lawyer: i.lawyer_name,
+          executor: i.executor_name,
+          heirs: i.heirs,
+          review: i.review_date,
+          revoked: i.revoked_date,
+        })),
+      }) ?? {}
+    );
+  }
   const budgets = await c.db.select<{ id: string; name: string }>("SELECT id, name FROM budget WHERE year = ? ORDER BY name", [year]);
   const out = [];
   for (const b of budgets) {
@@ -466,17 +524,18 @@ async function healthTool(c: Call, a: { person: string }) {
   const q = (sql: string) => c.db.select<Row>(sql, [p.id]);
   const meds = await q("SELECT * FROM health_medication WHERE person_id = ? AND (end_date IS NULL OR end_date >= date('now')) ORDER BY name");
   const allergies = await q("SELECT * FROM health_allergy WHERE person_id = ? ORDER BY substance");
+  const diagnoses = await q("SELECT * FROM health_diagnosis WHERE person_id = ? ORDER BY end_date IS NOT NULL, diagnosed_date DESC, name");
   const screenings = await q("SELECT * FROM health_screening WHERE person_id = ? AND next_due_date IS NOT NULL ORDER BY next_due_date");
   const vaccinations = await q("SELECT * FROM health_vaccination WHERE person_id = ? AND next_due_date IS NOT NULL ORDER BY next_due_date");
   const visits = await q("SELECT * FROM health_visit WHERE person_id = ? ORDER BY visit_date DESC LIMIT 10");
   const measurements = await q(
     `SELECT m.* FROM health_measurement m WHERE person_id = ? AND measured_at = (SELECT max(measured_at) FROM health_measurement x WHERE x.person_id = m.person_id AND x.type = m.type) ORDER BY type`,
   );
-  for (const [t, rows] of [["health_medication", meds], ["health_allergy", allergies], ["health_screening", screenings], ["health_vaccination", vaccinations], ["health_visit", visits], ["health_measurement", measurements]] as const) {
+  for (const [t, rows] of [["health_medication", meds], ["health_allergy", allergies], ["health_diagnosis", diagnoses], ["health_screening", screenings], ["health_vaccination", vaccinations], ["health_visit", visits], ["health_measurement", measurements]] as const) {
     for (const r of rows) seen(c, t, r.id);
   }
   const strip = (rows: Row[]) => rows.map((r) => ({ ...r, person_id: undefined }));
-  return compact({ person: p.id, medication: strip(meds), allergies: strip(allergies), screenings: strip(screenings), vaccinations: strip(vaccinations), visits: strip(visits), measurements: strip(measurements) }) ?? {};
+  return compact({ person: p.id, medication: strip(meds), allergies: strip(allergies), diagnoses: strip(diagnoses), screenings: strip(screenings), vaccinations: strip(vaccinations), visits: strip(visits), measurements: strip(measurements) }) ?? {};
 }
 
 async function mealPlanTool(c: Call, a: { week?: string }) {

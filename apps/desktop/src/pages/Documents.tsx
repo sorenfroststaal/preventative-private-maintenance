@@ -29,6 +29,8 @@ const LINK_TARGETS: [string, string, string][] = [
   ["account", "Konto", "name"],
   ["pet", "Husdyr", "name"],
   ["loan", "Lån", "name"],
+  ["pension", "Pension", "name"],
+  ["testament", "Testamente", "title"],
   ["recurring_expense", "Fast udgift", "name"],
 ];
 

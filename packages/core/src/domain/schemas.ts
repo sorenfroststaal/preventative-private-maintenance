@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BBR_KEYS } from "./bbr";
 
 // ---------- Primitives ----------
 
@@ -19,6 +20,9 @@ export const zText = z.string().trim().min(1, { message: "Feltet skal udfyldes" 
 export const zCurrency = z.string().regex(/^[A-Z]{3}$/, { message: "Valuta skal være en ISO-kode, fx DKK" });
 const opt = <T extends z.ZodTypeAny>(t: T) => t.nullish();
 const zBool01 = z.union([z.literal(0), z.literal(1)]);
+const zArea = z.number().int({ message: "Arealet skal være et helt antal m²" }).min(0, { message: "Arealet kan ikke være negativt" });
+const zCount = z.number().int({ message: "Skal være et helt tal" }).min(0, { message: "Kan ikke være negativt" });
+const zYear = z.number().int({ message: "Årstallet skal være et helt tal" }).min(1000, { message: "Ugyldigt årstal" }).max(2200, { message: "Ugyldigt årstal" });
 
 // ---------- Madplan primitives ----------
 
@@ -93,6 +97,13 @@ export const zRecurrence = z
   });
 export type Recurrence = z.infer<typeof zRecurrence>;
 
+export const COMM_CATEGORIES = ["assessment", "municipality", "job_search", "employment", "school", "ppr", "bank", "complaint", "health", "housing", "insurance", "authority", "other"] as const;
+export const COMM_STATUSES = ["open", "waiting", "closed"] as const;
+export const COMM_DIRECTIONS = ["in", "out", "note"] as const;
+export const COMM_CHANNELS = ["email", "letter", "digital_post", "phone", "meeting", "sms", "portal", "other"] as const;
+export type CommCategory = (typeof COMM_CATEGORIES)[number];
+export type CommStatus = (typeof COMM_STATUSES)[number];
+
 // ---------- Entity field schemas (columns except id/created_at/updated_at/archived_at) ----------
 
 export const fields = {
@@ -136,12 +147,48 @@ export const fields = {
     email: opt(z.string()),
     website: opt(z.string()),
     notes: opt(z.string()),
+    // Nested contacts (schemaVersion 20): a caseworker under a municipality.
+    parent_id: opt(zId),
+    role: opt(z.string()),
   },
   property: {
     name: zText,
     address: opt(z.string()),
     kind: z.enum(["house", "apartment", "summerhouse", "other"]),
     owned: zBool01.default(1),
+    notes: opt(z.string()),
+    // BBR (schemaVersion 22)
+    bfe_number: opt(z.string()),
+    cadastral_number: opt(z.string()),
+    municipality: opt(z.string()),
+    plot_area_m2: opt(zArea),
+    bbr_date: opt(zDate),
+  },
+  property_building: {
+    property_id: zId,
+    name: zText,
+    bbr_building_number: opt(z.number().int().min(1)),
+    use_code: opt(z.enum(BBR_KEYS.use_code)),
+    construction_year: opt(zYear),
+    rebuild_year: opt(zYear),
+    built_area_m2: opt(zArea),
+    total_floor_area_m2: opt(zArea),
+    residential_area_m2: opt(zArea),
+    commercial_area_m2: opt(zArea),
+    basement_area_m2: opt(zArea),
+    attic_area_m2: opt(zArea),
+    floors: opt(zCount),
+    wall_material: opt(z.enum(BBR_KEYS.wall_material)),
+    roof_material: opt(z.enum(BBR_KEYS.roof_material)),
+    heating_installation: opt(z.enum(BBR_KEYS.heating_installation)),
+    heating_medium: opt(z.enum(BBR_KEYS.heating_medium)),
+    supplementary_heating: opt(z.enum(BBR_KEYS.supplementary_heating)),
+    water_supply: opt(z.enum(BBR_KEYS.water_supply)),
+    drainage: opt(z.enum(BBR_KEYS.drainage)),
+    units: opt(zCount),
+    rooms: opt(zCount),
+    toilets: opt(zCount),
+    bathrooms: opt(zCount),
     notes: opt(z.string()),
   },
   location: {
@@ -273,6 +320,19 @@ export const fields = {
     deductible_minor: opt(zMoney),
     coverage_sum_minor: opt(zMoney),
     notes: opt(z.string()),
+    // Deductibles and caps (schemaVersion 18)
+    annual_deductible_minor: opt(zMoney.nonnegative()),
+    claim_cap_minor: opt(zMoney.nonnegative()),
+    period_cap_minor: opt(zMoney.nonnegative()),
+    period_reset_md: opt(z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/, "Skriv dagen som MM-DD, fx 01-01")),
+  },
+  policy_section: {
+    policy_id: zId,
+    name: zText,
+    deductible_minor: opt(zMoney.nonnegative()),
+    annual_deductible: zBool01.default(1),
+    claim_cap_minor: opt(zMoney.nonnegative()),
+    notes: opt(z.string()),
   },
   person_link: {
     person_id: zId,
@@ -292,6 +352,9 @@ export const fields = {
     status: z.enum(["reported", "in_progress", "approved", "rejected", "paid", "closed"]).default("reported"),
     payout_minor: opt(zMoney),
     currency: zCurrency.default("DKK"),
+    // Amount and sub-item (schemaVersion 18)
+    amount_minor: opt(zMoney.nonnegative()),
+    section_id: opt(zId),
   },
   work_order: {
     title: zText,
@@ -434,6 +497,42 @@ export const fields = {
     account_id: opt(zId),
     notes: opt(z.string()),
   },
+  // Pension and testament (schemaVersion 21)
+  pension: {
+    name: zText,
+    person_id: opt(zId),
+    kind: z.enum(["labour_market", "private", "rate", "life_annuity", "age_savings", "capital", "atp", "public", "other"]).default("other"),
+    provider_contact_id: opt(zId),
+    policy_number: opt(z.string()),
+    value_minor: opt(zMoney.nonnegative()),
+    value_date: opt(zDate),
+    contribution_monthly_minor: opt(zMoney.nonnegative()),
+    payout_monthly_minor: opt(zMoney.nonnegative()),
+    payout_start_age: opt(z.number().int().min(40).max(100)),
+    payout_start_date: opt(zDate),
+    payout_years: opt(z.number().int().positive()),
+    death_cover_minor: opt(zMoney.nonnegative()),
+    disability_monthly_minor: opt(zMoney.nonnegative()),
+    critical_illness_minor: opt(zMoney.nonnegative()),
+    beneficiaries: opt(z.string()),
+    notes: opt(z.string()),
+  },
+  testament: {
+    title: zText,
+    kind: z.enum(["will", "mutual_will", "marital_agreement", "power_of_attorney", "other"]).default("will"),
+    person_id: opt(zId),
+    co_person_id: opt(zId),
+    form: opt(z.enum(["notarial", "witness", "emergency", "other"])),
+    signed_date: opt(zDate),
+    registered: zBool01.default(0),
+    storage_location: opt(z.string()),
+    lawyer_contact_id: opt(zId),
+    executor_contact_id: opt(zId),
+    heirs: opt(z.string()),
+    review_date: opt(zDate),
+    revoked_date: opt(zDate),
+    notes: opt(z.string()),
+  },
   health_visit: {
     person_id: zId,
     visit_date: zDate,
@@ -475,6 +574,16 @@ export const fields = {
     reaction: opt(z.string()),
     severity: opt(z.enum(["mild", "moderate", "severe"])),
   },
+  // Diagnoses (schemaVersion 19)
+  health_diagnosis: {
+    person_id: zId,
+    name: zText,
+    code: opt(z.string()),
+    diagnosed_date: opt(zDate),
+    end_date: opt(zDate),
+    contact_id: opt(zId),
+    notes: opt(z.string()),
+  },
   health_measurement: {
     person_id: zId,
     type: zText,
@@ -512,6 +621,8 @@ export const fields = {
       "contact",
       "account",
       "loan",
+      "pension",
+      "testament",
       "health_visit",
       "health_screening",
       "health_vaccination",
@@ -519,6 +630,9 @@ export const fields = {
       "bank_transaction",
       "task_occurrence",
       "recurring_expense",
+      "comm_case",
+      "comm_entry",
+      "defect",
     ]),
     target_id: zId,
     role: z.enum([
@@ -537,6 +651,19 @@ export const fields = {
       "letter",
       "other",
     ]),
+  },
+  // ---------- Fejl og mangler (schemaVersion 23) ----------
+  defect: {
+    item_id: zId,
+    title: zText,
+    description: opt(z.string()),
+    severity: z.enum(["cosmetic", "minor", "major", "critical"]).default("minor"),
+    status: z.enum(["open", "in_progress", "resolved", "accepted"]).default("open"),
+    found_date: zDate,
+    resolved_date: opt(zDate),
+    work_order_id: opt(zId),
+    complaint_date: opt(zDate),
+    claim_id: opt(zId),
   },
   // ---------- Madplan (schemaVersion 2) ----------
   recipe: {
@@ -583,6 +710,35 @@ export const fields = {
     category: opt(z.string()),
     checked: zBool01.default(0),
     source: z.enum(["plan", "manual", "ai"]).default("manual"),
+  },
+  // ---------- Kommunikation (schemaVersion 20) ----------
+  comm_case: {
+    title: zText,
+    category: z.enum(COMM_CATEGORIES).default("other"),
+    status: z.enum(COMM_STATUSES).default("open"),
+    contact_id: opt(zId),
+    person_id: opt(zId),
+    reference: opt(z.string()),
+    opened_date: zDate,
+    closed_date: opt(zDate),
+    next_date: opt(zDate),
+    next_action: opt(z.string()),
+    private_user_id: opt(zId),
+    notes: opt(z.string()),
+  },
+  comm_case_contact: {
+    case_id: zId,
+    contact_id: zId,
+    role: opt(z.string()),
+  },
+  comm_entry: {
+    case_id: zId,
+    entry_date: zDate,
+    direction: z.enum(COMM_DIRECTIONS).default("in"),
+    channel: z.enum(COMM_CHANNELS).default("email"),
+    contact_id: opt(zId),
+    subject: zText,
+    summary: opt(z.string()),
   },
   tag: { name: zText },
   entity_tag: { tag_id: zId, target_type: zText, target_id: zId },

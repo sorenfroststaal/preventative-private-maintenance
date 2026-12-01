@@ -10,6 +10,7 @@ export type Module =
   | "health"
   | "documents"
   | "food"
+  | "communication"
   | "core";
 
 export type Row = Record<string, unknown>;
@@ -17,6 +18,8 @@ export type Row = Record<string, unknown>;
 export interface SearchConfig {
   title(row: Row): string;
   body(row: Row, db: DbAdapter): Promise<string>;
+  /** True = the row is kept out of the search index (e.g. a private case). */
+  hidden?(row: Row, db: DbAdapter): Promise<boolean>;
 }
 
 export interface EntityMeta {
@@ -76,10 +79,19 @@ export const registry: Record<EntityType, EntityMeta> = {
     archivable: true,
     search: {
       title: (r) => s(r.name),
-      body: async (r) => join(r.notes, r.email, r.phone),
+      body: async (r, db) => join(r.role, await nameOf(db, "contact", r.parent_id), r.notes, r.email, r.phone),
     },
   }),
   property: plain("home", { createdAt: true, archivable: true }),
+  property_building: plain("home", {
+    createdAt: true,
+    updatedAt: true,
+    archivable: true,
+    search: {
+      title: (r) => s(r.name),
+      body: async (r, db) => join(await nameOf(db, "property", r.property_id), r.construction_year, r.notes),
+    },
+  }),
   location: plain("home", { archivable: true }),
   item: plain("home", {
     createdAt: true,
@@ -151,6 +163,7 @@ export const registry: Record<EntityType, EntityMeta> = {
   policy_coverage: link("insurance", ["policy_id", "target_type", "target_id"]),
   person_link: link("core", ["person_id", "target_type", "target_id"]),
   claim: plain("insurance", { createdAt: true }),
+  policy_section: plain("insurance", { createdAt: true, archivable: true }),
   work_order: plain("maintenance", {
     createdAt: true,
     updatedAt: true,
@@ -166,6 +179,11 @@ export const registry: Record<EntityType, EntityMeta> = {
     },
   }),
   work_order_event: plain("maintenance"),
+  defect: plain("home", {
+    createdAt: true,
+    updatedAt: true,
+    search: { title: (r) => s(r.title), body: async (r, db) => join(r.description, await nameOf(db, "item", r.item_id)) },
+  }),
   task: plain("maintenance", {
     createdAt: true,
     updatedAt: true,
@@ -195,6 +213,23 @@ export const registry: Record<EntityType, EntityMeta> = {
       body: async (r, db) => join(r.loan_number, await nameOf(db, "contact", r.lender_contact_id), r.notes),
     },
   }),
+  pension: plain("finance", {
+    createdAt: true,
+    archivable: true,
+    search: {
+      title: (r) => s(r.name),
+      body: async (r, db) => join(r.policy_number, await nameOf(db, "contact", r.provider_contact_id), await nameOf(db, "person", r.person_id), r.beneficiaries, r.notes),
+    },
+  }),
+  testament: plain("finance", {
+    createdAt: true,
+    archivable: true,
+    search: {
+      title: (r) => s(r.title),
+      body: async (r, db) =>
+        join(await nameOf(db, "person", r.person_id), await nameOf(db, "person", r.co_person_id), r.storage_location, await nameOf(db, "contact", r.lawyer_contact_id), await nameOf(db, "contact", r.executor_contact_id), r.heirs, r.notes),
+    },
+  }),
   health_visit: plain("health", {
     createdAt: true,
     search: { title: (r) => s(r.reason) || "Besøg", body: async (r) => join(r.notes, r.referral) },
@@ -210,6 +245,10 @@ export const registry: Record<EntityType, EntityMeta> = {
   }),
   health_allergy: plain("health", {
     search: { title: (r) => s(r.substance), body: async (r) => join(r.reaction) },
+  }),
+  health_diagnosis: plain("health", {
+    createdAt: true,
+    search: { title: (r) => s(r.name), body: async (r, db) => join(r.code, await nameOf(db, "contact", r.contact_id), r.notes) },
   }),
   health_measurement: plain("health"),
   document: plain("documents", {
@@ -239,6 +278,33 @@ export const registry: Record<EntityType, EntityMeta> = {
   meal_plan_entry: plain("food", { createdAt: true, deletable: true }),
   shopping_list: plain("food", { createdAt: true, archivable: true }),
   shopping_item: plain("food", { deletable: true }),
+  comm_case: plain("communication", {
+    createdAt: true,
+    updatedAt: true,
+    archivable: true,
+    search: {
+      title: (r) => s(r.title),
+      body: async (r, db) => {
+        const contacts = await db.select<{ name: string }>(
+          "SELECT c.name FROM comm_case_contact cc JOIN contact c ON c.id = cc.contact_id WHERE cc.case_id = ?",
+          [String(r.id)],
+        );
+        return join(await nameOf(db, "contact", r.contact_id), r.reference, r.next_action, r.notes, ...contacts.map((c) => c.name));
+      },
+      // A private case is only for its owner and is left out of the shared search index.
+      hidden: async (r) => !!r.private_user_id,
+    },
+  }),
+  comm_case_contact: link("communication", ["case_id", "contact_id"]),
+  comm_entry: plain("communication", {
+    createdAt: true,
+    deletable: true,
+    search: {
+      title: (r) => s(r.subject),
+      body: async (r, db) => join(await nameOf(db, "comm_case", r.case_id, "title"), await nameOf(db, "contact", r.contact_id), r.summary),
+      hidden: async (r, db) => !!(await nameOf(db, "comm_case", r.case_id, "private_user_id")),
+    },
+  }),
   tag: plain("core"),
   entity_tag: link("core", ["tag_id", "target_type", "target_id"]),
 };

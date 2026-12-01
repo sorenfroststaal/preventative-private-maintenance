@@ -143,7 +143,6 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - `payment_channel` er en måde at betale på: *Betalingsservice (PBS)*, *MobilePay*, *PayPal*, *Betalingskort*, *Bankoverførsel*, *Faktura*, *Kontant* eller *Andet*, med et navn (fx "MobilePay – Annas telefon") og eventuelt den konto, der trækkes fra (`account_id`). Kanalerne vises under *Økonomi › Konti* ved deres konto.
 - En fast udgift kan pege på en kanal (`recurring_expense.payment_channel_id`). *Faste udgifter* viser kolonnen *Betaling* (kanal og konto) og kan filtreres på den.
 
-
 ## Fødselsdato på personer (schemaVersion 15)
 
 - `person.birth_date` er personens fødselsdato (ÅÅÅÅ-MM-DD) og er valgfri. `person.birth_year` beholdes til personer, hvor kun året kendes.
@@ -155,3 +154,35 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - `person.phone`, `person.email` og `person.address` er valgfri fri tekst og redigeres i personformularen.
 - En persons billede er et billede (JPG eller PNG), der er knyttet til personen som bilag med rollen *Foto* (`document_link.role = 'photo'`). Det første vises som personens billede i detaljen og som miniature i *Lister › Personer*.
 - *Vælg billede* / *Skift billede* importerer billedet og erstatter personens tidligere fotolinks. *Fjern billede* fjerner kun linket; selve dokumentet bevares under *Dokumenter*.
+
+## Selvrisiko og dækningsloft på policer (schemaVersion 18)
+
+- `policy.deductible_minor` er selvrisiko pr. skade. `policy.annual_deductible_minor` er en samlet selvrisiko pr. periode, som opbruges af flere skader eller behandlinger (fx en tandforsikring med 1.000 kr. om året). `policy.claim_cap_minor` er højeste dækning pr. skade og `policy.period_cap_minor` højeste samlede dækning pr. periode. Alle er valgfri.
+- Perioden løber et år fra `policy.period_reset_md` (MM-DD; NULL = 1. januar). Findes dagen ikke i året (29. februar), bruges månedens sidste dag.
+- `policy_section` er et underpunkt på policen med sin egen selvrisiko: `deductible_minor` NULL = policens selvrisiko pr. skade, 0 = gratis. `annual_deductible = 0` betyder, at underpunktet hverken bruger af eller venter på den samlede selvrisiko. `claim_cap_minor` NULL = policens loft pr. skade.
+- `claim.amount_minor` er skadens eller behandlingens beløb før selvrisiko, og `claim.section_id` er underpunktet (kun policens egne underpunkter vælges).
+- Core beregner for hver skadesag i rækkefølge efter `incident_date` inden for dens periode: (1) selvrisiko pr. skade, (2) det resterende bruger først af den samlede selvrisiko, (3) resten dækkes, begrænset af loftet pr. skade og det, der er tilbage af loftet for perioden. En registreret udbetaling (`payout_minor`) bruges i stedet for det beregnede i trin 3 og tæller mod loftet. Afviste sager og sager uden beløb bruger ikke af selvrisikoen; en udbetaling på en sag uden beløb tæller mod loftet.
+- `policy.renewal_date` er valgfri (F57).
+## Diagnoser under helbred (schemaVersion 19)
+
+- `health_diagnosis` er en diagnose for en person i husstanden: `name` (påkrævet), `code` (fx ICD-10, valgfri), `diagnosed_date`, `contact_id` (lægen eller klinikken, der stillede diagnosen), `notes` og `end_date`. `end_date IS NULL` betyder, at diagnosen er aktiv; ellers er den ophørt eller afkræftet på datoen.
+- Modulet er `health`, og `person.health_private_user_id` gælder som for de øvrige helbredstabeller, både i UI og i MCP. Diagnoser søges på navn, kode, behandler og noter.
+- Rækker slettes ikke; en diagnose, der ikke længere gælder, får `end_date`. Diagnoser opretter ingen automatiske opgaver.
+- MCP-værktøjet `health` returnerer personens diagnoser (`diagnoses`), aktive først. AI kan foreslå `health_diagnosis` med `propose`.
+- Diagnoser kan endnu ikke få bilag, fordi `document_link.target_type` ikke tillader typen. Det kræver en senere migration, der genopbygger `document_link`.
+## BBR-oplysninger på boligen (schemaVersion 22)
+
+- [schema-0022.sql](schema-0022.sql) giver `property` ejendommens BBR-stamdata (`bfe_number`, `cadastral_number`, `municipality`, `plot_area_m2`, `bbr_date`) og tilføjer tabellen `property_building` med bygningerne på ejendommen (hus, garage, carport, udhus …).
+- Oplysningerne tastes ind af brugeren fra BBR-meddelelsen. Appen henter intet fra BBR eller Datafordeleren, fordi den ikke laver netværkskald.
+- De kodede felter (`use_code`, `wall_material`, `roof_material`, `heating_installation`, `heating_medium`, `supplementary_heating`, `water_supply`, `drainage`) gemmes som de nøgler, Zod-skemaet kender (core `domain/bbr.ts`), ikke som BBR's talkoder. Skemaet har ingen CHECK på dem, så listerne kan udvides uden en ny migration.
+- Arealer er hele m² og kan ikke være negative. Årstal er hele tal mellem 1000 og 2200.
+- En bygning arkiveres i stedet for at blive slettet. Arkiverede bygninger tælles ikke med i summerne.
+## Fejl og mangler (schemaVersion 23)
+
+- `defect` er en fejl eller mangel på en genstand eller komponent (`item_id`, påkrævet): `title` (påkrævet), `description`, `severity` (`cosmetic` Kosmetisk, `minor` Mindre (standard), `major` Væsentlig, `critical` Kritisk), `status` (`open` Åben (standard), `in_progress` Under udbedring, `resolved` Udbedret, `accepted` Accepteret), `found_date` (påkrævet) og `resolved_date`.
+- `resolved` og `accepted` lukker fejlen. Lukkes en fejl uden `resolved_date`, sætter core datoen til i dag (dog ikke før `found_date`); genåbnes den, ryddes datoen. `resolved_date` og `complaint_date` må ikke ligge før `found_date`.
+- `work_order_id` peger på den arbejdsordre, der udbedrer fejlen. *Opret arbejdsordre* (`createWorkOrderForDefect`) opretter en reparation på fejlens genstand med titlen "Udbedring: <titel>" og fejlens beskrivelse, kobler den og sætter en åben fejl til `in_progress`. En fejl kan kun have én arbejdsordre; en arbejdsordre kan udbedre flere fejl.
+- `complaint_date` er datoen for en reklamation til sælgeren, og `claim_id` en forsikringsskade. En fejl er "inden for reklamationsretten", når `found_date` ikke ligger efter genstandens egen `complaint_until`.
+- Modulet er `home`. Fejl søges på titel, beskrivelse og genstandens navn. Bilag kobles med `document_link.target_type = 'defect'` (fotos, før/efter, rapport, brev, tilbud, faktura, andet). Rækker slettes ikke.
+- Fejl kobles kun til genstande og komponenter, ikke til bygningsdele, biler eller boliger.
+- MCP: `list` tager `type: "defect"` (dato: `found_date`), og AI kan foreslå `defect` med `propose`.

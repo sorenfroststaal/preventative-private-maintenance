@@ -23,12 +23,20 @@ export function routeFor(type: string, id: string, date?: string): string {
       return "/okonomi?tab=recurring";
     case "loan":
       return `/okonomi?tab=loans&loan=${id}`;
+    case "pension":
+      return `/okonomi?tab=pension&pension=${id}`;
+    case "testament":
+      return `/okonomi?tab=testament&testamente=${id}`;
     case "bank_transaction":
       return "/okonomi?tab=tx";
     case "recipe":
       return `/madplan?tab=recipes&opskrift=${id}`;
     case "meal_plan_entry":
       return date ? `/madplan?uge=${date}` : "/madplan";
+    case "comm_case":
+      return `/kommunikation?sag=${id}`;
+    case "comm_entry":
+      return `/kommunikation?post=${id}`;
     case "person":
       return `/helbred?person=${id}`;
     default:

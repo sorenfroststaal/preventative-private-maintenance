@@ -53,7 +53,7 @@ describe("migration 0004 – pets", () => {
     await db.execute("INSERT INTO policy (id, kind, title, created_at) VALUES ('00000000-0000-4000-8000-0000000000a1', 'pet', 'Hundeforsikring', 'x')");
     await db.execute("INSERT INTO policy_coverage VALUES ('00000000-0000-4000-8000-0000000000a1', 'person', '00000000-0000-4000-8000-0000000000b1')");
     await migrate(db, () => env.clock.nowIso());
-    expect(await getSchemaVersion(db)).toBe(migrations.length);
+    expect(await getSchemaVersion(db)).toBe(Math.max(...migrations.map((m) => m.version)));
     expect(await db.select("SELECT target_type FROM policy_coverage")).toEqual([{ target_type: "person" }]);
     await db.execute("INSERT INTO pet (id, name, species, created_at) VALUES ('00000000-0000-4000-8000-0000000000c1', 'Fido', 'dog', 'x')");
     await db.execute("INSERT INTO policy_coverage VALUES ('00000000-0000-4000-8000-0000000000a1', 'pet', '00000000-0000-4000-8000-0000000000c1')");

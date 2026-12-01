@@ -144,7 +144,9 @@ export async function createDemoArchive(env: Env, root: string): Promise<DemoInf
   // Components (migration 0012): spare parts in stock, a consumable and an accessory.
   await createEntity(ctx, "item", { name: "Kulfilter", parent_item_id: String(items[2]!.id), component_role: "spare_part", part_number: "KF-100", quantity: 2, stock_status: "in_stock", location_id: String(kitchen.id) });
   await createEntity(ctx, "item", { name: "Afspændingsmiddel", parent_item_id: String(items[0]!.id), component_role: "consumable", quantity: 1, stock_status: "in_stock", location_id: String(kitchen.id) });
-  await createEntity(ctx, "item", { name: "Fjernbetjening", parent_item_id: String(items[3]!.id), component_role: "accessory", location_id: String(living.id) });
+  const remote = await createEntity(ctx, "item", { name: "Fjernbetjening", parent_item_id: String(items[3]!.id), component_role: "accessory", location_id: String(living.id) });
+  await createEntity(ctx, "defect", { item_id: String(remote.id), title: "Lydstyrkeknappen reagerer ikke", severity: "minor", found_date: "2026-10-12", description: "Syntetisk eksempel" });
+  await createEntity(ctx, "defect", { item_id: String(items[3]!.id), title: "Lille ridse i rammen", severity: "cosmetic", status: "accepted", found_date: "2025-12-01", resolved_date: "2025-12-05" });
   // Disposal (migration 0013): an old bike sold to a neighbour and a broken kettle thrown out, both in Arkiv.
   const neighbour = await createOutsidePerson(ctx, "Nabo Eksempel", "nabo");
   const oldBike = await createEntity(ctx, "item", { name: "Gammel cykel (eksempel)", category: "Sport og fritid", purchase_date: "2015-05-01" });
@@ -289,6 +291,7 @@ export async function createDemoArchive(env: Env, root: string): Promise<DemoInf
   await createEntity(ctx, "health_allergy", { person_id: String(ida.id), substance: "Birkepollen", reaction: "Høfeber", severity: "mild" });
   // Triggers an allergy warning in the meal plan (shellfish).
   await createEntity(ctx, "health_allergy", { person_id: String(ida.id), substance: "Rejer", reaction: "Udslæt (syntetisk)", severity: "moderate" });
+  await createEntity(ctx, "health_diagnosis", { person_id: String(ida.id), name: "Astma", code: "J45", diagnosed_date: "2024-03-01", notes: "Syntetisk eksempel" });
   for (const [d, v] of [["2026-01-10", 128], ["2026-06-10", 124], ["2026-11-10", 121]] as const) {
     await createEntity(ctx, "health_measurement", { person_id: String(boP!.id), type: "blood_pressure_sys", value: v, unit: "mmHg", measured_at: `${d}T08:00:00.000Z` });
   }
@@ -310,6 +313,12 @@ export async function createDemoArchive(env: Env, root: string): Promise<DemoInf
   const old = await lendItem(ctx, { title: "Stige", borrower_name: "Familien Hansen", lent_date: addDays(today, -60), due_date: addDays(today, -45) });
   await returnLending(ctx, String(old.id), addDays(today, -44));
   await createEntity(ctx, "loan", { name: "Boliglån", kind: "mortgage", balance_minor: kr(1450000), balance_date: `${today.slice(0, 4)}-01-01`, interest_rate: 4.0, payment_minor: kr(24000), payment_period: "quarter", start_date: "2019-06-01", end_date: "2049-06-01", property_id: String(house.id) });
+  // Pension and testament (schemaVersion 21): synthetic figures only.
+  const pensionCo = await createEntity(ctx, "contact", { name: "Eksempel Pension", kind: "other" });
+  await createEntity(ctx, "pension", { name: "Arbejdsmarkedspension", kind: "labour_market", person_id: String(annaP!.id), provider_contact_id: String(pensionCo.id), value_minor: kr(612000), value_date: `${today.slice(0, 4)}-01-01`, contribution_monthly_minor: kr(4800), payout_monthly_minor: kr(9200), payout_start_age: 68, death_cover_minor: kr(500000), disability_monthly_minor: kr(18000), critical_illness_minor: kr(100000), beneficiaries: "Nærmeste pårørende" });
+  await createEntity(ctx, "pension", { name: "ATP", kind: "atp", person_id: String(annaP!.id), value_minor: kr(98000), value_date: `${today.slice(0, 4)}-01-01`, contribution_monthly_minor: kr(284), payout_monthly_minor: kr(2100), payout_start_age: 68 });
+  await createEntity(ctx, "pension", { name: "Ratepension", kind: "rate", person_id: String(boP!.id), value_minor: kr(240000), value_date: "2023-12-31", contribution_monthly_minor: kr(1500), payout_monthly_minor: kr(2400), payout_start_age: 67, payout_years: 20 });
+  await createEntity(ctx, "testament", { title: "Gensidigt testamente (eksempel)", kind: "mutual_will", person_id: String(annaP!.id), co_person_id: String(boP!.id), form: "notarial", signed_date: "2021-05-10", registered: 1, storage_location: "Notarkontoret og en kopi i brandboksen", heirs: "Længstlevende arver alt; derefter Ida (syntetisk eksempel)", review_date: "2026-05-10" });
   await createEntity(ctx, "loan", { name: "Billån", kind: "car", balance_minor: kr(85000), interest_rate: 5.9, payment_minor: kr(2600), start_date: "2023-02-01", end_date: "2028-01-31", vehicle_id: String(car.id) });
 
   // ---- Meal plan (synthetic recipes, this week)

@@ -12,6 +12,7 @@ import { PageHeader } from "../components/visual";
 
 const TABS: { id: HealthTable; label: string; columns: string[] }[] = [
   { id: "health_visit", label: "Besøg", columns: ["visit_date", "kind", "reason", "notes"] },
+  { id: "health_diagnosis", label: "Diagnoser", columns: ["name", "code", "diagnosed_date", "end_date"] },
   { id: "health_screening", label: "Screeninger", columns: ["name", "screening_date", "result", "next_due_date"] },
   { id: "health_vaccination", label: "Vaccinationer", columns: ["vaccine", "dose", "given_date", "next_due_date"] },
   { id: "health_medication", label: "Medicin", columns: ["name", "strength", "dosage", "start_date", "end_date", "prescription_renewal_date"] },
@@ -59,6 +60,7 @@ export function Health() {
 }
 
 function cell(table: HealthTable, key: string, v: unknown): string {
+  if (table === "health_diagnosis" && key === "end_date") return v ? `Ophørt ${formatDate(v as string)}` : "Aktiv";
   const f = fieldsFor(table).find((x) => x.key === key);
   if (!f) return String(v ?? "–");
   if (f.type === "date") return formatDate(v as string);
@@ -84,7 +86,7 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
         <thead>
           <tr>
             {columns.map((c) => (
-              <th key={c}>{labels[c] ?? c}</th>
+              <th key={c}>{table === "health_diagnosis" && c === "end_date" ? "Status" : (labels[c] ?? c)}</th>
             ))}
           </tr>
         </thead>

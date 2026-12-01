@@ -185,6 +185,7 @@ export const HEALTH_TABLES = [
   "health_vaccination",
   "health_medication",
   "health_allergy",
+  "health_diagnosis",
   "health_measurement",
 ] as const;
 export type HealthTable = (typeof HEALTH_TABLES)[number];
@@ -195,6 +196,8 @@ const HEALTH_ORDER: Record<HealthTable, string> = {
   health_vaccination: "given_date DESC",
   health_medication: "end_date IS NOT NULL, start_date DESC",
   health_allergy: "substance",
+  // Active diagnoses first, newest first.
+  health_diagnosis: "end_date IS NOT NULL, diagnosed_date IS NULL, diagnosed_date DESC, name",
   health_measurement: "type, measured_at",
 };
 

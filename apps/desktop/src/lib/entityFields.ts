@@ -1,4 +1,4 @@
-import type { EntityType } from "@ppm/core";
+import { BBR_LISTS, DEFECT_SEVERITIES, DEFECT_STATUSES, type EntityType } from "@ppm/core";
 
 export type FieldType = "text" | "textarea" | "date" | "money" | "number" | "select" | "ref" | "datetime" | "list";
 
@@ -56,6 +56,30 @@ export const CONTACT_KINDS: [string, string][] = [
   ["bank", "Bank"],
   ["other", "Andet"],
 ];
+export const PENSION_KINDS: [string, string][] = [
+  ["labour_market", "Arbejdsmarkedspension"],
+  ["private", "Privat pensionsordning"],
+  ["rate", "Ratepension"],
+  ["life_annuity", "Livrente"],
+  ["age_savings", "Aldersopsparing"],
+  ["capital", "Kapitalpension"],
+  ["atp", "ATP"],
+  ["public", "Folkepension"],
+  ["other", "Andet"],
+];
+export const TESTAMENT_KINDS: [string, string][] = [
+  ["will", "Testamente"],
+  ["mutual_will", "Gensidigt testamente"],
+  ["marital_agreement", "Ægtepagt"],
+  ["power_of_attorney", "Fremtidsfuldmagt"],
+  ["other", "Andet"],
+];
+export const TESTAMENT_FORMS: [string, string][] = [
+  ["notarial", "Notartestamente"],
+  ["witness", "Vidnetestamente"],
+  ["emergency", "Nødtestamente"],
+  ["other", "Andet"],
+];
 export const WO_STATUS: [string, string][] = [
   ["registered", "Registreret"],
   ["quote_requested", "Tilbud indhentet"],
@@ -65,6 +89,8 @@ export const WO_STATUS: [string, string][] = [
   ["closed", "Afsluttet"],
   ["cancelled", "Annulleret"],
 ];
+export const DEFECT_SEVERITY: [string, string][] = DEFECT_SEVERITIES;
+export const DEFECT_STATUS: [string, string][] = DEFECT_STATUSES;
 export const WO_KIND: [string, string][] = [
   ["repair", "Reparation"],
   ["service", "Service"],
@@ -115,6 +141,42 @@ export const DOC_ROLES: [string, string][] = [
   ["other", "Andet"],
 ];
 
+export const COMM_CATEGORY_OPTIONS: [string, string][] = [
+  ["assessment", "Udredning"],
+  ["municipality", "Kommune"],
+  ["job_search", "Jobsøgning"],
+  ["employment", "Arbejdsplads"],
+  ["school", "Skole og dagtilbud"],
+  ["ppr", "PPR"],
+  ["bank", "Bank"],
+  ["complaint", "Reklamation"],
+  ["health", "Sundhed"],
+  ["housing", "Bolig og udlejer"],
+  ["insurance", "Forsikring"],
+  ["authority", "Anden myndighed"],
+  ["other", "Andet"],
+];
+export const COMM_STATUS_OPTIONS: [string, string][] = [
+  ["open", "Åben"],
+  ["waiting", "Afventer svar"],
+  ["closed", "Afsluttet"],
+];
+export const COMM_DIRECTION_OPTIONS: [string, string][] = [
+  ["in", "Modtaget"],
+  ["out", "Sendt"],
+  ["note", "Note"],
+];
+export const COMM_CHANNEL_OPTIONS: [string, string][] = [
+  ["email", "E-mail"],
+  ["letter", "Brev"],
+  ["digital_post", "Digital Post"],
+  ["phone", "Telefon"],
+  ["meeting", "Møde"],
+  ["sms", "Sms"],
+  ["portal", "Portal eller selvbetjening"],
+  ["other", "Andet"],
+];
+
 export const COMPONENT_ROLE_OPTIONS: [string, string][] = [
   ["part", "Indbygget del"],
   ["accessory", "Tilbehør"],
@@ -142,6 +204,17 @@ export const COMPONENT_FIELDS: FieldDef[] = [
   m("purchase_price_minor", "Købspris"),
   t("vendor_name", "Forhandler"),
   ta("notes", "Noter"),
+];
+
+const bbr = (key: keyof typeof BBR_LISTS, label: string): FieldDef => s(key, label, BBR_LISTS[key].map(([k, v]) => [k, v] as [string, string]));
+
+/** The property's own BBR data, edited from Boliger og rum › BBR (migration 0022). */
+export const PROPERTY_BBR_FIELDS: FieldDef[] = [
+  t("bfe_number", "BFE-nummer", { help: "Står øverst på BBR-meddelelsen og i tingbogen" }),
+  t("cadastral_number", "Matrikelnummer og ejerlav", { help: "Fx 12a Eksempelby By, Eksempel" }),
+  t("municipality", "Kommune"),
+  n("plot_area_m2", "Grundareal (m²)"),
+  d("bbr_date", "BBR-meddelelsens dato", { help: "Datoen på den BBR-meddelelse, du har tastet efter" }),
 ];
 
 export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
@@ -223,6 +296,33 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     d("returned_date", "Afleveret"),
     ta("notes", "Noter"),
   ],
+  property_building: [
+    r("property_id", "Bolig", "property", "name", { required: true }),
+    t("name", "Navn", { required: true, help: "Fx Stuehus, Garage, Carport eller Udhus" }),
+    n("bbr_building_number", "Bygningsnummer i BBR"),
+    bbr("use_code", "Anvendelse"),
+    n("construction_year", "Opførelsesår"),
+    n("rebuild_year", "Om- eller tilbygningsår"),
+    n("built_area_m2", "Bebygget areal (m²)"),
+    n("total_floor_area_m2", "Samlet bygningsareal (m²)"),
+    n("residential_area_m2", "Boligareal (m²)"),
+    n("commercial_area_m2", "Erhvervsareal (m²)"),
+    n("basement_area_m2", "Kælder (m²)"),
+    n("attic_area_m2", "Udnyttet tagetage (m²)"),
+    n("floors", "Antal etager"),
+    bbr("wall_material", "Ydervæggens materiale"),
+    bbr("roof_material", "Tagdækning"),
+    bbr("heating_installation", "Varmeinstallation"),
+    bbr("heating_medium", "Opvarmningsmiddel"),
+    bbr("supplementary_heating", "Supplerende varme"),
+    bbr("water_supply", "Vandforsyning"),
+    bbr("drainage", "Afløbsforhold"),
+    n("units", "Antal boligenheder"),
+    n("rooms", "Antal værelser"),
+    n("toilets", "Antal toiletter"),
+    n("bathrooms", "Antal badeværelser"),
+    ta("notes", "Noter"),
+  ],
   building_part: [
     r("property_id", "Bolig", "property", "name", { required: true }),
     t("name", "Navn", { required: true, help: "Fx Regnvandsbrønd, Tag, Varmepumpe" }),
@@ -236,6 +336,10 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
   contact: [
     t("name", "Navn", { required: true }),
     s("kind", "Type", CONTACT_KINDS, { required: true }),
+    r("parent_id", "Under (valgfrit)", "contact", "name", {
+      help: "Fx en sagsbehandler under kommunen eller en lærer under skolen. Lad stå tom for en virksomhed, myndighed eller institution.",
+    }),
+    t("role", "Rolle eller stilling", { help: "Fx Sagsbehandler, Klasselærer eller Kundeservice" }),
     t("phone", "Telefon"),
     t("email", "E-mail"),
     t("website", "Hjemmeside"),
@@ -251,6 +355,18 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     d("completed_date", "Udført"),
     m("cost_minor", "Omkostning"),
     n("odometer_km", "Km-stand", { help: "Kun for biler" }),
+  ],
+  defect: [
+    r("item_id", "Genstand eller komponent", "item", "name", { required: true }),
+    t("title", "Fejl eller mangel", { required: true }),
+    s("severity", "Alvor", DEFECT_SEVERITY, { required: true, defaultValue: "minor" }),
+    s("status", "Status", DEFECT_STATUS, { required: true, defaultValue: "open" }),
+    d("found_date", "Fundet", { required: true }),
+    d("resolved_date", "Udbedret/lukket", { help: "Sættes til i dag, når status bliver Udbedret eller Accepteret, hvis feltet er tomt." }),
+    ta("description", "Beskrivelse"),
+    r("work_order_id", "Arbejdsordre", "work_order", "title", { help: "Arbejdsordren, der udbedrer fejlen." }),
+    d("complaint_date", "Reklameret", { help: "Datoen, du reklamerede over fejlen til sælgeren." }),
+    r("claim_id", "Forsikringsskade", "claim", "description"),
   ],
   gift: [
     s("direction", "Retning", [["given", "Givet"], ["received", "Fået"]], { required: true, defaultValue: "given" }),
@@ -285,17 +401,30 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     m("premium_minor", "Præmie"),
     s("premium_period", "Betales pr.", PERIODS),
     d("start_date", "Start"),
-    d("renewal_date", "Fornyelse"),
-    m("deductible_minor", "Selvrisiko"),
-    m("coverage_sum_minor", "Dækningssum"),
+    d("renewal_date", "Fornyelse", { help: "Valgfri. Udfyldes den, minder PPM dig om fornyelsen." }),
+    m("deductible_minor", "Selvrisiko pr. skade", { help: "Betales ved hver skade eller behandling." }),
+    m("annual_deductible_minor", "Samlet selvrisiko pr. periode", { help: "Fx 1.000 kr. på en tandforsikring: opbruges af flere behandlinger, derefter dækker policen resten af perioden." }),
+    m("coverage_sum_minor", "Dækningssum", { help: "Bruges til advarslen om underforsikring." }),
+    m("claim_cap_minor", "Maks. dækning pr. skade"),
+    m("period_cap_minor", "Maks. dækning pr. periode"),
+    t("period_reset_md", "Perioden starter", { help: "Dag og måned som MM-DD, fx 01-01 (standard) eller policens fornyelsesdag." }),
+    ta("notes", "Noter"),
+  ],
+  policy_section: [
+    t("name", "Underpunkt", { required: true, help: "Fx \"Tandrensning\", \"Krone\" eller \"Cykeltyveri\"" }),
+    m("deductible_minor", "Selvrisiko pr. skade", { help: "Tom = policens selvrisiko. 0 = gratis." }),
+    s("annual_deductible", "Tæller med i den samlede selvrisiko", [["1", "Ja"], ["0", "Nej – uden om den samlede selvrisiko"]], { required: true, defaultValue: "1" }),
+    m("claim_cap_minor", "Maks. dækning pr. skade", { help: "Tom = policens loft." }),
     ta("notes", "Noter"),
   ],
   claim: [
     d("incident_date", "Skadesdato", { required: true }),
     ta("description", "Beskrivelse"),
     t("claim_number", "Skadenummer"),
-    s("status", "Status", CLAIM_STATUS),
-    m("payout_minor", "Udbetaling"),
+    m("amount_minor", "Beløb", { help: "Skadens eller behandlingens pris før selvrisiko." }),
+    r("section_id", "Underpunkt", "policy_section", "name", { ref: { type: "policy_section", label: "name", whereFrom: { policy_id: "policy_id" } } }),
+    s("status", "Status", CLAIM_STATUS, { required: true, defaultValue: "reported" }),
+    m("payout_minor", "Udbetaling", { help: "Det, selskabet faktisk udbetaler. Tom = beregnes ud fra selvrisiko og loft." }),
   ],
   account: [t("name", "Navn", { required: true }), t("bank", "Bank"), t("last4", "Sidste 4 cifre", { help: "Kun de sidste fire cifre" })],
   recurring_expense: [
@@ -335,6 +464,41 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     r("account_id", "Betales fra konto", "account"),
     ta("notes", "Noter"),
   ],
+  pension: [
+    t("name", "Navn", { required: true, help: "Fx \"Arbejdsmarkedspension\" eller \"Ratepension i banken\". Tallene står på PensionsInfo.dk." }),
+    r("person_id", "Ejer", "person"),
+    s("kind", "Type", PENSION_KINDS, { required: true }),
+    r("provider_contact_id", "Pensionsselskab", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "other" } } }),
+    t("policy_number", "Police-/aftalenummer"),
+    m("value_minor", "Depotværdi"),
+    d("value_date", "Værdi pr.", { help: "Datoen på oversigten fra PensionsInfo eller selskabet." }),
+    m("contribution_monthly_minor", "Indbetaling pr. måned"),
+    m("payout_monthly_minor", "Forventet udbetaling pr. måned", { help: "Før skat, som PensionsInfo viser den." }),
+    n("payout_start_age", "Udbetaling fra alder"),
+    d("payout_start_date", "Udbetaling fra dato", { help: "Brug enten alder eller dato." }),
+    n("payout_years", "Udbetales i antal år", { help: "Tom = livsvarig eller ukendt." }),
+    m("death_cover_minor", "Dækning ved død"),
+    m("disability_monthly_minor", "Tab af erhvervsevne pr. måned"),
+    m("critical_illness_minor", "Kritisk sygdom"),
+    ta("beneficiaries", "Begunstigede"),
+    ta("notes", "Noter"),
+  ],
+  testament: [
+    t("title", "Titel", { required: true, help: "Fx \"Gensidigt testamente 2024\"." }),
+    s("kind", "Type", TESTAMENT_KINDS, { required: true }),
+    r("person_id", "Person", "person"),
+    r("co_person_id", "Medtestator", "person", "name", { help: "Den anden part ved gensidigt testamente eller ægtepagt." }),
+    s("form", "Form", TESTAMENT_FORMS),
+    d("signed_date", "Underskrevet"),
+    s("registered", "Registreret", [["0", "Nej"], ["1", "Ja, i Centralregistret for Testamenter"]], { required: true, defaultValue: "0" }),
+    t("storage_location", "Originalen opbevares", { help: "Fx \"Notaren i Aarhus\", \"Bankboks\" eller \"Advokaten\"." }),
+    r("lawyer_contact_id", "Advokat", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "other" } } }),
+    r("executor_contact_id", "Ønsket bobestyrer", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "other" } } }),
+    ta("heirs", "Arvinger og fordeling"),
+    d("review_date", "Gennemgå igen", { help: "Fx efter flytning, skilsmisse, nyt barn eller hvert femte år." }),
+    d("revoked_date", "Tilbagekaldt", { help: "Tom = gældende." }),
+    ta("notes", "Noter"),
+  ],
   health_visit: [
     d("visit_date", "Dato", { required: true }),
     s("kind", "Type", [["gp", "Egen læge"], ["dentist", "Tandlæge"], ["specialist", "Speciallæge"], ["hospital", "Hospital"], ["physio", "Fysioterapeut"], ["other", "Andet"]], { required: true }),
@@ -355,6 +519,14 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     ta("notes", "Noter"),
   ],
   health_allergy: [t("substance", "Stof", { required: true }), t("reaction", "Reaktion"), s("severity", "Sværhedsgrad", [["mild", "Mild"], ["moderate", "Moderat"], ["severe", "Svær"]])],
+  health_diagnosis: [
+    t("name", "Diagnose", { required: true }),
+    t("code", "Kode", { help: "Fx ICD-10-koden fra journalen (J45). Valgfri." }),
+    d("diagnosed_date", "Stillet"),
+    r("contact_id", "Stillet af", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "doctor" } } }),
+    d("end_date", "Ophørt", { help: "Tom = aktiv diagnose." }),
+    ta("notes", "Noter"),
+  ],
   health_measurement: [t("type", "Type", { required: true, help: "Fx Blodtryk (systolisk), Vægt" }), n("value", "Værdi", { required: true }), t("unit", "Enhed", { required: true }), { key: "measured_at", label: "Tidspunkt", type: "datetime", required: true }, t("note", "Note")],
   budget: [n("year", "År", { required: true }), t("name", "Navn", { required: true })],
   budget_line: [r("category_id", "Kategori", "category", "name", { required: true }), n("month", "Måned (tom = hver måned)"), m("amount_minor", "Beløb", { required: true })],
@@ -371,6 +543,27 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     m("estimated_cost_minor", "Anslået pris (hele opskriften)"),
     ta("description", "Beskrivelse"),
     ta("instructions", "Fremgangsmåde"),
+  ],
+  comm_case: [
+    t("title", "Titel", { required: true, help: "Fx Udredning af Emil, Kontanthjælp eller Reklamation over vaskemaskine" }),
+    s("category", "Kategori", COMM_CATEGORY_OPTIONS, { required: true, defaultValue: "other" }),
+    s("status", "Status", COMM_STATUS_OPTIONS, { defaultValue: "open" }),
+    r("contact_id", "Instans", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "other" } }, help: "Kommunen, skolen, banken eller virksomheden" }),
+    r("person_id", "Vedrører", "person", "name", { ref: { type: "person", label: "name", where: { household: "1" } } }),
+    t("reference", "Sagsnummer"),
+    d("opened_date", "Oprettet", { required: true }),
+    d("next_date", "Næste frist eller opfølgning"),
+    t("next_action", "Hvad skal ske", { help: "Fx Svar på partshøring eller Ring hvis intet svar" }),
+    d("closed_date", "Afsluttet"),
+    ta("notes", "Noter"),
+  ],
+  comm_entry: [
+    d("entry_date", "Dato", { required: true }),
+    s("direction", "Retning", COMM_DIRECTION_OPTIONS, { required: true, defaultValue: "in" }),
+    s("channel", "Kanal", COMM_CHANNEL_OPTIONS, { required: true, defaultValue: "email" }),
+    r("contact_id", "Kontakt", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "other" } } }),
+    t("subject", "Emne", { required: true }),
+    ta("summary", "Referat"),
   ],
   category: [t("name", "Navn", { required: true }), s("kind", "Type", [["expense", "Udgift"], ["income", "Indtægt"], ["transfer", "Overførsel"]], { required: true }), r("parent_id", "Underkategori af", "category")],
 };

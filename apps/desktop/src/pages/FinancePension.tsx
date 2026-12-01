@@ -1,0 +1,372 @@
+/** Økonomi › Pension and Økonomi › Testamente (schemaVersion 21). */
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { pensionSummary, testamentList, type PensionItem, type TestamentItem } from "@ppm/core";
+import { useSession } from "../app/session";
+import { EntityForm } from "../components/EntityForm";
+import { DocumentsTab } from "../components/DetailTabs";
+import { ArchiveButton } from "../components/ArchiveButton";
+import { Empty, Modal, rowProps, Tabs } from "../components/ui";
+import { StatusBadge } from "../components/visual";
+import { formatDate, formatMoney } from "../lib/format";
+import { optionLabel, PENSION_KINDS, TESTAMENT_FORMS, TESTAMENT_KINDS } from "../lib/entityFields";
+
+function Kpi({ n, label }: { n: string; label: string }) {
+  return (
+    <div className="kpi kpi-static" style={{ ["--mc" as string]: "var(--c-finance)" }}>
+      <div>
+        <div className="kpi-n">{n}</div>
+        <div className="kpi-label">{label}</div>
+      </div>
+    </div>
+  );
+}
+
+function payoutFrom(p: PensionItem): string {
+  if (p.payout_start_date) return formatDate(p.payout_start_date as string);
+  if (p.payout_start_year != null)
+    return `${p.payout_start_year} (${String(p.payout_start_age)} år)`;
+  if (p.payout_start_age != null) return `${String(p.payout_start_age)} år`;
+  return "–";
+}
+
+function coverText(p: PensionItem): string {
+  const parts: string[] = [];
+  if (p.death_cover_minor) parts.push(`Død ${formatMoney(p.death_cover_minor as number)}`);
+  if (p.disability_monthly_minor)
+    parts.push(`Erhvervsevne ${formatMoney(p.disability_monthly_minor as number)}/md.`);
+  if (p.critical_illness_minor)
+    parts.push(`Kritisk sygdom ${formatMoney(p.critical_illness_minor as number)}`);
+  return parts.join(" · ") || "–";
+}
+
+/** Pension schemes with totals overall and per person, and a detail pane with form and documents. */
+export function Pensions() {
+  const session = useSession();
+  const [params, setParams] = useSearchParams();
+  const [creating, setCreating] = useState(false);
+  const today = session.env.clock.today();
+  const q = useQuery({
+    queryKey: ["pension", "summary", today],
+    queryFn: () => pensionSummary(session.archive.db, { today }),
+  });
+  const selectedId = params.get("pension");
+  const sel = q.data?.items.find((p) => p.id === selectedId) ?? null;
+  const select = (id: string | null) =>
+    setParams(id ? { tab: "pension", pension: id } : { tab: "pension" });
+  const t = q.data?.totals;
+  const persons = q.data?.persons ?? [];
+  return (
+    <div>
+      <div className="row">
+        <button
+          className="primary"
+          onClick={() => setCreating(true)}
+          disabled={session.archive.readOnly}
+        >
+          Ny pensionsordning
+        </button>
+      </div>
+      {t && q.data!.items.length > 0 && (
+        <div className="kpis" role="region" aria-label="Pension i alt">
+          <Kpi n={formatMoney(t.value_minor)} label="Samlet depotværdi" />
+          <Kpi n={formatMoney(t.contribution_monthly_minor)} label="Indbetaling pr. måned" />
+          <Kpi
+            n={formatMoney(t.payout_monthly_minor)}
+            label="Forventet udbetaling pr. måned (før skat)"
+          />
+          <Kpi n={formatMoney(t.death_cover_minor)} label="Udbetales ved død" />
+        </div>
+      )}
+      {persons.length > 1 && (
+        <table className="list" aria-label="Pension pr. person">
+          <thead>
+            <tr>
+              <th>Person</th>
+              <th className="num">Ordninger</th>
+              <th className="num">Depotværdi</th>
+              <th className="num">Indbetaling pr. md.</th>
+              <th className="num">Udbetaling pr. md.</th>
+              <th className="num">Ved død</th>
+              <th className="num">Erhvervsevne pr. md.</th>
+              <th className="num">Kritisk sygdom</th>
+            </tr>
+          </thead>
+          <tbody>
+            {persons.map((g) => (
+              <tr key={g.person_id ?? "none"}>
+                <td>{g.person_name ?? <span className="muted">Ingen ejer angivet</span>}</td>
+                <td className="num">{g.count}</td>
+                <td className="num">{formatMoney(g.value_minor)}</td>
+                <td className="num">{formatMoney(g.contribution_monthly_minor)}</td>
+                <td className="num">{formatMoney(g.payout_monthly_minor)}</td>
+                <td className="num">{formatMoney(g.death_cover_minor)}</td>
+                <td className="num">{formatMoney(g.disability_monthly_minor)}</td>
+                <td className="num">{formatMoney(g.critical_illness_minor)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <div className="split">
+        <table className="list" aria-label="Pensionsordninger">
+          <thead>
+            <tr>
+              <th>Ordning</th>
+              <th>Ejer</th>
+              <th>Type</th>
+              <th className="num">Depotværdi</th>
+              <th className="num">Indbetaling pr. md.</th>
+              <th className="num">Udbetaling pr. md.</th>
+              <th>Udbetaling fra</th>
+              <th>Dækninger</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(q.data?.items ?? []).map((p) => (
+              <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => select(String(p.id)))}>
+                <td>
+                  {String(p.name)}
+                  {p.provider_name && <div className="small muted">{p.provider_name}</div>}
+                </td>
+                <td>{p.person_name ?? "–"}</td>
+                <td>{optionLabel(PENSION_KINDS, p.kind)}</td>
+                <td className="num">
+                  {formatMoney(p.value_minor as number | null)}
+                  {p.value_date ? (
+                    <div className="small muted">pr. {formatDate(p.value_date as string)}</div>
+                  ) : null}
+                  {p.value_stale && (
+                    <div>
+                      <StatusBadge kind="overdue" title="Hent en ny oversigt fra PensionsInfo.dk">
+                        Over et år gammel
+                      </StatusBadge>
+                    </div>
+                  )}
+                </td>
+                <td className="num">
+                  {formatMoney(p.contribution_monthly_minor as number | null)}
+                </td>
+                <td className="num">
+                  {formatMoney(p.payout_monthly_minor as number | null)}
+                  {p.payout_monthly_minor != null && (
+                    <div className="small muted">
+                      {p.payout_years ? `i ${String(p.payout_years)} år` : "livsvarig/ukendt"}
+                    </div>
+                  )}
+                </td>
+                <td>{payoutFrom(p)}</td>
+                <td className="small">{coverText(p)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {sel && (
+          <aside className="detail wide-detail" aria-label="Pensionsordning" key={String(sel.id)}>
+            <div className="header-row">
+              <h2>{String(sel.name)}</h2>
+              <ArchiveButton
+                type="pension"
+                id={String(sel.id)}
+                label="Pensionsordningen"
+                onDone={() => select(null)}
+              />
+            </div>
+            <Tabs
+              tabs={[
+                {
+                  id: "info",
+                  label: "Oplysninger",
+                  content: () => <EntityForm type="pension" row={sel} />,
+                },
+                {
+                  id: "docs",
+                  label: "Bilag",
+                  content: () => (
+                    <DocumentsTab
+                      targetType="pension"
+                      targetId={String(sel.id)}
+                      roles={["report", "policy_terms", "contract", "letter", "other"]}
+                    />
+                  ),
+                },
+              ]}
+            />
+          </aside>
+        )}
+      </div>
+      {q.data?.items.length === 0 && (
+        <Empty>
+          Ingen pensionsordninger registreret. Opret fx din arbejdsmarkedspension, ratepension,
+          aldersopsparing og ATP.
+        </Empty>
+      )}
+      <p className="small muted">
+        Log ind på PensionsInfo.dk med MitID for at se alle dine ordninger samlet: depotværdi,
+        indbetalinger, forventede udbetalinger og dækninger. Skriv tallene ind her, og gem
+        PDF-oversigten som bilag på ordningen. Værdien markeres, når den er over et år gammel.
+      </p>
+      {creating && (
+        <Modal title="Ny pensionsordning" onClose={() => setCreating(false)} wide>
+          <EntityForm
+            type="pension"
+            defaults={{ kind: "labour_market" }}
+            onSaved={(r) => {
+              setCreating(false);
+              select(String(r.id));
+            }}
+            onCancel={() => setCreating(false)}
+          />
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+const STATUS_LABEL: Record<TestamentItem["status"], string> = {
+  active: "Gældende",
+  review_due: "Gennemgå",
+  revoked: "Tilbagekaldt",
+};
+
+function persons(t: TestamentItem): string {
+  return [t.person_name, t.co_person_name].filter(Boolean).join(" og ") || "–";
+}
+
+/** Testaments and related arrangements (ægtepagt, fremtidsfuldmagt), valid ones first. */
+export function Testaments() {
+  const session = useSession();
+  const [params, setParams] = useSearchParams();
+  const [creating, setCreating] = useState(false);
+  const today = session.env.clock.today();
+  const q = useQuery({
+    queryKey: ["testament", "list", today],
+    queryFn: () => testamentList(session.archive.db, { today }),
+  });
+  const selectedId = params.get("testamente");
+  const sel = q.data?.find((t) => t.id === selectedId) ?? null;
+  const select = (id: string | null) =>
+    setParams(id ? { tab: "testament", testamente: id } : { tab: "testament" });
+  return (
+    <div>
+      <div className="row">
+        <button
+          className="primary"
+          onClick={() => setCreating(true)}
+          disabled={session.archive.readOnly}
+        >
+          Nyt testamente
+        </button>
+      </div>
+      <div className="split">
+        <table className="list" aria-label="Testamenter">
+          <thead>
+            <tr>
+              <th>Titel</th>
+              <th>Type</th>
+              <th>Person</th>
+              <th>Underskrevet</th>
+              <th>Originalen opbevares</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(q.data ?? []).map((t) => (
+              <tr
+                key={String(t.id)}
+                {...rowProps(t.id === selectedId, () => select(String(t.id)))}
+                className={`${t.id === selectedId ? "selected" : ""}${t.status === "revoked" ? " muted" : ""}`}
+              >
+                <td>
+                  {String(t.title)}
+                  {t.form ? (
+                    <div className="small muted">{optionLabel(TESTAMENT_FORMS, t.form)}</div>
+                  ) : null}
+                </td>
+                <td>{optionLabel(TESTAMENT_KINDS, t.kind)}</td>
+                <td>{persons(t)}</td>
+                <td>
+                  {formatDate(t.signed_date as string | null)}
+                  {t.registered ? <div className="small muted">Registreret</div> : null}
+                </td>
+                <td>{(t.storage_location as string | null) ?? "–"}</td>
+                <td>
+                  {t.status === "review_due" ? (
+                    <StatusBadge
+                      kind="today"
+                      title={`Gennemgå senest ${formatDate(t.review_date as string)}`}
+                    >
+                      {STATUS_LABEL[t.status]}
+                    </StatusBadge>
+                  ) : t.status === "revoked" ? (
+                    `${STATUS_LABEL.revoked} ${formatDate(t.revoked_date as string)}`
+                  ) : (
+                    STATUS_LABEL.active
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {sel && (
+          <aside className="detail wide-detail" aria-label="Testamente" key={String(sel.id)}>
+            <div className="header-row">
+              <h2>{String(sel.title)}</h2>
+              <ArchiveButton
+                type="testament"
+                id={String(sel.id)}
+                label="Testamentet"
+                onDone={() => select(null)}
+              />
+            </div>
+            <Tabs
+              tabs={[
+                {
+                  id: "info",
+                  label: "Oplysninger",
+                  content: () => <EntityForm type="testament" row={sel} />,
+                },
+                {
+                  id: "docs",
+                  label: "Bilag",
+                  content: () => (
+                    <DocumentsTab
+                      targetType="testament"
+                      targetId={String(sel.id)}
+                      roles={["contract", "certificate", "letter", "other"]}
+                    />
+                  ),
+                },
+              ]}
+            />
+          </aside>
+        )}
+      </div>
+      {q.data?.length === 0 && (
+        <Empty>
+          Intet testamente registreret. Opret testamenter, ægtepagter og fremtidsfuldmagter, og
+          skriv, hvor originalen ligger.
+        </Empty>
+      )}
+      <p className="small muted">
+        Et notartestamente registreres i Centralregistret for Testamenter. Skriv, hvor originalen
+        opbevares, og gem en scannet kopi som bilag. Sæt en dato for næste gennemgang, fx efter
+        flytning, skilsmisse eller et nyt barn.
+      </p>
+      {creating && (
+        <Modal title="Nyt testamente" onClose={() => setCreating(false)} wide>
+          <EntityForm
+            type="testament"
+            defaults={{ kind: "will", registered: 0 }}
+            onSaved={(r) => {
+              setCreating(false);
+              select(String(r.id));
+            }}
+            onCancel={() => setCreating(false)}
+          />
+        </Modal>
+      )}
+    </div>
+  );
+}

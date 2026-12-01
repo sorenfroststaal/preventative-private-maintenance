@@ -24,7 +24,6 @@ Rækkefølgen er fast:
 4. **Mangler oplysninger:**
    - genstande med pris, men uden kvittering
    - aktive opgaver, hvor den åbne forekomst mangler `due_date`
-   - policer uden `renewal_date`
    - biler uden registreret km-stand de sidste 12 måneder.
 5. **AI-indbakke:** antal kladder, der venter.
 6. **Økonomi denne måned:** budget og faktisk forbrug pr. hovedkategori samt antal transaktioner uden kategori.
@@ -76,6 +75,8 @@ Opgavelisten kan filtreres på modul, ansvarlig, status og periode. Den kan ogs�
 - Fanen *Reservedele* (`item_part`).
 - Fanen *Forsikring* viser de policer, der dækker genstanden, direkte eller via dens bolig.
 - Policevisningen sammenligner `coverage_sum_minor` med summen af `purchase_price_minor` for de dækkede genstande og advarer, hvis summen er større.
+- Hver bolig under *Boliger og rum* har afsnittet **BBR**: BFE-nummer, matrikel, kommune, grundareal og BBR-meddelelsens dato (*Redigér BBR-oplysninger*), og en liste over bygningerne med anvendelse, opførelses- og ombygningsår, arealer, etager, ydervæg, tag, varme, vand, afløb og antal rum (*Tilføj bygning*). Afsnittet viser summen af bebygget areal, boligareal og erhvervsareal og den ældste bygnings opførelsesår.
+- Afsnittet viser opmærksomhedspunkter for vedligehold ud fra BBR-værdierne: tag eller ydervæg af fibercement med asbest; ellers opført før 1986 (mulig asbest); opført eller ombygget 1950–1977 (mulig PCB); stråtag; oliefyr; egen boring eller brønd; privat spildevandsanlæg. **[T]**
 
 ## Arbejdsordrer
 
@@ -107,13 +108,16 @@ Opgavelisten kan filtreres på modul, ansvarlig, status og periode. Den kan ogs�
 
 - Policelisten viser i kolonnen *Dækker* dækkede personer som runde initialer og andre dækninger som ikoner. Personer til- og fravælges med ét klik på fanen *Dækning*.
 - Liste over policer med årlig præmie (normaliseret fra perioden), fornyelse og selvrisiko.
-- Detaljevisning med dækning (genstande, biler, personer og bolig), skadesager og policedokumenter.
+- Detaljevisning med dækning (genstande, biler, personer og bolig), selvrisiko og dækning, skadesager og policedokumenter.
+- Fornyelsesdatoen er valgfri. En police uden fornyelsesdato får ingen automatisk opgave og står ikke under "Mangler oplysninger".
+- Fanen *Selvrisiko og dækning* viser den aktuelle periode, betalt og resterende samlet selvrisiko, brugt og resterende dækning (når der er et loft) og policens underpunkter, som kan oprettes, rettes og arkiveres der. Skadesager viser for hver sag selvrisiko og dækket beløb (mærket "beregnet", når der ikke er registreret en udbetaling).
 - Knappen *Forsikringsrapport* (se 05).
 
 ## Helbred
 
 - Vælg først en person. Visningen respekterer `health_private_user_id`.
-- Fanerne er: *Besøg, Screeninger, Vaccinationer, Medicin, Allergier og Målinger*.
+- Fanerne er: *Besøg, Diagnoser, Screeninger, Vaccinationer, Medicin, Allergier og Målinger*.
+- *Diagnoser* viser diagnose, kode, dato og status (*Aktiv* eller *Ophørt* med datoen), aktive diagnoser først. Se 03, schemaVersion 19.
 - Målinger vises som en tabel og en simpel linjegraf pr. type.
 - En fast tekst øverst i modulet: *"Dine egne noter og påmindelser. Erstatter ikke journal eller rådgivning fra sundhedspersonale."*
 
@@ -212,6 +216,7 @@ Under **Bolig og inventar** har fanen **Husdyr** en liste (navn, art og race, ch
 - Genstande har fanen **Komponenter** grupperet efter rolle (indbyggede dele, tilbehør, forbrugsstoffer, reservedele) med *Tilføj komponent* og *Brug …* (antal, arbejdsordre, dato). En komponent viser "Del af …" med links til genstandene over den.
 - Bolig og inventar → Genstande kan vises som **Liste** (hovedgenstande med antal dele; komponenter kan slås til) eller **Træ**, grupperet efter placering (bolig › rum › underrum › genstand › komponenter), ejer eller kategori, og foldes ud og sammen. En genstand med flere ejere står under hver ejer. En komponent med egen placering står også i sit eget rum, mærket "del af …". En søgning viser træfferne med vejen til dem.
 - Arbejdsordrer har fanen **Reservedele** med de brugte dele og *Brug fra lager*.
+- Genstande har fanen **Fejl og mangler** med genstandens og alle dens komponenters fejl (mærket "på Vaskemaskine › Pumpe"): fundet, titel, alvor, status, arbejdsordre og reklamation. Åbne fejl står først, de alvorligste øverst; lukkede vises med *Vis lukkede*. *Ny fejl eller mangel* opretter en fejl, og hver komponent i fanen *Komponenter* har "Fejl …" og et mærke med antallet af åbne fejl. En fejl åbnes i en dialog med felterne og *Fotos og bilag*. En åben fejl uden arbejdsordre har *Opret arbejdsordre*. Se 03, schemaVersion 23.
 
 ## Gaver og personer uden for husstanden
 
