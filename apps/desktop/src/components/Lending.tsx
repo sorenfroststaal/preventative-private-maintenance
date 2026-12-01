@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useRecordIcons } from "./RecordIcon";
 import { RowThumb, useThumbnails } from "./RowThumb";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -33,6 +34,7 @@ export function LendingTab() {
   });
   const selectedId = params.get("udlaan");
   const thumbs = useThumbnails("item");
+  const icons = useRecordIcons("item");
   const all = [...(active.data ?? []), ...(returned.data ?? [])];
   const selected = all.find((l) => l.id === selectedId) ?? null;
   const ro = session.archive.readOnly;
@@ -65,7 +67,7 @@ export function LendingTab() {
                 <tr key={l.id} {...rowProps(l.id === selectedId, () => setParams({ tab: "lending", udlaan: l.id }))}>
                   <td>
                     <span className="with-thumb">
-                      <RowThumb doc={l.item_id ? thumbs?.get(String(l.item_id)) : null} icon={HandHelping} />
+                      <RowThumb doc={l.item_id ? thumbs?.get(String(l.item_id)) : null} icon={HandHelping} custom={l.item_id ? icons?.get(String(l.item_id)) : null} />
                       <span className="text">{l.thing}</span>
                     </span>
                   </td>

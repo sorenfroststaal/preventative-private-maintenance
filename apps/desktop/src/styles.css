@@ -33,8 +33,9 @@
   line-height: 1.45;
 }
 
+/* Dark theme: follows Windows unless the user has chosen a theme (data-theme on <html>, see lib/theme.ts). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #151918;
     --surface: #1e2422;
     --text: #e7ece9;
@@ -62,6 +63,40 @@
     --c-lists: #cdd68f;
     --c-on: #111816;
   }
+}
+:root[data-theme="dark"] {
+  --bg: #151918;
+  --surface: #1e2422;
+  --text: #e7ece9;
+  --muted: #9aa7a2;
+  --border: #36403c;
+  --accent: #5bb3a2;
+  --accent-text: #0d1513;
+  --danger: #ff8a7d;
+  --warning-bg: #3a3215;
+  --warning-border: #7d6a2a;
+  --selected: #24332e;
+  --c-overview: #9cbbe0;
+  --c-tasks: #bfb0ef;
+  --c-calendar: #eab0cf;
+  --c-home: #e6b48a;
+  --c-maintenance: #dcc66a;
+  --c-vehicle: #92bfe9;
+  --c-finance: #7fd0a8;
+  --c-food: #f2a283;
+  --c-insurance: #8cc8dc;
+  --c-health: #f19ab2;
+  --c-documents: #c1c7d0;
+  --c-ai: #d6a8ee;
+  --c-settings: #b8c2be;
+  --c-lists: #cdd68f;
+  --c-on: #111816;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 * {
@@ -640,7 +675,7 @@ code {
   height: 1.7rem;
   border-radius: 7px;
   background: var(--mc);
-  color: var(--c-on);
+  color: var(--mc-on, var(--c-on));
   flex: none;
 }
 .module-icon.lg {
@@ -1063,7 +1098,7 @@ button.part-head[aria-expanded="true"] {
   height: 1.7rem;
   border-radius: 50%;
   background: var(--c-insurance);
-  color: var(--c-on);
+  color: var(--c-insurance-on, var(--c-on));
   font-size: 0.72rem;
   font-weight: 600;
   flex: none;
@@ -1429,7 +1464,7 @@ fieldset.yesno legend {
   stroke-linejoin: round;
 }
 .tl-label.inside {
-  fill: var(--c-on);
+  fill: var(--kc-on, var(--c-on));
   stroke: none;
   font-weight: 500;
 }
@@ -1505,6 +1540,77 @@ fieldset.yesno legend {
   height: 100%;
   object-fit: cover;
   display: block;
+}
+.row-thumb.small {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+.row-thumb.custom-icon {
+  color: var(--accent);
+  background: var(--surface);
+}
+/* Icon and color picker for a record (spec: wish 01.12.2026). */
+.icon-picker-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.icon-picker-current .row-thumb {
+  color: var(--accent);
+}
+.icon-picker-panel {
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  gap: 0.25rem;
+}
+.icon-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0;
+  color: var(--text);
+}
+.icon-choice.on,
+.color-choice.on {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.color-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.color-choice {
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+}
+.color-choice.default {
+  background: linear-gradient(135deg, var(--accent) 50%, var(--surface) 50%);
+}
+.color-choice:disabled {
+  opacity: 0.4;
+}
+.color-row input[type="color"] {
+  width: 32px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: none;
 }
 .person-photo {
   align-items: center;
@@ -1913,4 +2019,43 @@ body.tree-dragging * {
 .tx-type.expense {
   background: color-mix(in srgb, var(--danger) 12%, transparent);
   color: var(--danger);
+}
+
+/* ---------- Settings: appearance (theme and custom colours) ---------- */
+.appearance .color-list {
+  margin-top: 0.8rem;
+  max-width: 40rem;
+}
+.appearance .color-row {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) 3.2rem 6rem 4.5rem;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.appearance .color-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.appearance .color-name label {
+  margin: 0;
+}
+.appearance .color-dot {
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 7px;
+  flex: none;
+}
+.appearance input[type="color"] {
+  width: 3.2rem;
+  height: 2rem;
+  padding: 0.1rem;
+  cursor: pointer;
+}
+.appearance .color-warning {
+  grid-column: 1 / -1;
+  margin: 0 0 0.3rem;
+  padding: 0.4rem 0.7rem;
 }
