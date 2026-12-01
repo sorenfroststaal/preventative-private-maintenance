@@ -113,6 +113,13 @@ describe("phase 3.2 / 3.8 – tools against the seed archive, compact output", (
     expect(f.budgets[0].name).toBe("Familiebudget");
     expect(json(await runTool(deps, "finance", { kind: "recurring" })).items).toHaveLength(2);
     expect(json(await runTool(deps, "finance", { kind: "month", year: 2026, month: 11 })).month).toBe("2026-11");
+    const pen = json(await runTool(deps, "finance", { kind: "pensions" }));
+    expect(pen.value_total).toBe(95000000);
+    expect(pen.items.map((i: { name: string }) => i.name)).toEqual(["Arbejdsmarkedspension", "ATP", "Ratepension"]);
+    expect(pen.items[2]).toMatchObject({ person: "Bo Eksempel", value_stale: true, payout_years: 20 });
+    const wills = json(await runTool(deps, "finance", { kind: "testaments" }));
+    expect(wills.items[0]).toMatchObject({ title: "Gensidigt testamente (eksempel)", kind: "mutual_will", status: "review_due", registered: true });
+    expect(json(await runTool(deps, "list", { type: "pension" })).n).toBe(3);
 
     const rec = json(await runTool(deps, "recipes", { q: "rejer" }));
     expect(rec.items[0]).toMatchObject({ name: "Indbagte rejer med ris", ingredients: ["300 g rejer", "250 g ris", "2 æg", "1 dl hvedemel", "salt og peber"] });

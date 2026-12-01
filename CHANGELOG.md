@@ -4,6 +4,7 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 
 ## Ikke udgivet
 
+- **Pension og testamente under Økonomi:** fanen *Pension* samler pensionsordninger (fx fra PensionsInfo) med depotværdi, indbetaling, forventet udbetaling og dækninger, med summer samlet og pr. person. Fanen *Testamente* holder styr på testamenter, ægtepagter og fremtidsfuldmagter: hvor originalen ligger, hvem der er advokat og bobestyrer, og hvornår det skal gennemgås. Begge kan få bilag (migration 0021).
 - **Note på posteringer:** knappen *Note* under *Økonomi › Posteringer* tilføjer, retter eller fjerner en note. Noten vises under teksten, og søgefeltet finder også posteringer på noten.
 - **Fødselsdato på personer:** feltet *Fødselsdato* på personen (migration 0015). Fødselsåret udfyldes ud fra datoen, og *Lister › Personer* og *Indstillinger* viser datoen med alder.
 - **Kontaktoplysninger og billeder på personer:** *Telefon*, *E-mail* og *Adresse* i personformularen (migration 0016). Personens detalje har *Vælg billede* / *Skift billede* / *Fjern billede*, og *Lister › Personer* viser billedet og telefon/e-mail.

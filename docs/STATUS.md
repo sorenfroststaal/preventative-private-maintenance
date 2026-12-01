@@ -112,6 +112,13 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - Formularerne for genstande, bygningsdele, husdyr, biler, policer, rum, boliger, kontakter, personer, husstande, konti, betalingskanaler og kategorier har *Ikon i listen*: et gitter af ikoner, 9 færdige farver, *Temaets farve* og *Egen farve*. *Intet ikon* går tilbage til standarden.
 - Ikonet erstatter modulets ikon og postens foto i rækken (Bolig og inventar, komponenter, træet, Bil, Forsikring, Udlån). *Lister* viser nu et ikon foran navnet i alle postlister.
 - Tests: `recordIcons.test.ts` (sæt, ret, fjern med audit, validering, slet helt), `rendered.test.tsx` "record icons: …".
+## Ønske 01.12.2026: pension og testamente (migration 0021)
+
+- **Migration 0021** (`docs/spec/schema-0021.sql`, foreslået i denne PR): tabellerne `pension` og `testament`, og `document_link` genopbygges, så begge kan få bilag. Nummeret er valgt, så det ikke støder sammen med 0015–0020 fra andre åbne ændringer; listen over bilagsmål tager også `comm_case` og `comm_entry` fra 0020 med (F62).
+- **Økonomi › Pension:** ordninger med ejer, type, selskab, depotværdi pr. dato, indbetaling og forventet udbetaling pr. måned, udbetaling fra (alder eller dato, år beregnes ud fra fødselsåret), dækninger ved død, tab af erhvervsevne og kritisk sygdom og begunstigede. Øverst summer, og en tabel pr. person, når flere har ordninger. En værdi over et år gammel markeres. Detaljen har *Oplysninger* og *Bilag* (fx PDF fra PensionsInfo).
+- **Økonomi › Testamente:** testamenter, gensidige testamenter, ægtepagter og fremtidsfuldmagter med form, personer, underskriftsdato, registrering i Centralregistret, hvor originalen ligger, advokat, bobestyrer, arvinger, næste gennemgang og tilbagekaldelse. Status er *Gældende*, *Gennemgå* eller *Tilbagekaldt*. Detaljen har *Oplysninger* og *Bilag*.
+- Søgning, dokumentlisten (filtrér på kobling *Pension* og *Testamente*), MCP (`finance` med `kind: "pensions"` og `"testaments"`, `list`, `propose`). Demoarkivet har tre syntetiske ordninger og et gensidigt testamente.
+- Tests: `pension.test.ts` (migration og bevarede bilag, summer pr. person, gammel værdi, udbetalingsår, validering, søgning, testamentestatus og bilag), `ai.test.ts` (finance pensions/testaments), `rendered.test.tsx` "Økonomi › Pension …" og "Økonomi › Testamente …".
 
 ## Ønske 27.11.2026: arkivér med årsag, Arkiv og slet helt (migration 0013)
 

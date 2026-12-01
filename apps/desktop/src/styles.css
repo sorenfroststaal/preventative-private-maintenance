@@ -745,7 +745,8 @@ code {
   gap: 0.8rem;
   margin-bottom: 1rem;
 }
-a.kpi {
+a.kpi,
+div.kpi-static {
   display: flex;
   align-items: center;
   gap: 0.8rem;

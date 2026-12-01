@@ -23,6 +23,10 @@ export function routeFor(type: string, id: string, date?: string): string {
       return "/okonomi?tab=recurring";
     case "loan":
       return `/okonomi?tab=loans&loan=${id}`;
+    case "pension":
+      return `/okonomi?tab=pension&pension=${id}`;
+    case "testament":
+      return `/okonomi?tab=testament&testamente=${id}`;
     case "bank_transaction":
       return "/okonomi?tab=tx";
     case "recipe":

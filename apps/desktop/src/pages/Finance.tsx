@@ -68,6 +68,7 @@ import { IconButton, PageHeader, PriorityDots, StatusBadge } from "../components
 import { HBar, MultiLineChart, Sparkline, monthShort } from "../components/charts";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { Archive } from "lucide-react";
+import { Pensions, Testaments } from "./FinancePension";
 
 export function Finance() {
   const [params, setParams] = useSearchParams();
@@ -84,6 +85,8 @@ export function Finance() {
           { id: "budget", label: "Budget", content: () => <Budget /> },
           { id: "recurring", label: "Faste udgifter", content: () => <Recurring /> },
           { id: "loans", label: "Lån", content: () => <Loans /> },
+          { id: "pension", label: "Pension", content: () => <Pensions /> },
+          { id: "testament", label: "Testamente", content: () => <Testaments /> },
           { id: "accounts", label: "Konti", content: () => <Accounts /> },
         ]}
       />
