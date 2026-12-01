@@ -5,6 +5,7 @@
 import { contactTree } from "./communication";
 import type { DbAdapter } from "../db/adapter";
 import type { Row } from "../domain/registry";
+import { categoryPaths, withCategoryPaths } from "./categories";
 
 /** Open tasks on a record with their next open occurrence (detail tab "Opgaver"). */
 export const tasksForTarget = (db: DbAdapter, targetType: string, targetId: string) =>
@@ -65,7 +66,7 @@ export const workOrdersWithNames = (db: DbAdapter) =>
 
 /** Categorisation rules in the order they are applied, with the category's name. */
 export const categoryRulesWithNames = (db: DbAdapter) =>
-  db.select<Row>("SELECT r.*, c.name AS category_name FROM category_rule r JOIN category c ON c.id = r.category_id ORDER BY r.priority, r.rowid");
+  db.select<Row>("SELECT r.*, c.name AS category_name FROM category_rule r JOIN category c ON c.id = r.category_id ORDER BY r.priority, r.rowid").then((rows) => withCategoryPaths(db, rows));
 
 /** The latest AI calls (Indstillinger → AI-adgang). */
 export const aiAccessLog = (db: DbAdapter, limit = 30) =>
@@ -114,5 +115,9 @@ export function masterListRows(db: DbAdapter, listId: string): Promise<Row[]> {
       return tree.map((t) => ({ ...byId.get(t.id), path: t.path, depth: t.depth }));
     });
   }
-  return db.select<Row>(sql);
+  if (listId !== "category") return db.select<Row>(sql);
+  // Show the whole chain above a subcategory ("Bolig › Ejendomsudgifter"), not just its parent.
+  return Promise.all([db.select<Row>(sql), categoryPaths(db)]).then(([rows, paths]) =>
+    rows.map((r) => (r.parent_id ? { ...r, parent_name: paths.get(String(r.parent_id)) ?? r.parent_name } : r)),
+  );
 }
