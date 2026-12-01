@@ -169,7 +169,8 @@ describe("phase 2.9 – dashboard queries", () => {
     expect(d.expiring.map((t) => t.title)).toEqual(["Reklamationsret udløber: Netop udløbet", "Reklamationsret udløber: TV"]);
     expect(d.missing.tasksWithoutDate.map((t) => t.title)).toEqual(["Uden dato"]);
     expect(d.missing.itemsWithoutReceipt.map((i) => i.name)).toEqual(["TV"]);
-    expect(d.missing.policiesWithoutRenewal.map((p) => p.title)).toEqual(["Bil"]);
+    // Renewal date is optional (F57): a policy without one is not "missing" anything.
+    expect(d.missing).not.toHaveProperty("policiesWithoutRenewal");
     expect(d.missing.vehiclesWithoutOdometer.map((v) => v.name)).toEqual(["Bilen"]);
     expect(d.aiPending).toBe(1);
     expect(d.backup).toEqual({ lastAt: null, due: true });

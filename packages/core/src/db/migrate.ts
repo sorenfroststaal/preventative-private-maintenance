@@ -29,7 +29,12 @@ export async function migrate(
   const from = await getSchemaVersion(db);
   const target = Math.max(0, ...migrations.map((m) => m.version));
   if (from > target) return { from, to: from, applied: [], newerThanApp: true };
-  const pending = migrations.filter((m) => m.version > from).sort((a, b) => a.version - b.version);
+  // Apply every migration not yet recorded, not only those above the highest one: migrations can be merged out of
+  // numeric order (e.g. 0018 before 0015), and a skipped lower number would otherwise never run.
+  const done = new Set(
+    from === 0 ? [] : (await db.select<{ version: number }>("SELECT version FROM schema_migrations")).map((r) => Number(r.version)),
+  );
+  const pending = migrations.filter((m) => !done.has(m.version)).sort((a, b) => a.version - b.version);
   if (pending.length === 0) return { from, to: from, applied: [], newerThanApp: false };
   await db.transaction(async (tx) => {
     for (const m of pending) {
@@ -40,5 +45,5 @@ export async function migrate(
       ]);
     }
   });
-  return { from, to: target, applied: pending.map((m) => m.version), newerThanApp: false };
+  return { from, to: Math.max(from, target), applied: pending.map((m) => m.version), newerThanApp: false };
 }

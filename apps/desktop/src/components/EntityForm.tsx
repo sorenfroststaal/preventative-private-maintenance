@@ -101,6 +101,7 @@ export const TYPE_SINGULAR: Partial<Record<EntityType, string>> = {
   building_part: "bygningsdel",
   budget: "budget",
   claim: "skadesag",
+  policy_section: "underpunkt",
   work_order: "arbejdsordre",
   gift: "gave",
 };
@@ -318,6 +319,10 @@ export function EntityForm(props: Props) {
   });
   const [icon, setIcon] = useState<RecordIcon | null | undefined>(undefined);
   const shownIcon = icon === undefined ? (storedIcon.data ?? null) : icon;
+  // Fields filtered by another field (whereFrom) may depend on a fixed value or a column that is not in the form.
+  const str = (o: Record<string, unknown> | null | undefined) =>
+    Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => [k, String(v)]));
+  const context: Values = { ...str(props.row), ...str(props.fixed), ...values };
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -363,7 +368,7 @@ export function EntityForm(props: Props) {
               {f.label}
               {f.required && <span aria-hidden="true"> *</span>}
             </label>
-            <Input id={`f${uid}-${f.key}`} f={f} value={values[f.key] ?? ""} onChange={(v) => set(f.key, v)} values={values} />
+            <Input id={`f${uid}-${f.key}`} f={f} value={values[f.key] ?? ""} onChange={(v) => set(f.key, v)} values={context} />
             {f.help && <div className="small muted">{f.help}</div>}
             {errors[f.key] && (
               <div className="error small" role="alert">

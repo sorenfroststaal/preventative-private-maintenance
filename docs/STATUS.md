@@ -1,6 +1,6 @@
 # Status (branch `claude/app`)
 
-Opdateret: 30.11.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er foreslået. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 30.11.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018 er foreslået i PR #16. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
 ## Fase 1: kriterier
 
@@ -152,6 +152,15 @@ Senere: flere dataelementer (helbredsmålinger, forbrugsaflæsninger, saldo pr. 
 - **Arbejdsordrer:** alle kolonner sorterer (`useSort`; status i arbejdsgangens rækkefølge, pris og registreret nyeste/højeste først, tomme sidst). Nye filtre: konkret mål (fx den enkelte genstand) under det valgte måltype, "Intet bestemt mål" og med/uden pris, med antal og "Nulstil filtre". Test: `rendered.test.tsx` "work orders: sort …".
 - Rettet: toast-timere ryddes, når vinduet lukkes (fejl i CI: en timer fyrede efter testmiljøet var lukket).
 - Tests: `components.test.ts` "work orders on components", `rendered.test.tsx` "work orders on components …".
+
+## Ønske 01.12.2026: selvrisiko, dækningsloft og underpunkter på forsikringer (migration 0018)
+
+- **Migration 0018** (`docs/spec/schema-0018.sql`, foreslået i denne PR; 0015 og 0016 er merget, 0017 er reserveret): `policy.annual_deductible_minor`, `claim_cap_minor`, `period_cap_minor`, `period_reset_md`, tabellen `policy_section` (underpunkter med egen selvrisiko, evt. gratis og uden om den samlede selvrisiko, og eget loft) og `claim.amount_minor` og `claim.section_id`.
+- Migrationskøreren kører nu alle migrationer, der ikke er registreret, også lavere numre end den højeste. Så skader det ikke, at 0018 merges før 0015–0017.
+- *Forsikring › Selvrisiko og dækning* viser periode, betalt og resterende samlet selvrisiko, brugt og resterende dækning og underpunkterne. Skadesager har *Beløb* og *Underpunkt*, viser selvrisiko og dækket beløb pr. sag og kan rettes.
+- Fornyelsesdatoen er valgfri: policer uden fornyelse står ikke længere under "Mangler oplysninger" (F57).
+- Rettet: *Ny skadesag* krævede, at man valgte en status; nu er "Anmeldt" forvalgt.
+- Tests: `deductibles.test.ts` (migration, rækkefølge af migrationer, perioder, tandforsikring, lofter og udbetalinger), `documents2.test.ts` (ingen "mangler" for fornyelse), `rendered.test.tsx` "a policy tracks a yearly deductible …".
 
 ## Ønske 01.12.2026: kontaktoplysninger og billeder på personer (migration 0016)
 

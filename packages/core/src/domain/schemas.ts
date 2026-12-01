@@ -273,6 +273,19 @@ export const fields = {
     deductible_minor: opt(zMoney),
     coverage_sum_minor: opt(zMoney),
     notes: opt(z.string()),
+    // Deductibles and caps (schemaVersion 18)
+    annual_deductible_minor: opt(zMoney.nonnegative()),
+    claim_cap_minor: opt(zMoney.nonnegative()),
+    period_cap_minor: opt(zMoney.nonnegative()),
+    period_reset_md: opt(z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/, "Skriv dagen som MM-DD, fx 01-01")),
+  },
+  policy_section: {
+    policy_id: zId,
+    name: zText,
+    deductible_minor: opt(zMoney.nonnegative()),
+    annual_deductible: zBool01.default(1),
+    claim_cap_minor: opt(zMoney.nonnegative()),
+    notes: opt(z.string()),
   },
   person_link: {
     person_id: zId,
@@ -292,6 +305,9 @@ export const fields = {
     status: z.enum(["reported", "in_progress", "approved", "rejected", "paid", "closed"]).default("reported"),
     payout_minor: opt(zMoney),
     currency: zCurrency.default("DKK"),
+    // Amount and sub-item (schemaVersion 18)
+    amount_minor: opt(zMoney.nonnegative()),
+    section_id: opt(zId),
   },
   work_order: {
     title: zText,
