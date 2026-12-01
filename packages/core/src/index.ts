@@ -28,6 +28,7 @@ export * from "./repo/views";
 export * from "./repo/components";
 export * from "./repo/disposal";
 export * from "./repo/households";
+export * from "./repo/persons";
 export { danishErrorMap, friendlyDbError, safeParseDanish } from "./domain/messages";
 export * from "./repo/personLinks";
 export * from "./repo/timeline";
