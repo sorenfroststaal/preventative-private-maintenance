@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { documentRelPath, thumbnailsFor, type ThumbDoc } from "@ppm/core";
+import { documentRelPath, thumbnailsFor, type RecordIcon, type ThumbDoc } from "@ppm/core";
 import type { LucideIcon } from "lucide-react";
 import { useSession } from "../app/session";
+import { RecordIconGlyph } from "./RecordIcon";
 
 /** Small thumbnails, made once per image and kept for the session (by content hash). */
 const cache = new Map<string, Promise<string | null>>();
@@ -34,9 +35,21 @@ export function useThumbnails(targetType: string) {
 
 /**
  * The image at the left of a row. Loads only when the row is visible; without an image it shows the
- * module icon (decorative), so rows line up.
+ * module icon (decorative), so rows line up. An icon the user chose for the record (`custom`, from
+ * useRecordIcons in the list) wins over both the photo and the module icon.
  */
-export function RowThumb({ doc, icon: Icon }: { doc: ThumbDoc | undefined | null; icon?: LucideIcon }) {
+export function RowThumb({ doc, icon: Icon, custom, small }: { doc?: ThumbDoc | undefined | null; icon?: LucideIcon; custom?: RecordIcon | null; small?: boolean }) {
+  if (custom) {
+    return (
+      <span className={`row-thumb custom-icon${small ? " small" : ""}`} aria-hidden="true">
+        <RecordIconGlyph value={custom} />
+      </span>
+    );
+  }
+  return <PhotoThumb doc={doc} icon={Icon} small={small} />;
+}
+
+function PhotoThumb({ doc, icon: Icon, small }: { doc: ThumbDoc | undefined | null; icon?: LucideIcon; small?: boolean }) {
   const { env, archive } = useSession();
   const ref = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(typeof IntersectionObserver === "undefined");
@@ -66,7 +79,7 @@ export function RowThumb({ doc, icon: Icon }: { doc: ThumbDoc | undefined | null
     };
   }, [doc, visible, env, archive]);
   return (
-    <span ref={ref} className={`row-thumb${url ? " has-img" : ""}`} aria-hidden="true">
+    <span ref={ref} className={`row-thumb${url ? " has-img" : ""}${small ? " small" : ""}`} aria-hidden="true">
       {url ? <img src={url} alt="" /> : Icon ? <Icon size={18} /> : null}
     </span>
   );

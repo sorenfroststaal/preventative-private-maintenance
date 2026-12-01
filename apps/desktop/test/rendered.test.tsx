@@ -22,6 +22,7 @@ import {
   createGift,
   createOutsidePerson,
   setSetting,
+  setRecordIcon,
   createTask,
   createPairingCode,
   createUser,
@@ -500,7 +501,7 @@ describe("phase 2b.9 – rendered components", () => {
     cleanup();
     renderAt("/lister?liste=contact");
     await settle("Lister");
-    fireEvent.click(await screen.findByText("Testkontakt", { selector: "td" }));
+    fireEvent.click(await screen.findByText("Testkontakt", { selector: "td .text" }));
     expect(await screen.findByRole("tab", { name: "Bilag" })).toBeInTheDocument();
   });
 
@@ -778,6 +779,45 @@ describe("phase 2b.9 – rendered components", () => {
         )[0],
       ).toEqual({ vendor_contact_id: c!.id }),
     );
+  });
+
+  it("record icons: an icon and a color chosen in the form show in the list and in the item's row", async () => {
+    const { container } = renderAt("/lister?liste=person");
+    await settle("Lister");
+    fireEvent.click(await screen.findByRole("button", { name: "Ny person" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny person" });
+    fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Ikon Eksempel" } });
+    fireEvent.click(within(dialog).getByLabelText("Ikon i listen"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Hund" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Rød" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    const [p] = await waitFor(async () => {
+      const r = await archive.db.select<{ id: string }>("SELECT id FROM person WHERE name = 'Ikon Eksempel'");
+      expect(r).toHaveLength(1);
+      return r;
+    });
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT value_json FROM setting WHERE key = ?", [`record_icon:person:${p!.id}`])).toEqual([
+        { value_json: JSON.stringify({ icon: "dog", color: "#dc2626" }) },
+      ]),
+    );
+    const row = (await screen.findByText("Ikon Eksempel", { selector: "td" })).closest("tr")!;
+    await waitFor(() => {
+      const svg = row.querySelector(".row-thumb.custom-icon svg.lucide-dog") as SVGElement | null;
+      expect(svg).not.toBeNull();
+      expect(svg!.getAttribute("style")).toContain("rgb(220, 38, 38)");
+    });
+    checkButtons(container, "Lister med ikoner");
+    cleanup();
+
+    // An item's own icon replaces the module icon and its photo in Bolig og inventar.
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const item = await createEntity(ctx, "item", { name: "Ikontest-cykel" });
+    await setRecordIcon(ctx, "item", String(item.id), { icon: "bike", color: "#2563eb" });
+    renderAt("/bolig");
+    await settle("Bolig og inventar");
+    const itemRow = (await screen.findByText("Ikontest-cykel")).closest("tr")!;
+    await waitFor(() => expect(itemRow.querySelector(".row-thumb.custom-icon svg.lucide-bike")).not.toBeNull());
   });
 
   it("Lister: a person can be created (the form has fields)", async () => {

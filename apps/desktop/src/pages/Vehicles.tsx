@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useRecordIcons } from "../components/RecordIcon";
 import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { Car } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,6 +31,7 @@ export function Vehicles() {
   const selectedId = params.get("id");
   const selected = list.data?.find((v) => v.id === selectedId);
   const thumbs = useThumbnails("vehicle");
+  const icons = useRecordIcons("vehicle");
   return (
     <section>
       <div className="page-header">
@@ -52,7 +54,7 @@ export function Vehicles() {
               <tr key={String(v.id)} {...rowProps(v.id === selectedId, () => setParams({ id: String(v.id) }))}>
                 <td>
                   <span className="with-thumb">
-                    <RowThumb doc={thumbs?.get(String(v.id))} icon={Car} />
+                    <RowThumb doc={thumbs?.get(String(v.id))} icon={Car} custom={icons?.get(String(v.id))} />
                     <span className="text">{String(v.name)}</span>
                   </span>
                 </td>
