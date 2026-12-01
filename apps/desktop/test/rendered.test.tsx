@@ -1578,7 +1578,7 @@ describe("phase 2b.9 – rendered components", () => {
       // ignore
     }
   });
-  it("expired complaint period: shown on the item in the list and among an item's components", async () => {
+  it("complaint period: a running one is shown on the item in the list and among an item's components; an expired or missing one shows nothing", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const today = env.clock.today();
     const parent = await createEntity(ctx, "item", { name: "Udløbstest-printer" });
@@ -1594,13 +1594,35 @@ describe("phase 2b.9 – rendered components", () => {
       component_role: "accessory",
       complaint_until: addDays(today, 100),
     });
+    await createEntity(ctx, "item", {
+      name: "Udløbstest-rem",
+      parent_item_id: String(parent.id),
+      component_role: "accessory",
+    });
     renderAt(`/bolig?id=${String(parent.id)}&tab=components`);
     await settle("Bolig og inventar");
     const detail = await screen.findByRole("complementary", { name: "Genstand" });
     const expired = (await within(detail).findByText("Udløbstest-hotend")).closest("li")!;
-    expect(within(expired).getByText("Reklamationsret udløbet")).toBeInTheDocument();
+    expect(within(expired).queryByText(/Reklamationsret/)).toBeNull();
+    const none = within(detail).getByText("Udløbstest-rem").closest("li")!;
+    expect(within(none).queryByText(/Reklamationsret/)).toBeNull();
     const fresh = within(detail).getByText("Udløbstest-dyse").closest("li")!;
-    expect(within(fresh).queryByText("Reklamationsret udløbet")).toBeNull();
+    expect(within(fresh).getByText("Reklamationsret")).toBeInTheDocument();
+    expect(within(fresh).queryByText(/udløbet/)).toBeNull();
+  });
+  it("complaint period: the item's deadline panel leaves out an expired complaint period", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const today = env.clock.today();
+    const old = await createEntity(ctx, "item", {
+      name: "Udløbstest-kaffemaskine",
+      complaint_until: addDays(today, -10),
+    });
+    renderAt(`/bolig?id=${String(old.id)}`);
+    await settle("Bolig og inventar");
+    const detail = await screen.findByRole("complementary", { name: "Genstand" });
+    await within(detail).findByLabelText(/^Reklamationsret til/);
+    expect(within(detail).queryByText(/Reklamationsret til .*udløbet|udløbet/)).toBeNull();
+    expect(within(detail).queryByRole("button", { name: "Meld fejl …" })).toBeNull();
   });
   it("warranty: 5 years from the purchase date in one click; the item shows time left and 'Meld fejl' creates a work order", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");

@@ -349,3 +349,9 @@ Fundet og rettet under E2E: "Udløber snart" viste reklamationsret, der var udl�
 - Filvælgeren i Open Planner-importen og ved valg af opskriftsfoto (native dialoger kan ikke automatiseres i Xvfb). Import og fotos er dækket af core-tests med fixtures.
 - Mørkt tema er kun kontrolleret ved beregning af kontrast (tests), ikke med skærmbilleder.
 - Fase 3: Claude Desktop og Codex med rigtige klienter (kriterium 9). Installation og `PATH` på Windows er verificeret i CI, ikke på en fysisk maskine.
+
+## Ønske 1.12.2026: vis kun aktiv reklamationsret
+
+- Listen og trævisningen i Bolig og inventar samt komponentoversigten viser mærket **Reklamationsret** (med datoen som værktøjstip), mens reklamationsretten løber, og intet, når den er udløbet eller ikke er udfyldt. Mærket "Reklamationsret udløbet" er fjernet (F55).
+- Genstandens fristpanel og telefonens visning af en genstand udelader en udløbet reklamationsret. "Garanti udløbet" og garantiens frist vises som før.
+- Tests: `rendered.test.tsx` "complaint period: a running one is shown …" og "complaint period: the item's deadline panel leaves out an expired complaint period".
