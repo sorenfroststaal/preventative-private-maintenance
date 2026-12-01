@@ -513,6 +513,7 @@ export const fields = {
       "bank_transaction",
       "task_occurrence",
       "recurring_expense",
+      "defect",
     ]),
     target_id: zId,
     role: z.enum([
@@ -531,6 +532,19 @@ export const fields = {
       "letter",
       "other",
     ]),
+  },
+  // ---------- Fejl og mangler (schemaVersion 23) ----------
+  defect: {
+    item_id: zId,
+    title: zText,
+    description: opt(z.string()),
+    severity: z.enum(["cosmetic", "minor", "major", "critical"]).default("minor"),
+    status: z.enum(["open", "in_progress", "resolved", "accepted"]).default("open"),
+    found_date: zDate,
+    resolved_date: opt(zDate),
+    work_order_id: opt(zId),
+    complaint_date: opt(zDate),
+    claim_id: opt(zId),
   },
   // ---------- Madplan (schemaVersion 2) ----------
   recipe: {

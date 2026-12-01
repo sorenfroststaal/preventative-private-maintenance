@@ -94,6 +94,13 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - **Privatliv:** helbred vises ikke på telefonen (kalender, opgaver, søgning), og dokumenter koblet til helbredsdata kan ikke hentes.
 - **Tests:** `mobile.test.ts` i core (parring, nøgler, LAN-adresser), `mobile.test.ts` i mcp-server (rigtig HTTPS mod demoarkivet: certifikatets egenskaber, parring, overblik, udført, kalender, indkøb, madplan, søgning, upload, helbredsspærring, HTTP-porten), `rendered.test.tsx` (Indstillinger → Mobil). E2E: `e2e/mobile.ts` (iPhone-visning i Chromium mod rigtig server, 9/9) og `e2e/mobile-desktop.mjs` (den rigtige app starter og stopper serveren, 6/6). Selve iPhone (Safari, certifikatinstallation, hjemmeskærm) er **ikke** afprøvet; det kræver en rigtig iPhone.
 
+## Ønske 01.12.2026: fejl og mangler på komponenter (migration 0023)
+
+- **Migration 0023** (`docs/spec/schema-0023.sql`, foreslået i denne ændring): tabellen `defect` med genstand eller komponent, titel, beskrivelse, alvor, status, fundet- og udbedringsdato, arbejdsordre, reklamationsdato og forsikringsskade. `document_link` genopbygges med `defect` (og typerne fra 0020 og 0021, så genopbygningen ikke fjerner dem). Nummeret er valgt, så det ikke støder sammen med 0015–0022 fra andre åbne ændringer.
+- **Fanen Fejl og mangler** på genstanden viser genstandens og komponenternes fejl (mærket "på …"), åbne og alvorlige først, med *Vis lukkede*, *Ny fejl eller mangel*, *Opret arbejdsordre* og reklamationsstatus. En fejl åbnes i en dialog med *Fotos og bilag*. Komponenterne har "Fejl …" og et mærke med antallet af åbne fejl.
+- Core: `defectsForItem`, `openDefectCounts`, `defectsForWorkOrder` og `createWorkOrderForDefect`; udbedringsdatoen sættes og ryddes med status. Søgning, MCP `list` og `propose` kender `defect`. Demoarkivet har to syntetiske fejl.
+- Tests: `defects.test.ts` (migration, rækkefølge, stier, reklamation, datoregler, arbejdsordre, bilag) og `rendered.test.tsx` "defects on components …".
+
 ## Ønske 27.11.2026: arkivér med årsag, Arkiv og slet helt (migration 0013)
 
 - **Migration 0013** (`docs/spec/schema-0013.sql`, merget i PR #6): `item.disposal_kind` (givet væk, givet til, solgt, smidt ud, andet), `disposal_date`, `disposal_price_minor`, `disposal_person_id` og `disposal_note`.

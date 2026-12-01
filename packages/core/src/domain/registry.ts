@@ -166,6 +166,11 @@ export const registry: Record<EntityType, EntityMeta> = {
     },
   }),
   work_order_event: plain("maintenance"),
+  defect: plain("home", {
+    createdAt: true,
+    updatedAt: true,
+    search: { title: (r) => s(r.title), body: async (r, db) => join(r.description, await nameOf(db, "item", r.item_id)) },
+  }),
   task: plain("maintenance", {
     createdAt: true,
     updatedAt: true,

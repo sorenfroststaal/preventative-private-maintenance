@@ -143,3 +143,12 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - `payment_channel` er en måde at betale på: *Betalingsservice (PBS)*, *MobilePay*, *PayPal*, *Betalingskort*, *Bankoverførsel*, *Faktura*, *Kontant* eller *Andet*, med et navn (fx "MobilePay – Annas telefon") og eventuelt den konto, der trækkes fra (`account_id`). Kanalerne vises under *Økonomi › Konti* ved deres konto.
 - En fast udgift kan pege på en kanal (`recurring_expense.payment_channel_id`). *Faste udgifter* viser kolonnen *Betaling* (kanal og konto) og kan filtreres på den.
 
+## Fejl og mangler (schemaVersion 23)
+
+- `defect` er en fejl eller mangel på en genstand eller komponent (`item_id`, påkrævet): `title` (påkrævet), `description`, `severity` (`cosmetic` Kosmetisk, `minor` Mindre (standard), `major` Væsentlig, `critical` Kritisk), `status` (`open` Åben (standard), `in_progress` Under udbedring, `resolved` Udbedret, `accepted` Accepteret), `found_date` (påkrævet) og `resolved_date`.
+- `resolved` og `accepted` lukker fejlen. Lukkes en fejl uden `resolved_date`, sætter core datoen til i dag (dog ikke før `found_date`); genåbnes den, ryddes datoen. `resolved_date` og `complaint_date` må ikke ligge før `found_date`.
+- `work_order_id` peger på den arbejdsordre, der udbedrer fejlen. *Opret arbejdsordre* (`createWorkOrderForDefect`) opretter en reparation på fejlens genstand med titlen "Udbedring: <titel>" og fejlens beskrivelse, kobler den og sætter en åben fejl til `in_progress`. En fejl kan kun have én arbejdsordre; en arbejdsordre kan udbedre flere fejl.
+- `complaint_date` er datoen for en reklamation til sælgeren, og `claim_id` en forsikringsskade. En fejl er "inden for reklamationsretten", når `found_date` ikke ligger efter genstandens egen `complaint_until`.
+- Modulet er `home`. Fejl søges på titel, beskrivelse og genstandens navn. Bilag kobles med `document_link.target_type = 'defect'` (fotos, før/efter, rapport, brev, tilbud, faktura, andet). Rækker slettes ikke.
+- Fejl kobles kun til genstande og komponenter, ikke til bygningsdele, biler eller boliger.
+- MCP: `list` tager `type: "defect"` (dato: `found_date`), og AI kan foreslå `defect` med `propose`.

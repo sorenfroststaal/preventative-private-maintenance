@@ -1,4 +1,4 @@
-import type { EntityType } from "@ppm/core";
+import { DEFECT_SEVERITIES, DEFECT_STATUSES, type EntityType } from "@ppm/core";
 
 export type FieldType = "text" | "textarea" | "date" | "money" | "number" | "select" | "ref" | "datetime" | "list";
 
@@ -65,6 +65,8 @@ export const WO_STATUS: [string, string][] = [
   ["closed", "Afsluttet"],
   ["cancelled", "Annulleret"],
 ];
+export const DEFECT_SEVERITY: [string, string][] = DEFECT_SEVERITIES;
+export const DEFECT_STATUS: [string, string][] = DEFECT_STATUSES;
 export const WO_KIND: [string, string][] = [
   ["repair", "Reparation"],
   ["service", "Service"],
@@ -247,6 +249,18 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     d("completed_date", "Udført"),
     m("cost_minor", "Omkostning"),
     n("odometer_km", "Km-stand", { help: "Kun for biler" }),
+  ],
+  defect: [
+    r("item_id", "Genstand eller komponent", "item", "name", { required: true }),
+    t("title", "Fejl eller mangel", { required: true }),
+    s("severity", "Alvor", DEFECT_SEVERITY, { required: true, defaultValue: "minor" }),
+    s("status", "Status", DEFECT_STATUS, { required: true, defaultValue: "open" }),
+    d("found_date", "Fundet", { required: true }),
+    d("resolved_date", "Udbedret/lukket", { help: "Sættes til i dag, når status bliver Udbedret eller Accepteret, hvis feltet er tomt." }),
+    ta("description", "Beskrivelse"),
+    r("work_order_id", "Arbejdsordre", "work_order", "title", { help: "Arbejdsordren, der udbedrer fejlen." }),
+    d("complaint_date", "Reklameret", { help: "Datoen, du reklamerede over fejlen til sælgeren." }),
+    r("claim_id", "Forsikringsskade", "claim", "description"),
   ],
   gift: [
     s("direction", "Retning", [["given", "Givet"], ["received", "Fået"]], { required: true, defaultValue: "given" }),
