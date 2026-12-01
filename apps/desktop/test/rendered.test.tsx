@@ -1071,6 +1071,52 @@ describe("phase 2b.9 – rendered components", () => {
     const row = (await screen.findByText("WO-hotend: skift termistor")).closest("tr")!;
     expect(row.textContent).toContain("WO-printer › WO-hotend");
   });
+  it("work orders: sort by clicking the column headers and filter by target, year and price", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const pump = await createEntity(ctx, "item", { name: "Wosort-varmepumpe" });
+    const drain = await createEntity(ctx, "item", { name: "Wosort-rottespærre" });
+    const wo = (title: string, reported_date: string, status: "registered" | "invoiced", cost_minor: number | null, target_id: string | null) =>
+      createEntity(ctx, "work_order", { title, kind: "service", reported_date, status, cost_minor, target_type: target_id ? "item" : null, target_id });
+    await wo("Wosort B-service", "2025-11-06", "invoiced", 204_500, String(pump.id));
+    await wo("Wosort A-installation", "2023-06-06", "invoiced", 14_692_313, String(pump.id));
+    await wo("Wosort C-tilsyn", "2026-05-12", "registered", 100_900, String(drain.id));
+    await wo("Wosort D-tagrende", "2025-03-01", "registered", null, null);
+    renderAt("/arbejdsordrer");
+    await settle("Arbejdsordrer");
+    fireEvent.change(screen.getByPlaceholderText(/^Søg/), { target: { value: "Wosort" } });
+    const table = await screen.findByRole("table", { name: "Arbejdsordrer" });
+    const titles = () => [...table.querySelectorAll("tbody tr td:first-child")].map((td) => td.textContent?.replace("Wosort ", ""));
+    // Newest first by default.
+    await waitFor(() => expect(titles()).toEqual(["C-tilsyn", "B-service", "D-tagrende", "A-installation"]));
+    fireEvent.click(within(table).getByRole("button", { name: /^Titel/ }));
+    expect(titles()).toEqual(["A-installation", "B-service", "C-tilsyn", "D-tagrende"]);
+    fireEvent.click(within(table).getByRole("button", { name: /^Titel/ }));
+    expect(titles()).toEqual(["D-tagrende", "C-tilsyn", "B-service", "A-installation"]);
+    // Price: highest first, no price last.
+    fireEvent.click(within(table).getByRole("button", { name: /^Pris/ }));
+    expect(titles()).toEqual(["A-installation", "B-service", "C-tilsyn", "D-tagrende"]);
+    // Status in workflow order (Registreret before Faktureret).
+    fireEvent.click(within(table).getByRole("button", { name: /^Status/ }));
+    expect(titles().slice(0, 2).sort()).toEqual(["C-tilsyn", "D-tagrende"]);
+    fireEvent.click(within(table).getByRole("button", { name: /^Mål/ }));
+    expect(titles()).toEqual(["C-tilsyn", "B-service", "A-installation", "D-tagrende"]);
+    // Filters: the chosen item, year, price, and no target.
+    fireEvent.change(screen.getByLabelText("Mål"), { target: { value: "item" } });
+    fireEvent.change(screen.getByLabelText("Genstand"), { target: { value: String(pump.id) } });
+    expect(titles().sort()).toEqual(["A-installation", "B-service"]);
+    fireEvent.change(screen.getByLabelText("År"), { target: { value: "2025" } });
+    expect(titles()).toEqual(["B-service"]);
+    fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre" }));
+    fireEvent.change(screen.getByPlaceholderText(/^Søg/), { target: { value: "Wosort" } });
+    await waitFor(() => expect(titles()).toHaveLength(4));
+    fireEvent.change(screen.getByLabelText("Pris"), { target: { value: "without" } });
+    expect(titles()).toEqual(["D-tagrende"]);
+    fireEvent.change(screen.getByLabelText("Pris"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Mål"), { target: { value: "none" } });
+    expect(titles()).toEqual(["D-tagrende"]);
+    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "invoiced" } });
+    expect(screen.getByText("Ingen arbejdsordrer passer til filtrene.")).toBeInTheDocument();
+  });
   it("documents: sort by clicking the column headers and filter by link, file type and import date", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const dir = mkdtempSync(join(tmpdir(), "ppm-docsort-"));
