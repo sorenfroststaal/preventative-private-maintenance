@@ -2,6 +2,10 @@
 
 Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Programversionen står i appen under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer.
 
+## Ikke udgivet
+
+- **Udseende:** vælg lyst eller mørkt tema, eller følg Windows, under *Indstillinger › Udseende*. Accentfarven og modulernes farver kan ændres for hvert tema, og tekst og ikoner på farverne tilpasser sig, så de kan læses. Valget gemmes pr. bruger.
+
 ## 0.2.2 – 30.11.2026
 
 - **Arbejdsordrer på komponenter:** "Arbejdsordre …" på hver komponent, fanen *Arbejdsordrer* på genstanden viser også komponenternes (mærket "på Hotend"), og komponenter vises som "Printer › Hotend", når en arbejdsordre får et mål og i arbejdsordrelisten.

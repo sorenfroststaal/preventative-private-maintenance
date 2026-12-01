@@ -12,12 +12,14 @@ import { useToast } from "../layout/Shell";
 import { PinFields, validatePin } from "../components/PinFields";
 import { EntityForm } from "../components/EntityForm";
 import { PageHeader } from "../components/visual";
+import { AppearancePanel } from "../components/AppearancePanel";
 
 export function Settings() {
   return (
     <section>
       <PageHeader module="settings" />
       <ArchivePanel />
+      <AppearancePanel />
       <OnboardingPanel />
       <BackupPanel />
       <UsersPanel />

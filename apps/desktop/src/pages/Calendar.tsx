@@ -12,6 +12,7 @@ import { formatDate } from "../lib/format";
 
 const KIND = Object.fromEntries(TIMELINE_KINDS.map((k) => [k.id, k])) as Record<TimelineKind, (typeof TIMELINE_KINDS)[number]>;
 const color = (k: TimelineKind) => `var(${moduleDef(KIND[k].module as ModuleId).token})`;
+const onColor = (k: TimelineKind) => `var(${moduleDef(KIND[k].module as ModuleId).token}-on, var(--c-on))`;
 const MONTHS = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
 const MONTHS_SHORT = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const WEEKDAYS = ["man", "tir", "ons", "tor", "fre", "lør", "søn"];
@@ -498,7 +499,7 @@ function TimelineView({ kinds }: { kinds: TimelineKind[] }) {
                 <g
                   key={p.e.id}
                   className={`tl-ev ${p.e.status ?? ""}`}
-                  style={{ ["--kc" as string]: color(p.e.kind) } as CSSProperties}
+                  style={{ ["--kc" as string]: color(p.e.kind), ["--kc-on" as string]: onColor(p.e.kind) } as CSSProperties}
                   tabIndex={0}
                   role="button"
                   aria-label={label}
