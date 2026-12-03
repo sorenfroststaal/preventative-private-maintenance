@@ -2518,6 +2518,8 @@ body.col-resizing * {
 }
 .view-menu .error {
   padding: 0 0.5rem;
+}
+
 /* ---------- Status bar (zoom, version, view, print) ---------- */
 .statusbar {
   grid-column: 1 / -1;
