@@ -32,6 +32,9 @@
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 15px;
   line-height: 1.45;
+  /* UI zoom outside the desktop app (lib/zoom.ts); the app itself uses the webview's zoom. */
+  zoom: var(--ui-zoom, 1);
+  --statusbar-h: 1.9rem;
 }
 
 /* Dark theme: follows Windows unless the user has chosen a theme (data-theme on <html>, see lib/theme.ts). */
@@ -288,6 +291,8 @@ legend {
 .shell {
   display: grid;
   grid-template-columns: 220px 1fr;
+  /* The status bar (zoom, version, print) runs along the bottom, as in Office. */
+  grid-template-rows: minmax(0, 1fr) auto;
   /* Fixed to the window: the menu stays put and the content area scrolls by itself. */
   height: 100vh;
   overflow: hidden;
@@ -1709,7 +1714,8 @@ fieldset.yesno legend {
 .split > .detail {
   position: sticky;
   top: 0;
-  max-height: calc(100vh - 2.8rem - 1px);
+  /* The window minus the content padding and the status bar. */
+  max-height: calc(100vh - 2.8rem - 1px - var(--statusbar-h));
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -2512,4 +2518,278 @@ body.col-resizing * {
 }
 .view-menu .error {
   padding: 0 0.5rem;
+/* ---------- Status bar (zoom, version, view, print) ---------- */
+.statusbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 0.8rem;
+  height: var(--statusbar-h);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.statusbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.statusbar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+.statusbar button,
+.statusbar select {
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 0.1rem 0.35rem;
+  min-height: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+}
+.statusbar select {
+  border-color: var(--border);
+  background: var(--surface);
+}
+.statusbar button:hover:not(:disabled) {
+  border-color: var(--border);
+  background: var(--selected);
+}
+.statusbar button[aria-pressed="true"] {
+  background: var(--selected);
+  border-color: var(--border);
+}
+.statusbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.statusbar input[type="range"] {
+  width: 110px;
+  accent-color: var(--accent);
+  margin: 0 0.15rem;
+}
+
+/* Page header: only on paper and in the page layout view. */
+.print-header {
+  display: none;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.25rem;
+  margin-bottom: 0.8rem;
+}
+
+/* ---------- Page layout view: the content as a sheet of A4 paper ---------- */
+html[data-view="page"] .content {
+  background: color-mix(in srgb, var(--text) 12%, var(--bg));
+  padding: 1.2rem 1rem 2rem;
+}
+html[data-view="page"] .sheet {
+  width: 210mm;
+  max-width: 100%;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 14mm 12mm 16mm;
+  background: var(--surface);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 22%);
+}
+html[data-view="page"][data-orientation="landscape"] .sheet {
+  width: 297mm;
+  min-height: 210mm;
+}
+html[data-view="page"] .print-header {
+  display: flex;
+}
+/* The detail panel cannot stick to the window inside a sheet of paper. */
+html[data-view="page"] .split > .detail {
+  position: static;
+  max-height: none;
+}
+
+/* ---------- Print ---------- */
+/* The paper size and orientation come from lib/printing.ts. */
+@page {
+  margin: 14mm 12mm 16mm;
+  @bottom-right {
+    content: "Side " counter(page) " af " counter(pages);
+    font: 8pt "Segoe UI", system-ui, sans-serif;
+    color: #555555;
+  }
+}
+@media print {
+  :root,
+  :root[data-theme] {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --text: #000000;
+    --muted: #444444;
+    --border: #b5b5b5;
+    --selected: #eeeeee;
+    --accent: #1f5e54;
+    color-scheme: light;
+    font-size: 10pt;
+    zoom: 1 !important;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .shell {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+  .sidebar,
+  .statusbar,
+  .toasts,
+  .load-error,
+  .search-button,
+  .bulk-bar,
+  .col-head-caret,
+  .modal-close,
+  .tree-root-drop,
+  .tree-ghost,
+  .col-menu,
+  .party-pop,
+  .no-print,
+  button.primary,
+  button.danger,
+  /* Icon-only buttons (edit, delete, arrows) mean nothing on paper. */
+  button:has(> svg:only-child),
+  /* Empty search and filter fields. */
+  input:placeholder-shown {
+    display: none !important;
+  }
+  .content,
+  html[data-view="page"] .content {
+    overflow: visible;
+    padding: 0;
+    background: none;
+  }
+  .sheet,
+  html[data-view="page"] .sheet {
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    background: none;
+  }
+  .print-header {
+    display: flex;
+  }
+  /* Scroll areas print in full instead of being cut at their height. */
+  .scroll-x,
+  .wide-detail,
+  .week-grid,
+  .split > .detail,
+  .ot-table-wrap,
+  .modal,
+  .modal-backdrop,
+  ul.plain {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+  .split > .detail,
+  .bulk-bar {
+    position: static !important;
+  }
+  /* The list and the open detail panel follow each other instead of sitting side by side. */
+  .split {
+    display: block !important;
+  }
+  .split > * + * {
+    margin-top: 1rem;
+  }
+  /* Tables: full width, headings repeated on every page, rows never split. */
+  table {
+    width: 100% !important;
+    border-collapse: collapse;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tfoot {
+    display: table-footer-group;
+  }
+  tr,
+  img,
+  svg,
+  .card,
+  .kpi {
+    break-inside: avoid;
+  }
+  th,
+  td {
+    overflow-wrap: anywhere;
+  }
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+  /* Buttons that carry content (column headings, names, chosen tabs) print as plain text. */
+  button {
+    border: none !important;
+    background: none !important;
+    box-shadow: none !important;
+    color: inherit !important;
+    padding: 0 !important;
+  }
+  .tab:not(.active),
+  .segmented button:not([aria-pressed="true"]) {
+    display: none !important;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  /* An open dialog is printed on its own. */
+  body:has(.modal-backdrop) .shell {
+    display: none;
+  }
+  .modal-backdrop {
+    position: static;
+    inset: auto;
+    background: none;
+    padding: 0;
+    display: block;
+  }
+  .modal,
+  .modal.wide {
+    width: auto;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+}
+
+/* Printing a table shows the chosen columns, without the view button and the resize handles. */
+@media print {
+  .col-view-btn,
+  .col-resize {
+    display: none;
+  }
+  .col-th-last {
+    padding-right: 0.7rem;
+  }
 }

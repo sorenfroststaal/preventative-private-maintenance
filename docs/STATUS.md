@@ -16,6 +16,19 @@ Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skab
 - Standardvisningen kan ikke overskrives; navnet *Standard* er reserveret. Højst 50 visninger pr. tabel.
 - Ikke kontrolleret i et rigtigt Tauri-vindue fra udviklingsmiljøet; trækket er testet med syntetiske pointer-hændelser i jsdom.
 
+## Statuslinje med zoom og versionsnummer, sidelayout og udskrift (ønske 03.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Statuslinje nederst som i Office med programversionen | Opfyldt **[T]** | `StatusBar.tsx`, `statusBar.test.tsx`, `rendered.test.tsx` (statuslinjen i skallen) |
+| Zoom af hele brugerfladen 50–200 %: skyder, − og +, procentmenu, Ctrl + / Ctrl − / Ctrl 0 og Ctrl + musehjul; huskes pr. computer | Opfyldt **[T]** | `lib/zoom.ts` (webviewets egen zoom i appen, CSS-zoom som reserve), `statusBar.test.tsx`. Ctrl + hjul i kalenderens tidslinje zoomer vinduet, ikke tidslinjen |
+| Alle visninger kan udskrives: *Udskriv* og Ctrl+P; menu, statuslinje, knapper og tomme søgefelter udelades; rulleområder og tabeller udskrives i fuld længde med gentagne overskrifter; en åben dialog udskrives alene | Opfyldt **[T]** | `@media print` i `styles.css`, `lib/printing.ts`, `statusBar.test.tsx` |
+| Sidelayout: indholdet vises som et A4-ark, stående eller liggende; sidehoved med modul, dato og bruger og sidetal | Opfyldt **[T]** | `html[data-view="page"]` i `styles.css`, `@page` med sidetal, `rendered.test.tsx` (sidehovedet) |
+
+- Zoom kræver tilladelsen `core:webview:allow-set-webview-zoom` (tilføjet i `capabilities/default.json`).
+- Sidelayout og papirretning gemmes som zoom pr. computer (ikke i arkivet), fordi de hører til skærmen og printeren.
+- Meget brede tabeller kan stadig blive for brede til stående papir; vælg *Liggende*.
+
 ## Filtrér genstande efter bolig (ønske 03.12.2026)
 
 | Krav | Status | Bevis |
