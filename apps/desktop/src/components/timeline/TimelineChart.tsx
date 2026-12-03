@@ -17,6 +17,8 @@ interface Props {
   today: string;
   title: string;
   onZoom?(from: string, to: string): void;
+  /** A click (or Enter) on a period: opens the detail view for it. */
+  onPick?(index: number): void;
 }
 
 type Axis = "left" | "right";
@@ -35,7 +37,7 @@ export function assignAxes(series: { cfg: TimelineSeries; unit: TimelineUnit }[]
   return out;
 }
 
-export function TimelineChart({ data, layout, colors, today, title, onZoom }: Props) {
+export function TimelineChart({ data, layout, colors, today, title, onZoom, onPick }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(960);
   const [hover, setHover] = useState<number | null>(null);
@@ -158,6 +160,10 @@ export function TimelineChart({ data, layout, colors, today, title, onZoom }: Pr
     } else if (e.key === "Home") setHover(0);
     else if (e.key === "End") setHover(n - 1);
     else if (e.key === "Escape") setHover(null);
+    else if (e.key === "Enter" && onPick && hover !== null) {
+      e.preventDefault();
+      onPick(hover);
+    }
   };
 
   const hb = hover !== null ? data.buckets[hover] : undefined;
@@ -167,7 +173,7 @@ export function TimelineChart({ data, layout, colors, today, title, onZoom }: Pr
   return (
     <div className="ot-chart" ref={wrap} tabIndex={0} onKeyDown={onKey} aria-describedby="ot-help" onBlur={() => setHover(null)}>
       <span id="ot-help" className="sr-only">
-        Brug venstre og højre piletast for at se værdierne for hver periode.
+        Brug venstre og højre piletast for at se værdierne for hver periode.{onPick ? " Tryk Enter for at se detaljer for perioden." : ""}
       </span>
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={summary} className={layout.options.animate ? "ot-anim" : "ot-static"}>
         <defs>
@@ -299,7 +305,7 @@ export function TimelineChart({ data, layout, colors, today, title, onZoom }: Pr
         )}
         {n > 0 && (
           <rect
-            className="ot-hit"
+            className={`ot-hit${onPick ? " pickable" : ""}`}
             x={pad.l}
             y={pad.t}
             width={plotW}
@@ -316,12 +322,12 @@ export function TimelineChart({ data, layout, colors, today, title, onZoom }: Pr
             onMouseDown={(e) => {
               if (onZoom && n > 2) setBrush({ a: indexAt(e), b: indexAt(e) });
             }}
-            onMouseUp={() => {
+            onMouseUp={(e) => {
               if (brush && onZoom && Math.abs(brush.b - brush.a) >= 1) {
                 const a = Math.min(brush.a, brush.b);
                 const b = Math.max(brush.a, brush.b);
                 onZoom(data.buckets[a]!.start, data.buckets[b]!.end);
-              }
+              } else if (onPick) onPick(indexAt(e));
               setBrush(null);
             }}
           />
@@ -330,6 +336,7 @@ export function TimelineChart({ data, layout, colors, today, title, onZoom }: Pr
       {hb && (
         <div className={`ot-tip${tipLeft > width * 0.6 ? " left" : ""}`} style={{ left: tipLeft }} role="status">
           <strong>{bucketLong(hb)}</strong>
+          {onPick && <span className="ot-tip-hint">Klik for detaljer</span>}
           <ul>
             {numeric.map((s) => (
               <li key={s.cfg.id}>

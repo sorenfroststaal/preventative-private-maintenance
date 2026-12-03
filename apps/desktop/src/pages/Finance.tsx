@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { PersonPicker } from "../components/PersonPicker";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { DocumentsTab } from "../components/DetailTabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -1344,6 +1344,9 @@ function FinanceOverview() {
           {avgIn - avgOut >= 0 ? "overskud" : "underskud"} <strong className={avgIn - avgOut < 0 ? "danger" : ""}>{formatMoney(Math.abs(avgIn - avgOut))}</strong>
         </p>
         <p className="small muted">Overførsler mellem egne konti tælles ikke med. Posteringer uden kategori tælles efter fortegn. Indeværende måned er ikke slut.</p>
+        <p className="small">
+          <Link to="/okonomi/detaljer">Se udgifter og indtægter pr. kategori og som liste</Link>
+        </p>
       </div>
       <FoodBudget months={months} />
       <div className="panel">

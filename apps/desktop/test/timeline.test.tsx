@@ -6,6 +6,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -63,10 +64,20 @@ function renderPanel() {
   return render(
     <SessionContext.Provider value={session}>
       <QueryClientProvider client={createQueryClient()}>
-        <TimelinePanel />
+        <MemoryRouter initialEntries={["/"]}>
+          <Routes>
+            <Route path="/" element={<TimelinePanel />} />
+            <Route path="/okonomi/detaljer" element={<Where />} />
+          </Routes>
+        </MemoryRouter>
       </QueryClientProvider>
     </SessionContext.Provider>,
   );
+}
+
+function Where() {
+  const l = useLocation();
+  return <p data-testid="where">{`${l.pathname}${l.search}`}</p>;
 }
 
 const chart = () => screen.findByRole("img", { name: /^Tidslinje: / });
@@ -157,6 +168,28 @@ describe("timeline on Overblik", () => {
     const wrap = (await chart()).closest(".ot-chart") as HTMLElement;
     fireEvent.keyDown(wrap, { key: "End" });
     expect(await screen.findByRole("status")).toHaveTextContent(/4\. kvartal 2026.*Udgifter2\.000,00 kr\./);
+  });
+
+  it("a click on a month (or Enter) opens the expense/income detail view for that month", async () => {
+    renderPanel();
+    const svg = await chart();
+    expect(screen.getByText(/Klik på en måned for detaljer/)).toBeInTheDocument();
+    const wrap = svg.closest(".ot-chart") as HTMLElement;
+    fireEvent.keyDown(wrap, { key: "End" });
+    expect(await screen.findByRole("status")).toHaveTextContent(/november 2026.*Klik for detaljer/);
+    fireEvent.keyDown(wrap, { key: "Enter" });
+    expect((await screen.findByTestId("where")).textContent).toBe("/okonomi/detaljer?fra=2026-11-01&til=2026-11-30");
+  });
+
+  it("a mouse click on the chart picks the month under the pointer", async () => {
+    renderPanel();
+    const svg = await chart();
+    const hit = svg.querySelector("rect.ot-hit.pickable")!;
+    expect(hit).not.toBeNull();
+    // jsdom has no layout: the SVG's box is 0 wide, so the pointer lands on the first month.
+    fireEvent.mouseDown(hit, { clientX: 0 });
+    fireEvent.mouseUp(hit, { clientX: 0 });
+    expect((await screen.findByTestId("where")).textContent).toBe("/okonomi/detaljer?fra=2025-12-01&til=2025-12-31");
   });
 
   it("adds a data element by drag and drop and by button, chooses the display and saves the layout", async () => {
