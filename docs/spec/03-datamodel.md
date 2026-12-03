@@ -191,3 +191,8 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - [schema-0025.sql](schema-0025.sql) tilføjer `transaction_person` (en postering kan høre til en eller flere personer, i eller uden for husstanden) og `bank_transaction.household_id` (posteringen hører til en hel husstand). Begge er valgfri og kan kombineres.
 - Personer og husstand vises og redigeres i en egen kolonne under *Økonomi › Posteringer*. Arkiverede personer og husstande kan ikke tilføjes.
 - Filteret "personer" (person- eller husstands-id'er, eller `none` for posteringer uden nogen af delene) findes på posteringslisten, på tidslinjen på Overblik (`filters.partyIds` i layoutet; det gælder serierne Udgifter, Indtægter, Netto og Kategori, ikke Budget) og i detaljevisningen for en periode. En postering tæller med, hvis den har mindst én af de valgte personer eller husstande. Der er ingen arv: en person i husstanden finder ikke posteringer, der kun er markeret med husstanden.
+
+## Adresse på husstande og husstand som ejer (schemaVersion 27)
+
+- [schema-0027.sql](schema-0027.sql) tilføjer `household.address` (valgfri fri tekst, vist og søgbar under *Lister › Husstande*) og `item.household_id` (en genstand eller komponent ejes af en hel husstand, i stedet for eller ud over personerne i `person_link`).
+- Husstanden vælges under *Ejere* på genstanden eller komponenten. Arkiverede husstande kan ikke vælges. Genstandslisten viser husstanden, og filteret *Ejer* tilbyder husstande. Der er ingen arv mellem husstand og personer.

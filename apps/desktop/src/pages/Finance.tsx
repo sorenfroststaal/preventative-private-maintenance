@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { PersonPicker } from "../components/PersonPicker";
+import { HouseholdPicker } from "../components/HouseholdPicker";
 import { PartyFilter } from "../components/PartyFilter";
 import { Link, useSearchParams } from "react-router-dom";
 import { DocumentsTab } from "../components/DetailTabs";
@@ -7,7 +8,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   acceptCategorySuggestions,
   itemOptions,
-  listHouseholds,
   partiesLabel,
   counterpartyOf,
   counterpartyOptions,
@@ -423,7 +423,6 @@ function TransactionPartiesDialog({ tx, current, onClose }: { tx: Row; current: 
   const session = useSession();
   const qc = useQueryClient();
   const toast = useToast();
-  const households = useQuery({ queryKey: ["household", "list"], queryFn: () => listHouseholds(session.archive.db) });
   const [personIds, setPersonIds] = useState<string[]>((current?.persons ?? []).map((p) => p.id));
   const [householdId, setHouseholdId] = useState<string | null>(current?.household?.id ?? null);
   const save = useMutation({
@@ -441,21 +440,7 @@ function TransactionPartiesDialog({ tx, current, onClose }: { tx: Row; current: 
       <p>
         {formatDate(tx.booking_date as string)} · {String(tx.text)} · {formatMoney(tx.amount_minor as number)}
       </p>
-      {households.data && households.data.length > 0 ? (
-        <div className="person-picker">
-          <div className="small">Husstand</div>
-          <div className="row" role="group" aria-label="Husstand">
-            {households.data.map((h) => (
-              <button key={h.id} type="button" className="person-toggle household" aria-pressed={householdId === h.id} onClick={() => setHouseholdId(householdId === h.id ? null : h.id)}>
-                {h.name}
-                {h.kind === "external" ? <span className="small muted"> (anden husstand)</span> : null}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : (
-        households.data && <p className="small muted">Opret en husstand under Lister → Husstande for at markere en postering som fælles for husstanden.</p>
-      )}
+      <HouseholdPicker value={householdId} onChange={setHouseholdId} emptyText="Opret en husstand under Lister → Husstande for at markere en postering som fælles for husstanden." />
       <PersonPicker label="Personer" value={personIds} onChange={setPersonIds} all />
       <div className="row">
         <button className="primary" disabled={save.isPending} onClick={() => save.mutate()}>
