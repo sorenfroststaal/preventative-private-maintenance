@@ -378,6 +378,8 @@ function TimelineView({ kinds }: { kinds: TimelineKind[] }) {
     const el = wrap.current;
     if (!el) return;
     const onWheel = (ev: WheelEvent) => {
+      // Ctrl + wheel zooms the whole window (status bar), not the timeline.
+      if (ev.ctrlKey) return;
       ev.preventDefault();
       const rect = el.getBoundingClientRect();
       const px = ev.clientX - rect.left;

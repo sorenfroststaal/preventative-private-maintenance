@@ -2277,6 +2277,19 @@ describe("phase 2b.9 – rendered components", () => {
       // ignore
     }
   });
+  it("status bar: the app version, zoom and print are at the bottom of every page, and the page header names the module (03.12.2026)", async () => {
+    renderAt("/opgaver");
+    await settle("Opgaver");
+    const bar = screen.getByRole("contentinfo", { name: "Statuslinje" });
+    expect(within(bar).getByText("PPM version test")).toBeInTheDocument();
+    expect(within(bar).getByRole("slider", { name: "Zoomniveau" })).toBeInTheDocument();
+    expect(within(bar).getByRole("button", { name: /Udskriv/ })).toBeInTheDocument();
+    const header = document.querySelector(".print-header")!;
+    expect(header.textContent).toContain("PPM · Opgaver");
+    expect(header.textContent).toContain("Udskrevet 24.11.2026 af Anne");
+    checkButtons(bar, "statuslinje");
+  });
+
   it("multi-select: Shift-click selects from the open item to the clicked one, in the list and in the tree", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     for (const n of ["Rng-A", "Rng-B", "Rng-C", "Rng-D"])
