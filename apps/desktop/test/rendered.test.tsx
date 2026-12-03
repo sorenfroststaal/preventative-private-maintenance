@@ -1372,6 +1372,43 @@ describe("phase 2b.9 – rendered components", () => {
     const row = (await screen.findByText("WO-hotend: skift termistor")).closest("tr")!;
     expect(row.textContent).toContain("WO-printer › WO-hotend");
   });
+  it("work orders: the target (item or component) can be changed on the Oplysninger tab", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const pump = await createEntity(ctx, "item", { name: "Wotarget-varmepumpe" });
+    const filter = await createEntity(ctx, "item", { name: "Wotarget-filter", parent_item_id: String(pump.id), component_role: "spare_part" });
+    const wo = await createEntity(ctx, "work_order", { title: "Wotarget service", kind: "service", reported_date: "2026-11-01", target_type: "item", target_id: String(pump.id) });
+    renderAt(`/arbejdsordrer?id=${String(wo.id)}`);
+    await settle("Arbejdsordrer");
+    const detail = await screen.findByRole("complementary", { name: "Arbejdsordre" });
+    fireEvent.click(within(detail).getByRole("tab", { name: "Oplysninger" }));
+    const group = await within(detail).findByRole("group", { name: "Gælder" });
+    const save = within(group).getByRole("button", { name: "Gem" });
+    expect(save).toBeDisabled();
+    const select = within(group).getByLabelText("Genstand");
+    await waitFor(() => expect(within(select).getByRole("option", { name: "Wotarget-varmepumpe › Wotarget-filter" })).toBeInTheDocument());
+    fireEvent.change(select, { target: { value: String(filter.id) } });
+    fireEvent.click(save);
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT target_type, target_id FROM work_order WHERE id = ?", [String(wo.id)])).toEqual([{ target_type: "item", target_id: String(filter.id) }]),
+    );
+    const row = (await screen.findAllByText("Wotarget service"))[0]!.closest("tr")!;
+    await waitFor(() => expect(row.textContent).toContain("Wotarget-varmepumpe › Wotarget-filter"));
+  });
+  it("tasks: a Kategori column shows the target's category and can be filtered from its column menu", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const tv = await createEntity(ctx, "item", { name: "Taskcat-tv", category: "Taskcat-Elektronik" });
+    await createTask(ctx, { title: "Taskcat støvsug bag tv", module: "home", target_type: "item", target_id: String(tv.id), firstDueDate: "2027-01-01" });
+    await createTask(ctx, { title: "Taskcat uden mål", module: "custom", firstDueDate: "2027-01-02" });
+    renderAt("/opgaver");
+    await settle("Opgaver");
+    const table = await screen.findByRole("table", { name: "Opgaver" });
+    const row = (await within(table).findByText("Taskcat støvsug bag tv")).closest("tr")!;
+    expect(row.textContent).toContain("Taskcat-Elektronik");
+    expect(checklistOf(table, "Kategori")).toContain("Taskcat-Elektronik");
+    checkOnly(table, "Kategori", ["Taskcat-Elektronik"]);
+    const titles = [...table.querySelectorAll("tbody tr td:first-child")].map((td) => td.textContent);
+    expect(titles).toEqual(["Taskcat støvsug bag tv"]);
+  });
   it("work orders: sort by clicking the column headers and filter by target, year and price", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const pump = await createEntity(ctx, "item", { name: "Wosort-varmepumpe" });
