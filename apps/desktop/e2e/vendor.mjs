@@ -25,10 +25,10 @@ try {
   await click("//nav//a[contains(., 'Bolig og inventar')]");
   await click("//button[normalize-space()='Liste']");
   await click("//table//td[contains(., 'Sofa')]");
-  const sel = "//aside[@aria-label='Genstand']//label[normalize-space()='Forhandler (kontakt)']/following-sibling::select";
+  const sel = "//aside[@aria-label='Genstand']//label[normalize-space()='Forhandler (virksomhed)']/following-sibling::select";
   await find(sel);
   await js("const s = document.evaluate(arguments[0], document, null, 9, null).singleNodeValue; const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(s, '__new__'); s.dispatchEvent(new Event('change', { bubbles: true }));", sel);
-  const dlg = "//div[@role='dialog' and @aria-label='Ny kontakt']";
+  const dlg = "//div[@role='dialog' and @aria-label='Ny virksomhed']";
   await find(dlg, 10000);
   await type(`${dlg}//label[starts-with(normalize-space(.), 'Navn')]/following-sibling::input`, "Netbutik E2E");
   await sleep(300);
@@ -40,7 +40,7 @@ try {
   }
   await sleep(1500);
   const chosen = await js("const s = document.evaluate(arguments[0], document, null, 9, null).singleNodeValue; return s.options[s.selectedIndex].textContent", sel);
-  step("Ny kontakt valgt i Forhandler", chosen === "Netbutik E2E", String(chosen));
+  step("Ny virksomhed valgt i Forhandler", chosen === "Netbutik E2E", String(chosen));
   await shot("forhandler");
 } catch (e) {
   step("Uventet fejl", false, e.message);
