@@ -13,6 +13,18 @@ import { PinFields, validatePin } from "../components/PinFields";
 import { EntityForm } from "../components/EntityForm";
 import { PageHeader } from "../components/visual";
 import { AppearancePanel } from "../components/AppearancePanel";
+import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+
+type AccessLogRow = Awaited<ReturnType<typeof aiAccessLog>>[number];
+const refCount = (l: AccessLogRow) => (JSON.parse(l.returned_refs) as unknown[]).length;
+/** The AI access log's columns, with the shared sort and filter menu (Excel-style). */
+const LOG_COLUMNS: ColumnDef<AccessLogRow>[] = [
+  { key: "at", label: "Tidspunkt", type: "date", text: (l) => formatDateTime(l.at), value: (l) => l.at },
+  { key: "client", label: "Klient", text: (l) => l.client_name ?? "" },
+  { key: "tool", label: "Værktøj", text: (l) => l.tool },
+  { key: "refs", label: "Poster", type: "number", num: true, text: (l) => String(refCount(l)), value: refCount },
+  { key: "denied", label: "Afvist", text: (l) => l.denied_reason ?? "" },
+];
 
 export function Settings() {
   return (
@@ -461,6 +473,7 @@ function AiAccessPanel() {
     queryKey: ["ai_access_log"],
     queryFn: () => aiAccessLog(session.archive.db),
   });
+  const logTable = useColumnTable(log.data ?? [], LOG_COLUMNS);
   const save = async (key: string, value: unknown) => {
     try {
       await setSetting(session.ctx(), key, value);
@@ -605,22 +618,18 @@ function AiAccessPanel() {
         <table className="list compact">
           <thead>
             <tr>
-              <th>Tidspunkt</th>
-              <th>Klient</th>
-              <th>Værktøj</th>
-              <th className="num">Poster</th>
-              <th>Afvist</th>
+              {logTable.heads()}
             </tr>
           </thead>
           <tbody>
-            {(log.data ?? []).map((l) => (
+            {logTable.rows.map((l) => (
               <tr key={l.id}>
                 <td>{formatDateTime(l.at)}</td>
                 <td>{l.client_name ?? "–"}</td>
                 <td>
                   <code>{l.tool}</code>
                 </td>
-                <td className="num">{(JSON.parse(l.returned_refs) as unknown[]).length}</td>
+                <td className="num">{refCount(l)}</td>
                 <td className="small">{l.denied_reason ?? ""}</td>
               </tr>
             ))}

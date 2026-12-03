@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { ArrowDownLeft, ArrowUpRight, MessageSquarePlus, NotebookPen, Paperclip, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react";
@@ -13,13 +13,13 @@ import {
   removeCaseContact,
   updateEntity,
   type CaseRow,
-  type CommCategory,
   type CommStatus,
   type EntryRow,
 } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
-import { Modal, rowProps, SearchBox, Tabs, includesText, useSort } from "../components/ui";
+import { Modal, rowProps, SearchBox, Tabs, includesText } from "../components/ui";
+import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { EmptyState, IconButton, PageHeader, StatusBadge, TextIconButton } from "../components/visual";
 import { EntityForm, RefSelect } from "../components/EntityForm";
 import { ArchiveButton } from "../components/ArchiveButton";
@@ -29,6 +29,14 @@ import { formatDate } from "../lib/format";
 
 const COMM_ROLES = ["letter", "report", "contract", "certificate", "invoice", "receipt", "photo", "other"];
 const INVALIDATE = [["comm"], ["calendar"], ["dashboard"]];
+
+/** The status as text, the same words as the badge (what the Status column sorts and filters on). */
+function caseStatusText(c: Pick<CaseRow, "status" | "next_date">, today: string): string {
+  if (c.status === "closed") return "Afsluttet";
+  if (c.next_date && c.next_date < today) return "Frist overskredet";
+  if (c.status === "waiting") return "Afventer svar";
+  return "Åben";
+}
 
 function CaseStatus({ c, today }: { c: Pick<CaseRow, "status" | "next_date">; today: string }) {
   if (c.status === "closed") return <StatusBadge kind="done">Afsluttet</StatusBadge>;
@@ -48,17 +56,15 @@ export function Communication() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
   const [status, setStatus] = useState<"active" | CommStatus | "">("active");
-  const [category, setCategory] = useState<CommCategory | "">("");
   const [contactId, setContactId] = useState("");
   const [q, setQ] = useState("");
   const db = session.archive.db;
   const userId = session.user.id;
   const cases = useQuery({
-    queryKey: ["comm", "cases", userId, status, category, contactId],
-    queryFn: () => listCases(db, { userId, status: status || undefined, category: category || undefined, contactId: contactId || undefined }),
+    queryKey: ["comm", "cases", userId, status, contactId],
+    queryFn: () => listCases(db, { userId, status: status || undefined, contactId: contactId || undefined }),
   });
   const any = useQuery({ queryKey: ["comm", "any", userId], queryFn: async () => (await listCases(db, { userId })).length > 0 });
-  const { head, sorted } = useSort<"title" | "category" | "organization" | "status" | "next_date" | "last">({ key: "next_date", dir: 1 }, ["last"]);
 
   // A search result for an entry opens its case.
   const entryParam = params.get("post");
@@ -68,10 +74,18 @@ export function Communication() {
   }, [db, entryParam, setParams]);
 
   const selectedId = params.get("sag");
-  const shown = sorted(
-    (cases.data ?? []).filter((c) => includesText(c, ["title", "organization", "reference", "person", "notes"], q)),
-    (c, k) => (k === "last" ? (c.last_entry_date ?? c.opened_date) : k === "category" ? optionLabel(COMM_CATEGORY_OPTIONS, c.category) : k === "status" ? c.status : c[k]),
-  );
+  const searched = useMemo(() => (cases.data ?? []).filter((c) => includesText(c, ["title", "organization", "reference", "person", "notes"], q)), [cases.data, q]);
+  // Sort and filter in every column header, as in all tables (Excel-style).
+  const columns: ColumnDef<CaseRow>[] = [
+    { key: "title", label: "Sag", text: (c) => c.title },
+    { key: "category", label: "Kategori", text: (c) => optionLabel(COMM_CATEGORY_OPTIONS, c.category) },
+    { key: "organization", label: "Instans", text: (c) => c.organization ?? "" },
+    { key: "status", label: "Status", text: (c) => caseStatusText(c, today) },
+    { key: "next_date", label: "Næste frist", type: "date", text: (c) => (c.next_date ? formatDate(c.next_date) : ""), value: (c) => c.next_date },
+    { key: "last", label: "Seneste", type: "date", text: (c) => formatDate(c.last_entry_date ?? c.opened_date), value: (c) => c.last_entry_date ?? c.opened_date },
+  ];
+  const table = useColumnTable(searched, columns, { sort: { key: "next_date", dir: 1 } });
+  const shown = table.rows;
   const ro = session.archive.readOnly;
   const open = (id: string) => setParams({ sag: id });
 
@@ -103,14 +117,6 @@ export function Communication() {
               ))}
               <option value="">Alle</option>
             </select>
-            <select value={category} onChange={(e) => setCategory(e.target.value as typeof category)} aria-label="Kategori">
-              <option value="">Alle kategorier</option>
-              {COMM_CATEGORY_OPTIONS.map(([k, l]) => (
-                <option key={k} value={k}>
-                  {l}
-                </option>
-              ))}
-            </select>
             <span aria-label="Instans eller kontakt">
               <RefSelect type="contact" labelCol="name" value={contactId} onChange={setContactId} emptyLabel="Alle instanser og kontakter" allowCreate={false} />
             </span>
@@ -120,12 +126,7 @@ export function Communication() {
             <table className="list">
               <thead>
                 <tr>
-                  {head("title", "Sag")}
-                  {head("category", "Kategori")}
-                  {head("organization", "Instans")}
-                  {head("status", "Status")}
-                  {head("next_date", "Næste frist")}
-                  {head("last", "Seneste")}
+                  {table.heads()}
                 </tr>
               </thead>
               <tbody>

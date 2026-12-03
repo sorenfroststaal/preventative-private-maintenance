@@ -15,15 +15,31 @@ import { describeRecurrence, formatDate, MODULE_LABELS, MONTH_NAMES } from "../l
 import { emptyRecurrenceForm, toRecurrence, type RecurrenceFormState } from "../lib/recurrenceForm";
 import { useToast } from "../layout/Shell";
 import { EmptyState, PageTitle } from "../components/visual";
+import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+
+/** Columns of the task list, with the shared sort and filter menu (Excel-style). */
+const TASK_COLUMNS: ColumnDef<TaskListRow>[] = [
+  { key: "title", label: "Opgave", text: (t) => t.title },
+  { key: "module", label: "Modul", text: (t) => MODULE_LABELS[t.module] ?? t.module },
+  { key: "recurrence", label: "Gentagelse", text: (t) => describeRecurrence(parseRecurrence(t.recurrence_json)) },
+  {
+    key: "next",
+    label: "Næste",
+    type: "date",
+    text: (t) => (t.occurrence_id ? (t.due_date ? formatDate(t.due_date) : "Dato mangler") : "Afsluttet"),
+    value: (t) => (t.occurrence_id ? (t.due_date ?? null) : null),
+    group: (t) => (t.occurrence_id ? (t.due_date ? t.due_date.slice(0, 4) : "Dato mangler") : "Afsluttet"),
+  },
+];
 
 export function Tasks() {
   const { archive } = useSession();
   const [params, setParams] = useSearchParams();
-  const [module, setModule] = useState("");
   const [showNew, setShowNew] = useState(false);
   const tasks = useQuery({ queryKey: ["tasks"], queryFn: () => listTasksWithOpen(archive.db) });
   const selectedId = params.get("task");
-  const rows = (tasks.data ?? []).filter((t) => !module || t.module === module);
+  const table = useColumnTable(tasks.data ?? [], TASK_COLUMNS);
+  const rows = table.rows;
   const selected = tasks.data?.find((t) => t.task_id === selectedId) ?? null;
 
   return (
@@ -35,27 +51,11 @@ export function Tasks() {
         </button>
       </div>
       {showNew && <NewTaskForm onClose={() => setShowNew(false)} />}
-      <div className="row filters">
-        <label>
-          Modul
-          <select value={module} onChange={(e) => setModule(e.target.value)}>
-            <option value="">Alle</option>
-            {Object.entries(MODULE_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
       <div className="split">
         <table className="list">
           <thead>
             <tr>
-              <th>Opgave</th>
-              <th>Modul</th>
-              <th>Gentagelse</th>
-              <th>Næste</th>
+              {table.heads()}
             </tr>
           </thead>
           <tbody>
@@ -73,7 +73,14 @@ export function Tasks() {
                 <td>{t.occurrence_id ? (t.due_date ? formatDate(t.due_date) : <span className="muted">Dato mangler</span>) : "Afsluttet"}</td>
               </tr>
             ))}
-            {rows.length === 0 && (
+            {rows.length === 0 && table.filtering && (
+              <tr>
+                <td colSpan={4} className="muted">
+                  Ingen opgaver passer til filtrene.
+                </td>
+              </tr>
+            )}
+            {rows.length === 0 && !table.filtering && (
               <tr>
                 <td colSpan={4}>
                   <EmptyState module="tasks" text="Saml tilbagevendende opgaver med påmindelser ét sted." action="Opret din første opgave" onAction={() => setShowNew(true)} disabled={archive.readOnly} />

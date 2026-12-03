@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { healthPersons, healthRecords, type HealthTable, type Row } from "@ppm/core";
@@ -6,6 +6,7 @@ import { errorText, useSession } from "../app/session";
 import { EntityForm } from "../components/EntityForm";
 import { DocumentsTab } from "../components/DetailTabs";
 import { Empty, Modal, Tabs } from "../components/ui";
+import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { fieldsFor, optionLabel } from "../lib/entityFields";
 import { formatDate, formatDateTime } from "../lib/format";
 import { PageHeader } from "../components/visual";
@@ -75,6 +76,24 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const q = useQuery({ queryKey: [table, personId, session.user.id], queryFn: () => healthRecords(session.archive.db, table, personId, session.user.id) });
   const labels = Object.fromEntries(fieldsFor(table).map((f) => [f.key, f.label]));
+  // Sort and filter in every column header, as in all tables (Excel-style).
+  const defs = useMemo(
+    (): ColumnDef<Row>[] =>
+      columns.map((c) => {
+        const f = fieldsFor(table).find((x) => x.key === c);
+        const dated = f?.type === "date" || f?.type === "datetime";
+        return {
+          key: c,
+          label: table === "health_diagnosis" && c === "end_date" ? "Status" : (labels[c] ?? c),
+          type: dated ? "date" : f?.type === "number" ? "number" : "text",
+          text: (r: Row) => cell(table, c, r[c]),
+          value: dated || f?.type === "number" ? (r: Row) => (r[c] as string | number | null) ?? null : undefined,
+        };
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [table, columns],
+  );
+  const grid = useColumnTable(q.data ?? [], defs);
   if (q.error) return <p className="error">{errorText(q.error)}</p>;
   return (
     <div>
@@ -85,13 +104,11 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
       <table className="list">
         <thead>
           <tr>
-            {columns.map((c) => (
-              <th key={c}>{table === "health_diagnosis" && c === "end_date" ? "Status" : (labels[c] ?? c)}</th>
-            ))}
+            {grid.heads()}
           </tr>
         </thead>
         <tbody>
-          {(q.data ?? []).map((r) => (
+          {grid.rows.map((r) => (
             <tr key={String(r.id)} tabIndex={0} onClick={() => setEditing(r)} onKeyDown={(e) => e.key === "Enter" && setEditing(r)}>
               {columns.map((c) => (
                 <td key={c}>{cell(table, c, r[c])}</td>

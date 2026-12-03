@@ -10,11 +10,13 @@ import {
   listArchivedItems,
   parseDanishAmount,
   restoreItems,
+  type ArchivedItemRow,
   type DisposalKind,
 } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { Modal, rowProps, SearchBox } from "./ui";
+import { useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { EmptyState, TextIconButton } from "./visual";
 import { RefSelect } from "./EntityForm";
 import { formatDate, formatDateTime, formatMoney } from "../lib/format";
@@ -198,16 +200,24 @@ export function DisposeButton({ id, onDone }: { id: string; onDone?(): void }) {
   );
 }
 
+/** Columns of the archive list, with the shared sort and filter menu (Excel-style). */
+const ARCHIVE_COLUMNS: ColumnDef<ArchivedItemRow>[] = [
+  { key: "name", label: "Genstand", text: (r) => r.name },
+  { key: "kind", label: "Årsag", text: (r) => (r.disposal_kind ? disposalLabel(r.disposal_kind) : "") },
+  { key: "date", label: "Dato", type: "date", text: (r) => formatDate(r.disposal_date ?? r.archived_at.slice(0, 10)), value: (r) => r.disposal_date ?? r.archived_at.slice(0, 10) },
+  { key: "person", label: "Person", text: (r) => r.disposal_person ?? "" },
+  { key: "price", label: "Pris", type: "number", num: true, text: (r) => (r.disposal_price_minor != null ? formatMoney(r.disposal_price_minor) : ""), value: (r) => r.disposal_price_minor },
+];
+
 /** Bolig og inventar → Arkiv: archived items with reason, date, price and person, searchable and restorable. */
 export function ArchiveTab() {
   const session = useSession();
   const qc = useQueryClient();
   const toast = useToast();
   const [q, setQ] = useState("");
-  const [kind, setKind] = useState<"" | DisposalKind | "none">("");
   const [selected, setSelected] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
-  const list = useQuery({ queryKey: ["item", "archived", q, kind], queryFn: () => listArchivedItems(session.archive.db, { q, kind: kind || undefined }) });
+  const list = useQuery({ queryKey: ["item", "archived", q], queryFn: () => listArchivedItems(session.archive.db, { q }) });
   const restore = useMutation({
     mutationFn: (id: string) => restoreItems(session.ctx(), [id]),
     onSuccess: async (_, id) => {
@@ -220,25 +230,17 @@ export function ArchiveTab() {
   });
   const ro = session.archive.readOnly;
   const rows = list.data ?? [];
+  const table = useColumnTable(rows, ARCHIVE_COLUMNS);
   const sel = rows.find((r) => r.id === selected) ?? null;
   const totalSold = rows.reduce((s, r) => s + (r.disposal_kind === "sold" ? r.disposal_price_minor ?? 0 : 0), 0);
   return (
     <div>
       <div className="row filters">
         <SearchBox value={q} onChange={setQ} placeholder="Søg i arkivet" />
-        <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} aria-label="Årsag">
-          <option value="">Alle årsager</option>
-          {DISPOSAL_KINDS.map(([k, l]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-          <option value="none">Uden årsag</option>
-        </select>
         {totalSold > 0 && <span className="muted small">Solgt for i alt {formatMoney(totalSold)}</span>}
       </div>
       {list.isError && <p className="error">Arkivet kunne ikke hentes: {errorText(list.error)}</p>}
-      {list.data && rows.length === 0 && !q && !kind ? (
+      {list.data && rows.length === 0 && !q ? (
         <EmptyState module="home" text="Når du arkiverer ting, du har givet væk, solgt eller smidt ud, kan du finde dem her igen." />
       ) : (
         <div className="split">
@@ -246,15 +248,11 @@ export function ArchiveTab() {
             <table className="list" aria-label="Arkiverede genstande">
               <thead>
                 <tr>
-                  <th>Genstand</th>
-                  <th>Årsag</th>
-                  <th>Dato</th>
-                  <th>Person</th>
-                  <th className="num">Pris</th>
+                  {table.heads()}
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
+                {table.rows.map((r) => (
                   <tr key={r.id} {...rowProps(r.id === selected, () => setSelected(r.id))}>
                     <td>
                       {r.name}
@@ -266,7 +264,7 @@ export function ArchiveTab() {
                     <td className="num">{r.disposal_price_minor != null ? formatMoney(r.disposal_price_minor) : "–"}</td>
                   </tr>
                 ))}
-                {rows.length === 0 && (
+                {table.rows.length === 0 && (
                   <tr>
                     <td colSpan={5} className="muted">
                       Intet i arkivet passer til søgningen.

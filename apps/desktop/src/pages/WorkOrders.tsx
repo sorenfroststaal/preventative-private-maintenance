@@ -1,12 +1,13 @@
 import { WorkOrderParts } from "../components/Components";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { addWorkOrderNote, changeWorkOrderStatus, createEntity, itemOptions, listEntities, updateEntity, workOrderEvents, workOrdersWithNames, type Row, type WorkOrderStatus } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { EntityForm, RefSelect } from "../components/EntityForm";
 import { DocumentsTab } from "../components/DetailTabs";
-import { Empty, includesText, Modal, rowProps, SearchBox, Tabs, useSort } from "../components/ui";
+import { Empty, includesText, Modal, rowProps, SearchBox, Tabs } from "../components/ui";
+import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { CLAIM_STATUS, fieldsFor, optionLabel, WO_KIND, WO_STATUS } from "../lib/entityFields";
 import { formatDate, formatDateTime, formatMoney } from "../lib/format";
 import { useToast } from "../layout/Shell";
@@ -15,60 +16,34 @@ import { EmptyState, PageTitle } from "../components/visual";
 const TARGET_LABEL: Record<string, string> = { property: "Bolig", building_part: "Bygningsdel", item: "Genstand", vehicle: "Bil" };
 const TARGET_LABEL_COL: Record<string, string> = { property: "name", building_part: "name", item: "name", vehicle: "name" };
 
-type WoSortKey = "title" | "target" | "status" | "reported" | "cost";
 const targetText = (w: Row) => (w.target_name ? `${TARGET_LABEL[String(w.target_type)]}: ${String(w.target_name)}` : null);
+const statusOrder = (s: unknown) => WO_STATUS.findIndex(([k]) => k === s);
 
-/** Work order list with status/type/target/year/price filters and sortable columns (spec 04). */
+/** The work order list's columns, each with the shared sort and filter menu (Excel-style). */
+const WO_COLUMNS: ColumnDef<Row>[] = [
+  { key: "title", label: "Titel", text: (w) => String(w.title ?? "") },
+  { key: "kind", label: "Type", text: (w) => (w.kind ? optionLabel(WO_KIND, w.kind) : "") },
+  { key: "target", label: "Mål", text: (w) => targetText(w) ?? "" },
+  { key: "status", label: "Status", text: (w) => optionLabel(WO_STATUS, w.status), value: (w) => statusOrder(w.status) },
+  { key: "reported", label: "Registreret", type: "date", text: (w) => formatDate(w.reported_date as string), value: (w) => String(w.reported_date ?? "") },
+  { key: "cost", label: "Pris", type: "number", num: true, text: (w) => (w.cost_minor == null ? "" : formatMoney(w.cost_minor as number)), value: (w) => (w.cost_minor == null ? null : Number(w.cost_minor)) },
+];
+
+/** Work order list: free-text search plus sort and filters in every column header (spec 04). */
 export function WorkOrders() {
   const { archive } = useSession();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [kind, setKind] = useState("");
-  const [year, setYear] = useState("");
-  const [targetType, setTargetType] = useState("");
-  const [targetId, setTargetId] = useState("");
-  const [price, setPrice] = useState("");
   const [creating, setCreating] = useState(false);
-  const { head, sorted } = useSort<WoSortKey>({ key: "reported", dir: -1 }, ["reported", "cost"]);
   const list = useQuery({
     queryKey: ["work_order", "list"],
     queryFn: () => workOrdersWithNames(archive.db),
   });
-  const all = list.data ?? [];
-  const years = [...new Set(all.map((w) => String(w.reported_date).slice(0, 4)))].sort().reverse();
-  // The specific targets of the chosen kind that have work orders, e.g. each item.
-  const targets = [...new Map(all.filter((w) => targetType && w.target_type === targetType && w.target_id).map((w) => [String(w.target_id), String(w.target_name ?? "–")])).entries()].sort((a, b) =>
-    a[1].localeCompare(b[1], "da"),
-  );
-  const statusOrder = (s: unknown) => WO_STATUS.findIndex(([k]) => k === s);
-  const rows = sorted(
-    all.filter(
-      (w) =>
-        (!status || w.status === status) &&
-        (!kind || w.kind === kind) &&
-        (!targetType || (targetType === "none" ? !w.target_type : w.target_type === targetType)) &&
-        (!targetId || String(w.target_id) === targetId) &&
-        (!year || String(w.reported_date).startsWith(year)) &&
-        (!price || (price === "with" ? w.cost_minor != null : w.cost_minor == null)) &&
-        includesText(w, ["title", "description", "target_name", "contact_name"], q),
-    ),
-    (w, key) => {
-      switch (key) {
-        case "title":
-          return String(w.title);
-        case "target":
-          return targetText(w);
-        case "status":
-          return statusOrder(w.status);
-        case "cost":
-          return w.cost_minor == null ? null : Number(w.cost_minor);
-        default:
-          return String(w.reported_date);
-      }
-    },
-  );
-  const filtering = Boolean(q || status || kind || targetType || targetId || year || price);
+  const all = useMemo(() => list.data ?? [], [list.data]);
+  const searched = useMemo(() => all.filter((w) => includesText(w, ["title", "description", "target_name", "contact_name"], q)), [all, q]);
+  const table = useColumnTable(searched, WO_COLUMNS, { sort: { key: "reported", dir: -1 } });
+  const rows = table.rows;
+  const filtering = Boolean(q) || table.filtering;
   const selectedId = params.get("id");
   const selected = list.data?.find((w) => w.id === selectedId);
 
@@ -82,70 +57,12 @@ export function WorkOrders() {
       </div>
       <div className="row filters">
         <SearchBox value={q} onChange={setQ} />
-        <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">Alle statusser</option>
-          {WO_STATUS.map(([k, l]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Type" value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="">Alle typer</option>
-          {WO_KIND.map(([k, l]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Mål"
-          value={targetType}
-          onChange={(e) => {
-            setTargetType(e.target.value);
-            setTargetId("");
-          }}
-        >
-          <option value="">Alle mål</option>
-          {Object.entries(TARGET_LABEL).map(([k, l]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-          <option value="none">Intet bestemt mål</option>
-        </select>
-        {targetType && targetType !== "none" && (
-          <select aria-label={TARGET_LABEL[targetType]} value={targetId} onChange={(e) => setTargetId(e.target.value)}>
-            <option value="">Alle ({TARGET_LABEL[targetType]?.toLowerCase()})</option>
-            {targets.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        )}
-        <select aria-label="År" value={year} onChange={(e) => setYear(e.target.value)}>
-          <option value="">Alle år</option>
-          {years.map((y) => (
-            <option key={y}>{y}</option>
-          ))}
-        </select>
-        <select aria-label="Pris" value={price} onChange={(e) => setPrice(e.target.value)}>
-          <option value="">Med og uden pris</option>
-          <option value="with">Med pris</option>
-          <option value="without">Uden pris</option>
-        </select>
         {filtering && (
           <button
             className="link"
             onClick={() => {
               setQ("");
-              setStatus("");
-              setKind("");
-              setTargetType("");
-              setTargetId("");
-              setYear("");
-              setPrice("");
+              table.clearFilters();
             }}
           >
             Nulstil filtre
@@ -156,18 +73,13 @@ export function WorkOrders() {
       <div className="split">
         <table className="list sortable" aria-label="Arbejdsordrer">
           <thead>
-            <tr>
-              {head("title", "Titel")}
-              {head("target", "Mål")}
-              {head("status", "Status")}
-              {head("reported", "Registreret")}
-              {head("cost", "Pris", { num: true })}
-            </tr>
+            <tr>{table.heads()}</tr>
           </thead>
           <tbody>
             {rows.map((w) => (
               <tr key={String(w.id)} {...rowProps(w.id === selectedId, () => setParams({ id: String(w.id) }))}>
                 <td>{String(w.title)}</td>
+                <td>{w.kind ? optionLabel(WO_KIND, w.kind) : "–"}</td>
                 <td>{targetText(w) ?? "–"}</td>
                 <td>{optionLabel(WO_STATUS, w.status)}</td>
                 <td>{formatDate(w.reported_date as string)}</td>
@@ -176,14 +88,14 @@ export function WorkOrders() {
             ))}
             {list.data && all.length > 0 && rows.length === 0 && (
               <tr>
-                <td colSpan={5} className="muted">
+                <td colSpan={6} className="muted">
                   Ingen arbejdsordrer passer til filtrene.
                 </td>
               </tr>
             )}
             {list.data && all.length === 0 && (
               <tr>
-                <td colSpan={5}>
+                <td colSpan={6}>
                   <EmptyState module="maintenance" text="Registrér reparationer, service og skader med tilbud, fakturaer og fotos." action="Opret din første arbejdsordre" onAction={() => setCreating(true)} disabled={archive.readOnly} />
                 </td>
               </tr>

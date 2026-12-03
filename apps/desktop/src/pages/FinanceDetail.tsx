@@ -12,7 +12,8 @@ import { useQuery } from "@tanstack/react-query";
 import { addDays, addMonths, flowBreakdown, flowCategoryIds, partiesLabel, timelineAccounts, transactionParties, type FlowCategoryNode, type FlowKind } from "@ppm/core";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { useSession } from "../app/session";
-import { Empty, includesText, SearchBox, useSort } from "../components/ui";
+import { Empty, includesText, SearchBox } from "../components/ui";
+import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { PageHeader } from "../components/visual";
 import { PartyFilter } from "../components/PartyFilter";
 import { formatDate, formatMoney, MONTH_NAMES } from "../lib/format";
@@ -55,7 +56,6 @@ function shiftPeriod(from: string, to: string, dir: 1 | -1): { from: string; to:
   return { from: addDays(from, dir * days), to: addDays(to, dir * days) };
 }
 
-type SortKey = "date" | "text" | "account" | "category" | "persons" | "kind" | "amount";
 
 export function FinanceDetail() {
   const session = useSession();
@@ -75,7 +75,6 @@ export function FinanceDetail() {
   };
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [text, setText] = useState("");
-  const { head, sorted } = useSort<SortKey>({ key: "date", dir: -1 }, ["date", "amount"]);
 
   const data = useQuery({
     queryKey: ["bank_transaction", "breakdown", all ? null : from, all ? null : to, accountIds, partyIds],
@@ -129,27 +128,23 @@ export function FinanceDetail() {
   };
   const exp = side("expense");
   const inc = side("income");
-  const rows = sorted(
+  type Tx = (typeof counted)[number];
+  // Sort and filter in every column header, as in all tables (Excel-style).
+  const txColumns: ColumnDef<Tx>[] = [
+    { key: "date", label: "Dato", type: "date", text: (t) => formatDate(t.booking_date), value: (t) => t.booking_date },
+    { key: "text", label: "Tekst", text: (t) => t.text },
+    { key: "account", label: "Konto", text: (t) => t.account_name ?? "" },
+    { key: "category", label: "Kategori", text: (t) => t.category_path ?? "" },
+    { key: "persons", label: "Personer", text: (t) => personsOf(t.id) },
+    { key: "kind", label: "Type", text: (t) => KIND_ONE[t.kind] },
+    { key: "amount", label: "Beløb", type: "number", num: true, text: (t) => formatMoney(t.amount_minor), value: (t) => t.amount_minor },
+  ];
+  const table = useColumnTable(
     counted.filter((t) => !text || includesText(t as unknown as Record<string, unknown>, ["text", "note", "category_path", "account_name"], text)),
-    (t, key) => {
-      switch (key) {
-        case "text":
-          return t.text;
-        case "account":
-          return t.account_name;
-        case "category":
-          return t.category_path;
-        case "persons":
-          return personsOf(t.id) || null;
-        case "kind":
-          return KIND_ONE[t.kind];
-        case "amount":
-          return t.amount_minor;
-        default:
-          return t.booking_date;
-      }
-    },
+    txColumns,
+    { sort: { key: "date", dir: -1 } },
   );
+  const rows = table.rows;
   const listSum = rows.reduce((a, t) => a + t.amount_minor, 0);
   const net = inc.total - exp.total;
   const anyChosen = chosen.expense.length > 0 || chosen.income.length > 0;
@@ -343,13 +338,7 @@ export function FinanceDetail() {
             <table className="list sortable" aria-label="Posteringer i perioden">
               <thead>
                 <tr>
-                  {head("date", "Dato")}
-                  {head("text", "Tekst")}
-                  {head("account", "Konto")}
-                  {head("category", "Kategori")}
-                  {head("persons", "Personer")}
-                  {head("kind", "Type")}
-                  {head("amount", "Beløb", { num: true })}
+                  {table.heads()}
                 </tr>
               </thead>
               <tbody>

@@ -9,12 +9,34 @@ import { useSession } from "../app/session";
 import { EntityForm } from "../components/EntityForm";
 import { DocumentsTab, HistoryTab, TasksTab } from "../components/DetailTabs";
 import { Empty, Modal, rowProps, Tabs } from "../components/ui";
+import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { formatDate, formatMoney } from "../lib/format";
 import { NewWorkOrder } from "./WorkOrders";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { attachPending, PendingAttachments, PhotoStrip, type PendingFile } from "../components/Attachments";
 import { useToast } from "../layout/Shell";
 import { EmptyState, PageTitle } from "../components/visual";
+
+/** Columns with the shared sort and filter menu (Excel-style). */
+const VEHICLE_COLUMNS: ColumnDef<Row>[] = [
+  { key: "name", label: "Navn", text: (v) => String(v.name ?? "") },
+  { key: "registration", label: "Nummerplade", text: (v) => String(v.registration ?? "") },
+  { key: "km", label: "Km", type: "number", text: (v) => (v.km ? Number(v.km).toLocaleString("da-DK") : ""), value: (v) => (v.km ? Number(v.km) : null) },
+];
+type CostYear = Awaited<ReturnType<typeof vehicleCostsByYear>>[number];
+const money = (key: "work_orders_minor" | "transactions_minor" | "total_minor", label: string): ColumnDef<CostYear> => ({
+  key,
+  label,
+  type: "number",
+  text: (y) => formatMoney(y[key]),
+  value: (y) => y[key],
+});
+const COST_COLUMNS: ColumnDef<CostYear>[] = [
+  { key: "year", label: "År", type: "number", text: (y) => String(y.year), value: (y) => Number(y.year) },
+  money("work_orders_minor", "Arbejdsordrer"),
+  money("transactions_minor", "Koblede posteringer"),
+  money("total_minor", "I alt"),
+];
 
 export function Vehicles() {
   const session = useSession();
@@ -28,6 +50,7 @@ export function Vehicles() {
     queryKey: ["vehicle", "list"],
     queryFn: () => vehiclesWithKm(archive.db),
   });
+  const table = useColumnTable(list.data ?? [], VEHICLE_COLUMNS);
   const selectedId = params.get("id");
   const selected = list.data?.find((v) => v.id === selectedId);
   const thumbs = useThumbnails("vehicle");
@@ -44,13 +67,11 @@ export function Vehicles() {
         <table className="list">
           <thead>
             <tr>
-              <th>Navn</th>
-              <th>Nummerplade</th>
-              <th>Km</th>
+              {table.heads()}
             </tr>
           </thead>
           <tbody>
-            {(list.data ?? []).map((v) => (
+            {table.rows.map((v) => (
               <tr key={String(v.id)} {...rowProps(v.id === selectedId, () => setParams({ id: String(v.id) }))}>
                 <td>
                   <span className="with-thumb">
@@ -174,6 +195,7 @@ function Odometer({ vehicleId }: { vehicleId: string }) {
 function Costs({ vehicleId }: { vehicleId: string }) {
   const { archive, env } = useSession();
   const q = useQuery({ queryKey: ["work_order", "costs", vehicleId], queryFn: () => vehicleCostsByYear(archive.db, vehicleId) });
+  const years = useColumnTable(q.data ?? [], COST_COLUMNS);
   const rec = useQuery({ queryKey: ["recurring_expense", "vehicle", vehicleId], queryFn: () => recurringSummary(archive.db, { vehicleId, today: env.clock.today() }) });
   const loans = useQuery({ queryKey: ["loan", "vehicle", vehicleId], queryFn: () => loanSummary(archive.db, { vehicleId }) });
   const overlaps = useQuery({ queryKey: ["recurring_expense", "loan-overlap", vehicleId], queryFn: () => recurringLoanOverlaps(archive.db, { vehicleId, today: env.clock.today() }) });
@@ -219,14 +241,11 @@ function Costs({ vehicleId }: { vehicleId: string }) {
       <table className="list">
         <thead>
           <tr>
-            <th>År</th>
-            <th>Arbejdsordrer</th>
-            <th>Koblede posteringer</th>
-            <th>I alt</th>
+            {years.heads()}
           </tr>
         </thead>
         <tbody>
-          {(q.data ?? []).map((y) => (
+          {years.rows.map((y) => (
             <tr key={y.year}>
               <td>{y.year}</td>
               <td>{formatMoney(y.work_orders_minor)}</td>
