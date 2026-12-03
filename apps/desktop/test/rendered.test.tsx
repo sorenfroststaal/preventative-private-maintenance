@@ -46,6 +46,7 @@ import {
   type PublicUser,
 } from "@ppm/core";
 import { localDate } from "@ppm/core";
+import { checklistOf, checkOnly, clearColumn, sortColumn, textFilter } from "./columnMenu";
 import { nodeEnv } from "@ppm/core/node";
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => undefined }));
@@ -428,22 +429,23 @@ describe("phase 2b.9 – rendered components", () => {
     renderAt("/lister?liste=category");
     await settle("Lister");
     await screen.findByText("Abil", { selector: "td span.text" });
-    const names = () => screen.getAllByRole("row").slice(2).map((r) => r.querySelector("td span.text")?.textContent ?? "");
+    const table = screen.getAllByRole("table")[0]!;
+    const names = () => screen.getAllByRole("row").slice(1).map((r) => r.querySelector("td span.text")?.textContent ?? "");
     // Subcategories right under their parent, indented; the rest by name.
     expect(names().slice(0, 4)).toEqual(["Abil", "└ Zeta-Max", "└ Dæk", "Abonnementer"]);
-    // Sorting by name descending reverses siblings but keeps each child under its parent.
-    fireEvent.click(screen.getByRole("button", { name: "Navn" }));
-    fireEvent.click(screen.getByRole("button", { name: /Navn/ }));
+    // Sorting by name descending (column menu, as in Excel) reverses siblings but keeps each child under its parent.
+    sortColumn(table, "Navn", -1);
     expect(screen.getByRole("columnheader", { name: /^Navn/ })).toHaveAttribute("aria-sort", "descending");
     expect(names().slice(-3)).toEqual(["Abil", "└ Zeta-Max", "└ Dæk"]);
     // A column filter keeps the parents of a match, so the hierarchy stays readable.
-    fireEvent.change(screen.getByRole("searchbox", { name: "Filtrér Navn" }), { target: { value: "dæk" } });
+    textFilter(table, "Navn", "dæk");
     expect(names()).toEqual(["Abil", "└ Zeta-Max", "└ Dæk"]);
-    fireEvent.change(screen.getByRole("searchbox", { name: "Filtrér Type" }), { target: { value: "indtægt" } });
+    textFilter(table, "Type", "indtægt");
     expect(screen.getByText("Ingen økonomikategorier.")).toBeInTheDocument();
     // A flat list sorts across levels.
-    fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre og sortering" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Vis som træ" }));
+    sortColumn(table, "Navn", 1);
     expect(names().slice(0, 3)).toEqual(["Abil", "Abonnementer", "Andet"]);
   });
 
@@ -1383,33 +1385,39 @@ describe("phase 2b.9 – rendered components", () => {
     const titles = () => [...table.querySelectorAll("tbody tr td:first-child")].map((td) => td.textContent?.replace("Wosort ", ""));
     // Newest first by default.
     await waitFor(() => expect(titles()).toEqual(["C-tilsyn", "B-service", "D-tagrende", "A-installation"]));
-    fireEvent.click(within(table).getByRole("button", { name: /^Titel/ }));
+    sortColumn(table, "Titel", 1);
     expect(titles()).toEqual(["A-installation", "B-service", "C-tilsyn", "D-tagrende"]);
-    fireEvent.click(within(table).getByRole("button", { name: /^Titel/ }));
+    expect(within(table).getByRole("columnheader", { name: /^Titel/ })).toHaveAttribute("aria-sort", "ascending");
+    sortColumn(table, "Titel", -1);
     expect(titles()).toEqual(["D-tagrende", "C-tilsyn", "B-service", "A-installation"]);
     // Price: highest first, no price last.
-    fireEvent.click(within(table).getByRole("button", { name: /^Pris/ }));
+    sortColumn(table, "Pris", -1);
     expect(titles()).toEqual(["A-installation", "B-service", "C-tilsyn", "D-tagrende"]);
     // Status in workflow order (Registreret before Faktureret).
-    fireEvent.click(within(table).getByRole("button", { name: /^Status/ }));
+    sortColumn(table, "Status", 1);
     expect(titles().slice(0, 2).sort()).toEqual(["C-tilsyn", "D-tagrende"]);
-    fireEvent.click(within(table).getByRole("button", { name: /^Mål/ }));
+    sortColumn(table, "Mål", 1);
     expect(titles()).toEqual(["C-tilsyn", "B-service", "A-installation", "D-tagrende"]);
-    // Filters: the chosen item, year, price, and no target.
-    fireEvent.change(screen.getByLabelText("Mål"), { target: { value: "item" } });
-    fireEvent.change(screen.getByLabelText("Genstand"), { target: { value: String(pump.id) } });
+    // Filters in the column headers, as in Excel: the chosen item, year, price and no target.
+    expect(checklistOf(table, "Mål")).toEqual(["Genstand: Wosort-rottespærre", "Genstand: Wosort-varmepumpe", "(Tomme)"]);
+    checkOnly(table, "Mål", ["Genstand: Wosort-varmepumpe"]);
     expect(titles().sort()).toEqual(["A-installation", "B-service"]);
-    fireEvent.change(screen.getByLabelText("År"), { target: { value: "2025" } });
+    expect(within(table).getByRole("button", { name: /^Mål.*filtreret/ })).toBeInTheDocument();
+    // The year list only offers what the other filters leave (2025 and 2023 here).
+    expect(checklistOf(table, "Registreret")).toEqual(["2025", "2023"]);
+    checkOnly(table, "Registreret", ["2025"]);
     expect(titles()).toEqual(["B-service"]);
+    clearColumn(table, "Mål");
+    expect(titles().sort()).toEqual(["B-service", "D-tagrende"]);
     fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre" }));
     fireEvent.change(screen.getByPlaceholderText(/^Søg/), { target: { value: "Wosort" } });
     await waitFor(() => expect(titles()).toHaveLength(4));
-    fireEvent.change(screen.getByLabelText("Pris"), { target: { value: "without" } });
+    checkOnly(table, "Pris", ["(Tomme)"]);
     expect(titles()).toEqual(["D-tagrende"]);
-    fireEvent.change(screen.getByLabelText("Pris"), { target: { value: "" } });
-    fireEvent.change(screen.getByLabelText("Mål"), { target: { value: "none" } });
-    expect(titles()).toEqual(["D-tagrende"]);
-    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "invoiced" } });
+    clearColumn(table, "Pris");
+    textFilter(table, "Titel", "TILSYN");
+    expect(titles()).toEqual(["C-tilsyn"]);
+    checkOnly(table, "Status", []);
     expect(screen.getByText("Ingen arbejdsordrer passer til filtrene.")).toBeInTheDocument();
   });
   it("documents: sort by clicking the column headers and filter by link, file type and import date", async () => {
