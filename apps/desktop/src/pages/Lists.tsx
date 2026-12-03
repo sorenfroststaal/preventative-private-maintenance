@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { BookUser, CreditCard, House, Landmark, MapPin, Pencil, Plus, Tag, Trash2, User, Users, UserRound, type LucideIcon } from "lucide-react";
-import { addTextListValue, fields, HOUSEHOLD_KINDS, masterListRows, PAYMENT_KINDS, personBirthText, personContactText, removeTextListValue, renameTextListValue, TEXT_LISTS, textListValues, type EntityType, type Row } from "@ppm/core";
+import { addTextListValue, fields, treeOrder, HOUSEHOLD_KINDS, masterListRows, PAYMENT_KINDS, personBirthText, personContactText, removeTextListValue, renameTextListValue, TEXT_LISTS, textListValues, type EntityType, type Row } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { EntityForm, newLabel, TYPE_SINGULAR } from "../components/EntityForm";
@@ -32,6 +32,8 @@ interface EntityList {
   search: string[];
   /** Show the record's photo (first image document) at the left of each row, with this icon as fallback. */
   thumb?: LucideIcon;
+  /** Rows have parent_id and depth: shown as a tree (children indented under their parent). */
+  tree?: boolean;
 }
 
 /** Standard icon in front of each record's name; the user can choose another one in the form. */
@@ -66,12 +68,13 @@ const ENTITY_LISTS: EntityList[] = [
     type: "contact",
     // Nested (migration 0020): a caseworker is listed right under the municipality, indented.
     columns: [
-      { key: "name", label: "Navn", render: (r) => (Number(r.depth) > 0 ? `${"\u00a0\u00a0\u00a0".repeat(Number(r.depth) - 1)}└ ${String(r.name)}` : String(r.name)) },
+      { key: "name", label: "Navn" },
       { key: "role", label: "Rolle" },
       { key: "kind", label: "Type", render: (r) => optionLabel(CONTACT_KINDS, r.kind) },
       { key: "phone", label: "Telefon" },
     ],
     search: ["path", "role", "phone", "email"],
+    tree: true,
   },
   {
     id: "person",
@@ -120,8 +123,14 @@ const ENTITY_LISTS: EntityList[] = [
       { key: "kind", label: "Type", render: (r) => ({ expense: "Udgift", income: "Indtægt", transfer: "Overførsel" })[String(r.kind)] ?? String(r.kind) },
     ],
     search: ["name", "parent_name"],
+    tree: true,
   },
 ];
+
+type SortDir = 1 | -1;
+
+/** The text a cell shows (also what the column filter and sort look at). */
+const cellText = (c: Column, r: Row, today: string) => (c.render ? c.render(r, today) : String(r[c.key] ?? "–"));
 
 /** "Lister": see and edit the records and value lists that fill the dropdowns. */
 export function Lists() {
@@ -151,8 +160,28 @@ function EntityListTab({ list }: { list: EntityList }) {
   const [creating, setCreating] = useState(false);
   // A contact can be created under the selected one (a caseworker under the municipality, migration 0020).
   const [under, setUnder] = useState<Row | null>(null);
+  // Column sort (click a header; again to reverse) and a filter field under each header.
+  const [sort, setSort] = useState<{ key: string; dir: SortDir } | null>(null);
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  // Tree lists keep the hierarchy by default: sorting orders siblings, filtering keeps the parents of a match.
+  const [asTree, setAsTree] = useState(true);
+  const tree = !!list.tree && asTree;
   const rows = useQuery({ queryKey: [list.type, "lists", list.id], queryFn: () => masterListRows(archive.db, list.id) });
-  const shown = (rows.data ?? []).filter((r) => includesText(r, list.search, q));
+  const shown = useMemo((): (Row & { depth: number; match: boolean })[] => {
+    const data = rows.data ?? [];
+    const active = list.columns.filter((c) => filters[c.key]?.trim());
+    const keep = (r: Row) =>
+      includesText(r, list.search, q) && active.every((c) => cellText(c, r, today).toLowerCase().includes(filters[c.key]!.trim().toLowerCase()));
+    const by = (col: Column, dir: SortDir) => (a: Row, b: Row) => cellText(col, a, today).localeCompare(cellText(col, b, today), "da", { numeric: true }) * dir;
+    const col = sort ? list.columns.find((c) => c.key === sort.key) : undefined;
+    const compare = col && sort ? by(col, sort.dir) : undefined;
+    if (tree) return treeOrder(data, { compare, keep });
+    const flat = data.filter(keep).map((r): Row & { depth: number; match: boolean } => ({ ...r, depth: 0, match: true }));
+    // A tree list shown flat is sorted by name until another column is chosen; other lists keep their order.
+    const flatCompare = compare ?? (list.tree ? by(list.columns[0]!, 1) : undefined);
+    return flatCompare ? flat.sort(flatCompare) : flat;
+  }, [rows.data, list, q, filters, sort, tree, today]);
+  const filtering = !!q || Object.values(filters).some((v) => v.trim());
   const sel = shown.find((r) => r.id === selected) ?? null;
   const singular = TYPE_SINGULAR[list.type] ?? list.type;
   const thumbs = useThumbnails(list.thumb ? list.type : "");
@@ -161,6 +190,25 @@ function EntityListTab({ list }: { list: EntityList }) {
     <div>
       <div className="row filters">
         <SearchBox value={q} onChange={setQ} placeholder={`Søg i ${list.label.toLowerCase()}`} />
+        {list.tree && (
+          <label className="row tight" style={{ marginBottom: 0 }}>
+            <input type="checkbox" checked={asTree} onChange={(e) => setAsTree(e.target.checked)} />
+            Vis som træ
+          </label>
+        )}
+        {(filtering || sort) && (
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              setQ("");
+              setFilters({});
+              setSort(null);
+            }}
+          >
+            Nulstil filtre og sortering
+          </button>
+        )}
         <TextIconButton icon={Plus} className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
           {newLabel(list.type)}
         </TextIconButton>
@@ -171,23 +219,49 @@ function EntityListTab({ list }: { list: EntityList }) {
             <tr>
               {list.thumb && <th aria-label="Billede" />}
               {list.columns.map((c) => (
-                <th key={c.key}>{c.label}</th>
+                <th key={c.key} aria-sort={sort?.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
+                  <button
+                    type="button"
+                    className="sort-head"
+                    onClick={() => setSort((s) => (s?.key === c.key ? { key: c.key, dir: s.dir === 1 ? -1 : 1 } : { key: c.key, dir: 1 }))}
+                  >
+                    {c.label}
+                    <span aria-hidden="true">{sort?.key === c.key ? (sort.dir === 1 ? " ▲" : " ▼") : ""}</span>
+                  </button>
+                </th>
+              ))}
+            </tr>
+            <tr className="column-filters">
+              {list.thumb && <td />}
+              {list.columns.map((c) => (
+                <td key={c.key}>
+                  <input
+                    type="search"
+                    aria-label={`Filtrér ${c.label}`}
+                    placeholder="Filtrér…"
+                    value={filters[c.key] ?? ""}
+                    onChange={(e) => setFilters((f) => ({ ...f, [c.key]: e.target.value }))}
+                  />
+                </td>
               ))}
             </tr>
           </thead>
           <tbody>
             {shown.map((r) => (
-              <tr key={String(r.id)} {...rowProps(r.id === selected, () => setSelected(String(r.id)))}>
+              <tr key={String(r.id)} {...rowProps(r.id === selected, () => setSelected(String(r.id)))} className={[r.id === selected ? "selected" : "", r.match ? "" : "tree-context"].filter(Boolean).join(" ")}>
                 {list.thumb && (
                   <td>
                     <RowThumb doc={thumbs?.get(String(r.id))} icon={list.thumb} custom={icons?.get(String(r.id))} />
                   </td>
                 )}
                 {list.columns.map((c, i) => {
-                  const text = c.render ? c.render(r, today) : String(r[c.key] ?? "–");
+                  const plain = cellText(c, r, today);
+                  // In tree view the name is indented under its parent ("└ S-Max" under "Bil").
+                  const nested = tree && i === 0 && r.depth > 0;
+                  const text = nested ? `└ ${plain}` : plain;
                   // Lists without a photo column get the (chosen or standard) icon in front of the name.
                   return (
-                    <td key={c.key}>
+                    <td key={c.key} style={nested ? { paddingLeft: `calc(0.7rem + ${(r.depth - 1) * 1.5}rem)` } : undefined}>
                       {i === 0 && !list.thumb ? (
                         <span className="with-thumb">
                           <RowThumb icon={LIST_ICONS[list.type]} custom={icons?.get(String(r.id))} small />
