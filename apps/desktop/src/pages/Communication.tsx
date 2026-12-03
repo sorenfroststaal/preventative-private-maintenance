@@ -185,7 +185,7 @@ export function Communication() {
             }}
             onCancel={() => setCreating(false)}
           />
-          <p className="small muted">Instansen er en kontakt, fx kommunen. Sagsbehandlere og andre personer lægges under den i Lister → Kontakter eller på sagens fane Kontakter.</p>
+          <p className="small muted">Instansen er en kontakt, fx kommunen. Sagsbehandlere og andre personer lægges under den i Lister → Virksomheder eller på sagens fane Kontakter.</p>
         </Modal>
       )}
     </section>

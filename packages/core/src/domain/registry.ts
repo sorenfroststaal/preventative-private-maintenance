@@ -80,7 +80,7 @@ export const registry: Record<EntityType, EntityMeta> = {
     archivable: true,
     search: {
       title: (r) => s(r.name),
-      body: async (r, db) => join(r.role, await nameOf(db, "contact", r.parent_id), r.notes, r.email, r.phone),
+      body: async (r, db) => join(r.role, await nameOf(db, "contact", r.parent_id), r.notes, r.email, r.phone, r.address, r.cvr),
     },
   }),
   property: plain("home", { createdAt: true, archivable: true }),
@@ -203,6 +203,7 @@ export const registry: Record<EntityType, EntityMeta> = {
   }),
   transaction_link: link("finance", ["transaction_id", "target_type", "target_id"]),
   transaction_person: link("finance", ["transaction_id", "person_id"]),
+  person_company: link("core", ["person_id", "contact_id"]),
   category_rule: plain("finance"),
   budget: plain("finance"),
   budget_line: plain("finance"),

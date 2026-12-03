@@ -260,7 +260,7 @@ export const DRAFT_TYPE_LABELS: Record<string, string> = {
   item_part: "reservedel",
   building_part: "bygningsdel",
   location: "rum",
-  contact: "kontakt",
+  contact: "virksomhed",
   vehicle: "bil",
   pet: "husdyr",
   loan: "lån",

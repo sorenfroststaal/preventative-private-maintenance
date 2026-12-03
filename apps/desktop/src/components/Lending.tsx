@@ -184,7 +184,7 @@ export function LendDialog({ itemId, onClose }: { itemId?: string; onClose(): vo
             <RefSelect type="person" labelCol="name" value={v.borrower_person_id} onChange={(x) => set("borrower_person_id", x)} createDefaults={{ household: 0 }} />
           </label>
           <label>
-            Låner (kontakt)
+            Låner (virksomhed)
             <RefSelect type="contact" labelCol="name" value={v.borrower_contact_id} onChange={(x) => set("borrower_contact_id", x)} />
           </label>
           <label>
