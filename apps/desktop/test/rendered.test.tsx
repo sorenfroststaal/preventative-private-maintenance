@@ -1114,6 +1114,34 @@ describe("phase 2b.9 – rendered components", () => {
     );
   });
 
+  it("items: the list can be filtered by bolig, including rooms nested under its rooms", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const house = await createEntity(ctx, "property", { name: "Filterhus", kind: "house" });
+    const cabin = await createEntity(ctx, "property", { name: "Filtersommerhus", kind: "summerhouse" });
+    const hall = await createEntity(ctx, "location", { property_id: String(house.id), name: "Filtergang" });
+    const closet = await createEntity(ctx, "location", { property_id: String(house.id), parent_id: String(hall.id), name: "Filterskab" });
+    const shed = await createEntity(ctx, "location", { property_id: String(cabin.id), name: "Filterskur" });
+    await createEntity(ctx, "item", { name: "Filtertest-støvsuger", location_id: String(hall.id) });
+    await createEntity(ctx, "item", { name: "Filtertest-strygejern", location_id: String(closet.id) });
+    await createEntity(ctx, "item", { name: "Filtertest-plæneklipper", location_id: String(shed.id) });
+    renderAt("/bolig");
+    await settle("Bolig og inventar");
+    const filter = (await screen.findByLabelText("Bolig")) as HTMLSelectElement;
+    await waitFor(() => expect([...filter.options].map((o) => o.textContent)).toContain("Filterhus"));
+    fireEvent.change(filter, { target: { value: String(house.id) } });
+    await waitFor(() =>
+      expect(screen.getAllByRole("row").slice(1).map((r) => within(r).queryByText(/^Filtertest-/)?.textContent).filter(Boolean).sort()).toEqual([
+        "Filtertest-strygejern",
+        "Filtertest-støvsuger",
+      ]),
+    );
+    expect(screen.getAllByRole("row")).toHaveLength(3);
+    fireEvent.change(filter, { target: { value: String(cabin.id) } });
+    await screen.findByText("Filtertest-plæneklipper");
+    expect(screen.queryByText("Filtertest-støvsuger")).toBeNull();
+    for (const p of [house, cabin]) await archive.db.execute("UPDATE property SET archived_at = 'x' WHERE id = ?", [String(p.id)]);
+  });
+
   it("Økonomi 30.11.2026: posteringer default to the last 12 months with from/to dates; import creates an account in the dropdown; the budget takes amounts per month; loans show under faste udgifter", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const acc = await createEntity(ctx, "account", { name: "Periodekonto" });

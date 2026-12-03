@@ -2,6 +2,15 @@
 
 Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
+## Filtrér genstande efter bolig (ønske 03.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| *Bolig og inventar › Genstande* har en rulleliste *Alle boliger* ved siden af *Alle personer*; vælges en bolig, vises de genstande, hvis placering hører til boligen, også i rum under rum | Opfyldt **[T]** | `itemIdsInProperty` (`itemsInProperty.test.ts`), `rendered.test.tsx` |
+| Komponenter uden egen placering følger den genstand, de sidder i | Opfyldt **[T]** | `itemsInProperty.test.ts` |
+
+- Rum er knyttet til en bolig, ikke til BBR-bygningerne (`property_building`), så filteret går på bolig.
+
 ## Virksomheder, debitor og kreditor (ønske 03.12.2026, migration 0026)
 
 | Krav | Status | Bevis |
