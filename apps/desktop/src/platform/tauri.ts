@@ -164,6 +164,11 @@ export const mcpInfo = () => invoke<McpInfo>("mcp_info");
 /** Builds ppm.mcpb from the installed binary and opens it (Claude Desktop installs it). Returns its path. */
 export const openMcpBundle = () => invoke<string>("open_mcp_bundle");
 
+/** Opens a document file from the archive in the default program for its type ("Åbn originalt dokument"). */
+export const openFile = (path: string) => invoke<void>("open_file", { path });
+/** Shows a file from the archive selected in Stifinder (Finder on macOS). */
+export const revealFile = (path: string) => invoke<void>("reveal_file", { path });
+
 export interface ClaudeConfigResult {
   written: string[];
   backups: string[];
