@@ -1427,6 +1427,33 @@ describe("phase 2b.9 – rendered components", () => {
     expect(titles()).toEqual([]);
     expect(screen.getByText("Ingen dokumenter passer til filtrene.")).toBeInTheDocument();
   });
+  it("documents: show the archive name with GDPR marking, filter on it and find a document by its number", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const dir = mkdtempSync(join(tmpdir(), "ppm-docname-"));
+    const f = join(dir, "Navnedok kvittering.pdf");
+    writeFileSync(f, "%PDF-1.4 navnedok");
+    const doc = (await importDocument(env, archive, ctx, f, { source: "drop" })).document;
+    const item = await createEntity(ctx, "item", { name: "Navnedok sofa" });
+    await linkDocument(ctx, { document_id: String(doc.id), target_type: "item", target_id: String(item.id), role: "receipt" });
+    const g = join(dir, "Navnedok epikrise.pdf");
+    writeFileSync(g, "%PDF-1.4 navnedok helbred");
+    const health = (await importDocument(env, archive, ctx, g, { source: "drop" })).document;
+    const person = await createEntity(ctx, "person", { name: "Navnedok person" });
+    const visit = await createEntity(ctx, "health_visit", { person_id: String(person.id), visit_date: "2026-11-01", kind: "gp" });
+    await linkDocument(ctx, { document_id: String(health.id), target_type: "health_visit", target_id: String(visit.id), role: "letter" });
+    const no = `D${String(doc.doc_no).padStart(5, "0")}`;
+    renderAt("/dokumenter");
+    await settle("Dokumenter");
+    const table = await screen.findByRole("table", { name: "Dokumenter" });
+    fireEvent.change(screen.getByPlaceholderText("Søg i titel og tekst"), { target: { value: no } });
+    await waitFor(() => expect(within(table).getByText(new RegExp(`_${no}_Inventar-Kvittering_Navnedok-sofa\\.pdf$`))).toBeInTheDocument());
+    fireEvent.change(screen.getByPlaceholderText("Søg i titel og tekst"), { target: { value: "Navnedok" } });
+    await waitFor(() => expect(within(table).getByText(/-F_Helbred-Brev\.pdf$/)).toBeInTheDocument());
+    expect(within(table).getByText("GDPR -F")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("GDPR"), { target: { value: "sensitive" } });
+    expect(within(table).queryByText(/Navnedok-sofa/)).toBeNull();
+    expect(within(table).getByText(/-F_Helbred-Brev\.pdf$/)).toBeInTheDocument();
+  });
   it("posteringer: category choices follow the sign, a type column, and sorting and filters on the columns", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const acc = await createEntity(ctx, "account", { name: "Typekonto" });
