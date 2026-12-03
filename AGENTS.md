@@ -24,11 +24,20 @@ Filen gælder alle AI-kodeagenter (Claude Code, Codex og andre) og menneskelige 
 - Nye afhængigheder skal være open source med en licens, der er forenelig med MIT. Undgå tunge rammeværker, som ikke er nævnt i specifikationen.
 - Brugerfladens tekster er på dansk. Kode, kommentarer og commits er på engelsk (Conventional Commits).
 
+## Versionsnummer og CHANGELOG (gælder hver pull request)
+
+- Hver pull request, der ændrer appen (filer under `apps/`, `packages/`, `plugins/`, `templates/` eller `package.json`/`pnpm-lock.yaml`), SKAL hæve versionsnummeret efter semver: patch for rettelser, minor for nye funktioner, major kun efter aftale.
+- Hæv versionen med `pnpm version:set <version>`. Kommandoen opdaterer alle versionsfiler på én gang (`package.json` i roden og pakkerne, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock` og `SERVER_VERSION` i MCP-serveren). Ret dem ikke i hånden.
+- Skriv ændringen i et nyt afsnit øverst i `CHANGELOG.md`: `## <version> – <dd.mm.åååå>`. Brug ikke et afsnit "Ikke udgivet".
+- Bliver `main` ændret, mens pull requesten er åben, og har en anden pull request taget samme version, så hæv igen til næste ledige version, når du merger `main` ind.
+- CI-jobbet `version-bump` (`scripts/version-bump-check.mjs`) fejler, hvis versionen ikke er højere end på `main`, eller hvis `CHANGELOG.md` mangler afsnittet. Rene ændringer i dokumentation og CI er undtaget.
+
 ## Definition af færdig (pr. fase)
 
 - `pnpm lint`, `pnpm test` og `pnpm build` er grønne lokalt og i CI.
 - Alle **[T]**-kriterier har tests, der fejler, hvis funktionen fjernes.
 - `docs/STATUS.md` er opdateret som beskrevet i specifikationen (07).
+- Versionen er hævet, og `CHANGELOG.md` har et afsnit for den (se ovenfor).
 - `README.md` på branchen beskriver, hvordan appen startes og testes.
 
 ## Kommandoer
