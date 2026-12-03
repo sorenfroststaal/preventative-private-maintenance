@@ -2,6 +2,15 @@
 
 Opdateret: 30.11.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
+## Kategorier som træ med filtre og sortering (ønske 03.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| *Lister › Økonomikategorier* viser hver underkategori lige under sin overkategori, indrykket, i alle niveauer | Opfyldt **[T]** | `treeOrder` i core, `masterListRows("category")` (`tree.test.ts`), `rendered.test.tsx` |
+| Sortering på hver kolonne (klik på overskriften, klik igen for omvendt), som bevarer træet ved at sortere søskende | Opfyldt **[T]** | `tree.test.ts`, `rendered.test.tsx` |
+| Filterfelt under hver kolonne; overkategorier til et match vises nedtonet, så træet kan læses | Opfyldt **[T]** | `tree.test.ts`, `rendered.test.tsx` |
+| "Vis som træ" kan slås fra for en flad liste, der sorteres på tværs af niveauer | Opfyldt **[T]** | `rendered.test.tsx`. Sortering og kolonnefiltre gælder også de andre lister, og kontakter bruger samme træ |
+
 ## Kommunikation (ønske 01.12.2026, migration 0020)
 
 | Krav | Status | Bevis |
