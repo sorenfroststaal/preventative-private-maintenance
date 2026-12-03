@@ -2,6 +2,16 @@
 
 Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
+## Ens filtrering og sortering i alle tabeller, som i Excel (ønske 03.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Klik på en kolonneoverskrift åbner en menu: *Sortér fra A til Å* og *Sortér fra Å til A* (tal: mindste/største, datoer: ældste/nyeste), tekstfilter (indeholder), afkrydsningsliste med søgning og *(Markér alle)*, *Ryd filter fra "…"*, OK og Annuller | Opfyldt **[T]** | `ColumnMenu.tsx` og `lib/columnFilter.ts` (`columnFilter.test.ts`), `test/columnMenu.ts` bruges i `rendered.test.tsx` |
+| Afkrydsningslisten viser kun de værdier, de andre kolonners filtre efterlader; tomme celler hedder *(Tomme)*; datoer grupperes pr. år; celler med flere værdier (koblinger, tags, personer) kan vælges hver for sig | Opfyldt **[T]** | `columnFilter.test.ts`, `rendered.test.tsx` (arbejdsordrer, dokumenter) |
+| Samme menu i alle tabeller: arbejdsordrer, posteringer, faste udgifter, budget, lån, forslag til kategorier, importforhåndsvisning, økonomioverblik, detaljer for en periode, dokumenter, kommunikation, lister (også træet, hvor søskende sorteres), genstande, bygningsdele, husdyr, udlån, arkiv, gaver, fejl og mangler, arbejdsordrer på en genstand, biler og deres omkostninger, forsikring, pension, testamenter, opgaver, helbred, opskrifter, AI-loggen og tidslinjens tabel | Opfyldt | Den gamle `useSort` og filterrækken under overskrifterne er fjernet |
+| Rullelister over tabellerne, som nu er kolonnefiltre, er fjernet (fx status, mål, år og pris på arbejdsordrer; type og kategori på posteringer; kilde og kobling på dokumenter) | Opfyldt **[T]** | Filtre på noget, der ikke er en kolonne (periode, person, importkø, filtype), er bevaret |
+| Undtagelser: redigeringstabeller (ingredienser i en opskrift, forslag fra en kvittering) og kategoritræet i *Detaljer*, der bruges til at vælge kategorier | Bevidst | Rækkefølgen er en del af indholdet, eller tabellen er en formular |
+
 ## Personer, konto og komponent på posteringer (ønske 03.12.2026, migration 0024)
 
 | Krav | Status | Bevis |

@@ -111,9 +111,7 @@ function ColumnHeader<T>({
         {col.label}
         <span aria-hidden="true">{sorted === 1 ? " ▲" : sorted === -1 ? " ▼" : ""}</span>
         {filtered && <Filter className="col-head-filter" size={12} aria-label="filtreret" />}
-        <span className="col-head-caret" aria-hidden="true">
-          ▾
-        </span>
+        <span className="col-head-caret" aria-hidden="true" />
       </button>
       {extra}
       {open && (

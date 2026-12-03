@@ -2229,7 +2229,9 @@ body.tree-dragging * {
   align-items: center;
   gap: 0.15rem;
 }
-.col-head-caret {
+/* The caret is drawn in CSS, so the header's text stays just the column name. */
+.col-head-caret::after {
+  content: "▾";
   color: var(--muted);
   font-size: 0.8em;
   margin-left: 0.15rem;
@@ -2284,9 +2286,12 @@ body.tree-dragging * {
   padding: 0 0.3rem;
 }
 .col-menu-label {
-  display: block;
   font-size: 0.85em;
   margin-bottom: 0.4rem;
+}
+.col-menu-check input {
+  margin: 0;
+  flex: none;
 }
 .col-menu input[type="search"] {
   width: 100%;
@@ -2304,7 +2309,9 @@ body.tree-dragging * {
 }
 .col-menu-check {
   display: flex;
+  flex-direction: row;
   align-items: center;
+  font-weight: normal;
   gap: 0.4rem;
   margin: 0.1rem 0;
   font-size: 0.9em;
