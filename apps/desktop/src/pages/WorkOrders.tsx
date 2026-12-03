@@ -129,27 +129,7 @@ export function NewWorkOrder({
     <Modal title={title} onClose={onClose} wide>
       {!target && (
         <div className="row">
-          <label>
-            Gælder
-            <select value={targetType} onChange={(e) => (setTargetType(e.target.value), setTargetId(""))}>
-              <option value="">Intet bestemt</option>
-              {Object.entries(TARGET_LABEL).map(([k, l]) => (
-                <option key={k} value={k}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </label>
-          {targetType && (
-            <label>
-              {TARGET_LABEL[targetType]}
-              {targetType === "item" ? (
-                <ItemPathSelect value={targetId} onChange={setTargetId} />
-              ) : (
-                <RefSelect type={targetType as never} labelCol={TARGET_LABEL_COL[targetType]!} value={targetId} onChange={setTargetId} />
-              )}
-            </label>
-          )}
+          <TargetFields type={targetType} id={targetId} onType={setTargetType} onId={setTargetId} />
         </div>
       )}
       <EntityForm
@@ -240,7 +220,16 @@ function WorkOrderDetail({ wo }: { wo: Row }) {
               </div>
             ),
           },
-          { id: "info", label: "Oplysninger", content: () => <EntityForm type="work_order" row={wo} invalidate={[["history"], ["odometer_reading"]]} /> },
+          {
+            id: "info",
+            label: "Oplysninger",
+            content: () => (
+              <div>
+                <TargetEditor wo={wo} />
+                <EntityForm type="work_order" row={wo} invalidate={[["history"], ["odometer_reading"]]} />
+              </div>
+            ),
+          },
           { id: "parts", label: "Reservedele", content: () => <WorkOrderParts wo={wo} /> },
           {
             id: "docs",
@@ -251,6 +240,67 @@ function WorkOrderDetail({ wo }: { wo: Row }) {
         ]}
       />
     </aside>
+  );
+}
+
+/** The "Gælder" pair of selects: target type, then the item/component, building part, property or vehicle. */
+function TargetFields({ type, id, onType, onId }: { type: string; id: string; onType(v: string): void; onId(v: string): void }) {
+  return (
+    <>
+      <label>
+        Gælder
+        <select value={type} onChange={(e) => (onType(e.target.value), onId(""))}>
+          <option value="">Intet bestemt</option>
+          {Object.entries(TARGET_LABEL).map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </label>
+      {type && (
+        <label>
+          {TARGET_LABEL[type]}
+          {type === "item" ? (
+            <ItemPathSelect value={id} onChange={onId} />
+          ) : (
+            <RefSelect type={type as never} labelCol={TARGET_LABEL_COL[type]!} value={id} onChange={onId} />
+          )}
+        </label>
+      )}
+    </>
+  );
+}
+
+/** Lets an existing work order be moved to another item, component, building part, property or vehicle. */
+function TargetEditor({ wo }: { wo: Row }) {
+  const session = useSession();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const initialType = String(wo.target_type ?? "");
+  const initialId = String(wo.target_id ?? "");
+  const [type, setType] = useState(initialType);
+  const [id, setId] = useState(initialId);
+  const changed = type !== initialType || id !== initialId;
+  const save = useMutation({
+    mutationFn: () => updateEntity(session.ctx(), "work_order", String(wo.id), { target_type: (type || null) as never, target_id: type ? id || null : null }),
+    onSuccess: async () => {
+      toast("Arbejdsordren er flyttet");
+      await qc.invalidateQueries({ queryKey: ["work_order"] });
+      await qc.invalidateQueries({ queryKey: ["history"] });
+    },
+    onError: (e) => toast(errorText(e), "error"),
+  });
+  return (
+    <fieldset disabled={session.archive.readOnly} aria-label="Gælder">
+      <legend>Gælder</legend>
+      <div className="row">
+        <TargetFields type={type} id={id} onType={setType} onId={setId} />
+        <button onClick={() => save.mutate()} disabled={!changed || (Boolean(type) && !id) || save.isPending}>
+          Gem
+        </button>
+      </div>
+    </fieldset>
   );
 }
 

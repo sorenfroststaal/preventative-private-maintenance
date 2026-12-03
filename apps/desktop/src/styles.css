@@ -236,6 +236,11 @@ legend {
   align-items: flex-end;
   flex-wrap: wrap;
 }
+/* Labels carry a bottom margin; give bare buttons in the same row
+   the same margin, so they line up with the inputs instead of hanging below. */
+.row:has(> label) > button {
+  margin-bottom: 0.7rem;
+}
 .grid2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1589,6 +1594,21 @@ fieldset.yesno legend {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
+}
+.icon-search {
+  width: 100%;
+  margin-bottom: 0.5rem;
+}
+.icon-groups {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.icon-group + .icon-group {
+  margin-top: 0.5rem;
+}
+.icon-group-label {
+  margin: 0 0 0.25rem;
+  font-weight: 600;
 }
 .icon-grid {
   display: grid;

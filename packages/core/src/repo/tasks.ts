@@ -104,15 +104,20 @@ export interface TaskListRow {
   occurrence_id: string | null;
   due_date: string | null;
   assignee_person_id: string | null;
+  /** Category of the task's target: the item's category or the building part's kind; NULL otherwise. */
+  category: string | null;
 }
 
 /** Active tasks with their open occurrence, overdue first, missing dates last. */
 export async function listTasksWithOpen(db: DbAdapter): Promise<TaskListRow[]> {
   return db.select<TaskListRow>(
     `SELECT t.id AS task_id, t.title, t.module, t.status, t.recurrence_json, t.assignee_person_id,
-            o.id AS occurrence_id, o.due_date
+            o.id AS occurrence_id, o.due_date,
+            NULLIF(TRIM(COALESCE(i.category, b.kind)), '') AS category
        FROM task t
        LEFT JOIN task_occurrence o ON o.task_id = t.id AND o.status = 'open'
+       LEFT JOIN item i ON t.target_type = 'item' AND i.id = t.target_id
+       LEFT JOIN building_part b ON t.target_type = 'building_part' AND b.id = t.target_id
       WHERE t.status != 'archived'
       ORDER BY o.due_date IS NULL, o.due_date, t.title`,
   );
