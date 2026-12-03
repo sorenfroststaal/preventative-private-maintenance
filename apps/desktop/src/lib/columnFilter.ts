@@ -16,8 +16,12 @@ export interface ColumnDef<T> {
   value?: (row: T) => SortValue;
   /** Controls the wording of the sort commands and how the checklist groups values. Default "text". */
   type?: ColumnType;
-  /** The checklist entry of a row. Default: the text; for dates the year, as Excel groups dates. */
-  group?: (row: T) => string;
+  /**
+   * The checklist entry of a row. Default: the text; for dates the year, as Excel groups dates. A list
+   * for a cell with several values (a document linked to an item and a policy): the row is kept when
+   * any of them is checked, and an empty list counts as blank.
+   */
+  group?: (row: T) => string | string[];
   /** Right-aligned header (amounts). */
   num?: boolean;
   /** Set false for a column without sort or filter (a photo, a button). */
@@ -49,9 +53,17 @@ export const BLANK_LABEL = "(Tomme)";
 const norm = (s: string) => s.trim().toLowerCase();
 const blank = (s: string) => s.trim() === "" || s.trim() === "–";
 
-/** The checklist entry of a row in a column ("" for a blank cell). */
-export function groupOf<T>(col: ColumnDef<T>, row: T): string {
-  if (col.group) return col.group(row);
+/** The checklist entries of a row in a column ("" for a blank cell). */
+export function groupsOf<T>(col: ColumnDef<T>, row: T): string[] {
+  if (col.group) {
+    const g = col.group(row);
+    if (Array.isArray(g)) return g.length ? g : [""];
+    return [g];
+  }
+  return [groupOf(col, row)];
+}
+
+function groupOf<T>(col: ColumnDef<T>, row: T): string {
   const text = col.text(row);
   if (blank(text)) return "";
   if (col.type === "date") {
@@ -78,7 +90,7 @@ export function passes<T>(row: T, columns: ColumnDef<T>[], filters: Record<strin
     if (!isActive(f)) continue;
     const needle = norm(f!.text ?? "");
     if (needle && !norm(col.text(row)).includes(needle)) return false;
-    if (f!.values && !f!.values.includes(groupOf(col, row))) return false;
+    if (f!.values && !groupsOf(col, row).some((g) => f!.values!.includes(g))) return false;
   }
   return true;
 }
@@ -124,11 +136,11 @@ export interface ChecklistEntry {
  */
 export function checklist<T>(rows: T[], col: ColumnDef<T>, columns: ColumnDef<T>[], filters: Record<string, ColumnFilter>): ChecklistEntry[] {
   const seen = new Map<string, SortValue>();
-  const value = col.type === "date" || col.group ? (r: T) => groupOf(col, r) : (col.value ?? col.text);
+  // Entries sort by the column's value when each is a cell's whole text; grouped entries by themselves.
+  const byValue = col.type !== "date" && !col.group;
   for (const r of rows) {
     if (!passes(r, columns, filters, col.key)) continue;
-    const g = groupOf(col, r);
-    if (!seen.has(g)) seen.set(g, g === "" ? null : value(r));
+    for (const g of groupsOf(col, r)) if (!seen.has(g)) seen.set(g, g === "" ? null : byValue ? (col.value ?? col.text)(r) : g);
   }
   for (const v of filters[col.key]?.values ?? []) if (!seen.has(v)) seen.set(v, v === "" ? null : v);
   const dir = col.type === "date" ? -1 : 1;

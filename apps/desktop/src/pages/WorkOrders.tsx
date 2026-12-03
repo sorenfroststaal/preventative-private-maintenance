@@ -39,7 +39,7 @@ export function WorkOrders() {
     queryKey: ["work_order", "list"],
     queryFn: () => workOrdersWithNames(archive.db),
   });
-  const all = list.data ?? [];
+  const all = useMemo(() => list.data ?? [], [list.data]);
   const searched = useMemo(() => all.filter((w) => includesText(w, ["title", "description", "target_name", "contact_name"], q)), [all, q]);
   const table = useColumnTable(searched, WO_COLUMNS, { sort: { key: "reported", dir: -1 } });
   const rows = table.rows;

@@ -70,7 +70,8 @@ import {
 import { errorText, useSession } from "../app/session";
 import { pickFiles } from "../platform/tauri";
 import { EntityForm, RefSelect } from "../components/EntityForm";
-import { Empty, includesText, Modal, rowProps, SearchBox, Tabs, useSort } from "../components/ui";
+import { Empty, includesText, Modal, rowProps, SearchBox, Tabs } from "../components/ui";
+import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { formatDate, formatMoney, MONTH_NAMES } from "../lib/format";
 import { optionLabel, PERIODS } from "../lib/entityFields";
 import { useToast } from "../layout/Shell";
@@ -109,7 +110,6 @@ function useCategories() {
   return useQuery({ queryKey: ["category", "all"], queryFn: () => listEntities(archive.db, "category", { orderBy: "name" }) });
 }
 
-type TxSortKey = "date" | "text" | "account" | "type" | "amount" | "category" | "persons" | "item";
 const TX_TYPE_LABEL = { expense: "Udgift", income: "Indtægt", transfer: "Overførsel" } as const;
 
 /**
@@ -170,9 +170,6 @@ function Transactions() {
     },
     onError: (e) => toast(errorText(e), "error"),
   });
-  const [typeFilter, setTypeFilter] = useState("");
-  const [catFilter, setCatFilter] = useState("");
-  const { head, sorted } = useSort<TxSortKey>({ key: "date", dir: -1 }, ["date", "amount"]);
   const catById = new Map((cats.data ?? []).map((c) => [String(c.id), c]));
   const catPaths = categoryPathMap((cats.data ?? []).map((c) => ({ id: String(c.id), name: String(c.name), parent_id: c.parent_id ? String(c.parent_id) : null })));
   const catLabel = (id: unknown) => (id ? (catPaths.get(String(id)) ?? null) : null);
@@ -183,33 +180,31 @@ function Transactions() {
     return Number(t.amount_minor) < 0 ? "expense" : "income";
   };
   const catOptions = [...(cats.data ?? [])].map((c) => ({ id: String(c.id), kind: String(c.kind), label: catLabel(c.id)! })).sort((x, y) => x.label.localeCompare(y.label, "da"));
-  const rows = sorted(
-    (list.data ?? []).filter((t) => (!typeFilter || typeOf(t) === typeFilter) && (!catFilter || (catFilter === "none" ? !t.category_id : String(t.category_id ?? "") === catFilter))),
-    (t, key) => {
-      switch (key) {
-        case "text":
-          return String(t.text);
-        case "account":
-          return String(t.account_name ?? "");
-        case "type":
-          return TX_TYPE_LABEL[typeOf(t)];
-        case "persons":
-          return partiesLabel(partiesOf(t)) || null;
-        case "item":
-          return itemLabel(t) || null;
-        case "amount":
-          return Number(t.amount_minor);
-        case "category":
-          return catLabel(t.category_id);
-        default:
-          return String(t.booking_date);
-      }
+  // Sort and filter in every column header, the same way as in all other tables (Excel-style).
+  const txColumns: ColumnDef<Row>[] = [
+    { key: "date", label: "Dato", type: "date", text: (t) => formatDate(t.booking_date as string), value: (t) => String(t.booking_date) },
+    { key: "text", label: "Tekst", text: (t) => String(t.text ?? "") },
+    { key: "account", label: "Konto", text: (t) => String(t.account_name ?? "") },
+    { key: "type", label: "Type", text: (t) => TX_TYPE_LABEL[typeOf(t)] },
+    { key: "amount", label: "Beløb", type: "number", num: true, text: (t) => formatMoney(t.amount_minor as number), value: (t) => Number(t.amount_minor) },
+    { key: "category", label: "Kategori", text: (t) => catLabel(t.category_id) ?? "" },
+    {
+      key: "persons",
+      label: "Personer",
+      text: (t) => partiesLabel(partiesOf(t)),
+      group: (t) => {
+        const p = partiesOf(t);
+        return p ? [...(p.household ? [p.household.name] : []), ...p.persons.map((x) => x.name)] : [];
+      },
     },
-  );
+    { key: "item", label: "Komponent", text: (t) => itemLabel(t), group: (t) => (itemsQ.data?.get(String(t.id)) ?? []).map((i) => i.label) },
+  ];
+  const table = useColumnTable(list.data ?? [], txColumns, { sort: { key: "date", dir: -1 } });
+  const rows = table.rows;
   const sum = rows.reduce((a, t) => a + Number(t.amount_minor), 0);
   const income = rows.filter((t) => typeOf(t) === "income").reduce((a, t) => a + Number(t.amount_minor), 0);
   const expense = rows.filter((t) => typeOf(t) === "expense").reduce((a, t) => a + Number(t.amount_minor), 0);
-  const filtering = Boolean(typeFilter || catFilter || parties.length);
+  const filtering = Boolean(table.filtering || parties.length);
 
   return (
     <div>
@@ -241,21 +236,6 @@ function Transactions() {
           Til
           <input type="date" value={period.to} min={period.from || undefined} onChange={(e) => setPeriod((p) => ({ ...p, to: e.target.value }))} />
         </label>
-        <select aria-label="Filtrér på type" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-          <option value="">Indtægter og udgifter</option>
-          <option value="income">Indtægter</option>
-          <option value="expense">Udgifter</option>
-          <option value="transfer">Overførsler</option>
-        </select>
-        <select aria-label="Filtrér på kategori" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
-          <option value="">Alle kategorier</option>
-          <option value="none">Uden kategori</option>
-          {catOptions.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
-        </select>
         <PartyFilter value={parties} onChange={setParties} />
         <label className="inline">
           <input type="checkbox" checked={onlyUncat} onChange={(e) => setOnlyUncat(e.target.checked)} /> Kun uden kategori
@@ -264,8 +244,7 @@ function Transactions() {
           <button
             className="link"
             onClick={() => {
-              setTypeFilter("");
-              setCatFilter("");
+              table.clearFilters();
               setParties([]);
             }}
           >
@@ -276,14 +255,7 @@ function Transactions() {
       <table className="list sortable" aria-label="Posteringer">
         <thead>
           <tr>
-            {head("date", "Dato")}
-            {head("text", "Tekst")}
-            {head("account", "Konto")}
-            {head("type", "Type")}
-            {head("amount", "Beløb", { num: true })}
-            {head("category", "Kategori")}
-            {head("persons", "Personer")}
-            {head("item", "Komponent")}
+            {table.heads()}
             <th />
           </tr>
         </thead>
@@ -1134,20 +1106,14 @@ function MonthlyInput({ label, value, disabled, onSave }: { label: string; value
 
 const priorityLabel = (p: unknown) => RECURRING_PRIORITY.find(([n]) => n === Number(p))?.[1] ?? "";
 
-type RecSortKey = "name" | "category" | "priority" | "amount" | "period" | "monthly" | "payment" | "binding";
-
 function Recurring() {
   const session = useSession();
   const { archive } = session;
   const qc = useQueryClient();
   const toast = useToast();
   const [editing, setEditing] = useState<Row | "new" | null>(null);
-  const { head, sorted } = useSort<RecSortKey>({ key: "name", dir: 1 }, ["priority", "amount", "period", "monthly"]);
   const [personFilter, setPersonFilter] = useState("");
   const [text, setText] = useState("");
-  const [catFilter, setCatFilter] = useState("");
-  const [prioFilter, setPrioFilter] = useState("");
-  const [payFilter, setPayFilter] = useState("");
   const today = session.env.clock.today();
   const [, setParams] = useSearchParams();
   const fixed = useQuery({ queryKey: ["recurring_expense", "with-loans", today], queryFn: () => fixedCostsWithLoans(archive.db, { today }) });
@@ -1165,41 +1131,28 @@ function Recurring() {
   });
   const recLinks = useQuery({ queryKey: ["person_link", "recurring_expense"], queryFn: () => personLinks(archive.db, "recurring_expense") });
   const all = q.data?.items ?? [];
-  const sortValue = (r: (typeof all)[number], key: RecSortKey): string | number | null => {
-    switch (key) {
-      case "category":
-        return r.category_name == null ? null : String(r.category_name);
-      case "priority":
-        return r.priority == null ? null : Number(r.priority);
-      case "amount":
-        return Number(r.amount_minor);
-      case "period":
-        return ["month", "quarter", "half_year", "year"].indexOf(String(r.period));
-      case "monthly":
-        return r.ended ? -1 : r.monthly_minor;
-      case "payment":
-        return r.payment_channel_name == null ? null : String(r.payment_channel_name);
-      case "binding":
-        return (r.binding_until ?? r.end_date ?? null) as string | null;
-      default:
-        return String(r.name);
-    }
-  };
-  const filtered = all.filter(
-    (r) =>
-      (!personFilter || (recLinks.data?.get(String(r.id)) ?? []).some((p) => p.id === personFilter)) &&
-      (!text || includesText(r, ["name", "category_name", "payment_channel_name", "payment_account_name", "notes", "property_name", "vehicle_name", "person_name"], text)) &&
-      (!catFilter || (catFilter === "none" ? !r.category_id : r.category_id === catFilter)) &&
-      (!prioFilter || (prioFilter === "none" ? r.priority == null : String(r.priority) === prioFilter)) &&
-      (!payFilter || (payFilter === "none" ? !r.payment_channel_id : r.payment_channel_id === payFilter)),
-  );
-  const items = sorted(
-    [...filtered].sort((x, y) => String(x.name).localeCompare(String(y.name), "da")),
-    sortValue,
-  );
-  const filtering = Boolean(personFilter || text || catFilter || prioFilter || payFilter);
-  const categories = [...new Map(all.filter((r) => r.category_id).map((r) => [String(r.category_id), String(r.category_name)])).entries()].sort((x, y) => x[1].localeCompare(y[1], "da"));
-  const channels = [...new Map(all.filter((r) => r.payment_channel_id).map((r) => [String(r.payment_channel_id), String(r.payment_channel_name)])).entries()].sort((x, y) => x[1].localeCompare(y[1], "da"));
+  type Rec = (typeof all)[number];
+  const filtered = all
+    .filter(
+      (r) =>
+        (!personFilter || (recLinks.data?.get(String(r.id)) ?? []).some((p) => p.id === personFilter)) &&
+        (!text || includesText(r, ["name", "category_name", "payment_channel_name", "payment_account_name", "notes", "property_name", "vehicle_name", "person_name"], text)),
+    )
+    .sort((x, y) => String(x.name).localeCompare(String(y.name), "da"));
+  // Sort and filter in every column header, as in all tables (Excel-style).
+  const recColumns: ColumnDef<Rec>[] = [
+    { key: "name", label: "Navn", text: (r) => String(r.name) },
+    { key: "category", label: "Kategori", text: (r) => String(r.category_name ?? "") },
+    { key: "priority", label: "Prioritet", text: (r) => (r.priority == null ? "Ikke vurderet" : `${Number(r.priority)} – ${priorityLabel(r.priority)}`), value: (r) => (r.priority == null ? null : Number(r.priority)) },
+    { key: "amount", label: "Beløb", type: "number", num: true, text: (r) => formatMoney(r.amount_minor as number), value: (r) => Number(r.amount_minor) },
+    { key: "period", label: "Pr.", text: (r) => optionLabel(PERIODS, r.period), value: (r) => ["month", "quarter", "half_year", "year"].indexOf(String(r.period)) },
+    { key: "monthly", label: "Pr. måned", type: "number", num: true, text: (r) => (r.ended ? "Ophørt" : formatMoney(r.monthly_minor)), value: (r) => (r.ended ? -1 : r.monthly_minor) },
+    { key: "payment", label: "Betaling", text: (r) => String(r.payment_channel_name ?? "") },
+    { key: "binding", label: "Binding / slut", type: "date", text: (r) => (r.binding_until ? formatDate(r.binding_until as string) : r.end_date ? formatDate(r.end_date as string) : ""), value: (r) => (r.binding_until ?? r.end_date ?? null) as string | null },
+  ];
+  const table = useColumnTable(filtered, recColumns, { sort: { key: "name", dir: 1 } });
+  const items = table.rows;
+  const filtering = Boolean(personFilter || text || table.filtering);
   const shownTotal = items.filter((r) => !r.ended).reduce((a, r) => a + r.monthly_minor, 0);
   const byP = q.data?.monthly_by_priority ?? {};
   const optional = (byP["1"] ?? 0) + (byP["2"] ?? 0);
@@ -1216,41 +1169,12 @@ function Recurring() {
       </div>
       <div className="row filters">
         <SearchBox value={text} onChange={setText} placeholder="Søg i faste udgifter" />
-        <select aria-label="Filtrér på kategori" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
-          <option value="">Alle kategorier</option>
-          {categories.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-          <option value="none">Uden kategori</option>
-        </select>
-        <select aria-label="Filtrér på prioritet" value={prioFilter} onChange={(e) => setPrioFilter(e.target.value)}>
-          <option value="">Alle prioriteter</option>
-          {RECURRING_PRIORITY.map(([n, l]) => (
-            <option key={n} value={String(n)}>
-              {n} – {l}
-            </option>
-          ))}
-          <option value="none">Ikke vurderet</option>
-        </select>
-        <select aria-label="Filtrér på betaling" value={payFilter} onChange={(e) => setPayFilter(e.target.value)}>
-          <option value="">Alle betalingsmåder</option>
-          {channels.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-          <option value="none">Uden betalingsmåde</option>
-        </select>
         {filtering && (
           <button
             className="link"
             onClick={() => {
               setText("");
-              setCatFilter("");
-              setPrioFilter("");
-              setPayFilter("");
+              table.clearFilters();
               setPersonFilter("");
             }}
           >
@@ -1261,14 +1185,7 @@ function Recurring() {
       <table className="list sortable">
         <thead>
           <tr>
-            {head("name", "Navn")}
-            {head("category", "Kategori")}
-            {head("priority", "Prioritet")}
-            {head("amount", "Beløb", { num: true })}
-            {head("period", "Pr.")}
-            {head("monthly", "Pr. måned", { num: true })}
-            {head("payment", "Betaling")}
-            {head("binding", "Binding / slut")}
+            {table.heads()}
             <th>
               <span className="sr-only">Handlinger</span>
             </th>
@@ -1339,7 +1256,7 @@ function Recurring() {
         <tfoot>
           {filtering ? (
             <tr>
-              <td colSpan={5}>{personFilter && !text && !catFilter && !prioFilter && !payFilter ? "I alt pr. måned for den valgte person" : `I alt pr. måned for de viste (${items.length})`}</td>
+              <td colSpan={5}>{personFilter && !text && !table.filtering ? "I alt pr. måned for den valgte person" : `I alt pr. måned for de viste (${items.length})`}</td>
               <td className="num">
                 <strong>{formatMoney(shownTotal)}</strong>
               </td>

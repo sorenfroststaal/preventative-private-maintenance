@@ -9,7 +9,8 @@ import { pickFiles } from "../platform/tauri";
 import { formatBytes, formatDateTime } from "../lib/format";
 import { DocumentPreview } from "../components/DocumentPreview";
 import { RefSelect } from "../components/EntityForm";
-import { includesText, rowProps, SearchBox, useSort } from "../components/ui";
+import { includesText, rowProps, SearchBox } from "../components/ui";
+import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { DOC_ROLES, optionLabel } from "../lib/entityFields";
 import { useInbox, useToast } from "../layout/Shell";
 import { FileTypeIcon, PageTitle, StatusBadge } from "../components/visual";
@@ -34,7 +35,6 @@ const LINK_TARGETS: [string, string, string][] = [
   ["recurring_expense", "Fast udgift", "name"],
 ];
 
-type DocSortKey = "title" | "size" | "source" | "created" | "links";
 const LINK_LABEL: Record<string, string> = Object.fromEntries(LINK_TARGETS.map(([k, l]) => [k, l]));
 const FILE_KINDS: [string, string][] = [
   ["pdf", "PDF"],
@@ -57,14 +57,11 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
   const inbox = useInbox();
   const [params, setParams] = useSearchParams();
   const [unlinkedOnly, setUnlinkedOnly] = useState(params.get("queue") === "1");
-  const [source, setSource] = useState("");
   const [role, setRole] = useState("");
   const [q, setQ] = useState("");
-  const [linkType, setLinkType] = useState("");
   const [fileKind, setFileKind] = useState("");
   const periods = datePeriods(env.clock.today());
   const [period, setPeriod] = useState("all");
-  const { head, sorted } = useSort<DocSortKey>({ key: "created", dir: -1 }, ["created", "size", "links"]);
   const docs = useQuery({ queryKey: ["documents", "list", unlinkedOnly], queryFn: () => listDocuments(archive.db, { unlinkedOnly }) });
   const links = useQuery({ queryKey: ["documents", "link-summaries"], queryFn: () => documentLinkSummaries(archive.db) });
   const navigate = useNavigate();
@@ -78,34 +75,35 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
   const p = periods.find((x) => x.id === period);
   const filtered = (docs.data ?? []).filter((d) => {
     const day = String(d.created_at).slice(0, 10);
-    const ls = linksOf(d);
     return (
-      (!source || d.source === source) &&
       (!role || rolesByDoc.get(String(d.id))?.has(role)) &&
-      (!linkType || (linkType === "none" ? ls.length === 0 : ls.some((l) => l.type === linkType || (linkType === "health" && l.type.startsWith("health_"))))) &&
       (!fileKind || fileKindOf(String(d.ext)) === fileKind) &&
       (!p?.from || day >= p.from) &&
       (!p?.to || day <= p.to) &&
       includesText(d, ["title", "filename", "extracted_text"], q)
     );
   });
-  const rows = sorted(filtered, (d, key) => {
-    switch (key) {
-      case "size":
-        return Number(d.size_bytes);
-      case "source":
-        return SOURCE_LABEL[String(d.source)] ?? String(d.source);
-      case "created":
-        return String(d.created_at);
-      case "links": {
+  // Sort and filter in each column header (Excel-style); links are filtered by kind (Genstand, Police …).
+  const linkKind = (l: LinkSummary) => (l.type.startsWith("health_") ? "Helbred" : l.type === "recipe" ? "Opskrift" : (LINK_LABEL[l.type] ?? l.type));
+  const columns: ColumnDef<Row>[] = [
+    { key: "title", label: "Titel", text: (d) => String(d.title ?? d.filename) },
+    { key: "size", label: "Størrelse", type: "number", num: true, text: (d) => formatBytes(Number(d.size_bytes)), value: (d) => Number(d.size_bytes) },
+    { key: "source", label: "Kilde", text: (d) => SOURCE_LABEL[String(d.source)] ?? String(d.source) },
+    { key: "created", label: "Importeret", type: "date", text: (d) => formatDateTime(String(d.created_at)), value: (d) => String(d.created_at) },
+    {
+      key: "links",
+      label: "Koblinger",
+      text: (d) => linksOf(d).map((l) => `${linkKind(l)} ${l.name}`).join(", "),
+      value: (d) => {
         const ls = linksOf(d);
         return ls.length === 0 ? null : `${LINK_LABEL[ls[0]!.type] ?? ls[0]!.type} ${ls[0]!.name}`;
-      }
-      default:
-        return String(d.title ?? d.filename);
-    }
-  });
-  const filtering = Boolean(q || source || role || linkType || fileKind || period !== "all" || unlinkedOnly);
+      },
+      group: (d) => [...new Set(linksOf(d).map(linkKind))],
+    },
+  ];
+  const table = useColumnTable(filtered, columns, { sort: { key: "created", dir: -1 } });
+  const rows = table.rows;
+  const filtering = Boolean(q || role || fileKind || period !== "all" || unlinkedOnly || table.filtering);
   const selectedId = params.get("id");
   const selected = docs.data?.find((d) => d.id === selectedId);
 
@@ -132,14 +130,6 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
       )}
       <div className="row filters">
         <SearchBox value={q} onChange={setQ} placeholder="Søg i titel og tekst" />
-        <select aria-label="Kilde" value={source} onChange={(e) => setSource(e.target.value)}>
-          <option value="">Alle kilder</option>
-          {Object.entries(SOURCE_LABEL).map(([k, l]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-        </select>
         <select aria-label="Kategori" value={role} onChange={(e) => setRole(e.target.value)}>
           <option value="">Alle kategorier</option>
           {DOC_ROLES.map(([k, l]) => (
@@ -147,17 +137,6 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
               {l}
             </option>
           ))}
-        </select>
-        <select aria-label="Koblet til" value={linkType} onChange={(e) => setLinkType(e.target.value)}>
-          <option value="">Alle koblinger</option>
-          {LINK_TARGETS.map(([k, l]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-          <option value="health">Helbred</option>
-          <option value="recipe">Opskrift</option>
-          <option value="none">Ingen kobling</option>
         </select>
         <select aria-label="Filtype" value={fileKind} onChange={(e) => setFileKind(e.target.value)}>
           <option value="">Alle filtyper</option>
@@ -185,12 +164,11 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
             className="link"
             onClick={() => {
               setQ("");
-              setSource("");
               setRole("");
-              setLinkType("");
               setFileKind("");
               setPeriod("all");
               setUnlinkedOnly(false);
+              table.clearFilters();
             }}
           >
             Nulstil filtre
@@ -202,11 +180,7 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
         <table className="list sortable" aria-label="Dokumenter">
           <thead>
             <tr>
-              {head("title", "Titel")}
-              {head("size", "Størrelse", { num: true })}
-              {head("source", "Kilde")}
-              {head("created", "Importeret")}
-              {head("links", "Koblinger")}
+              {table.heads()}
             </tr>
           </thead>
           <tbody>

@@ -217,7 +217,10 @@ function ColumnMenu<T>({
   const toggleVisible = (on: boolean) =>
     setChecked((s) => {
       const next = new Set(s);
-      for (const e of visible) on ? next.add(e.value) : next.delete(e.value);
+      for (const e of visible) {
+        if (on) next.add(e.value);
+        else next.delete(e.value);
+      }
       return next;
     });
 
@@ -305,7 +308,8 @@ function ColumnMenu<T>({
                 onChange={(ev) =>
                   setChecked((s) => {
                     const next = new Set(s);
-                    ev.target.checked ? next.add(e.value) : next.delete(e.value);
+                    if (ev.target.checked) next.add(e.value);
+                    else next.delete(e.value);
                     return next;
                   })
                 }
