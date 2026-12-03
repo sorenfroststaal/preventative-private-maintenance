@@ -23,6 +23,15 @@ Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skab
 | Navnet bruges overalt | Opfyldt **[T]** | Indbakkens `importeret/` (`documents2.test.ts`), eksport med kollisioner og bekræftelse af `-F`, dokumentliste med filter og søgning (`rendered.test.tsx`), telefon-download, forsikringsrapport, AI (nummer og markering) |
 | `bilag/` uændret | Opfyldt | Brugerens valg 03.12.2026; se AFVIGELSER F63 |
 
+## Kategorier som træ med filtre og sortering (ønske 03.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| *Lister › Økonomikategorier* viser hver underkategori lige under sin overkategori, indrykket, i alle niveauer | Opfyldt **[T]** | `treeOrder` i core, `masterListRows("category")` (`tree.test.ts`), `rendered.test.tsx` |
+| Sortering på hver kolonne (klik på overskriften, klik igen for omvendt), som bevarer træet ved at sortere søskende | Opfyldt **[T]** | `tree.test.ts`, `rendered.test.tsx` |
+| Filterfelt under hver kolonne; overkategorier til et match vises nedtonet, så træet kan læses | Opfyldt **[T]** | `tree.test.ts`, `rendered.test.tsx` |
+| "Vis som træ" kan slås fra for en flad liste, der sorteres på tværs af niveauer | Opfyldt **[T]** | `rendered.test.tsx`. Sortering og kolonnefiltre gælder også de andre lister, og kontakter bruger samme træ |
+
 ## Kommunikation (ønske 01.12.2026, migration 0020)
 
 | Krav | Status | Bevis |
