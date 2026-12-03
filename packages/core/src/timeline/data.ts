@@ -6,6 +6,7 @@
 import type { DbAdapter, SqlValue } from "../db/adapter";
 import { addDays, addMonths, parseYmd } from "../recurrence/dates";
 import { categoryWithChildren } from "../repo/financeHistory";
+import { partySql } from "../repo/transactionParties";
 import { TIMELINE_KINDS, timelineEvents, type TimelineEvent, type TimelineKind } from "../repo/timeline";
 import type { Granularity, SeriesDisplay, TimelineLayout, TimelineRange, TimelineSeries } from "./layout";
 
@@ -197,12 +198,19 @@ interface Ctx2 extends Opts {
   from: string;
   to: string;
   accountIds: string[];
+  partyIds: string[];
   events: (kind: TimelineKind) => Promise<TimelineEvent[]>;
   flowMemo?: Promise<{ income: number[]; expense: number[] }>;
 }
 
 const zeros = (b: TimelineBucket[]) => b.map(() => 0);
 const accountSql = (ids: string[]) => (ids.length ? { sql: ` AND t.account_id IN (${ids.map(() => "?").join(",")})`, params: ids as SqlValue[] } : { sql: "", params: [] as SqlValue[] });
+/** Account and person/household filters of the layout, as " AND …" for bank_transaction t. */
+const txFilterSql = (c: Ctx2) => {
+  const acc = accountSql(c.accountIds);
+  const party = partySql(c.partyIds);
+  return { sql: acc.sql + (party.sql ? ` AND ${party.sql}` : ""), params: [...acc.params, ...party.params] };
+};
 
 /** Daily income/expense rows in the period (transfers left out), same rules as `monthlyFlow`. */
 function flows(c: Ctx2): Promise<{ income: number[]; expense: number[] }> {
@@ -210,7 +218,7 @@ function flows(c: Ctx2): Promise<{ income: number[]; expense: number[] }> {
 }
 
 async function loadFlows(c: Ctx2): Promise<{ income: number[]; expense: number[] }> {
-  const acc = accountSql(c.accountIds);
+  const acc = txFilterSql(c);
   const rows = await c.db.select<{ d: string; kind: string | null; pos: number; neg: number }>(
     `SELECT t.booking_date AS d, c.kind AS kind,
             SUM(CASE WHEN t.amount_minor > 0 THEN t.amount_minor ELSE 0 END) AS pos,
@@ -240,7 +248,7 @@ async function categoryValues(c: Ctx2, categoryId: string): Promise<number[]> {
   const out = zeros(c.buckets);
   if (!cat) return out;
   const ids = await categoryWithChildren(c.db, categoryId);
-  const acc = accountSql(c.accountIds);
+  const acc = txFilterSql(c);
   const rows = await c.db.select<{ d: string; s: number }>(
     `SELECT t.booking_date AS d, SUM(t.amount_minor) AS s FROM bank_transaction t
       WHERE t.category_id IN (${ids.map(() => "?").join(",")}) AND t.booking_date BETWEEN ? AND ?${acc.sql} GROUP BY t.booking_date`,
@@ -431,6 +439,7 @@ export async function timelineData(db: DbAdapter, layout: TimelineLayout, o: Opt
     from,
     to,
     accountIds: layout.filters.accountIds,
+    partyIds: layout.filters.partyIds,
     events: (kind) => {
       let p = cache.get(kind);
       if (!p) {

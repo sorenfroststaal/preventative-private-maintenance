@@ -65,6 +65,8 @@ export const layoutSchema = z.object({
     .object({
       /** Only transactions on these accounts (empty = all). */
       accountIds: z.array(idSchema).max(50).default([]),
+      /** Only transactions for these persons or households, or "none" for neither (empty = all). */
+      partyIds: z.array(idSchema).max(50).default([]),
     })
     .default({}),
   options: z
