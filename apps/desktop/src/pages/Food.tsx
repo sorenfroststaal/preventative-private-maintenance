@@ -2,13 +2,14 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { CalendarDays, ChevronLeft, ChevronRight, Copy, Download, Plus, ShoppingCart, Trash2, Upload } from "lucide-react";
-import { addDays, addShoppingItem, addStarterCatalog, allergenLabel, ALLERGENS, allRecipeTags, copyLastWeek, createRecipe, dismissStarterCatalog, exportOpenPlanner, foodSettings, formatShoppingItem, generateShoppingList, getEntity, groupBySection, importDocument, importOpenPlanner, isoWeek, listForWeek, listRecipes, MEAL_LABELS, moveMeal, parseIngredientLine, parseOpenPlanner, planMeal, previewOpenPlanner, recipeAllergens, recipeCount as countRecipes, recipeIngredients, removeMeal, removeShoppingItem, setItemCategory, setItemChecked, SHOP_CATEGORIES, shoppingItems, shoppingListText, shouldOfferCatalog, updateRecipe, weekPlan, weekRecipeIds, weekStart, type AllergenKey, type Meal, type OpenPlannerDatabase, type OpenPlannerPreview, type PlannedDish, type RecipeSummary, type Row } from "@ppm/core";
+import { addDays, addShoppingItem, addStarterCatalog, allergenLabel, ALLERGENS, copyLastWeek, createRecipe, dismissStarterCatalog, exportOpenPlanner, foodSettings, formatShoppingItem, generateShoppingList, getEntity, groupBySection, importDocument, importOpenPlanner, isoWeek, listForWeek, listRecipes, MEAL_LABELS, moveMeal, parseIngredientLine, parseOpenPlanner, planMeal, previewOpenPlanner, recipeAllergens, recipeCount as countRecipes, recipeIngredients, removeMeal, removeShoppingItem, setItemCategory, setItemChecked, SHOP_CATEGORIES, shoppingItems, shoppingListText, shouldOfferCatalog, updateRecipe, weekPlan, weekRecipeIds, weekStart, type AllergenKey, type Meal, type OpenPlannerDatabase, type OpenPlannerPreview, type PlannedDish, type RecipeSummary, type Row } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { EntityForm } from "../components/EntityForm";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { DocumentPreview } from "../components/DocumentPreview";
 import { Modal, rowProps, SearchBox, Tabs } from "../components/ui";
+import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { EmptyState, IconButton, PageHeader, StatusBadge, TextIconButton } from "../components/visual";
 import { HBar } from "../components/charts";
 import { formatDate, formatMoney } from "../lib/format";
@@ -347,32 +348,35 @@ function PlanDialog({ date, meal, recipeId, onClose }: { date: string; meal: Mea
 
 // ---------- Opskrifter ----------
 
+/** Columns of the recipe list, with the shared sort and filter menu (Excel-style). */
+const RECIPE_COLUMNS: ColumnDef<RecipeSummary>[] = [
+  { key: "name", label: "Navn", text: (r) => r.name },
+  { key: "tags", label: "Tags", text: (r) => r.tags.join(", "), group: (r) => r.tags },
+  { key: "allergens", label: "Allergener", text: (r) => r.allergens.map(allergenLabel).join(", "), group: (r) => r.allergens.map(allergenLabel) },
+  {
+    key: "cost",
+    label: "Pris",
+    type: "number",
+    num: true,
+    text: (r) => (r.estimated_cost_minor !== null ? formatMoney(Number(r.estimated_cost_minor)) : ""),
+    value: (r) => (r.estimated_cost_minor !== null ? Number(r.estimated_cost_minor) : null),
+  },
+];
+
 function Recipes() {
   const session = useSession();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState("");
-  const [tag, setTag] = useState("");
   const [creating, setCreating] = useState(false);
-  const list = useQuery({ queryKey: ["recipe", "list", q, tag], queryFn: () => listRecipes(session.archive.db, { q, tag: tag || undefined }) });
-  const tags = useQuery({ queryKey: ["recipe", "tags"], queryFn: () => allRecipeTags(session.archive.db) });
+  const list = useQuery({ queryKey: ["recipe", "list", q], queryFn: () => listRecipes(session.archive.db, { q }) });
+  const table = useColumnTable(list.data ?? [], RECIPE_COLUMNS);
   const selectedId = params.get("opskrift");
   const select = (id: string) => setParams({ tab: "recipes", opskrift: id });
-  const empty = list.data?.length === 0 && !q && !tag;
+  const empty = list.data?.length === 0 && !q;
   return (
     <div>
       <div className="row filters">
         <SearchBox value={q} onChange={setQ} placeholder="Søg i opskrifter og ingredienser" />
-        <label className="inline-label">
-          Tag
-          <select value={tag} onChange={(e) => setTag(e.target.value)}>
-            <option value="">Alle</option>
-            {(tags.data ?? []).map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </label>
         <TextIconButton icon={Plus} className="primary" onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
           Ny opskrift
         </TextIconButton>
@@ -385,14 +389,11 @@ function Recipes() {
             <thead>
               <tr>
                 <th aria-label="Foto" />
-                <th>Navn</th>
-                <th>Tags</th>
-                <th>Allergener</th>
-                <th className="num">Pris</th>
+                {table.heads()}
               </tr>
             </thead>
             <tbody>
-              {(list.data ?? []).map((r) => (
+              {table.rows.map((r) => (
                 <tr key={r.id} {...rowProps(r.id === selectedId, () => select(r.id))}>
                   <td>
                     <RecipeThumb recipe={r} />
