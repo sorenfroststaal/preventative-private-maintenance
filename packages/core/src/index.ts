@@ -24,6 +24,7 @@ export * from "./repo/financeHistory";
 export * from "./repo/financeBreakdown";
 export * from "./repo/categorySuggest";
 export * from "./repo/categories";
+export * from "./repo/tree";
 export * from "./repo/bankPresets";
 export * from "./repo/receipt";
 export * from "./repo/lending";

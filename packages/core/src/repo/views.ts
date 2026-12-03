@@ -6,6 +6,7 @@ import { contactTree } from "./communication";
 import type { DbAdapter } from "../db/adapter";
 import type { Row } from "../domain/registry";
 import { categoryPaths, withCategoryPaths } from "./categories";
+import { treeOrder } from "./tree";
 
 /** Open tasks on a record with their next open occurrence (detail tab "Opgaver"). */
 export const tasksForTarget = (db: DbAdapter, targetType: string, targetId: string) =>
@@ -101,7 +102,7 @@ const MASTER_LIST_SQL: Record<string, string> = {
   payment_channel: `SELECT c.*, a.name AS account_name FROM payment_channel c LEFT JOIN account a ON a.id = c.account_id
                       WHERE c.archived_at IS NULL ORDER BY a.name IS NULL, a.name, c.name`,
   category: `SELECT c.*, p.name AS parent_name FROM category c LEFT JOIN category p ON p.id = c.parent_id WHERE c.archived_at IS NULL
-               ORDER BY COALESCE(p.name, c.name), c.parent_id IS NOT NULL, c.name`,
+               ORDER BY c.name`,
 };
 export const MASTER_LISTS = Object.keys(MASTER_LIST_SQL);
 
@@ -116,8 +117,13 @@ export function masterListRows(db: DbAdapter, listId: string): Promise<Row[]> {
     });
   }
   if (listId !== "category") return db.select<Row>(sql);
-  // Show the whole chain above a subcategory ("Bolig › Ejendomsudgifter"), not just its parent.
+  // Categories in tree order (each subcategory right under its parent, siblings by name), with the whole
+  // chain above a subcategory ("Bolig › Ejendomsudgifter"), not just its parent.
   return Promise.all([db.select<Row>(sql), categoryPaths(db)]).then(([rows, paths]) =>
-    rows.map((r) => (r.parent_id ? { ...r, parent_name: paths.get(String(r.parent_id)) ?? r.parent_name } : r)),
+    treeOrder(rows, { compare: (a, b) => String(a.name).localeCompare(String(b.name), "da") }).map(({ match: _match, ...r }) => ({
+      ...r,
+      path: paths.get(String(r.id)) ?? r.name,
+      parent_name: r.parent_id ? (paths.get(String(r.parent_id)) ?? r.parent_name) : r.parent_name,
+    })),
   );
 }

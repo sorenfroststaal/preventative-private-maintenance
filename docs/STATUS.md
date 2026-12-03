@@ -34,6 +34,15 @@ Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skab
 
 Hver gemning via React Query er én handling. Kun handlinger, der sletter eller arkiverer, kan fortrydes (højst 20 i træk pr. bruger, så længe arkivet er åbent). Fortrydelsen auditeres som `create`/`restore`/`update`, og søgeindekset opdateres. Filer i arkivet slettes aldrig ved sletning, så de skal ikke gendannes.
 
+## Kategorier som træ med filtre og sortering (ønske 03.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| *Lister › Økonomikategorier* viser hver underkategori lige under sin overkategori, indrykket, i alle niveauer | Opfyldt **[T]** | `treeOrder` i core, `masterListRows("category")` (`tree.test.ts`), `rendered.test.tsx` |
+| Sortering på hver kolonne (klik på overskriften, klik igen for omvendt), som bevarer træet ved at sortere søskende | Opfyldt **[T]** | `tree.test.ts`, `rendered.test.tsx` |
+| Filterfelt under hver kolonne; overkategorier til et match vises nedtonet, så træet kan læses | Opfyldt **[T]** | `tree.test.ts`, `rendered.test.tsx` |
+| "Vis som træ" kan slås fra for en flad liste, der sorteres på tværs af niveauer | Opfyldt **[T]** | `rendered.test.tsx`. Sortering og kolonnefiltre gælder også de andre lister, og kontakter bruger samme træ |
+
 ## Kommunikation (ønske 01.12.2026, migration 0020)
 
 | Krav | Status | Bevis |
