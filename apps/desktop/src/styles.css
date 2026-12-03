@@ -2114,6 +2114,21 @@ body.tree-dragging * {
   margin-bottom: 0.5rem;
 }
 
+/* Lister: a filter field under each column header, and parents shown only for context in a filtered tree. */
+.list tr.column-filters td {
+  padding-top: 0;
+  font-weight: normal;
+}
+.list tr.column-filters input {
+  width: 100%;
+  min-width: 5rem;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.85em;
+}
+.list tbody tr.tree-context td {
+  color: var(--muted);
+}
+
 /* ---------- Økonomi › Detaljer (expenses and income of a period) ---------- */
 .fd-cats {
   display: grid;
@@ -2159,7 +2174,7 @@ body.tree-dragging * {
   vertical-align: middle;
 }
 
-/* Persons, household and component on transactions (migration 0024) */
+/* Persons, household and component on transactions (migration 0025) */
 .tx-cell {
   text-align: left;
   white-space: normal;

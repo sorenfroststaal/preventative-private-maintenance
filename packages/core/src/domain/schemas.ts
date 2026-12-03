@@ -437,10 +437,10 @@ export const fields = {
     import_batch_id: opt(zId),
     dedupe_hash: zText,
     note: opt(z.string()),
-    // Household the transaction belongs to (schemaVersion 24)
+    // Household the transaction belongs to (schemaVersion 25)
     household_id: opt(zId),
   },
-  // Persons on a transaction (schemaVersion 24)
+  // Persons on a transaction (schemaVersion 25)
   transaction_person: {
     transaction_id: zId,
     person_id: zId,
@@ -610,6 +610,9 @@ export const fields = {
     source: z.enum(["drop", "inbox", "ai", "bank_import"]),
     extracted_text: opt(z.string()),
     created_by: opt(zId),
+    // schemaVersion 24: archive-wide number (D00042) and the GDPR level chosen by the user (a floor).
+    doc_no: opt(z.number().int().min(1)),
+    gdpr: z.enum(["none", "personal", "sensitive"]).default("none"),
   },
   document_link: {
     document_id: zId,

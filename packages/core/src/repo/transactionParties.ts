@@ -1,5 +1,5 @@
 /**
- * Persons and household on a transaction (migration 0024): an expense or income can belong to one or
+ * Persons and household on a transaction (migration 0025): an expense or income can belong to one or
  * more persons, to a whole household, or to both. The same "party" ids filter the transaction list,
  * the timeline on Overblik and the month detail view.
  */

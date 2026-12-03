@@ -2,7 +2,7 @@
 
 Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
-## Personer, konto og komponent på posteringer (ønske 03.12.2026, migration 0024)
+## Personer, konto og komponent på posteringer (ønske 03.12.2026, migration 0025)
 
 | Krav | Status | Bevis |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skab
 | Kolonnen *Komponent* knytter en udgift til en genstand eller komponent ("Printer › Dyse") | Opfyldt **[T]** | `setTransactionItem` (gemmes som `transaction_link` med typen `item`; andre koblinger røres ikke), `transactionParties.test.ts`, `rendered.test.tsx` |
 | Filter på personer og husstand (og "Ingen") på posteringslisten, tidslinjen på Overblik og detaljevisningen for en periode | Opfyldt **[T]** | `partySql` i `listTransactions`, `flowBreakdown` og `timelineData` (`filters.partyIds`; Udgifter, Indtægter, Netto og Kategori), `timeline.test.tsx` (filteret følger med til `/okonomi/detaljer?…&personer=…`) |
 
-- **Migration 0024** (`docs/spec/schema-0024.sql`, foreslået i denne PR; 0017 er stadig reserveret): tabellen `transaction_person` og `bank_transaction.household_id`. Nummeret følger efter 0023.
+- **Migration 0025** (`docs/spec/schema-0025.sql`, foreslået i denne PR; 0017 er stadig reserveret): tabellen `transaction_person` og `bank_transaction.household_id`. Den hed først 0024, men det nummer gik til navngivning af dokumenter (#28).
 - Der er ingen arv mellem husstand og personer: filtrerer man på en person, kommer posteringer, der kun er markeret med husstanden, ikke med. Vælg både personen og husstanden for at se begge.
 
 ## Detaljer for en måned i tidslinjen (ønske 03.12.2026)
@@ -23,6 +23,26 @@ Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skab
 | Grupperet pr. overkategori med underkategorier (fold ud), andel, antal og beløb | Opfyldt **[T]** | `flowBreakdown` i `financeBreakdown.test.ts` (samme regler som `monthlyFlow`: overførsler tæller ikke, refusion trækker fra, uden kategori efter fortegn) |
 | Kategorier vælges hver for sig for udgifter og indtægter (fx kun Forsikringer og Lån / kun Børnepenge) | Opfyldt **[T]** | Flueben pr. kategori; en valgt overkategori tager underkategorierne med; valget står i adressen |
 | Liste over posteringerne med søgning og sortering, forrige/næste måned og "Alle perioder" | Opfyldt **[T]** | `financeDetail.test.tsx`; visningen kan også åbnes fra *Økonomi › Overblik* |
+
+## Navngivning af dokumenter (ønske 03.12.2026, migration 0024)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Fast nummer pr. dokument (`D00042`), tildelt ved import, unikt og søgbart | Opfyldt **[T]** | `docnaming.test.ts` (import, dublet beholder nummer, unikt indeks, søgning, migration nummererer eksisterende i importrækkefølge) |
+| Arkivnavn `ÅÅÅÅMMDD_D00042_Område-Type_Beskrivelse.ext` ud fra dato og første kobling | Opfyldt **[T]** | Eksempler fra bolig, inventar, mangel, bil, forsikring, lån, bank, opskrift og ukategoriseret; navnet følger kobling og dato |
+| Uden æ, ø og å; faste regler for forkortelse og længde | Opfyldt **[T]** | `toAscii`, `shortDescription` (fyldord, forkortelser, 4 ord, 30 tegn), højst 100 tegn, CPR- og kontonumre fjernes |
+| GDPR-markering `-P`/`-F` | Opfyldt **[T]** | Fra koblinger, bankimport og CPR/kontonumre i teksten; strengeste vinder; brugeren kan hæve den; `-F` uden beskrivelse |
+| Navnet bruges overalt | Opfyldt **[T]** | Indbakkens `importeret/` (`documents2.test.ts`), eksport med kollisioner og bekræftelse af `-F`, dokumentliste med filter og søgning (`rendered.test.tsx`), telefon-download, forsikringsrapport, AI (nummer og markering) |
+| `bilag/` uændret | Opfyldt | Brugerens valg 03.12.2026; se AFVIGELSER F63 |
+
+## Kategorier som træ med filtre og sortering (ønske 03.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| *Lister › Økonomikategorier* viser hver underkategori lige under sin overkategori, indrykket, i alle niveauer | Opfyldt **[T]** | `treeOrder` i core, `masterListRows("category")` (`tree.test.ts`), `rendered.test.tsx` |
+| Sortering på hver kolonne (klik på overskriften, klik igen for omvendt), som bevarer træet ved at sortere søskende | Opfyldt **[T]** | `tree.test.ts`, `rendered.test.tsx` |
+| Filterfelt under hver kolonne; overkategorier til et match vises nedtonet, så træet kan læses | Opfyldt **[T]** | `tree.test.ts`, `rendered.test.tsx` |
+| "Vis som træ" kan slås fra for en flad liste, der sorteres på tværs af niveauer | Opfyldt **[T]** | `rendered.test.tsx`. Sortering og kolonnefiltre gælder også de andre lister, og kontakter bruger samme træ |
 
 ## Kommunikation (ønske 01.12.2026, migration 0020)
 

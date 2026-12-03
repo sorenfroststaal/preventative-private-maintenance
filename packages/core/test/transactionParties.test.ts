@@ -50,7 +50,7 @@ async function setup() {
   return { archive, ctx, userId: String(user.id), home, anna, bo, grandma, account, food };
 }
 
-describe("persons and household on transactions (migration 0024)", () => {
+describe("persons and household on transactions (migration 0025)", () => {
   it("sets and replaces persons and household, with audit", async () => {
     const { archive, ctx, home, anna, bo, grandma } = await setup();
     await setTransactionParties(ctx, T("t1"), { personIds: [], householdId: home });

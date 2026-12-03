@@ -1,5 +1,6 @@
 import type { DbAdapter } from "../db/adapter";
 import type { EntityType } from "./schemas";
+import { formatDocNo } from "../repo/docname";
 
 export type Module =
   | "home"
@@ -256,7 +257,8 @@ export const registry: Record<EntityType, EntityMeta> = {
     createdAt: true,
     search: {
       title: (r) => s(r.title) || s(r.filename),
-      body: async (r) => join(r.filename, r.extracted_text),
+      // The document number (D00042) is searchable everywhere (schemaVersion 24).
+      body: async (r) => join(r.doc_no == null ? null : formatDocNo(Number(r.doc_no)), r.filename, r.extracted_text),
     },
   }),
   document_link: link("documents", ["document_id", "target_type", "target_id", "role"]),
