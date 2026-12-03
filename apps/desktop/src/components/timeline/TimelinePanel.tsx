@@ -5,6 +5,7 @@
  * All data and storage go through @ppm/core; layouts are settings and therefore part of every backup.
  */
 import { useEffect, useMemo, useState, type DragEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   activeTimelineLayout,
@@ -66,6 +67,7 @@ export function TimelinePanel() {
   const accountsQ = useQuery({ queryKey: ["timeline-accounts"], queryFn: () => timelineAccounts(db) });
 
   const [work, setWork] = useState<TimelineLayout | null>(null);
+  const navigate = useNavigate();
   const [zoom, setZoom] = useState<{ from: string; to: string } | null>(null);
   const [editing, setEditing] = useState(false);
   const [table, setTable] = useState(false);
@@ -145,6 +147,15 @@ export function TimelinePanel() {
   const updateSeries = (id: string, patch: Partial<TimelineSeries>) => update({ series: work.series.map((s) => (s.id === id ? { ...s, ...patch } : s)) });
   const modules = Object.fromEntries(work.series.map((s) => [s.id, sourceById.get(s.source)?.module ?? "overview"]));
   const colors = seriesColors(work.series, modules);
+  // A click on a period opens the expense/income detail view when the chart shows money from Økonomi.
+  const hasFinance = work.series.some((s) => s.visible && s.source.startsWith("finance."));
+  const openPeriod = (i: number) => {
+    const b = dataQ.data?.buckets[i];
+    if (!b) return;
+    const q = new URLSearchParams({ fra: b.start, til: b.end });
+    if (work.filters.accountIds.length) q.set("konti", work.filters.accountIds.join(","));
+    navigate(`/okonomi/detaljer?${q.toString()}`);
+  };
   const labelOf = (s: TimelineSeries) => dataQ.data?.series.find((d) => d.id === s.id)?.label ?? s.label ?? sourceById.get(s.source)?.label ?? s.source;
   const ahead = work.range.kind === "custom" ? 0 : work.range.ahead;
 
@@ -344,7 +355,7 @@ export function TimelinePanel() {
             table ? (
               <TimelineTable data={dataQ.data} layout={work} />
             ) : (
-              <TimelineChart key={JSON.stringify([work.series, work.range, work.granularity, work.filters, work.options, zoom])} data={dataQ.data} layout={work} colors={colors} today={today} title={`Tidslinje: ${work.name}`} onZoom={(from, to) => setZoom({ from, to })} />
+              <TimelineChart key={JSON.stringify([work.series, work.range, work.granularity, work.filters, work.options, zoom])} data={dataQ.data} layout={work} colors={colors} today={today} title={`Tidslinje: ${work.name}`} onZoom={(from, to) => setZoom({ from, to })} onPick={hasFinance ? openPeriod : undefined} />
             )
           ) : (
             <p className="muted">Indlæser…</p>
@@ -364,7 +375,7 @@ export function TimelinePanel() {
                   {labelOf(s)}
                 </button>
               ))}
-              {!table && <span className="small muted ot-legend-hint">Træk hen over grafen for at zoome</span>}
+              {!table && <span className="small muted ot-legend-hint">{hasFinance ? "Klik på en måned for detaljer · træk for at zoome" : "Træk hen over grafen for at zoome"}</span>}
             </div>
           )}
         </div>

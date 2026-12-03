@@ -18,6 +18,7 @@ import { Home } from "../pages/Home";
 import { WorkOrders } from "../pages/WorkOrders";
 import { Vehicles } from "../pages/Vehicles";
 import { Finance } from "../pages/Finance";
+import { FinanceDetail } from "../pages/FinanceDetail";
 import { Insurance } from "../pages/Insurance";
 import { Health } from "../pages/Health";
 import { SearchDialog } from "../components/SearchDialog";
@@ -264,6 +265,7 @@ export function Shell() {
               <Route path="/arbejdsordrer" element={<WorkOrders />} />
               <Route path="/bil" element={<Vehicles />} />
               <Route path="/okonomi" element={<Finance />} />
+              <Route path="/okonomi/detaljer" element={<FinanceDetail />} />
               <Route path="/madplan" element={<Food />} />
               <Route path="/forsikring" element={<Insurance />} />
               <Route path="/helbred" element={<Health />} />

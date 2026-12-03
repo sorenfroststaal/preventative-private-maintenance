@@ -2121,3 +2121,48 @@ body.tree-dragging * {
 .bbr-building .kv {
   margin-bottom: 0.5rem;
 }
+
+/* ---------- Økonomi › Detaljer (expenses and income of a period) ---------- */
+.fd-cats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 1rem;
+}
+.fd-cat-table td:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.fd-indent {
+  display: inline-block;
+  flex: none;
+}
+.fd-expand,
+.fd-expand-space {
+  width: 1.4rem;
+  height: 1.4rem;
+  flex: none;
+  padding: 0;
+  line-height: 1;
+}
+.fd-check {
+  margin: 0;
+}
+.fd-cat.depth-0 .fd-cat-name {
+  font-weight: 600;
+}
+.fd-cat.selected {
+  background: var(--selected);
+}
+.fd-share {
+  min-width: 7rem;
+  white-space: nowrap;
+}
+.fd-bar {
+  display: inline-block;
+  height: 0.5rem;
+  max-width: 4.5rem;
+  border-radius: 4px;
+  margin-right: 0.4rem;
+  vertical-align: middle;
+}

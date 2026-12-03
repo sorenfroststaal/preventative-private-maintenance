@@ -104,6 +104,11 @@ export function rowLabel(row: Row): string | null {
   return null;
 }
 
+/** Rebuilds the search index for every row of a type (used after migrations that change searchable data). */
+export async function reindexAll(db: DbAdapter, type: EntityType): Promise<void> {
+  for (const row of await db.select<Row>(`SELECT * FROM ${type}`)) await reindex(db, type, row);
+}
+
 async function runHooks(ctx: Ctx, type: EntityType, row: Row, action: WriteAction, before: Row | null) {
   for (const h of afterWriteHooks.get(type) ?? []) await h(ctx, row, action, before);
 }
