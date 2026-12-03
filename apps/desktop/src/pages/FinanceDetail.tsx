@@ -13,7 +13,7 @@ import { addDays, addMonths, flowBreakdown, flowCategoryIds, partiesLabel, timel
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { useSession } from "../app/session";
 import { Empty, includesText, SearchBox } from "../components/ui";
-import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { PageHeader } from "../components/visual";
 import { PartyFilter } from "../components/PartyFilter";
 import { formatDate, formatMoney, MONTH_NAMES } from "../lib/format";
@@ -142,7 +142,7 @@ export function FinanceDetail() {
   const table = useColumnTable(
     counted.filter((t) => !text || includesText(t as unknown as Record<string, unknown>, ["text", "note", "category_path", "account_name"], text)),
     txColumns,
-    { sort: { key: "date", dir: -1 } },
+    { id: "finance_detail_transactions", sort: { key: "date", dir: -1 } },
   );
   const rows = table.rows;
   const listSum = rows.reduce((a, t) => a + t.amount_minor, 0);
@@ -344,23 +344,25 @@ export function FinanceDetail() {
               <tbody>
                 {rows.map((t) => (
                   <tr key={t.id}>
-                    <td>{formatDate(t.booking_date)}</td>
-                    <td>
-                      {t.text}
-                      {t.note ? <div className="small muted tx-note">{t.note}</div> : null}
-                    </td>
-                    <td>{t.account_name}</td>
-                    <td>{t.category_path ?? <span className="muted">Uden kategori</span>}</td>
-                    <td className="small">{personsOf(t.id)}</td>
-                    <td>
-                      <span className={`tx-type ${t.kind}`}>{KIND_ONE[t.kind]}</span>
-                    </td>
-                    <td className={`num ${t.amount_minor < 0 ? "" : "positive"}`}>{formatMoney(t.amount_minor)}</td>
+                    <Cells table={table}>
+                      <td>{formatDate(t.booking_date)}</td>
+                      <td>
+                        {t.text}
+                        {t.note ? <div className="small muted tx-note">{t.note}</div> : null}
+                      </td>
+                      <td>{t.account_name}</td>
+                      <td>{t.category_path ?? <span className="muted">Uden kategori</span>}</td>
+                      <td className="small">{personsOf(t.id)}</td>
+                      <td>
+                        <span className={`tx-type ${t.kind}`}>{KIND_ONE[t.kind]}</span>
+                      </td>
+                      <td className={`num ${t.amount_minor < 0 ? "" : "positive"}`}>{formatMoney(t.amount_minor)}</td>
+                    </Cells>
                   </tr>
                 ))}
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="muted">
+                    <td colSpan={table.span} className="muted">
                       Ingen posteringer passer til valget.
                     </td>
                   </tr>
@@ -368,8 +370,7 @@ export function FinanceDetail() {
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={6}>I alt ({rows.length})</td>
-                  <td className="num">{formatMoney(listSum)}</td>
+                  {table.foot(`I alt (${rows.length})`, { amount: formatMoney(listSum) })}
                 </tr>
               </tfoot>
             </table>

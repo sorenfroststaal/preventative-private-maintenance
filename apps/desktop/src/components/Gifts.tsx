@@ -6,7 +6,7 @@ import { deleteRow, giftSummary, listGifts, type GiftRow } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { Modal, rowProps } from "./ui";
-import { useColumnTable, type ColumnDef } from "./ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { EmptyState, StatusBadge, TextIconButton } from "./visual";
 import { EntityForm, RefSelect } from "./EntityForm";
 import { formatDate, formatMoney } from "../lib/format";
@@ -47,9 +47,10 @@ export function GiftsTab() {
   const table = useColumnTable(
     (all.data ?? []).filter((g) => (!direction || g.direction === direction) && (!personId || g.person_id === personId) && (!year || g.gift_date.startsWith(year))),
     GIFT_COLUMNS,
+    { id: "gifts" },
   );
   const shown = table.rows;
-  const perPerson = useColumnTable(summary.data ?? [], SUMMARY_COLUMNS);
+  const perPerson = useColumnTable(summary.data ?? [], SUMMARY_COLUMNS, { id: "gifts_per_person" });
   const selectedId = params.get("gave");
   const selected = (all.data ?? []).find((g) => g.id === selectedId) ?? null;
   const ro = session.archive.readOnly;
@@ -110,18 +111,20 @@ export function GiftsTab() {
               <tbody>
                 {shown.map((g) => (
                   <tr key={g.id} {...rowProps(g.id === selectedId, () => open(g.id))}>
-                    <td>{formatDate(g.gift_date)}</td>
-                    <td>{g.title}</td>
-                    <td>
-                      <StatusBadge kind={g.direction === "given" ? "today" : "done"}>{g.direction === "given" ? "Til" : "Fra"}</StatusBadge> {g.person}
-                    </td>
-                    <td>{g.occasion ?? "–"}</td>
-                    <td className="num">{g.amount_minor != null ? formatMoney(g.amount_minor) : "–"}</td>
+                    <Cells table={table}>
+                      <td>{formatDate(g.gift_date)}</td>
+                      <td>{g.title}</td>
+                      <td>
+                        <StatusBadge kind={g.direction === "given" ? "today" : "done"}>{g.direction === "given" ? "Til" : "Fra"}</StatusBadge> {g.person}
+                      </td>
+                      <td>{g.occasion ?? "–"}</td>
+                      <td className="num">{g.amount_minor != null ? formatMoney(g.amount_minor) : "–"}</td>
+                    </Cells>
                   </tr>
                 ))}
                 {shown.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="muted">
+                    <td colSpan={table.span} className="muted">
                       Ingen gaver passer til filtrene.
                     </td>
                   </tr>
@@ -140,11 +143,13 @@ export function GiftsTab() {
                   <tbody>
                     {perPerson.rows.map((s) => (
                       <tr key={s.person_id} {...rowProps(s.person_id === personId, () => setPersonId(s.person_id === personId ? "" : s.person_id))}>
-                        <td>{s.person}</td>
-                        <td className="num">{s.given}</td>
-                        <td className="num">{formatMoney(s.given_minor)}</td>
-                        <td>{s.last_given ? formatDate(s.last_given) : "–"}</td>
-                        <td className="num">{s.received}</td>
+                        <Cells table={perPerson}>
+                          <td>{s.person}</td>
+                          <td className="num">{s.given}</td>
+                          <td className="num">{formatMoney(s.given_minor)}</td>
+                          <td>{s.last_given ? formatDate(s.last_given) : "–"}</td>
+                          <td className="num">{s.received}</td>
+                        </Cells>
                       </tr>
                     ))}
                   </tbody>

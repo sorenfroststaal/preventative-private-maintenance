@@ -15,7 +15,7 @@ import { useRecordIcons } from "../components/RecordIcon";
 /** Types that can have documents (spec 03, migration 0006): contacts, persons, accounts, properties, rooms. */
 const ATTACHABLE = new Set<string>(fields.document_link.target_type.options);
 import { Modal, rowProps, SearchBox, Tabs, includesText } from "../components/ui";
-import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { comparator } from "../lib/columnFilter";
 import { IconButton, PageHeader, StatusBadge, TextIconButton } from "../components/visual";
 import { CONTACT_KINDS, optionLabel } from "../lib/entityFields";
@@ -170,7 +170,7 @@ function EntityListTab({ list }: { list: EntityList }) {
     (): ColumnDef<Row>[] => list.columns.map((c) => ({ key: c.key, label: c.label, text: (r: Row) => cellText(c, r, today) })),
     [list, today],
   );
-  const table = useColumnTable(data, columns);
+  const table = useColumnTable(data, columns, { id: `list_${list.id}` });
   const shown = ((): (Row & { depth: number; match: boolean })[] => {
     const keep = (r: Row) => includesText(r, list.search, q) && table.keep(r);
     if (tree) return treeOrder(data, { compare: table.compare, keep });
@@ -226,30 +226,32 @@ function EntityListTab({ list }: { list: EntityList }) {
                     <RowThumb doc={thumbs?.get(String(r.id))} icon={list.thumb} custom={icons?.get(String(r.id))} />
                   </td>
                 )}
-                {list.columns.map((c, i) => {
-                  const plain = cellText(c, r, today);
-                  // In tree view the name is indented under its parent ("└ S-Max" under "Bil").
-                  const nested = tree && i === 0 && r.depth > 0;
-                  const text = nested ? `└ ${plain}` : plain;
-                  // Lists without a photo column get the (chosen or standard) icon in front of the name.
-                  return (
-                    <td key={c.key} style={nested ? { paddingLeft: `calc(0.7rem + ${(r.depth - 1) * 1.5}rem)` } : undefined}>
-                      {i === 0 && !list.thumb ? (
-                        <span className="with-thumb">
-                          <RowThumb icon={LIST_ICONS[list.type]} custom={icons?.get(String(r.id))} small />
-                          <span className="text">{text}</span>
-                        </span>
-                      ) : (
-                        text
-                      )}
-                    </td>
-                  );
-                })}
+                <Cells table={table}>
+                  {list.columns.map((c, i) => {
+                    const plain = cellText(c, r, today);
+                    // In tree view the name is indented under its parent ("└ S-Max" under "Bil").
+                    const nested = tree && i === 0 && r.depth > 0;
+                    const text = nested ? `└ ${plain}` : plain;
+                    // Lists without a photo column get the (chosen or standard) icon in front of the name.
+                    return (
+                      <td key={c.key} style={nested ? { paddingLeft: `calc(0.7rem + ${(r.depth - 1) * 1.5}rem)` } : undefined}>
+                        {i === 0 && !list.thumb ? (
+                          <span className="with-thumb">
+                            <RowThumb icon={LIST_ICONS[list.type]} custom={icons?.get(String(r.id))} small />
+                            <span className="text">{text}</span>
+                          </span>
+                        ) : (
+                          text
+                        )}
+                      </td>
+                    );
+                  })}
+                </Cells>
               </tr>
             ))}
             {shown.length === 0 && (
               <tr>
-                <td colSpan={list.columns.length + (list.thumb ? 1 : 0)} className="muted">
+                <td colSpan={table.span + (list.thumb ? 1 : 0)} className="muted">
                   Ingen {list.label.toLowerCase()}.
                 </td>
               </tr>
@@ -332,7 +334,7 @@ function TextListTab({ listKey }: { listKey: string }) {
     onError: (e) => toast(errorText(e), "error"),
   });
   const ro = session.archive.readOnly;
-  const table = useColumnTable(values.data ?? [], TEXT_LIST_COLUMNS);
+  const table = useColumnTable(values.data ?? [], TEXT_LIST_COLUMNS, { id: `text_list_${listKey}` });
   return (
     <div>
       <form
@@ -361,33 +363,35 @@ function TextListTab({ listKey }: { listKey: string }) {
         <tbody>
           {table.rows.map((v) => (
             <tr key={v.value}>
-              <td>
-                {renaming?.from === v.value ? (
-                  <form
-                    className="row tight"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      run.mutate(() => renameTextListValue(session.ctx(), listKey, v.value, renaming.to).then((n) => {
-                        setRenaming(null);
-                        if (n) toast(`${n} ${n === 1 ? "post er" : "poster er"} opdateret`);
-                      }));
-                    }}
-                  >
-                    <input aria-label={`Nyt navn for ${v.value}`} autoFocus value={renaming.to} onChange={(e) => setRenaming({ ...renaming, to: e.target.value })} />
-                    <button type="submit" disabled={!renaming.to.trim()}>
-                      Gem
-                    </button>
-                    <button type="button" onClick={() => setRenaming(null)}>
-                      Annullér
-                    </button>
-                  </form>
-                ) : (
-                  <>
-                    {v.value} {!v.listed && <StatusBadge kind="missing">Kun i data</StatusBadge>}
-                  </>
-                )}
-              </td>
-              <td className="num">{v.used}</td>
+              <Cells table={table}>
+                <td>
+                  {renaming?.from === v.value ? (
+                    <form
+                      className="row tight"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        run.mutate(() => renameTextListValue(session.ctx(), listKey, v.value, renaming.to).then((n) => {
+                          setRenaming(null);
+                          if (n) toast(`${n} ${n === 1 ? "post er" : "poster er"} opdateret`);
+                        }));
+                      }}
+                    >
+                      <input aria-label={`Nyt navn for ${v.value}`} autoFocus value={renaming.to} onChange={(e) => setRenaming({ ...renaming, to: e.target.value })} />
+                      <button type="submit" disabled={!renaming.to.trim()}>
+                        Gem
+                      </button>
+                      <button type="button" onClick={() => setRenaming(null)}>
+                        Annullér
+                      </button>
+                    </form>
+                  ) : (
+                    <>
+                      {v.value} {!v.listed && <StatusBadge kind="missing">Kun i data</StatusBadge>}
+                    </>
+                  )}
+                </td>
+                <td className="num">{v.used}</td>
+              </Cells>
               <td>
                 <span className="row tight">
                   <IconButton icon={Pencil} label={`Omdøb ${v.value}`} onClick={() => setRenaming({ from: v.value, to: v.value })} disabled={ro} />

@@ -19,7 +19,7 @@ import {
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { Modal, rowProps, SearchBox, Tabs, includesText } from "../components/ui";
-import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { EmptyState, IconButton, PageHeader, StatusBadge, TextIconButton } from "../components/visual";
 import { EntityForm, RefSelect } from "../components/EntityForm";
 import { ArchiveButton } from "../components/ArchiveButton";
@@ -84,7 +84,7 @@ export function Communication() {
     { key: "next_date", label: "Næste frist", type: "date", text: (c) => (c.next_date ? formatDate(c.next_date) : ""), value: (c) => c.next_date },
     { key: "last", label: "Seneste", type: "date", text: (c) => formatDate(c.last_entry_date ?? c.opened_date), value: (c) => c.last_entry_date ?? c.opened_date },
   ];
-  const table = useColumnTable(searched, columns, { sort: { key: "next_date", dir: 1 } });
+  const table = useColumnTable(searched, columns, { id: "communication_cases", sort: { key: "next_date", dir: 1 } });
   const shown = table.rows;
   const ro = session.archive.readOnly;
   const open = (id: string) => setParams({ sag: id });
@@ -132,34 +132,36 @@ export function Communication() {
               <tbody>
                 {shown.map((c) => (
                   <tr key={c.id} {...rowProps(c.id === selectedId, () => open(c.id))}>
-                    <td>
-                      {c.title}
-                      {c.private_user_id && (
-                        <>
-                          {" "}
-                          <StatusBadge kind="private">Privat</StatusBadge>
-                        </>
-                      )}
-                      {c.person && <div className="small muted">{c.person}</div>}
-                    </td>
-                    <td>{optionLabel(COMM_CATEGORY_OPTIONS, c.category)}</td>
-                    <td>{c.organization ?? "–"}</td>
-                    <td>
-                      <CaseStatus c={c} today={today} />
-                    </td>
-                    <td>
-                      {c.next_date ? formatDate(c.next_date) : "–"}
-                      {c.next_action && <div className="small muted">{c.next_action}</div>}
-                    </td>
-                    <td>
-                      {formatDate(c.last_entry_date ?? c.opened_date)}
-                      <div className="small muted">{c.entries === 1 ? "1 henvendelse" : `${c.entries} henvendelser`}</div>
-                    </td>
+                    <Cells table={table}>
+                      <td>
+                        {c.title}
+                        {c.private_user_id && (
+                          <>
+                            {" "}
+                            <StatusBadge kind="private">Privat</StatusBadge>
+                          </>
+                        )}
+                        {c.person && <div className="small muted">{c.person}</div>}
+                      </td>
+                      <td>{optionLabel(COMM_CATEGORY_OPTIONS, c.category)}</td>
+                      <td>{c.organization ?? "–"}</td>
+                      <td>
+                        <CaseStatus c={c} today={today} />
+                      </td>
+                      <td>
+                        {c.next_date ? formatDate(c.next_date) : "–"}
+                        {c.next_action && <div className="small muted">{c.next_action}</div>}
+                      </td>
+                      <td>
+                        {formatDate(c.last_entry_date ?? c.opened_date)}
+                        <div className="small muted">{c.entries === 1 ? "1 henvendelse" : `${c.entries} henvendelser`}</div>
+                      </td>
+                    </Cells>
                   </tr>
                 ))}
                 {shown.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="muted">
+                    <td colSpan={table.span} className="muted">
                       Ingen sager passer til filtrene.
                     </td>
                   </tr>

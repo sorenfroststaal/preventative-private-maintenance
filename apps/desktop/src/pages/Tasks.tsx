@@ -15,7 +15,7 @@ import { describeRecurrence, formatDate, MODULE_LABELS, MONTH_NAMES } from "../l
 import { emptyRecurrenceForm, toRecurrence, type RecurrenceFormState } from "../lib/recurrenceForm";
 import { useToast } from "../layout/Shell";
 import { EmptyState, PageTitle } from "../components/visual";
-import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 
 /** Columns of the task list, with the shared sort and filter menu (Excel-style). */
 const TASK_COLUMNS: ColumnDef<TaskListRow>[] = [
@@ -38,7 +38,7 @@ export function Tasks() {
   const [showNew, setShowNew] = useState(false);
   const tasks = useQuery({ queryKey: ["tasks"], queryFn: () => listTasksWithOpen(archive.db) });
   const selectedId = params.get("task");
-  const table = useColumnTable(tasks.data ?? [], TASK_COLUMNS);
+  const table = useColumnTable(tasks.data ?? [], TASK_COLUMNS, { id: "tasks" });
   const rows = table.rows;
   const selected = tasks.data?.find((t) => t.task_id === selectedId) ?? null;
 
@@ -67,22 +67,24 @@ export function Tasks() {
                 onClick={() => setParams({ task: t.task_id })}
                 onKeyDown={(e) => e.key === "Enter" && setParams({ task: t.task_id })}
               >
-                <td>{t.title}</td>
-                <td>{MODULE_LABELS[t.module] ?? t.module}</td>
-                <td>{describeRecurrence(parseRecurrence(t.recurrence_json))}</td>
-                <td>{t.occurrence_id ? (t.due_date ? formatDate(t.due_date) : <span className="muted">Dato mangler</span>) : "Afsluttet"}</td>
+                <Cells table={table}>
+                  <td>{t.title}</td>
+                  <td>{MODULE_LABELS[t.module] ?? t.module}</td>
+                  <td>{describeRecurrence(parseRecurrence(t.recurrence_json))}</td>
+                  <td>{t.occurrence_id ? (t.due_date ? formatDate(t.due_date) : <span className="muted">Dato mangler</span>) : "Afsluttet"}</td>
+                </Cells>
               </tr>
             ))}
             {rows.length === 0 && table.filtering && (
               <tr>
-                <td colSpan={4} className="muted">
+                <td colSpan={table.span} className="muted">
                   Ingen opgaver passer til filtrene.
                 </td>
               </tr>
             )}
             {rows.length === 0 && !table.filtering && (
               <tr>
-                <td colSpan={4}>
+                <td colSpan={table.span}>
                   <EmptyState module="tasks" text="Saml tilbagevendende opgaver med påmindelser ét sted." action="Opret din første opgave" onAction={() => setShowNew(true)} disabled={archive.readOnly} />
                 </td>
               </tr>

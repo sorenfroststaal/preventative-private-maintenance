@@ -13,7 +13,7 @@ import { PinFields, validatePin } from "../components/PinFields";
 import { EntityForm } from "../components/EntityForm";
 import { PageHeader } from "../components/visual";
 import { AppearancePanel } from "../components/AppearancePanel";
-import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 
 type AccessLogRow = Awaited<ReturnType<typeof aiAccessLog>>[number];
 const refCount = (l: AccessLogRow) => (JSON.parse(l.returned_refs) as unknown[]).length;
@@ -473,7 +473,7 @@ function AiAccessPanel() {
     queryKey: ["ai_access_log"],
     queryFn: () => aiAccessLog(session.archive.db),
   });
-  const logTable = useColumnTable(log.data ?? [], LOG_COLUMNS);
+  const logTable = useColumnTable(log.data ?? [], LOG_COLUMNS, { id: "ai_log" });
   const save = async (key: string, value: unknown) => {
     try {
       await setSetting(session.ctx(), key, value);
@@ -624,13 +624,15 @@ function AiAccessPanel() {
           <tbody>
             {logTable.rows.map((l) => (
               <tr key={l.id}>
-                <td>{formatDateTime(l.at)}</td>
-                <td>{l.client_name ?? "–"}</td>
-                <td>
-                  <code>{l.tool}</code>
-                </td>
-                <td className="num">{refCount(l)}</td>
-                <td className="small">{l.denied_reason ?? ""}</td>
+                <Cells table={logTable}>
+                  <td>{formatDateTime(l.at)}</td>
+                  <td>{l.client_name ?? "–"}</td>
+                  <td>
+                    <code>{l.tool}</code>
+                  </td>
+                  <td className="num">{refCount(l)}</td>
+                  <td className="small">{l.denied_reason ?? ""}</td>
+                </Cells>
               </tr>
             ))}
           </tbody>

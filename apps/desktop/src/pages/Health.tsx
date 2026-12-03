@@ -6,7 +6,7 @@ import { errorText, useSession } from "../app/session";
 import { EntityForm } from "../components/EntityForm";
 import { DocumentsTab } from "../components/DetailTabs";
 import { Empty, Modal, Tabs } from "../components/ui";
-import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { fieldsFor, optionLabel } from "../lib/entityFields";
 import { formatDate, formatDateTime } from "../lib/format";
 import { PageHeader } from "../components/visual";
@@ -93,7 +93,7 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [table, columns],
   );
-  const grid = useColumnTable(q.data ?? [], defs);
+  const grid = useColumnTable(q.data ?? [], defs, { id: `health_${table}` });
   if (q.error) return <p className="error">{errorText(q.error)}</p>;
   return (
     <div>
@@ -110,14 +110,16 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
         <tbody>
           {grid.rows.map((r) => (
             <tr key={String(r.id)} tabIndex={0} onClick={() => setEditing(r)} onKeyDown={(e) => e.key === "Enter" && setEditing(r)}>
-              {columns.map((c) => (
-                <td key={c}>{cell(table, c, r[c])}</td>
-              ))}
+              <Cells table={grid}>
+                {columns.map((c) => (
+                  <td key={c}>{cell(table, c, r[c])}</td>
+                ))}
+              </Cells>
             </tr>
           ))}
           {q.data?.length === 0 && (
             <tr>
-              <td colSpan={columns.length} className="muted">
+              <td colSpan={grid.span} className="muted">
                 Intet registreret.
               </td>
             </tr>

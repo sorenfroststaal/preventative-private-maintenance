@@ -10,7 +10,7 @@ import { errorText, useSession } from "../app/session";
 import { EntityForm } from "../components/EntityForm";
 import { DocumentsTab, HistoryTab, TasksTab } from "../components/DetailTabs";
 import { Empty, includesText, Modal, rowProps, SearchBox, Tabs } from "../components/ui";
-import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { formatDate, formatMoney } from "../lib/format";
 import { COMPONENT_FIELDS, fieldsFor } from "../lib/entityFields";
 import { annualAmount } from "@ppm/core";
@@ -109,6 +109,7 @@ function Items() {
     (i) => (showComponents || q || !i.parent_item_id) && (!owner || (owners.data?.get(String(i.id)) ?? []).some((p) => p.id === owner)) && includesText(i, ["name", "brand", "model", "serial_number", "category"], q),
     ),
     columns,
+    { id: "items" },
   );
   const rows = table.rows;
   const selectedId = params.get("id");
@@ -204,37 +205,39 @@ function Items() {
                 <td className="check-col" onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" aria-label={`Vælg ${String(i.name)}`} checked={chosen.has(String(i.id))} onChange={() => undefined} onClick={(e) => toggle(String(i.id), e)} />
                 </td>
-                <td>
-                  <span className="with-thumb">
-                    <RowThumb doc={thumbs?.get(String(i.id))} icon={Package} custom={icons?.get(String(i.id))} />
-                    <span className="text">{String(i.name)}</span>
-                    {componentCount.get(String(i.id)) ? <span className="small muted">{componentCount.get(String(i.id)) === 1 ? "1 del" : `${componentCount.get(String(i.id))} dele`}</span> : null}
-                    <DeadlineBadges item={i} />
-                    {(owners.data?.get(String(i.id)) ?? []).length > 0 && (
-                      <span className="avatars">
-                        {(owners.data?.get(String(i.id)) ?? []).map((p) => (
-                          <Avatar key={p.id} name={p.name} />
-                        ))}
-                      </span>
-                    )}
-                  </span>
-                </td>
-                <td>{locName.get(String(i.location_id)) ?? "–"}</td>
-                <td>{formatDate(i.purchase_date as string)}</td>
-                <td>{formatMoney(i.purchase_price_minor as number)}</td>
-                <td>{hasReceipt.has(String(i.id)) ? "Ja" : <span className="muted">Nej</span>}</td>
+                <Cells table={table}>
+                  <td>
+                    <span className="with-thumb">
+                      <RowThumb doc={thumbs?.get(String(i.id))} icon={Package} custom={icons?.get(String(i.id))} />
+                      <span className="text">{String(i.name)}</span>
+                      {componentCount.get(String(i.id)) ? <span className="small muted">{componentCount.get(String(i.id)) === 1 ? "1 del" : `${componentCount.get(String(i.id))} dele`}</span> : null}
+                      <DeadlineBadges item={i} />
+                      {(owners.data?.get(String(i.id)) ?? []).length > 0 && (
+                        <span className="avatars">
+                          {(owners.data?.get(String(i.id)) ?? []).map((p) => (
+                            <Avatar key={p.id} name={p.name} />
+                          ))}
+                        </span>
+                      )}
+                    </span>
+                  </td>
+                  <td>{locName.get(String(i.location_id)) ?? "–"}</td>
+                  <td>{formatDate(i.purchase_date as string)}</td>
+                  <td>{formatMoney(i.purchase_price_minor as number)}</td>
+                  <td>{hasReceipt.has(String(i.id)) ? "Ja" : <span className="muted">Nej</span>}</td>
+                </Cells>
               </tr>
             ))}
             {rows.length === 0 && table.filtering && (
               <tr>
-                <td colSpan={6} className="muted">
+                <td colSpan={table.span + 1} className="muted">
                   Ingen genstande passer til filtrene.
                 </td>
               </tr>
             )}
             {rows.length === 0 && !table.filtering && (
               <tr>
-                <td colSpan={6}>
+                <td colSpan={table.span + 1}>
                   <EmptyState module="home" text="Hold styr på genstande med kvitteringer, garantier og reklamationsret." action="Opret din første genstand" onAction={() => setCreating(true)} disabled={archive.readOnly} />
                 </td>
               </tr>
@@ -437,7 +440,7 @@ function BuildingParts() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
   const parts = useQuery({ queryKey: ["building_part", "list"], queryFn: () => listEntities(archive.db, "building_part", { orderBy: "name" }) });
-  const table = useColumnTable(parts.data ?? [], PART_COLUMNS);
+  const table = useColumnTable(parts.data ?? [], PART_COLUMNS, { id: "building_parts" });
   const selectedId = params.get("part");
   const selected = parts.data?.find((p) => p.id === selectedId);
   const thumbs = useThumbnails("building_part");
@@ -457,14 +460,16 @@ function BuildingParts() {
           <tbody>
             {table.rows.map((p) => (
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ part: String(p.id) }))}>
-                <td>
-                  <span className="with-thumb">
-                    <RowThumb doc={thumbs?.get(String(p.id))} icon={Hammer} custom={icons?.get(String(p.id))} />
-                    <span className="text">{String(p.name)}</span>
-                  </span>
-                </td>
-                <td>{String(p.kind ?? "–")}</td>
-                <td>{formatDate(p.installed_date as string)}</td>
+                <Cells table={table}>
+                  <td>
+                    <span className="with-thumb">
+                      <RowThumb doc={thumbs?.get(String(p.id))} icon={Hammer} custom={icons?.get(String(p.id))} />
+                      <span className="text">{String(p.name)}</span>
+                    </span>
+                  </td>
+                  <td>{String(p.kind ?? "–")}</td>
+                  <td>{formatDate(p.installed_date as string)}</td>
+                </Cells>
               </tr>
             ))}
           </tbody>
@@ -531,7 +536,7 @@ function Pets() {
     queryKey: ["pet", "list"],
     queryFn: () => petsWithNames(archive.db),
   });
-  const table = useColumnTable(pets.data ?? [], PET_COLUMNS);
+  const table = useColumnTable(pets.data ?? [], PET_COLUMNS, { id: "pets" });
   const selectedId = params.get("pet");
   const selected = pets.data?.find((p) => p.id === selectedId);
   const thumbs = useThumbnails("pet");
@@ -551,23 +556,25 @@ function Pets() {
           <tbody>
             {table.rows.map((p) => (
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ tab: "pets", pet: String(p.id) }))}>
-                <td>
-                  <span className="with-thumb">
-                    <RowThumb doc={thumbs?.get(String(p.id))} icon={PawPrint} custom={icons?.get(String(p.id))} />
-                    <span className="text">{String(p.name)}</span>
-                  </span>
-                </td>
-                <td>
-                  {SPECIES[String(p.species)] ?? String(p.species)}
-                  {p.breed ? `, ${String(p.breed)}` : ""}
-                </td>
-                <td>{String(p.chip_number ?? "–")}</td>
-                <td>{String(p.vet_name ?? "–")}</td>
+                <Cells table={table}>
+                  <td>
+                    <span className="with-thumb">
+                      <RowThumb doc={thumbs?.get(String(p.id))} icon={PawPrint} custom={icons?.get(String(p.id))} />
+                      <span className="text">{String(p.name)}</span>
+                    </span>
+                  </td>
+                  <td>
+                    {SPECIES[String(p.species)] ?? String(p.species)}
+                    {p.breed ? `, ${String(p.breed)}` : ""}
+                  </td>
+                  <td>{String(p.chip_number ?? "–")}</td>
+                  <td>{String(p.vet_name ?? "–")}</td>
+                </Cells>
               </tr>
             ))}
             {pets.data?.length === 0 && (
               <tr>
-                <td colSpan={4}>
+                <td colSpan={table.span}>
                   <EmptyState module="home" text="Saml husdyrenes chipnummer, dyrlæge, forsikring og papirer ét sted." action="Opret dit første husdyr" onAction={() => setCreating(true)} disabled={archive.readOnly} />
                 </td>
               </tr>

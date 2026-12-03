@@ -71,7 +71,7 @@ import { errorText, useSession } from "../app/session";
 import { pickFiles } from "../platform/tauri";
 import { EntityForm, RefSelect } from "../components/EntityForm";
 import { Empty, includesText, Modal, rowProps, SearchBox, Tabs } from "../components/ui";
-import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { formatDate, formatMoney, MONTH_NAMES } from "../lib/format";
 import { optionLabel, PERIODS } from "../lib/entityFields";
 import { useToast } from "../layout/Shell";
@@ -199,7 +199,7 @@ function Transactions() {
     },
     { key: "item", label: "Komponent", text: (t) => itemLabel(t), group: (t) => (itemsQ.data?.get(String(t.id)) ?? []).map((i) => i.label) },
   ];
-  const table = useColumnTable(list.data ?? [], txColumns, { sort: { key: "date", dir: -1 } });
+  const table = useColumnTable(list.data ?? [], txColumns, { id: "transactions", sort: { key: "date", dir: -1 } });
   const rows = table.rows;
   const sum = rows.reduce((a, t) => a + Number(t.amount_minor), 0);
   const income = rows.filter((t) => typeOf(t) === "income").reduce((a, t) => a + Number(t.amount_minor), 0);
@@ -262,45 +262,47 @@ function Transactions() {
         <tbody>
           {rows.map((t) => (
             <tr key={String(t.id)}>
-              <td>{formatDate(t.booking_date as string)}</td>
-              <td>
-                {String(t.text)}
-                {t.note ? <div className="small muted tx-note">{String(t.note)}</div> : null}
-              </td>
-              <td className="small">{String(t.account_name ?? "")}</td>
-              <td>
-                <span className={`tx-type ${typeOf(t)}`}>{TX_TYPE_LABEL[typeOf(t)]}</span>
-              </td>
-              <td className={`num ${Number(t.amount_minor) < 0 ? "" : "positive"}`}>{formatMoney(t.amount_minor as number)}</td>
-              <td>
-                <select
-                  aria-label={`Kategori for ${t.text}`}
-                  value={String(t.category_id ?? "")}
-                  disabled={session.archive.readOnly}
-                  onChange={(e) => {
-                    const categoryId = e.target.value || null;
-                    if (categoryId) setLearn({ tx: t, categoryId, pattern: suggestPattern(String(t.text)) });
-                    else setCat.mutate({ id: String(t.id), categoryId: null });
-                  }}
-                >
-                  <option value="">– ingen –</option>
-                  <CategoryOptions options={catOptions} negative={Number(t.amount_minor) < 0} />
-                </select>
-                {t.category_source === "rule" && <span className="small muted"> (regel)</span>}
-              </td>
-              <td>
-                <PartiesCell parties={partiesOf(t)} text={String(t.text)} readOnly={session.archive.readOnly} onEdit={() => setPartyTx(t)} />
-              </td>
-              <td>
-                <button
-                  className={`link tx-cell${itemLabel(t) ? "" : " muted"}`}
-                  aria-label={`Komponent for ${t.text}`}
-                  disabled={session.archive.readOnly}
-                  onClick={() => setItemTx(t)}
-                >
-                  {itemLabel(t) || "– ingen –"}
-                </button>
-              </td>
+              <Cells table={table}>
+                <td>{formatDate(t.booking_date as string)}</td>
+                <td>
+                  {String(t.text)}
+                  {t.note ? <div className="small muted tx-note">{String(t.note)}</div> : null}
+                </td>
+                <td className="small">{String(t.account_name ?? "")}</td>
+                <td>
+                  <span className={`tx-type ${typeOf(t)}`}>{TX_TYPE_LABEL[typeOf(t)]}</span>
+                </td>
+                <td className={`num ${Number(t.amount_minor) < 0 ? "" : "positive"}`}>{formatMoney(t.amount_minor as number)}</td>
+                <td>
+                  <select
+                    aria-label={`Kategori for ${t.text}`}
+                    value={String(t.category_id ?? "")}
+                    disabled={session.archive.readOnly}
+                    onChange={(e) => {
+                      const categoryId = e.target.value || null;
+                      if (categoryId) setLearn({ tx: t, categoryId, pattern: suggestPattern(String(t.text)) });
+                      else setCat.mutate({ id: String(t.id), categoryId: null });
+                    }}
+                  >
+                    <option value="">– ingen –</option>
+                    <CategoryOptions options={catOptions} negative={Number(t.amount_minor) < 0} />
+                  </select>
+                  {t.category_source === "rule" && <span className="small muted"> (regel)</span>}
+                </td>
+                <td>
+                  <PartiesCell parties={partiesOf(t)} text={String(t.text)} readOnly={session.archive.readOnly} onEdit={() => setPartyTx(t)} />
+                </td>
+                <td>
+                  <button
+                    className={`link tx-cell${itemLabel(t) ? "" : " muted"}`}
+                    aria-label={`Komponent for ${t.text}`}
+                    disabled={session.archive.readOnly}
+                    onClick={() => setItemTx(t)}
+                  >
+                    {itemLabel(t) || "– ingen –"}
+                  </button>
+                </td>
+              </Cells>
               <td>
                 <button className="link" onClick={() => setLinkTx(t)}>
                   Kobl
@@ -319,7 +321,7 @@ function Transactions() {
           ))}
           {list.data && rows.length === 0 && (
             <tr>
-              <td colSpan={9} className="muted">
+              <td colSpan={table.span + 1} className="muted">
                 {list.data.length === 0 ? "Ingen posteringer i perioden. Importér et kontoudtog, eller vælg en anden periode." : "Ingen posteringer passer til filtrene."}
               </td>
             </tr>
@@ -327,17 +329,19 @@ function Transactions() {
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={4}>
-              I alt ({rows.length})
-              {(income !== 0 || expense !== 0) && (
-                <span className="small muted">
-                  {" "}
-                  · indtægter {formatMoney(income)} · udgifter {formatMoney(expense)}
-                </span>
-              )}
-            </td>
-            <td className="num">{formatMoney(sum)}</td>
-            <td colSpan={4} />
+            {table.foot(
+              <>
+                I alt ({rows.length})
+                {(income !== 0 || expense !== 0) && (
+                  <span className="small muted">
+                    {" "}
+                    · indtægter {formatMoney(income)} · udgifter {formatMoney(expense)}
+                  </span>
+                )}
+              </>,
+              { amount: formatMoney(sum) },
+            )}
+            <td />
           </tr>
         </tfoot>
       </table>
@@ -630,7 +634,7 @@ function ImportWizard() {
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const sampleTable = useColumnTable(preview?.sample ?? [], SAMPLE_COLUMNS);
+  const sampleTable = useColumnTable(preview?.sample ?? [], SAMPLE_COLUMNS, { id: "import_preview" });
 
   async function choose() {
     const [p] = await pickFiles("Vælg kontoudtog (CSV)", { filterName: "CSV", extensions: ["csv", "txt"] });
@@ -865,10 +869,12 @@ function ImportWizard() {
             <tbody>
               {sampleTable.rows.map((r) => (
                 <tr key={r.line} className={r.duplicate ? "muted" : ""}>
-                  <td>{formatDate(r.booking_date)}</td>
-                  <td>{r.text}</td>
-                  <td className="num">{formatMoney(r.amount_minor)}</td>
-                  <td>{r.duplicate ? "Dublet" : "Ny"}</td>
+                  <Cells table={sampleTable}>
+                    <td>{formatDate(r.booking_date)}</td>
+                    <td>{r.text}</td>
+                    <td className="num">{formatMoney(r.amount_minor)}</td>
+                    <td>{r.duplicate ? "Dublet" : "Ny"}</td>
+                  </Cells>
                 </tr>
               ))}
             </tbody>
@@ -886,6 +892,17 @@ type BudgetLine = Awaited<ReturnType<typeof budgetVsActual>>[number];
 const BUDGET_COLUMNS: ColumnDef<BudgetLine>[] = [
   { key: "category", label: "Kategori", text: (r) => `${r.parent_name ? `${r.parent_name} › ` : ""}${r.name}` },
   { key: "per_month", label: "Budget pr. md.", type: "number", num: true, text: (r) => (r.per_month == null ? "" : formatMoney(r.per_month)), value: (r) => r.per_month },
+  // One column per month: the actual amount (sorted and filtered on), with the budget below it.
+  ...MONTH_NAMES.map(
+    (m, i): ColumnDef<BudgetLine> => ({
+      key: `m${i + 1}`,
+      label: m.slice(0, 3),
+      type: "number",
+      num: true,
+      text: (r) => Math.round((r.actual[i] ?? 0) / 100).toLocaleString("da-DK"),
+      value: (r) => r.actual[i] ?? 0,
+    }),
+  ),
   { key: "year", label: "År", type: "number", num: true, text: (r) => formatMoney(r.actual_total), value: (r) => r.actual_total },
 ];
 
@@ -935,7 +952,7 @@ function Budget() {
   }, [showAll, rows.data, budget, hasLines]);
   useEffect(() => setShowAll(null), [budget?.id]);
   const expanded = showAll ?? !hasLines;
-  const budgetTable = useColumnTable(expanded ? all : all.filter((r) => r.budget_total !== 0 || r.actual_total !== 0 || r.per_month !== null), BUDGET_COLUMNS);
+  const budgetTable = useColumnTable(expanded ? all : all.filter((r) => r.budget_total !== 0 || r.actual_total !== 0 || r.per_month !== null), BUDGET_COLUMNS, { id: "budget" });
   const shown = budgetTable.rows;
   const years = [...new Set([year - 1, year, year + 1, ...(budgets.data ?? []).map((b) => Number(b.year))])].sort((x, y) => y - x);
   const totals = (kind: string) => shown.filter((r) => r.kind === kind).reduce((a, r) => ({ budget: a.budget + r.budget_total, actual: a.actual + r.actual_total }), { budget: 0, actual: 0 });
@@ -1009,65 +1026,66 @@ function Budget() {
             <table className="list budget" aria-label={`Budget ${selectedYear}`}>
               <thead>
                 <tr>
-                  {budgetTable.head("category")}
-                  {budgetTable.head("per_month")}
-                  {MONTH_NAMES.map((m) => (
-                    <th key={m} className="num">
-                      {m.slice(0, 3)}
-                    </th>
-                  ))}
-                  {budgetTable.head("year")}
+                  {budgetTable.heads()}
                 </tr>
               </thead>
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.category_id}>
-                    <td>
-                      {r.parent_name ? <span className="muted small">{r.parent_name} › </span> : null}
-                      {r.name}
-                      {r.kind === "income" && <span className="muted small"> (indtægt)</span>}
-                    </td>
-                    <td className="num">
-                      <MonthlyInput
-                        key={`${r.category_id}:${r.per_month ?? ""}`}
-                        label={`Budget pr. måned for ${r.name}`}
-                        value={r.per_month}
-                        disabled={ro}
-                        onSave={(amount) => setMonthly.mutate({ categoryId: r.category_id, amount })}
-                      />
-                    </td>
-                    {r.budget.map((b, i) => {
-                      const a = r.actual[i]!;
-                      const over = r.kind === "expense" && b > 0 && a > b;
-                      return (
-                        <td key={i} className={`num small ${over ? "danger" : ""}`} title={`Budget ${formatMoney(b)} · Faktisk ${formatMoney(a)}`}>
-                          {Math.round(a / 100).toLocaleString("da-DK")}
-                          <div className="muted">{Math.round(b / 100).toLocaleString("da-DK")}</div>
-                        </td>
-                      );
-                    })}
-                    <td className="num">
-                      <strong>{formatMoney(r.actual_total)}</strong>
-                      <div className="muted small">{formatMoney(r.budget_total)}</div>
-                    </td>
+                    <Cells table={budgetTable}>
+                      <td>
+                        {r.parent_name ? <span className="muted small">{r.parent_name} › </span> : null}
+                        {r.name}
+                        {r.kind === "income" && <span className="muted small"> (indtægt)</span>}
+                      </td>
+                      <td className="num">
+                        <MonthlyInput
+                          key={`${r.category_id}:${r.per_month ?? ""}`}
+                          label={`Budget pr. måned for ${r.name}`}
+                          value={r.per_month}
+                          disabled={ro}
+                          onSave={(amount) => setMonthly.mutate({ categoryId: r.category_id, amount })}
+                        />
+                      </td>
+                      {r.budget.map((b, i) => {
+                        const a = r.actual[i]!;
+                        const over = r.kind === "expense" && b > 0 && a > b;
+                        return (
+                          <td key={i} className={`num small ${over ? "danger" : ""}`} title={`Budget ${formatMoney(b)} · Faktisk ${formatMoney(a)}`}>
+                            {Math.round(a / 100).toLocaleString("da-DK")}
+                            <div className="muted">{Math.round(b / 100).toLocaleString("da-DK")}</div>
+                          </td>
+                        );
+                      })}
+                      <td className="num">
+                        <strong>{formatMoney(r.actual_total)}</strong>
+                        <div className="muted small">{formatMoney(r.budget_total)}</div>
+                      </td>
+                    </Cells>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={14}>Udgifter i alt (faktisk / budget)</td>
-                  <td className="num">
-                    <strong>{formatMoney(exp.actual)}</strong>
-                    <div className="muted small">{formatMoney(exp.budget)}</div>
-                  </td>
+                  {budgetTable.foot("Udgifter i alt (faktisk / budget)", {
+                    year: (
+                      <>
+                        <strong>{formatMoney(exp.actual)}</strong>
+                        <div className="muted small">{formatMoney(exp.budget)}</div>
+                      </>
+                    ),
+                  })}
                 </tr>
                 {(inc.actual !== 0 || inc.budget !== 0) && (
                   <tr>
-                    <td colSpan={14}>Indtægter i alt (faktisk / budget)</td>
-                    <td className="num">
-                      <strong>{formatMoney(inc.actual)}</strong>
-                      <div className="muted small">{formatMoney(inc.budget)}</div>
-                    </td>
+                    {budgetTable.foot("Indtægter i alt (faktisk / budget)", {
+                      year: (
+                        <>
+                          <strong>{formatMoney(inc.actual)}</strong>
+                          <div className="muted small">{formatMoney(inc.budget)}</div>
+                        </>
+                      ),
+                    })}
                   </tr>
                 )}
               </tfoot>
@@ -1164,7 +1182,7 @@ function Recurring() {
     { key: "payment", label: "Betaling", text: (r) => String(r.payment_channel_name ?? "") },
     { key: "binding", label: "Binding / slut", type: "date", text: (r) => (r.binding_until ? formatDate(r.binding_until as string) : r.end_date ? formatDate(r.end_date as string) : ""), value: (r) => (r.binding_until ?? r.end_date ?? null) as string | null },
   ];
-  const table = useColumnTable(filtered, recColumns, { sort: { key: "name", dir: 1 } });
+  const table = useColumnTable(filtered, recColumns, { id: "recurring", sort: { key: "name", dir: 1 } });
   const items = table.rows;
   const filtering = Boolean(personFilter || text || table.filtering);
   const shownTotal = items.filter((r) => !r.ended).reduce((a, r) => a + r.monthly_minor, 0);
@@ -1208,31 +1226,33 @@ function Recurring() {
         <tbody>
           {items.map((r) => (
             <tr key={String(r.id)} tabIndex={0} onClick={() => setEditing(r)} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && setEditing(r)}>
-              <td>
-                {String(r.name)}
-                {r.person_name || r.property_name || r.vehicle_name ? (
-                  <div className="small muted">{[r.person_name, r.property_name, r.vehicle_name].filter(Boolean).map(String).join(" · ")}</div>
-                ) : null}
-                {looksLikeLoan.has(String(r.id)) && (
-                  <div className="small warning-text">Ligner ydelsen på lånet {looksLikeLoan.get(String(r.id))}. Registrér den kun ét sted, så den ikke tælles to gange.</div>
-                )}
-              </td>
-              <td>{String(r.category_name ?? "–")}</td>
-              <td>{r.priority != null ? <PriorityDots value={Number(r.priority)} label={priorityLabel(r.priority)} /> : <span className="muted small">Ikke vurderet</span>}</td>
-              <td className="num" title={r.amount_variable ? "Variabelt beløb – et skøn" : undefined}>
-                {r.amount_variable ? "ca. " : ""}
-                {formatMoney(r.amount_minor as number)}
-              </td>
-              <td>{optionLabel(PERIODS, r.period)}</td>
-              <td className="num">{r.ended ? <StatusBadge kind="missing">Ophørt</StatusBadge> : formatMoney(r.monthly_minor)}</td>
-              <td>
-                {r.payment_channel_name ? String(r.payment_channel_name) : <span className="muted small">–</span>}
-                {r.payment_account_name ? <div className="small muted">{String(r.payment_account_name)}</div> : null}
-              </td>
-              <td>
-                {formatDate(r.binding_until as string)}
-                {r.end_date ? <div className="small muted">Slutter {formatDate(r.end_date as string)}</div> : null}
-              </td>
+              <Cells table={table}>
+                <td>
+                  {String(r.name)}
+                  {r.person_name || r.property_name || r.vehicle_name ? (
+                    <div className="small muted">{[r.person_name, r.property_name, r.vehicle_name].filter(Boolean).map(String).join(" · ")}</div>
+                  ) : null}
+                  {looksLikeLoan.has(String(r.id)) && (
+                    <div className="small warning-text">Ligner ydelsen på lånet {looksLikeLoan.get(String(r.id))}. Registrér den kun ét sted, så den ikke tælles to gange.</div>
+                  )}
+                </td>
+                <td>{String(r.category_name ?? "–")}</td>
+                <td>{r.priority != null ? <PriorityDots value={Number(r.priority)} label={priorityLabel(r.priority)} /> : <span className="muted small">Ikke vurderet</span>}</td>
+                <td className="num" title={r.amount_variable ? "Variabelt beløb – et skøn" : undefined}>
+                  {r.amount_variable ? "ca. " : ""}
+                  {formatMoney(r.amount_minor as number)}
+                </td>
+                <td>{optionLabel(PERIODS, r.period)}</td>
+                <td className="num">{r.ended ? <StatusBadge kind="missing">Ophørt</StatusBadge> : formatMoney(r.monthly_minor)}</td>
+                <td>
+                  {r.payment_channel_name ? String(r.payment_channel_name) : <span className="muted small">–</span>}
+                  {r.payment_account_name ? <div className="small muted">{String(r.payment_account_name)}</div> : null}
+                </td>
+                <td>
+                  {formatDate(r.binding_until as string)}
+                  {r.end_date ? <div className="small muted">Slutter {formatDate(r.end_date as string)}</div> : null}
+                </td>
+              </Cells>
               <td onClick={(e) => e.stopPropagation()}>
                 <IconButton
                   icon={Archive}
@@ -1247,21 +1267,23 @@ function Recurring() {
         {!filtering && loans.length > 0 && (
           <tbody aria-label="Lån">
             <tr className="section-row">
-              <th colSpan={9}>Lån (ydelser)</th>
+              <th colSpan={table.span + 1}>Lån (ydelser)</th>
             </tr>
             {loans.map((l) => (
               <tr key={`loan-${String(l.id)}`} tabIndex={0} className="loan-row" onClick={() => setParams({ tab: "loans", loan: String(l.id) })} onKeyDown={(e) => e.key === "Enter" && setParams({ tab: "loans", loan: String(l.id) })}>
-                <td>
-                  {String(l.name)} <StatusBadge kind="today">Lån</StatusBadge>
-                  {l.lender_name ? <div className="small muted">{l.lender_name}</div> : null}
-                </td>
-                <td>{optionLabel(LOAN_KINDS, l.kind)}</td>
-                <td />
-                <td className="num">{formatMoney(l.payment_minor as number)}</td>
-                <td>{optionLabel(PERIODS, l.payment_period)}</td>
-                <td className="num">{formatMoney(l.monthly_payment_minor)}</td>
-                <td />
-                <td>{l.end_date ? <span className="small muted">Slutter {formatDate(l.end_date as string)}</span> : null}</td>
+                <Cells table={table}>
+                  <td>
+                    {String(l.name)} <StatusBadge kind="today">Lån</StatusBadge>
+                    {l.lender_name ? <div className="small muted">{l.lender_name}</div> : null}
+                  </td>
+                  <td>{optionLabel(LOAN_KINDS, l.kind)}</td>
+                  <td />
+                  <td className="num">{formatMoney(l.payment_minor as number)}</td>
+                  <td>{optionLabel(PERIODS, l.payment_period)}</td>
+                  <td className="num">{formatMoney(l.monthly_payment_minor)}</td>
+                  <td />
+                  <td>{l.end_date ? <span className="small muted">Slutter {formatDate(l.end_date as string)}</span> : null}</td>
+                </Cells>
                 <td />
               </tr>
             ))}
@@ -1270,43 +1292,32 @@ function Recurring() {
         <tfoot>
           {filtering ? (
             <tr>
-              <td colSpan={5}>{personFilter && !text && !table.filtering ? "I alt pr. måned for den valgte person" : `I alt pr. måned for de viste (${items.length})`}</td>
-              <td className="num">
-                <strong>{formatMoney(shownTotal)}</strong>
-              </td>
-              <td colSpan={3} />
+              {table.foot(personFilter && !text && !table.filtering ? "I alt pr. måned for den valgte person" : `I alt pr. måned for de viste (${items.length})`, { monthly: <strong>{formatMoney(shownTotal)}</strong> })}
+              <td />
             </tr>
           ) : (
             <>
               {loans.length > 0 && (
                 <>
                   <tr>
-                    <td colSpan={5}>Faste udgifter pr. måned</td>
-                    <td className="num">{formatMoney(fixed.data?.recurring.monthly_total_minor ?? 0)}</td>
-                    <td colSpan={3} />
+                    {table.foot("Faste udgifter pr. måned", { monthly: formatMoney(fixed.data?.recurring.monthly_total_minor ?? 0) })}
+                    <td />
                   </tr>
                   <tr>
-                    <td colSpan={5}>Lån pr. måned</td>
-                    <td className="num">{formatMoney(fixed.data?.loans_monthly_minor ?? 0)}</td>
-                    <td colSpan={3} />
+                    {table.foot("Lån pr. måned", { monthly: formatMoney(fixed.data?.loans_monthly_minor ?? 0) })}
+                    <td />
                   </tr>
                   {(fixed.data?.overlap_monthly_minor ?? 0) > 0 && (
-                    <tr>
-                      <td colSpan={5} className="small muted">
-                        Fratrukket: faste udgifter med samme beløb som en låneydelse (tælles kun én gang)
-                      </td>
-                      <td className="num small muted">−{formatMoney(fixed.data!.overlap_monthly_minor)}</td>
-                      <td colSpan={3} />
+                    <tr className="small muted">
+                      {table.foot("Fratrukket: faste udgifter med samme beløb som en låneydelse (tælles kun én gang)", { monthly: `−${formatMoney(fixed.data!.overlap_monthly_minor)}` })}
+                      <td />
                     </tr>
                   )}
                 </>
               )}
               <tr>
-                <td colSpan={5}>{loans.length > 0 ? "I alt pr. måned inkl. lån" : "I alt pr. måned"}</td>
-                <td className="num">
-                  <strong>{formatMoney(fixed.data?.total_monthly_minor ?? 0)}</strong>
-                </td>
-                <td colSpan={3} />
+                {table.foot(loans.length > 0 ? "I alt pr. måned inkl. lån" : "I alt pr. måned", { monthly: <strong>{formatMoney(fixed.data?.total_monthly_minor ?? 0)}</strong> })}
+                <td />
               </tr>
             </>
           )}
@@ -1404,6 +1415,7 @@ type TrendRow = Awaited<ReturnType<typeof categoryTrends>>["rows"][number];
 const trendAvg = (r: TrendRow) => Math.round(r.total_minor / Math.max(1, r.values.filter((v) => v !== 0).length));
 const TREND_COLUMNS: ColumnDef<TrendRow>[] = [
   { key: "name", label: "Kategori", text: (r) => r.name },
+  { key: "trend", label: "Udvikling", menu: false, text: () => "" },
   { key: "avg", label: "Gns. pr. måned", type: "number", num: true, text: (r) => formatMoney(trendAvg(r)), value: trendAvg },
   { key: "total", label: "I alt", type: "number", num: true, text: (r) => formatMoney(r.total_minor), value: (r) => r.total_minor },
 ];
@@ -1421,7 +1433,7 @@ function FinanceOverview() {
   const avg = (f: (d: (typeof data)[number]) => number) => (full.length ? Math.round(full.reduce((a, d) => a + f(d), 0) / full.length) : 0);
   const avgIn = avg((d) => d.income_minor);
   const avgOut = avg((d) => d.expense_minor);
-  const trendTable = useColumnTable(trends.data?.rows ?? [], TREND_COLUMNS);
+  const trendTable = useColumnTable(trends.data?.rows ?? [], TREND_COLUMNS, { id: "finance_trends" });
   const rows = trendTable.rows;
   const sel = rows.find((r) => r.category_id === picked) ?? rows.find((r) => r.kind === "expense");
   const empty = data.length > 0 && data.every((d) => !d.income_minor && !d.expense_minor);
@@ -1479,23 +1491,22 @@ function FinanceOverview() {
             <table className="list">
               <thead>
                 <tr>
-                  {trendTable.head("name")}
-                  <th>Udvikling</th>
-                  {trendTable.head("avg")}
-                  {trendTable.head("total")}
+                  {trendTable.heads()}
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.category_id} {...rowProps(sel?.category_id === r.category_id, () => setPicked(r.category_id))}>
-                    <td>
-                      {r.name} {r.kind === "income" && r.name !== "Indtægt" && <StatusBadge kind="done">Indtægt</StatusBadge>}
-                    </td>
-                    <td>
-                      <Sparkline values={r.values} label={`${r.name}: ${trends.data!.months.map((m, i) => `${monthShort(m)} ${formatMoney(r.values[i]!)}`).join(", ")}`} />
-                    </td>
-                    <td className="num">{formatMoney(Math.round(r.total_minor / Math.max(1, r.values.filter((v) => v !== 0).length)))}</td>
-                    <td className="num">{formatMoney(r.total_minor)}</td>
+                    <Cells table={trendTable}>
+                      <td>
+                        {r.name} {r.kind === "income" && r.name !== "Indtægt" && <StatusBadge kind="done">Indtægt</StatusBadge>}
+                      </td>
+                      <td>
+                        <Sparkline values={r.values} label={`${r.name}: ${trends.data!.months.map((m, i) => `${monthShort(m)} ${formatMoney(r.values[i]!)}`).join(", ")}`} />
+                      </td>
+                      <td className="num">{formatMoney(Math.round(r.total_minor / Math.max(1, r.values.filter((v) => v !== 0).length)))}</td>
+                      <td className="num">{formatMoney(r.total_minor)}</td>
+                    </Cells>
                   </tr>
                 ))}
               </tbody>
@@ -1633,7 +1644,7 @@ function Loans() {
     loanMoney("remaining", "Tilbage i renter", (l) => byLoan.get(String(l.id))?.remaining_minor),
     { key: "end", label: "Sidste ydelse", type: "date", text: (l) => formatDate(l.end_date as string), value: (l) => (l.end_date as string) ?? null },
   ];
-  const loanTable = useColumnTable(q.data?.items ?? [], loanColumns);
+  const loanTable = useColumnTable(q.data?.items ?? [], loanColumns, { id: "loans" });
   const selectedId = params.get("loan");
   const sel = q.data?.items.find((l) => l.id === selectedId) ?? null;
   const select = (id: string | null) => setParams(id ? { tab: "loans", loan: id } : { tab: "loans" });
@@ -1689,48 +1700,39 @@ function Loans() {
           <tbody>
             {loanTable.rows.map((l) => (
               <tr key={String(l.id)} {...rowProps(l.id === selectedId, () => select(String(l.id)))}>
-                <td>
-                  {String(l.name)}
-                  {l.lender_name && <div className="small muted">{l.lender_name}</div>}
-                </td>
-                <td>{optionLabel(LOAN_KINDS, l.kind)}</td>
-                <td className="num">
-                  {formatMoney(l.balance_minor as number)}
-                  {l.balance_date ? <div className="small muted">pr. {formatDate(l.balance_date as string)}</div> : null}
-                </td>
-                <td className="num">{l.interest_rate == null ? "–" : `${Number(l.interest_rate).toLocaleString("da-DK")} %`}</td>
-                <td className="num">{formatMoney(l.monthly_payment_minor)}</td>
-                <td className="num">{money(byLoan.get(String(l.id))?.monthly_now_minor)}</td>
-                <td className="num" title="Skøn: ydelser betalt siden start minus det, der er afdraget">
-                  {byLoan.get(String(l.id))?.paid_minor != null ? `ca. ${money(byLoan.get(String(l.id))?.paid_minor)}` : <span className="muted small" title="Kræver hovedstol, startdato og ydelse">–</span>}
-                </td>
-                <td className="num" title="Skøn med nuværende rente og ydelse">
-                  {byLoan.get(String(l.id))?.payment_below_interest ? <span className="small danger-text">Ydelsen dækker ikke renten</span> : byLoan.get(String(l.id))?.remaining_minor != null ? `ca. ${money(byLoan.get(String(l.id))?.remaining_minor)}` : "–"}
-                </td>
-                <td>{formatDate(l.end_date as string)}</td>
+                <Cells table={loanTable}>
+                  <td>
+                    {String(l.name)}
+                    {l.lender_name && <div className="small muted">{l.lender_name}</div>}
+                  </td>
+                  <td>{optionLabel(LOAN_KINDS, l.kind)}</td>
+                  <td className="num">
+                    {formatMoney(l.balance_minor as number)}
+                    {l.balance_date ? <div className="small muted">pr. {formatDate(l.balance_date as string)}</div> : null}
+                  </td>
+                  <td className="num">{l.interest_rate == null ? "–" : `${Number(l.interest_rate).toLocaleString("da-DK")} %`}</td>
+                  <td className="num">{formatMoney(l.monthly_payment_minor)}</td>
+                  <td className="num">{money(byLoan.get(String(l.id))?.monthly_now_minor)}</td>
+                  <td className="num" title="Skøn: ydelser betalt siden start minus det, der er afdraget">
+                    {byLoan.get(String(l.id))?.paid_minor != null ? `ca. ${money(byLoan.get(String(l.id))?.paid_minor)}` : <span className="muted small" title="Kræver hovedstol, startdato og ydelse">–</span>}
+                  </td>
+                  <td className="num" title="Skøn med nuværende rente og ydelse">
+                    {byLoan.get(String(l.id))?.payment_below_interest ? <span className="small danger-text">Ydelsen dækker ikke renten</span> : byLoan.get(String(l.id))?.remaining_minor != null ? `ca. ${money(byLoan.get(String(l.id))?.remaining_minor)}` : "–"}
+                  </td>
+                  <td>{formatDate(l.end_date as string)}</td>
+                </Cells>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={2}>I alt</td>
-              <td className="num">
-                <strong>{formatMoney(q.data?.balance_total_minor ?? 0)}</strong>
-              </td>
-              <td />
-              <td className="num">
-                <strong>{formatMoney(q.data?.monthly_payment_total_minor ?? 0)}</strong>
-              </td>
-              <td className="num">
-                <strong>{money(interest.data?.totals.monthly_now_minor ?? 0)}</strong>
-              </td>
-              <td className="num">
-                <strong>{money(interest.data?.totals.paid_minor ?? 0)}</strong>
-              </td>
-              <td className="num">
-                <strong>{money(interest.data?.totals.remaining_minor ?? 0)}</strong>
-              </td>
-              <td />
+              {loanTable.foot("I alt", {
+                balance: <strong>{formatMoney(q.data?.balance_total_minor ?? 0)}</strong>,
+                payment: <strong>{formatMoney(q.data?.monthly_payment_total_minor ?? 0)}</strong>,
+                interest_now: <strong>{money(interest.data?.totals.monthly_now_minor ?? 0)}</strong>,
+                paid: <strong>{money(interest.data?.totals.paid_minor ?? 0)}</strong>,
+                remaining: <strong>{money(interest.data?.totals.remaining_minor ?? 0)}</strong>,
+              })}
             </tr>
           </tfoot>
         </table>
@@ -1797,7 +1799,7 @@ function CategorySuggestions() {
     onError: (e) => toast(errorText(e), "error"),
   });
   const items = q.data ?? [];
-  const suggestionTable = useColumnTable(items, SUGGESTION_COLUMNS);
+  const suggestionTable = useColumnTable(items, SUGGESTION_COLUMNS, { id: "category_suggestions" });
   if (items.length === 0) return null;
   const ro = session.archive.readOnly;
   return (
@@ -1832,13 +1834,15 @@ function CategorySuggestions() {
           <tbody>
             {suggestionTable.rows.map((x) => (
               <tr key={x.transaction_id}>
-                <td>{formatDate(x.booking_date)}</td>
-                <td>{x.text}</td>
-                <td className="num">{formatMoney(x.amount_minor)}</td>
-                <td>
-                  {x.category_name}
-                  <div className="small muted">{x.source === "rule" ? "fra en regel" : `som ${x.count} tidligere ${x.count === 1 ? "postering" : "posteringer"}`}</div>
-                </td>
+                <Cells table={suggestionTable}>
+                  <td>{formatDate(x.booking_date)}</td>
+                  <td>{x.text}</td>
+                  <td className="num">{formatMoney(x.amount_minor)}</td>
+                  <td>
+                    {x.category_name}
+                    <div className="small muted">{x.source === "rule" ? "fra en regel" : `som ${x.count} tidligere ${x.count === 1 ? "postering" : "posteringer"}`}</div>
+                  </td>
+                </Cells>
                 <td>
                   <button className="link" disabled={ro || accept.isPending} onClick={() => accept.mutate([x])} aria-label={`Godkend ${x.category_name} for ${x.text}`} title="Godkend forslaget">
                     Godkend

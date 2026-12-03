@@ -8,7 +8,7 @@ import { activeLendingForItem, lendItem, listLendings, returnLending, Validation
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { Modal, rowProps } from "./ui";
-import { useColumnTable, type ColumnDef } from "./ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { EmptyState, StatusBadge, TextIconButton } from "./visual";
 import { formatDate } from "../lib/format";
 import { EntityForm, RefSelect } from "./EntityForm";
@@ -49,7 +49,7 @@ export function LendingTab() {
   const selected = all.find((l) => l.id === selectedId) ?? null;
   const ro = session.archive.readOnly;
   const shown = showReturned ? all : (active.data ?? []);
-  const table = useColumnTable(shown, LENDING_COLUMNS);
+  const table = useColumnTable(shown, LENDING_COLUMNS, { id: "lending" });
   return (
     <div>
       <div className="row">
@@ -74,31 +74,35 @@ export function LendingTab() {
               {table.rows.map((l) =>
                 l.returned_date ? (
                   <tr key={l.id} {...rowProps(l.id === selectedId, () => setParams({ tab: "lending", udlaan: l.id }))} className={`muted ${l.id === selectedId ? "selected" : ""}`}>
-                    <td>{l.thing}</td>
-                    <td>{l.borrower}</td>
-                    <td>{formatDate(l.lent_date)}</td>
-                    <td>{formatDate(l.due_date)}</td>
-                    <td>
-                      <StatusBadge kind="done">Afleveret {formatDate(l.returned_date)}</StatusBadge>
-                    </td>
+                    <Cells table={table}>
+                      <td>{l.thing}</td>
+                      <td>{l.borrower}</td>
+                      <td>{formatDate(l.lent_date)}</td>
+                      <td>{formatDate(l.due_date)}</td>
+                      <td>
+                        <StatusBadge kind="done">Afleveret {formatDate(l.returned_date)}</StatusBadge>
+                      </td>
+                    </Cells>
                   </tr>
                 ) : (
                   <tr key={l.id} {...rowProps(l.id === selectedId, () => setParams({ tab: "lending", udlaan: l.id }))}>
-                    <td>
-                      <span className="with-thumb">
-                        <RowThumb doc={l.item_id ? thumbs?.get(String(l.item_id)) : null} icon={HandHelping} custom={l.item_id ? icons?.get(String(l.item_id)) : null} />
-                        <span className="text">{l.thing}</span>
-                      </span>
-                    </td>
-                    <td>{l.borrower}</td>
-                    <td>{formatDate(l.lent_date)}</td>
-                    <td>{formatDate(l.due_date)}</td>
-                    <td onClick={(e) => e.stopPropagation()}>
-                      {l.overdue && <StatusBadge kind="overdue">Overskredet</StatusBadge>}{" "}
-                      <button className="link" onClick={() => back.mutate(l)} disabled={ro || back.isPending} aria-label={`Markér ${l.thing} som afleveret`} title="Markér som afleveret">
-                        Markér afleveret
-                      </button>
-                    </td>
+                    <Cells table={table}>
+                      <td>
+                        <span className="with-thumb">
+                          <RowThumb doc={l.item_id ? thumbs?.get(String(l.item_id)) : null} icon={HandHelping} custom={l.item_id ? icons?.get(String(l.item_id)) : null} />
+                          <span className="text">{l.thing}</span>
+                        </span>
+                      </td>
+                      <td>{l.borrower}</td>
+                      <td>{formatDate(l.lent_date)}</td>
+                      <td>{formatDate(l.due_date)}</td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        {l.overdue && <StatusBadge kind="overdue">Overskredet</StatusBadge>}{" "}
+                        <button className="link" onClick={() => back.mutate(l)} disabled={ro || back.isPending} aria-label={`Markér ${l.thing} som afleveret`} title="Markér som afleveret">
+                          Markér afleveret
+                        </button>
+                      </td>
+                    </Cells>
                   </tr>
                 ),
               )}

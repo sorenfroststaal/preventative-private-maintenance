@@ -37,7 +37,7 @@ import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { EntityForm } from "./EntityForm";
 import { Empty, Modal } from "./ui";
-import { useColumnTable, type ColumnDef } from "./ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { StatusBadge, TextIconButton } from "./visual";
 import { useRecordIcons } from "./RecordIcon";
 import { RowThumb, useThumbnails } from "./RowThumb";
@@ -1217,7 +1217,7 @@ export function ItemWorkOrders({ item }: { item: Row }) {
   const id = String(item.id);
   const q = useQuery({ queryKey: ["work_order", "for-item", id], queryFn: () => workOrdersForItem(session.archive.db, id) });
   const rows = q.data ?? [];
-  const table = useColumnTable(rows, ITEM_WO_COLUMNS);
+  const table = useColumnTable(rows, ITEM_WO_COLUMNS, { id: "item_work_orders" });
   const onComponents = rows.filter((r) => !r.own).length;
   return (
     <div>
@@ -1240,13 +1240,15 @@ export function ItemWorkOrders({ item }: { item: Row }) {
           <tbody>
             {table.rows.map((w) => (
               <tr key={w.id}>
-                <td>{formatDate(w.completed_date ?? w.reported_date)}</td>
-                <td>
-                  <Link to={`/arbejdsordrer?id=${w.id}`}>{w.title}</Link>
-                  {!w.own && <div className="small muted">på {w.item_name}</div>}
-                </td>
-                <td>{optionLabel(WO_STATUS, w.status)}</td>
-                <td className="num">{w.cost_minor != null ? formatMoney(w.cost_minor) : "–"}</td>
+                <Cells table={table}>
+                  <td>{formatDate(w.completed_date ?? w.reported_date)}</td>
+                  <td>
+                    <Link to={`/arbejdsordrer?id=${w.id}`}>{w.title}</Link>
+                    {!w.own && <div className="small muted">på {w.item_name}</div>}
+                  </td>
+                  <td>{optionLabel(WO_STATUS, w.status)}</td>
+                  <td className="num">{w.cost_minor != null ? formatMoney(w.cost_minor) : "–"}</td>
+                </Cells>
               </tr>
             ))}
           </tbody>
