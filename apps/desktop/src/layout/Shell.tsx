@@ -29,6 +29,7 @@ import { Communication } from "../pages/Communication";
 import { MODULES } from "../lib/modules";
 import { ModuleIcon } from "../components/visual";
 import { useApplyAppearance } from "../lib/theme";
+import { isMac } from "../platform/os";
 import { Search, Smartphone } from "lucide-react";
 
 const NAV = MODULES;
@@ -214,7 +215,7 @@ export function Shell() {
               <span className="with-icon">
                 <Search size={16} aria-hidden="true" /> Søg…
               </span>
-              <kbd>Ctrl+K</kbd>
+              <kbd>{isMac() ? "⌘K" : "Ctrl+K"}</kbd>
             </button>
             <ul>
               {NAV.map((n) => (
