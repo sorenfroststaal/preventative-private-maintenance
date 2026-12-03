@@ -99,9 +99,10 @@ const ENTITY_LISTS: EntityList[] = [
     columns: [
       { key: "name", label: "Navn" },
       { key: "kind", label: "Art", render: (r) => optionLabel(HOUSEHOLD_KINDS, r.kind) },
+      { key: "address", label: "Adresse" },
       { key: "persons", label: "Personer" },
     ],
-    search: ["name"],
+    search: ["name", "address"],
   },
   { id: "account", label: "Konti", type: "account", columns: [{ key: "name", label: "Navn" }, { key: "bank", label: "Bank" }], search: ["name", "bank"] },
   {

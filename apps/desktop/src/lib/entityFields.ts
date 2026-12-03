@@ -265,6 +265,7 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
   household: [
     t("name", "Navn", { required: true }),
     s("kind", "Art", [["internal", "Intern – vores egen husstand"], ["external", "Ekstern – andres husstand (familie, venner, naboer)"]], { required: true, defaultValue: "internal" }),
+    ta("address", "Adresse"),
     ta("notes", "Noter"),
   ],
   payment_channel: [
