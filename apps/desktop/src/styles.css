@@ -34,6 +34,7 @@
   line-height: 1.45;
   /* UI zoom outside the desktop app (lib/zoom.ts); the app itself uses the webview's zoom. */
   zoom: var(--ui-zoom, 1);
+  --statusbar-h: 1.9rem;
 }
 
 /* Dark theme: follows Windows unless the user has chosen a theme (data-theme on <html>, see lib/theme.ts). */
@@ -1693,7 +1694,8 @@ fieldset.yesno legend {
 .split > .detail {
   position: sticky;
   top: 0;
-  max-height: calc(100vh - 2.8rem - 1px);
+  /* The window minus the content padding and the status bar. */
+  max-height: calc(100vh - 2.8rem - 1px - var(--statusbar-h));
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -2359,8 +2361,8 @@ body.tree-dragging * {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.15rem 0.8rem;
-  min-height: 1.9rem;
+  padding: 0 0.8rem;
+  height: var(--statusbar-h);
   background: var(--surface);
   border-top: 1px solid var(--border);
   font-size: 0.8rem;
