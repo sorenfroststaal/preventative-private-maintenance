@@ -1590,6 +1590,21 @@ fieldset.yesno legend {
   border-radius: 8px;
   background: var(--surface);
 }
+.icon-search {
+  width: 100%;
+  margin-bottom: 0.5rem;
+}
+.icon-groups {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.icon-group + .icon-group {
+  margin-top: 0.5rem;
+}
+.icon-group-label {
+  margin: 0 0 0.25rem;
+  font-weight: 600;
+}
 .icon-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
