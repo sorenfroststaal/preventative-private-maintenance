@@ -340,6 +340,14 @@ ul.plain {
   padding: 0.35rem 0;
   border-bottom: 1px solid var(--border);
 }
+.line.with-file-actions {
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+}
+.row-actions {
+  display: inline-flex;
+  gap: 0.25rem;
+}
 .line:last-child {
   border-bottom: none;
 }

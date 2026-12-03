@@ -34,6 +34,14 @@ Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skab
 
 Hver gemning via React Query er én handling. Kun handlinger, der sletter eller arkiverer, kan fortrydes (højst 20 i træk pr. bruger, så længe arkivet er åbent). Fortrydelsen auditeres som `create`/`restore`/`update`, og søgeindekset opdateres. Filer i arkivet slettes aldrig ved sletning, så de skal ikke gendannes.
 
+## Åbn originalt dokument og Vis i Stifinder (ønske 03.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| *Åbn originalt dokument* og *Vis i Stifinder* i dokumentlisten | Opfyldt **[T]** | `rendered.test.tsx` ("documents open in their default program …"); kommandoerne `open_file`/`reveal_file` |
+| Samme muligheder under *Bilag* på en post (fx komponent) | Opfyldt **[T]** | Ikonknapper på hver bilagslinje og i forhåndsvisningen; samme test |
+| Kun filer i arkivet, kun dokumenttyper åbnes | Opfyldt **[T]** | `files::openable`/`revealable` med scope-tjek og liste over tilladte filtyper (`open_and_reveal_respect_scope_and_type`) |
+
 ## Kategorier som træ med filtre og sortering (ønske 03.12.2026)
 
 | Krav | Status | Bevis |

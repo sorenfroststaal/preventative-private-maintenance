@@ -23,6 +23,7 @@ import {
 import { errorText, useSession } from "../app/session";
 import { pickFiles } from "../platform/tauri";
 import { formatBytes, formatDateTime } from "../lib/format";
+import { DocumentFileActions } from "../components/DocumentFileActions";
 import { DocumentPreview } from "../components/DocumentPreview";
 import { RefSelect } from "../components/EntityForm";
 import { includesText, rowProps, SearchBox, useSort } from "../components/ui";
@@ -282,6 +283,7 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
         {selected && (
           <aside className="detail wide-detail" key={String(selected.id)} aria-label="Dokument">
             <h2>{String(selected.title ?? selected.filename)}</h2>
+            <DocumentFileActions doc={selected} />
             <NamePanel doc={selected} name={nameOf(selected)} />
             <LinkPanel doc={selected} roles={[...(rolesByDoc.get(String(selected.id)) ?? [])]} />
             <DocumentPreview doc={selected} />
