@@ -19,6 +19,7 @@ export * from "./backup/backup";
 export * from "./repo/modules";
 export * from "./repo/finance";
 export * from "./repo/financeHistory";
+export * from "./repo/financeBreakdown";
 export * from "./repo/categorySuggest";
 export * from "./repo/categories";
 export * from "./repo/bankPresets";

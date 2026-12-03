@@ -291,6 +291,14 @@ button.ot-icon[aria-pressed="true"] {
   fill: transparent;
   cursor: crosshair;
 }
+.ot-hit.pickable {
+  cursor: pointer;
+}
+.ot-tip-hint {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
 .ot-tip {
   position: absolute;
   top: 8px;
