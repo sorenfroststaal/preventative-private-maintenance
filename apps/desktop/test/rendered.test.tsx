@@ -423,6 +423,33 @@ describe("phase 2b.9 – rendered components", () => {
     expect(await screen.findByText("Mad og dagligvarer")).toBeInTheDocument();
   });
 
+  it("Lister → Økonomikategorier: tree order, column sort that keeps the tree, column filters", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const car = await createEntity(ctx, "category", { name: "Abil", kind: "expense" });
+    const smax = await createEntity(ctx, "category", { name: "Zeta-Max", kind: "expense", parent_id: String(car.id) });
+    await createEntity(ctx, "category", { name: "Dæk", kind: "expense", parent_id: String(smax.id) });
+    renderAt("/lister?liste=category");
+    await settle("Lister");
+    await screen.findByText("Abil", { selector: "td span.text" });
+    const names = () => screen.getAllByRole("row").slice(2).map((r) => r.querySelector("td span.text")?.textContent ?? "");
+    // Subcategories right under their parent, indented; the rest by name.
+    expect(names().slice(0, 4)).toEqual(["Abil", "└ Zeta-Max", "└ Dæk", "Abonnementer"]);
+    // Sorting by name descending reverses siblings but keeps each child under its parent.
+    fireEvent.click(screen.getByRole("button", { name: "Navn" }));
+    fireEvent.click(screen.getByRole("button", { name: /Navn/ }));
+    expect(screen.getByRole("columnheader", { name: /^Navn/ })).toHaveAttribute("aria-sort", "descending");
+    expect(names().slice(-3)).toEqual(["Abil", "└ Zeta-Max", "└ Dæk"]);
+    // A column filter keeps the parents of a match, so the hierarchy stays readable.
+    fireEvent.change(screen.getByRole("searchbox", { name: "Filtrér Navn" }), { target: { value: "dæk" } });
+    expect(names()).toEqual(["Abil", "└ Zeta-Max", "└ Dæk"]);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Filtrér Type" }), { target: { value: "indtægt" } });
+    expect(screen.getByText("Ingen økonomikategorier.")).toBeInTheDocument();
+    // A flat list sorts across levels.
+    fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre og sortering" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Vis som træ" }));
+    expect(names().slice(0, 3)).toEqual(["Abil", "Abonnementer", "Andet"]);
+  });
+
   it("pets: tab under Bolig og inventar, opened from the URL", async () => {
     const { container } = renderAt("/bolig?tab=pets");
     await settle("Bolig og inventar");
