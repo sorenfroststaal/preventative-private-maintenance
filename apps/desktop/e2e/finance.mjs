@@ -65,10 +65,10 @@ try {
   await shot("laan");
   await click("//nav//a[contains(., 'Lister')]");
   await sleep(800);
-  await click("//button[@role='tab' and normalize-space()='Kontakter']");
+  await click("//button[@role='tab' and normalize-space()='Virksomheder']");
   await sleep(800);
   await click("//table//tbody/tr[1]/td[1]");
-  step("Bilag på kontakter", Boolean(await find("//aside//button[@role='tab' and normalize-space()='Bilag']")));
+  step("Bilag på virksomheder", Boolean(await find("//aside//button[@role='tab' and normalize-space()='Bilag']")));
   await click("//nav//a[contains(., 'Forsikring')]");
   await click("//table//tbody/tr[1]/td[1]");
   await find("//div[@role='group' and @aria-label='Dækkede personer']");
