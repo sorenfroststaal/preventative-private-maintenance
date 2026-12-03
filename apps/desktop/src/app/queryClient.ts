@@ -5,6 +5,7 @@
  */
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { errorText } from "./session";
+import { beginUserAction, endUserAction } from "./undo";
 
 type Listener = (text: string) => void;
 const listeners = new Set<Listener>();
@@ -30,6 +31,9 @@ export function createQueryClient(): QueryClient {
       onError: (e) => reportError(`Kunne ikke hente data: ${errorText(e)}`),
     }),
     mutationCache: new MutationCache({
+      // Each mutation is one user action for undo (Ctrl+Z), including writes in its onSuccess.
+      onMutate: (_vars, mutation) => beginUserAction(mutation.mutationId),
+      onSettled: (_data, _err, _vars, _ctx, mutation) => endUserAction(mutation.mutationId),
       onError: (e, _vars, _ctx, mutation) => {
         if (!mutation.options.onError) reportError(`Kunne ikke gemme: ${errorText(e)}`);
       },

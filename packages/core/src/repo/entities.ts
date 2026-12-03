@@ -4,6 +4,7 @@ import type { DbAdapter, SqlValue } from "../db/adapter";
 import type { Clock } from "../env";
 import { createSchema, fields, updateSchema, type EntityInput, type EntityType } from "../domain/schemas";
 import { registry, type Row } from "../domain/registry";
+import { recordDeletes, recordUndo } from "../db/journal";
 
 export type Via = "ui" | "ai_draft" | "import" | "system";
 
@@ -92,6 +93,15 @@ export async function reindex(db: DbAdapter, type: EntityType, row: Row): Promis
     "INSERT INTO search_index (entity_type, entity_id, module, title, body) VALUES (?,?,?,?,?)",
     [type, id, meta.module, meta.search.title(row), await meta.search.body(row, db)],
   );
+}
+
+/** A short human name for a row, used in undo messages. */
+export function rowLabel(row: Row): string | null {
+  for (const k of ["name", "title", "subject", "filename", "text", "vaccine", "substance"]) {
+    const v = row[k];
+    if (typeof v === "string" && v.trim()) return v.trim();
+  }
+  return null;
 }
 
 /** Rebuilds the search index for every row of a type (used after migrations that change searchable data). */
@@ -185,6 +195,7 @@ export async function createEntity<T extends EntityType>(
       `INSERT INTO ${type} (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`,
       keys.map((k) => toSql(row[k])),
     );
+    recordUndo(tx, { kind: "insert", table: type, key: Object.fromEntries(meta.pk.map((k) => [k, row[k]])) });
     const diff: Record<string, [unknown, unknown]> = {};
     for (const k of columnsOf(type)) if (row[k] !== null) diff[k] = [null, row[k]];
     await writeAudit(c, type, entityKey(type, row), "create", diff);
@@ -225,6 +236,10 @@ export async function updateEntity<T extends EntityType>(
       params.push(ctx.clock.nowIso());
     }
     await tx.execute(`${sql} WHERE id = ?`, [...params, id]);
+    const undoBefore: Row = Object.fromEntries(sets.map((k) => [k, before[k] ?? null]));
+    const undoAfter: Row = Object.fromEntries(sets.map((k) => [k, diff[k]![1]]));
+    if (meta.updatedAt) undoBefore.updated_at = before.updated_at ?? null;
+    recordUndo(tx, { kind: "update", table: type, key: { id }, before: undoBefore, after: undoAfter, label: rowLabel(before) });
     await writeAudit(c, type, id, "update", diff);
     const after = await mustGet(tx, type, id);
     await reindex(tx, type, after);
@@ -241,6 +256,14 @@ async function setArchived(ctx: Ctx, type: EntityType, id: string, archived: boo
     if (Boolean(before.archived_at) === archived) return before;
     const value = archived ? ctx.clock.nowIso() : null;
     await tx.execute(`UPDATE ${type} SET archived_at = ? WHERE id = ?`, [value, id]);
+    recordUndo(tx, {
+      kind: "update",
+      table: type,
+      key: { id },
+      before: { archived_at: before.archived_at ?? null },
+      after: { archived_at: value },
+      label: rowLabel(before),
+    });
     await writeAudit(c, type, id, archived ? "archive" : "restore", {
       archived_at: [before.archived_at ?? null, value],
     });
@@ -270,6 +293,7 @@ export async function deleteLink(ctx: Ctx, type: EntityType, key: Row): Promise<
     const params = meta.pk.map((k) => toSql(key[k]));
     const existing = await tx.select<Row>(`SELECT * FROM ${type} WHERE ${where}`, params);
     if (!existing[0]) return false;
+    await recordDeletes(tx, type, where, params);
     await tx.execute(`DELETE FROM ${type} WHERE ${where}`, params);
     const diff: Record<string, [unknown, unknown]> = {};
     for (const [k, v] of Object.entries(existing[0])) diff[k] = [v, null];

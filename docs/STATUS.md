@@ -35,6 +35,17 @@ Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skab
 | Navnet bruges overalt | Opfyldt **[T]** | Indbakkens `importeret/` (`documents2.test.ts`), eksport med kollisioner og bekræftelse af `-F`, dokumentliste med filter og søgning (`rendered.test.tsx`), telefon-download, forsikringsrapport, AI (nummer og markering) |
 | `bilag/` uændret | Opfyldt | Brugerens valg 03.12.2026; se AFVIGELSER F63 |
 
+## Fortryd sletning (ønske 03.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Ctrl+Z fortryder en sletning i hele programmet | Opfyldt **[T]** | `UndoToast` lytter på Ctrl+Z/Cmd+Z; `apps/desktop/test/undo.test.tsx` |
+| Ctrl+Z i tekstfelter bevarer feltets egen fortryd | Opfyldt **[T]** | `isTextField`; samme test |
+| Alt bringes tilbage, også koblinger, bilag og følgeændringer | Opfyldt **[T]** | Undo-journal i core (`db/journal.ts`, `repo/undo.ts`) registrerer rækker før sletning (også ON DELETE CASCADE) og ændringer i samme handling; `packages/core/test/undo.test.ts` (permanent sletning af genstand med komponenter, bilag, personer, ikon, udlån, opgave og arbejdsordre; arkivering; dækning; henvendelse med bilag; layout) |
+| Besked med *Fortryd* efter sletning | Opfyldt **[T]** | Beskeden navngiver posten, fx "Printer" og 2 til er slettet |
+
+Hver gemning via React Query er én handling. Kun handlinger, der sletter eller arkiverer, kan fortrydes (højst 20 i træk pr. bruger, så længe arkivet er åbent). Fortrydelsen auditeres som `create`/`restore`/`update`, og søgeindekset opdateres. Filer i arkivet slettes aldrig ved sletning, så de skal ikke gendannes.
+
 ## Åbn originalt dokument og Vis i Stifinder (ønske 03.12.2026)
 
 | Krav | Status | Bevis |
