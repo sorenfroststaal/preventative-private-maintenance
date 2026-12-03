@@ -233,6 +233,11 @@ legend {
   align-items: flex-end;
   flex-wrap: wrap;
 }
+/* Labels carry a bottom margin; give bare buttons in the same row
+   the same margin, so they line up with the inputs instead of hanging below. */
+.row:has(> label) > button {
+  margin-bottom: 0.7rem;
+}
 .grid2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
