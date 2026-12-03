@@ -1,6 +1,6 @@
 /**
  * The timeline at the top of Overblik (AFVIGELSER F59): a combined chart with saved layouts, period and
- * bucket filters, an account filter, a table view and an edit mode where data elements are dragged
+ * bucket filters, an account filter, a person/household filter, a table view and an edit mode where data elements are dragged
  * (or added with a button) into the chart and each series' display is chosen.
  * All data and storage go through @ppm/core; layouts are settings and therefore part of every backup.
  */
@@ -27,6 +27,7 @@ import { errorText, useSession } from "../../app/session";
 import { useToast } from "../../layout/Shell";
 import { Modal } from "../ui";
 import { moduleStyle } from "../visual";
+import { PartyFilter } from "../PartyFilter";
 import { DISPLAY_LABEL, SeriesDialog } from "./SeriesDialog";
 import { TimelineChart, TimelineTable } from "./TimelineChart";
 import { seriesColors } from "./chartMath";
@@ -154,6 +155,7 @@ export function TimelinePanel() {
     if (!b) return;
     const q = new URLSearchParams({ fra: b.start, til: b.end });
     if (work.filters.accountIds.length) q.set("konti", work.filters.accountIds.join(","));
+    if (work.filters.partyIds.length) q.set("personer", work.filters.partyIds.join(","));
     navigate(`/okonomi/detaljer?${q.toString()}`);
   };
   const labelOf = (s: TimelineSeries) => dataQ.data?.series.find((d) => d.id === s.id)?.label ?? s.label ?? sourceById.get(s.source)?.label ?? s.source;
@@ -276,19 +278,20 @@ export function TimelinePanel() {
                   <input
                     type="checkbox"
                     checked={work.filters.accountIds.includes(a.id)}
-                    onChange={(e) => update({ filters: { accountIds: e.target.checked ? [...work.filters.accountIds, a.id] : work.filters.accountIds.filter((x) => x !== a.id) } })}
+                    onChange={(e) => update({ filters: { ...work.filters, accountIds: e.target.checked ? [...work.filters.accountIds, a.id] : work.filters.accountIds.filter((x) => x !== a.id) } })}
                   />
                   {a.name}
                 </label>
               ))}
               {work.filters.accountIds.length > 0 && (
-                <button type="button" className="link" onClick={() => update({ filters: { accountIds: [] } })}>
+                <button type="button" className="link" onClick={() => update({ filters: { ...work.filters, accountIds: [] } })}>
                   Vis alle konti
                 </button>
               )}
             </div>
           </details>
         )}
+        <PartyFilter value={work.filters.partyIds} onChange={(ids) => update({ filters: { ...work.filters, partyIds: ids } })} />
         {zoom && (
           <button type="button" className="ot-zoom" onClick={() => setZoom(null)}>
             <ZoomOut size={14} aria-hidden="true" /> Nulstil zoom

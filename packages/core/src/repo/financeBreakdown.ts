@@ -6,6 +6,7 @@
  */
 import type { DbAdapter, SqlValue } from "../db/adapter";
 import { categoryPathMap } from "./categories";
+import { partySql } from "./transactionParties";
 
 export type FlowKind = "expense" | "income";
 
@@ -62,8 +63,8 @@ interface Cat {
   kind: string;
 }
 
-/** All expenses and income in [from, to] (both optional), optionally limited to some accounts. */
-export async function flowBreakdown(db: DbAdapter, f: { from?: string | null; to?: string | null; accountIds?: string[] } = {}): Promise<FlowBreakdown> {
+/** All expenses and income in [from, to] (both optional), optionally limited to some accounts and to persons/households. */
+export async function flowBreakdown(db: DbAdapter, f: { from?: string | null; to?: string | null; accountIds?: string[]; partyIds?: string[] } = {}): Promise<FlowBreakdown> {
   const conds: string[] = [];
   const params: SqlValue[] = [];
   if (f.from) {
@@ -77,6 +78,11 @@ export async function flowBreakdown(db: DbAdapter, f: { from?: string | null; to
   if (f.accountIds?.length) {
     conds.push(`t.account_id IN (${f.accountIds.map(() => "?").join(",")})`);
     params.push(...f.accountIds);
+  }
+  const party = partySql(f.partyIds);
+  if (party.sql) {
+    conds.push(party.sql);
+    params.push(...party.params);
   }
   const rows = await db.select<{
     id: string;

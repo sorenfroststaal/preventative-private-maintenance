@@ -186,3 +186,8 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - Modulet er `home`. Fejl søges på titel, beskrivelse og genstandens navn. Bilag kobles med `document_link.target_type = 'defect'` (fotos, før/efter, rapport, brev, tilbud, faktura, andet). Rækker slettes ikke.
 - Fejl kobles kun til genstande og komponenter, ikke til bygningsdele, biler eller boliger.
 - MCP: `list` tager `type: "defect"` (dato: `found_date`), og AI kan foreslå `defect` med `propose`.
+## Personer og husstand på posteringer (schemaVersion 24)
+
+- [schema-0024.sql](schema-0024.sql) tilføjer `transaction_person` (en postering kan høre til en eller flere personer, i eller uden for husstanden) og `bank_transaction.household_id` (posteringen hører til en hel husstand). Begge er valgfri og kan kombineres.
+- Personer og husstand vises og redigeres i en egen kolonne under *Økonomi › Posteringer*. Arkiverede personer og husstande kan ikke tilføjes.
+- Filteret "personer" (person- eller husstands-id'er, eller `none` for posteringer uden nogen af delene) findes på posteringslisten, på tidslinjen på Overblik (`filters.partyIds` i layoutet; det gælder serierne Udgifter, Indtægter, Netto og Kategori, ikke Budget) og i detaljevisningen for en periode. En postering tæller med, hvis den har mindst én af de valgte personer eller husstande. Der er ingen arv: en person i husstanden finder ikke posteringer, der kun er markeret med husstanden.

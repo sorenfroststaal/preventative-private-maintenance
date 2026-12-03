@@ -437,6 +437,13 @@ export const fields = {
     import_batch_id: opt(zId),
     dedupe_hash: zText,
     note: opt(z.string()),
+    // Household the transaction belongs to (schemaVersion 24)
+    household_id: opt(zId),
+  },
+  // Persons on a transaction (schemaVersion 24)
+  transaction_person: {
+    transaction_id: zId,
+    person_id: zId,
   },
   transaction_link: {
     transaction_id: zId,
