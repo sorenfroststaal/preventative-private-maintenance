@@ -5,6 +5,7 @@ import type { DbAdapter, SqlValue } from "../db/adapter";
 import type { Row } from "../domain/registry";
 import type { Env } from "../env";
 import { documentRelPath } from "../repo/documents";
+import { formatDocNo } from "../repo/docname";
 
 export interface ReportFilter {
   propertyId?: string | null;
@@ -263,7 +264,7 @@ export async function generateInsuranceReport(
             const img = await embedImage(doc, env, archive, r);
             if (!img) continue;
             const page = doc.addPage([595.28, 841.89]);
-            page.drawText(safe(font, `Bilag: ${i.name} – ${r.title ?? r.filename}`), { x: 50, y: 800, size: 10, font });
+            page.drawText(safe(font, `Bilag ${formatDocNo(r.doc_no == null ? null : Number(r.doc_no))}: ${i.name} – ${r.title ?? r.filename}`), { x: 50, y: 800, size: 10, font });
             const scale = Math.min(495 / img.width, 720 / img.height, 1);
             page.drawImage(img, { x: 50, y: 780 - img.height * scale, width: img.width * scale, height: img.height * scale });
           }

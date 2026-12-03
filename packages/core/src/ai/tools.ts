@@ -16,6 +16,7 @@ import { formatShoppingItem, listForWeek, shoppingItems } from "../food/shopping
 import { addDays } from "../recurrence/dates";
 import { dashboard } from "../repo/dashboard";
 import { documentRelPath, MIME_BY_EXT } from "../repo/documents";
+import { formatDocNo } from "../repo/docname";
 import { budgetVsActual, loanSummary, monthFinance, recurringSummary } from "../repo/finance";
 import { pensionSummary, testamentList } from "../repo/pension";
 import { getHistory } from "../repo/modules";
@@ -602,7 +603,7 @@ async function documentTool(c: Call, a: { ref: string; content?: "text" | "file"
   const d = (await c.db.select<Row>("SELECT * FROM document WHERE id = ?", [t.id]))[0]!;
   seen(c, "document", t.id);
   const meta = compact(
-    { id: d.id, title: d.title, filename: d.filename, mime: d.mime, size: d.size_bytes, doc_date: d.doc_date, source: d.source, links: await linksOf(c, "document", t.id), text: d.extracted_text },
+    { id: d.id, doc_no: d.doc_no == null ? null : formatDocNo(Number(d.doc_no)), gdpr: d.gdpr ?? "none", title: d.title, filename: d.filename, mime: d.mime, size: d.size_bytes, doc_date: d.doc_date, source: d.source, links: await linksOf(c, "document", t.id), text: d.extracted_text },
     { maxText: MAX_GET_TEXT },
   );
   const content: ToolContent[] = [{ type: "text", text: toJson(meta) }];

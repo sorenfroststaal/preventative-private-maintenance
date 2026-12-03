@@ -114,7 +114,7 @@ export async function importDocument(
     await env.fs.rename(tmp, dest);
   }
   const extracted = await extractText(env, dest, ext);
-  const document = await createEntity(ctx, "document", {
+  const input = {
     sha256,
     filename,
     ext,
@@ -125,8 +125,23 @@ export async function importDocument(
     source: opts.source,
     extracted_text: extracted.text,
     created_by: ctx.userId,
-  });
-  return { document, duplicate: false };
+  };
+  // The archive-wide number (D00042) is max + 1. The app and the phone server can import at the same
+  // time, so a clash on the unique index is retried with the next number.
+  for (let attempt = 0; ; attempt++) {
+    const r = await ctx.db.select<{ n: number | null }>("SELECT max(doc_no) AS n FROM document");
+    const docNo = Number(r[0]?.n ?? 0) + 1;
+    try {
+      const document = await createEntity(ctx, "document", { ...input, doc_no: docNo });
+      return { document, duplicate: false };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (attempt >= 4 || !/UNIQUE/i.test(msg)) throw err;
+      // Another process may have imported the same file meanwhile.
+      const again = await findBySha(ctx.db, sha256);
+      if (again) return { document: again, duplicate: true };
+    }
+  }
 }
 
 const stripExt = (f: string) => (f.lastIndexOf(".") > 0 ? f.slice(0, f.lastIndexOf(".")) : f);
@@ -249,9 +264,9 @@ export interface LinkSummary {
   role: string;
 }
 
-const LINK_NAME_SQL = `SELECT l.document_id, l.target_type AS type, l.target_id AS id, l.role,
+export const LINK_NAME_SQL = `SELECT l.document_id, l.target_type AS type, l.target_id AS id, l.role,
   COALESCE(pr.name, lo.name, it.name, ip.name, bp.name, ve.name, pe.name, wo.title, cl.description, po.title,
-           ps.name, co.name, ac.name, ln.name, pn.name, tm.title, re.name, bt.text, tk.title) AS name
+           ps.name, co.name, ac.name, ln.name, pn.name, tm.title, re.name, bt.text, tk.title, df.title) AS name
   FROM document_link l
   LEFT JOIN property pr ON l.target_type = 'property' AND pr.id = l.target_id
   LEFT JOIN location lo ON l.target_type = 'location' AND lo.id = l.target_id
@@ -272,7 +287,9 @@ const LINK_NAME_SQL = `SELECT l.document_id, l.target_type AS type, l.target_id 
   LEFT JOIN recurring_expense re ON l.target_type = 'recurring_expense' AND re.id = l.target_id
   LEFT JOIN bank_transaction bt ON l.target_type = 'bank_transaction' AND bt.id = l.target_id
   LEFT JOIN task_occurrence tko ON l.target_type = 'task_occurrence' AND tko.id = l.target_id
-  LEFT JOIN task tk ON tk.id = tko.task_id`;
+  LEFT JOIN task tk ON tk.id = tko.task_id
+  LEFT JOIN defect df ON l.target_type = 'defect' AND df.id = l.target_id
+  ORDER BY l.rowid`;
 
 /** What every document is linked to, by document id (for the Koblinger column). Recipe photos count too. */
 export async function documentLinkSummaries(db: DbAdapter): Promise<Map<string, LinkSummary[]>> {

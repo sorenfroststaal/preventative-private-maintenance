@@ -1,4 +1,5 @@
 import { reindexMovedParts } from "../repo/components";
+import { reindexAll } from "../repo/entities";
 import { applyPragmas, type ClosableDb } from "../db/adapter";
 import { APP_SCHEMA_VERSION, migrate } from "../db/migrate";
 import type { Env } from "../env";
@@ -114,6 +115,8 @@ export async function openArchive(env: Env, root: string, opts: OpenOptions): Pr
     const result = await migrate(db, () => env.clock.nowIso());
     // Spare parts moved from item_part to item by migration 0012 must be found in search.
     if (result.applied.includes(12)) await reindexMovedParts(db);
+    // Documents numbered by migration 0024 must be found on their number (D00042).
+    if (result.applied.includes(24)) await reindexAll(db, "document");
     const readOnly = result.newerThanApp;
     if (!readOnly && manifest.schemaVersion !== result.to) {
       manifest.schemaVersion = result.to;
