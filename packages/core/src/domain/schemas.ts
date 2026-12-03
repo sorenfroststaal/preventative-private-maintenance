@@ -138,6 +138,8 @@ export const fields = {
     name: zText,
     kind: z.enum(["internal", "external"]).default("internal"),
     notes: opt(z.string()),
+    // Address (schemaVersion 27)
+    address: opt(z.string()),
   },
   payment_channel: {
     name: zText,
@@ -238,6 +240,8 @@ export const fields = {
     disposal_price_minor: opt(zMoney.nonnegative()),
     disposal_person_id: opt(zId),
     disposal_note: opt(z.string()),
+    // Owned by a whole household (schemaVersion 27)
+    household_id: opt(zId),
   },
   item_part: {
     item_id: zId,

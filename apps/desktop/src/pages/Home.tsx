@@ -4,8 +4,9 @@ import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { Hammer, Package, PawPrint } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { addMonths, itemIdsInProperty, itemsWithReceipt, listEntities, locationsWithProperty, personLinks, petsWithNames, policiesForItem, policiesForPet, setPersonLinks, type Row } from "@ppm/core";
+import { addMonths, itemHouseholds, itemIdsInProperty, itemsWithReceipt, listEntities, listHouseholds, locationsWithProperty, personLinks, petsWithNames, policiesForItem, policiesForPet, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
 import { PersonPicker } from "../components/PersonPicker";
+import { HouseholdPicker } from "../components/HouseholdPicker";
 import { errorText, useSession } from "../app/session";
 import { EntityForm } from "../components/EntityForm";
 import { DocumentsTab, HistoryTab, TasksTab } from "../components/DetailTabs";
@@ -86,6 +87,11 @@ function Items() {
   const items = useQuery({ queryKey: ["item", "list"], queryFn: () => listEntities(archive.db, "item", { orderBy: "name" }) });
   const persons = useQuery({ queryKey: ["person", "list"], queryFn: () => listEntities(archive.db, "person", { orderBy: "name" }) });
   const owners = useQuery({ queryKey: ["person_link", "item"], queryFn: () => personLinks(archive.db, "item") });
+  const ownerHouseholds = useQuery({ queryKey: ["item", "households"], queryFn: () => itemHouseholds(archive.db) });
+  const households = useQuery({ queryKey: ["household", "list"], queryFn: () => listHouseholds(archive.db) });
+  // The owner filter holds a person id or "h:" + a household id.
+  const ownedBy = (i: Row) =>
+    owner.startsWith("h:") ? ownerHouseholds.data?.get(String(i.id))?.id === owner.slice(2) : (owners.data?.get(String(i.id)) ?? []).some((p) => p.id === owner);
   const locations = useLocations();
   const locName = useMemo(() => new Map((locations.data ?? []).map((l) => [l.id, `${l.name}`])), [locations.data]);
   const properties = useQuery({ queryKey: ["property", "list"], queryFn: () => listEntities(archive.db, "property", { orderBy: "name" }) });
@@ -113,7 +119,7 @@ function Items() {
   ];
   const table = useColumnTable(
     (items.data ?? []).filter(
-    (i) => (showComponents || q || !i.parent_item_id) && (!owner || (owners.data?.get(String(i.id)) ?? []).some((p) => p.id === owner)) && (!property || (inProperty.data?.has(String(i.id)) ?? false)) && includesText(i, ["name", "brand", "model", "serial_number", "category"], q),
+    (i) => (showComponents || q || !i.parent_item_id) && (!owner || ownedBy(i)) && (!property || (inProperty.data?.has(String(i.id)) ?? false)) && includesText(i, ["name", "brand", "model", "serial_number", "category"], q),
     ),
     columns,
   );
@@ -155,9 +161,14 @@ function Items() {
             Træ
           </button>
         </div>
-        {view === "list" && (persons.data ?? []).length > 0 && (
+        {view === "list" && ((persons.data ?? []).length > 0 || (households.data ?? []).length > 0) && (
           <select aria-label="Ejer" value={owner} onChange={(e) => setOwner(e.target.value)}>
-            <option value="">Alle personer</option>
+            <option value="">Alle ejere</option>
+            {(households.data ?? []).map((h) => (
+              <option key={h.id} value={`h:${h.id}`}>
+                Husstand: {h.name}
+              </option>
+            ))}
             {(persons.data ?? []).map((p) => (
               <option key={String(p.id)} value={String(p.id)}>
                 {String(p.name)}
@@ -227,6 +238,7 @@ function Items() {
                     <span className="text">{String(i.name)}</span>
                     {componentCount.get(String(i.id)) ? <span className="small muted">{componentCount.get(String(i.id)) === 1 ? "1 del" : `${componentCount.get(String(i.id))} dele`}</span> : null}
                     <DeadlineBadges item={i} />
+                    {ownerHouseholds.data?.get(String(i.id)) && <span className="tx-party household">{ownerHouseholds.data.get(String(i.id))!.name}</span>}
                     {(owners.data?.get(String(i.id)) ?? []).length > 0 && (
                       <span className="avatars">
                         {(owners.data?.get(String(i.id)) ?? []).map((p) => (
@@ -273,6 +285,7 @@ function NewItem({ onClose, onCreated }: { onClose(): void; onCreated(id: string
   const toast = useToast();
   const [pending, setPending] = useState<PendingFile[]>([]);
   const [owners, setOwners] = useState<string[]>([]);
+  const [household, setHousehold] = useState<string | null>(null);
   return (
     <Modal title="Ny genstand" onClose={onClose} wide>
       <EntityForm
@@ -280,7 +293,9 @@ function NewItem({ onClose, onCreated }: { onClose(): void; onCreated(id: string
         renderAfter={(key, values, set) =>
           key === "notes" ? (
             <>
-              <PersonPicker label="Ejere" value={owners} onChange={setOwners} />
+              <div className="small">Ejere</div>
+              <HouseholdPicker label="Husstand" value={household} onChange={setHousehold} emptyText={NO_HOUSEHOLDS} />
+              <PersonPicker label="Personer" value={owners} onChange={setOwners} />
               <PendingAttachments value={pending} onChange={setPending} />
             </>
           ) : (
@@ -289,6 +304,7 @@ function NewItem({ onClose, onCreated }: { onClose(): void; onCreated(id: string
         }
         onSaved={async (r) => {
           if (owners.length) await setPersonLinks(session.ctx(), "item", String(r.id), owners);
+          if (household) await setItemHousehold(session.ctx(), String(r.id), household);
           const res = await attachPending(session, "item", String(r.id), pending);
           for (const e of res.errors) toast(e, "error");
           await qc.invalidateQueries({ queryKey: ["documents"] });
@@ -648,17 +664,35 @@ function PetPolicies({ petId }: { petId: string }) {
   );
 }
 
-/** Persons the item belongs to; toggling saves at once (migration 0010). */
+const NO_HOUSEHOLDS = "Opret en husstand under Lister → Husstande for at lade hele husstanden eje genstanden.";
+
+/**
+ * Owners of an item or component: a whole household (migration 0027) and/or persons (migration 0010).
+ * Toggling saves at once.
+ */
 function ItemOwners({ itemId }: { itemId: string }) {
   const session = useSession();
   const qc = useQueryClient();
   const toast = useToast();
   const links = useQuery({ queryKey: ["person_link", "item"], queryFn: () => personLinks(session.archive.db, "item") });
+  const households = useQuery({ queryKey: ["item", "households"], queryFn: () => itemHouseholds(session.archive.db) });
   const value = (links.data?.get(itemId) ?? []).map((p) => p.id);
   const save = useMutation({
     mutationFn: (ids: string[]) => setPersonLinks(session.ctx(), "item", itemId, ids),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["person_link"] }),
     onError: (e) => toast(errorText(e), "error"),
   });
-  return <PersonPicker label="Ejere" value={value} onChange={(ids) => save.mutate(ids)} />;
+  const saveHousehold = useMutation({
+    mutationFn: (id: string | null) => setItemHousehold(session.ctx(), itemId, id),
+    // Only the owner map: refetching the item itself would reset unsaved edits in the form below.
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["item", "households"] }),
+    onError: (e) => toast(errorText(e), "error"),
+  });
+  return (
+    <div className="item-owners">
+      <div className="small">Ejere</div>
+      <HouseholdPicker label="Husstand" value={households.data?.get(itemId)?.id ?? null} onChange={(id) => saveHousehold.mutate(id)} emptyText={NO_HOUSEHOLDS} />
+      <PersonPicker label="Personer" value={value} onChange={(ids) => save.mutate(ids)} />
+    </div>
+  );
 }
