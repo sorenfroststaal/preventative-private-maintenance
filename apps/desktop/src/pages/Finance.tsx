@@ -604,6 +604,14 @@ function LinkTransaction({ tx, onClose }: { tx: Row; onClose(): void }) {
   );
 }
 
+type SampleRow = ImportPreview["sample"][number];
+const SAMPLE_COLUMNS: ColumnDef<SampleRow>[] = [
+  { key: "date", label: "Dato", type: "date", text: (r) => formatDate(r.booking_date), value: (r) => r.booking_date },
+  { key: "text", label: "Tekst", text: (r) => r.text },
+  { key: "amount", label: "Beløb", type: "number", num: true, text: (r) => formatMoney(r.amount_minor), value: (r) => r.amount_minor },
+  { key: "status", label: "Status", text: (r) => (r.duplicate ? "Dublet" : "Ny") },
+];
+
 function ImportWizard() {
   const session = useSession();
   const qc = useQueryClient();
@@ -622,6 +630,7 @@ function ImportWizard() {
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const sampleTable = useColumnTable(preview?.sample ?? [], SAMPLE_COLUMNS);
 
   async function choose() {
     const [p] = await pickFiles("Vælg kontoudtog (CSV)", { filterName: "CSV", extensions: ["csv", "txt"] });
@@ -850,14 +859,11 @@ function ImportWizard() {
           <table className="list">
             <thead>
               <tr>
-                <th>Dato</th>
-                <th>Tekst</th>
-                <th className="num">Beløb</th>
-                <th />
+                {sampleTable.heads()}
               </tr>
             </thead>
             <tbody>
-              {preview.sample.map((r) => (
+              {sampleTable.rows.map((r) => (
                 <tr key={r.line} className={r.duplicate ? "muted" : ""}>
                   <td>{formatDate(r.booking_date)}</td>
                   <td>{r.text}</td>
@@ -875,6 +881,13 @@ function ImportWizard() {
     </div>
   );
 }
+
+type BudgetLine = Awaited<ReturnType<typeof budgetVsActual>>[number];
+const BUDGET_COLUMNS: ColumnDef<BudgetLine>[] = [
+  { key: "category", label: "Kategori", text: (r) => `${r.parent_name ? `${r.parent_name} › ` : ""}${r.name}` },
+  { key: "per_month", label: "Budget pr. md.", type: "number", num: true, text: (r) => (r.per_month == null ? "" : formatMoney(r.per_month)), value: (r) => r.per_month },
+  { key: "year", label: "År", type: "number", num: true, text: (r) => formatMoney(r.actual_total), value: (r) => r.actual_total },
+];
 
 function Budget() {
   const session = useSession();
@@ -922,7 +935,8 @@ function Budget() {
   }, [showAll, rows.data, budget, hasLines]);
   useEffect(() => setShowAll(null), [budget?.id]);
   const expanded = showAll ?? !hasLines;
-  const shown = expanded ? all : all.filter((r) => r.budget_total !== 0 || r.actual_total !== 0 || r.per_month !== null);
+  const budgetTable = useColumnTable(expanded ? all : all.filter((r) => r.budget_total !== 0 || r.actual_total !== 0 || r.per_month !== null), BUDGET_COLUMNS);
+  const shown = budgetTable.rows;
   const years = [...new Set([year - 1, year, year + 1, ...(budgets.data ?? []).map((b) => Number(b.year))])].sort((x, y) => y - x);
   const totals = (kind: string) => shown.filter((r) => r.kind === kind).reduce((a, r) => ({ budget: a.budget + r.budget_total, actual: a.actual + r.actual_total }), { budget: 0, actual: 0 });
   const exp = totals("expense");
@@ -995,14 +1009,14 @@ function Budget() {
             <table className="list budget" aria-label={`Budget ${selectedYear}`}>
               <thead>
                 <tr>
-                  <th>Kategori</th>
-                  <th className="num">Budget pr. md.</th>
+                  {budgetTable.head("category")}
+                  {budgetTable.head("per_month")}
                   {MONTH_NAMES.map((m) => (
                     <th key={m} className="num">
                       {m.slice(0, 3)}
                     </th>
                   ))}
-                  <th className="num">År</th>
+                  {budgetTable.head("year")}
                 </tr>
               </thead>
               <tbody>
@@ -1386,6 +1400,14 @@ function Accounts() {
 }
 
 /** Økonomi → Overblik: income/expense over time, the food budget and history per category. */
+type TrendRow = Awaited<ReturnType<typeof categoryTrends>>["rows"][number];
+const trendAvg = (r: TrendRow) => Math.round(r.total_minor / Math.max(1, r.values.filter((v) => v !== 0).length));
+const TREND_COLUMNS: ColumnDef<TrendRow>[] = [
+  { key: "name", label: "Kategori", text: (r) => r.name },
+  { key: "avg", label: "Gns. pr. måned", type: "number", num: true, text: (r) => formatMoney(trendAvg(r)), value: trendAvg },
+  { key: "total", label: "I alt", type: "number", num: true, text: (r) => formatMoney(r.total_minor), value: (r) => r.total_minor },
+];
+
 function FinanceOverview() {
   const session = useSession();
   const today = session.env.clock.today();
@@ -1399,7 +1421,8 @@ function FinanceOverview() {
   const avg = (f: (d: (typeof data)[number]) => number) => (full.length ? Math.round(full.reduce((a, d) => a + f(d), 0) / full.length) : 0);
   const avgIn = avg((d) => d.income_minor);
   const avgOut = avg((d) => d.expense_minor);
-  const rows = trends.data?.rows ?? [];
+  const trendTable = useColumnTable(trends.data?.rows ?? [], TREND_COLUMNS);
+  const rows = trendTable.rows;
   const sel = rows.find((r) => r.category_id === picked) ?? rows.find((r) => r.kind === "expense");
   const empty = data.length > 0 && data.every((d) => !d.income_minor && !d.expense_minor);
   return (
@@ -1456,10 +1479,10 @@ function FinanceOverview() {
             <table className="list">
               <thead>
                 <tr>
-                  <th>Kategori</th>
+                  {trendTable.head("name")}
                   <th>Udvikling</th>
-                  <th className="num" title="Gennemsnit af de måneder, der har posteringer">Gns. pr. måned</th>
-                  <th className="num">I alt</th>
+                  {trendTable.head("avg")}
+                  {trendTable.head("total")}
                 </tr>
               </thead>
               <tbody>
@@ -1582,6 +1605,35 @@ function Loans() {
   });
   const byLoan = new Map((interest.data?.loans ?? []).map((l) => [l.loan_id, l]));
   const money = (v: number | null | undefined) => (v == null ? "–" : formatMoney(afterTax ? afterDeduction(v, pct) : v));
+  type LoanRow = NonNullable<typeof q.data>["items"][number];
+  const loanMoney = (key: string, label: string, get: (l: LoanRow) => number | null | undefined): ColumnDef<LoanRow> => ({
+    key,
+    label,
+    type: "number",
+    num: true,
+    text: (l) => (get(l) == null ? "" : money(get(l))),
+    value: (l) => get(l) ?? null,
+  });
+  // Sort and filter in every column header, as in all tables (Excel-style).
+  const loanColumns: ColumnDef<LoanRow>[] = [
+    { key: "name", label: "Lån", text: (l) => String(l.name ?? "") },
+    { key: "kind", label: "Type", text: (l) => (l.kind ? optionLabel(LOAN_KINDS, l.kind) : "") },
+    { key: "balance", label: "Restgæld", type: "number", num: true, text: (l) => formatMoney(l.balance_minor as number), value: (l) => (l.balance_minor as number) ?? null },
+    {
+      key: "rate",
+      label: "Rente",
+      type: "number",
+      num: true,
+      text: (l) => (l.interest_rate == null ? "" : `${Number(l.interest_rate).toLocaleString("da-DK")} %`),
+      value: (l) => (l.interest_rate == null ? null : Number(l.interest_rate)),
+    },
+    { key: "payment", label: "Ydelse pr. måned", type: "number", num: true, text: (l) => formatMoney(l.monthly_payment_minor), value: (l) => l.monthly_payment_minor },
+    loanMoney("interest_now", "Rente pr. md.", (l) => byLoan.get(String(l.id))?.monthly_now_minor),
+    loanMoney("paid", "Betalt i renter", (l) => byLoan.get(String(l.id))?.paid_minor),
+    loanMoney("remaining", "Tilbage i renter", (l) => byLoan.get(String(l.id))?.remaining_minor),
+    { key: "end", label: "Sidste ydelse", type: "date", text: (l) => formatDate(l.end_date as string), value: (l) => (l.end_date as string) ?? null },
+  ];
+  const loanTable = useColumnTable(q.data?.items ?? [], loanColumns);
   const selectedId = params.get("loan");
   const sel = q.data?.items.find((l) => l.id === selectedId) ?? null;
   const select = (id: string | null) => setParams(id ? { tab: "loans", loan: id } : { tab: "loans" });
@@ -1631,19 +1683,11 @@ function Loans() {
         <table className="list">
           <thead>
             <tr>
-              <th>Lån</th>
-              <th>Type</th>
-              <th className="num">Restgæld</th>
-              <th className="num">Rente</th>
-              <th className="num">Ydelse pr. måned</th>
-              <th className="num">Rente pr. md.</th>
-              <th className="num">Betalt i renter</th>
-              <th className="num">Tilbage i renter</th>
-              <th>Sidste ydelse</th>
+              {loanTable.heads()}
             </tr>
           </thead>
           <tbody>
-            {(q.data?.items ?? []).map((l) => (
+            {loanTable.rows.map((l) => (
               <tr key={String(l.id)} {...rowProps(l.id === selectedId, () => select(String(l.id)))}>
                 <td>
                   {String(l.name)}
@@ -1728,6 +1772,13 @@ function Loans() {
 }
 
 /** Phase 4.2: suggestions for transactions without category, accepted one by one or all at once. */
+const SUGGESTION_COLUMNS: ColumnDef<CategorySuggestion>[] = [
+  { key: "date", label: "Dato", type: "date", text: (x) => formatDate(x.booking_date), value: (x) => x.booking_date },
+  { key: "text", label: "Tekst", text: (x) => x.text },
+  { key: "amount", label: "Beløb", type: "number", num: true, text: (x) => formatMoney(x.amount_minor), value: (x) => x.amount_minor },
+  { key: "category", label: "Forslag", text: (x) => x.category_name },
+];
+
 function CategorySuggestions() {
   const session = useSession();
   const qc = useQueryClient();
@@ -1746,6 +1797,7 @@ function CategorySuggestions() {
     onError: (e) => toast(errorText(e), "error"),
   });
   const items = q.data ?? [];
+  const suggestionTable = useColumnTable(items, SUGGESTION_COLUMNS);
   if (items.length === 0) return null;
   const ro = session.archive.readOnly;
   return (
@@ -1771,17 +1823,14 @@ function CategorySuggestions() {
         <table className="list">
           <thead>
             <tr>
-              <th>Dato</th>
-              <th>Tekst</th>
-              <th className="num">Beløb</th>
-              <th>Forslag</th>
+              {suggestionTable.heads()}
               <th>
                 <span className="sr-only">Handlinger</span>
               </th>
             </tr>
           </thead>
           <tbody>
-            {items.map((x) => (
+            {suggestionTable.rows.map((x) => (
               <tr key={x.transaction_id}>
                 <td>{formatDate(x.booking_date)}</td>
                 <td>{x.text}</td>

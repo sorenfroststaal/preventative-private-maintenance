@@ -1978,7 +1978,8 @@ body.tree-dragging * {
 }
 
 /* Column headers with the shared sort and filter menu (ColumnMenu.tsx), the same in every table. */
-.list .sort-head {
+.list .sort-head,
+.ot-table .sort-head {
   background: none;
   border: 0;
   padding: 0;
@@ -1988,11 +1989,14 @@ body.tree-dragging * {
   cursor: pointer;
   white-space: nowrap;
 }
-.list th.num .sort-head {
+.list th.num .sort-head,
+.ot-table th.num .sort-head {
   text-align: right;
 }
 .list .sort-head:hover,
-.list .sort-head:focus-visible {
+.list .sort-head:focus-visible,
+.ot-table .sort-head:hover,
+.ot-table .sort-head:focus-visible {
   color: var(--accent);
   text-decoration: underline;
 }
@@ -2220,18 +2224,18 @@ body.tree-dragging * {
 }
 
 /* Excel-style column menu: sort, text filter, checklist of values, clear filter (ColumnMenu.tsx). */
-.list .col-head {
+.col-head {
   display: inline-flex;
   align-items: center;
   gap: 0.15rem;
 }
-.list .col-head-caret {
+.col-head-caret {
   color: var(--muted);
   font-size: 0.8em;
   margin-left: 0.15rem;
 }
-.list .col-head.filtered,
-.list .col-head-filter {
+.col-head.filtered,
+.col-head-filter {
   color: var(--accent);
 }
 .col-menu {

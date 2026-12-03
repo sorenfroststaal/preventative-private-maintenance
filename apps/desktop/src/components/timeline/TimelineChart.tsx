@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import type { TimelineData, TimelineLayout, TimelineSeries, TimelineSeriesData, TimelineUnit } from "@ppm/core";
 import { bucketLong, bucketShort, formatTick, formatValue, linePath, niceTicks, segments, smoothPath, stepPath, UNIT_LABEL } from "./chartMath";
+import { useColumnTable, type ColumnDef } from "../ColumnMenu";
 
 const HEIGHT = { s: 220, m: 300, l: 420 } as const;
 
@@ -368,21 +369,32 @@ export function TimelineChart({ data, layout, colors, today, title, onZoom, onPi
 /** The same numbers as a table (accessibility and exact values). */
 export function TimelineTable({ data, layout }: { data: TimelineData; layout: TimelineLayout }) {
   const shown = layout.series.filter((s) => s.visible).map((s) => data.series.find((d) => d.id === s.id)).filter((d): d is TimelineSeriesData => !!d);
+  // Sort and filter in every column header, as in all tables (Excel-style).
+  const rows = data.buckets.map((b, i) => ({ b, i }));
+  const columns: ColumnDef<{ b: TimelineData["buckets"][number]; i: number }>[] = [
+    { key: "period", label: "Periode", text: (r) => bucketLong(r.b), value: (r) => r.i },
+    ...shown.map(
+      (s): ColumnDef<{ b: TimelineData["buckets"][number]; i: number }> => ({
+        key: s.id,
+        label: s.label,
+        type: "number",
+        num: true,
+        text: (r) => formatValue(s.values[r.i] ?? null, s.unit),
+        value: (r) => s.values[r.i] ?? null,
+      }),
+    ),
+  ];
+  const table = useColumnTable(rows, columns);
   return (
     <div className="ot-table-wrap">
       <table className="ot-table">
         <thead>
           <tr>
-            <th>Periode</th>
-            {shown.map((s) => (
-              <th key={s.id} className="num">
-                {s.label}
-              </th>
-            ))}
+            {table.heads()}
           </tr>
         </thead>
         <tbody>
-          {data.buckets.map((b, i) => (
+          {table.rows.map(({ b, i }) => (
             <tr key={b.key}>
               <td>{bucketLong(b)}</td>
               {shown.map((s) => (
