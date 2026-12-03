@@ -8,6 +8,7 @@ import { useToast } from "../layout/Shell";
 import { EntityForm } from "./EntityForm";
 import { DocumentsTab } from "./DetailTabs";
 import { Modal } from "./ui";
+import { useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { StatusBadge, TextIconButton } from "./visual";
 import { DEFECT_SEVERITY, DEFECT_STATUS, optionLabel, WO_STATUS } from "../lib/entityFields";
 import { formatDate } from "../lib/format";
@@ -71,6 +72,20 @@ function DefectDialog({ id, onClose }: { id: string; onClose(): void }) {
 }
 
 /** The item's defects and those on its components (fanen Fejl og mangler). */
+/** Columns of the defect list, with the shared sort and filter menu (Excel-style). */
+const DEFECT_COLUMNS: ColumnDef<DefectRow>[] = [
+  { key: "found", label: "Fundet", type: "date", text: (d) => formatDate(d.found_date), value: (d) => d.found_date },
+  { key: "title", label: "Fejl eller mangel", text: (d) => d.title },
+  { key: "severity", label: "Alvor", text: (d) => optionLabel(DEFECT_SEVERITY, d.severity), value: (d) => DEFECT_SEVERITY.findIndex(([k]) => k === d.severity) },
+  { key: "status", label: "Status", text: (d) => optionLabel(DEFECT_STATUS, d.status), value: (d) => DEFECT_STATUS.findIndex(([k]) => k === d.status) },
+  { key: "wo", label: "Arbejdsordre", text: (d) => d.work_order_title ?? "" },
+  {
+    key: "complaint",
+    label: "Reklamation",
+    text: (d) => (d.complaint_date ? `Reklameret ${formatDate(d.complaint_date)}` : d.within_complaint ? "Inden for reklamationsretten" : ""),
+  },
+];
+
 export function ItemDefects({ item }: { item: Row }) {
   const session = useSession();
   const qc = useQueryClient();
@@ -85,6 +100,7 @@ export function ItemDefects({ item }: { item: Row }) {
   const all = q.data ?? [];
   const closed = all.filter((d) => !isDefectOpen(d.status)).length;
   const rows = showClosed ? all : all.filter((d) => isDefectOpen(d.status));
+  const table = useColumnTable(rows, DEFECT_COLUMNS);
   const makeWo = useMutation({
     mutationFn: (d: DefectRow) => createWorkOrderForDefect(session.ctx(), d.id),
     onSuccess: async (_wo, d) => {
@@ -114,16 +130,11 @@ export function ItemDefects({ item }: { item: Row }) {
         <table className="list" aria-label="Fejl og mangler på genstanden">
           <thead>
             <tr>
-              <th>Fundet</th>
-              <th>Fejl eller mangel</th>
-              <th>Alvor</th>
-              <th>Status</th>
-              <th>Arbejdsordre</th>
-              <th>Reklamation</th>
+              {table.heads()}
             </tr>
           </thead>
           <tbody>
-            {rows.map((d) => (
+            {table.rows.map((d) => (
               <tr key={d.id} className={isDefectOpen(d.status) ? "" : "muted"}>
                 <td>{formatDate(d.found_date)}</td>
                 <td>

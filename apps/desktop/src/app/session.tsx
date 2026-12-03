@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import { friendlyDbError, makeCtx, type Archive, type Ctx, type Env, type PublicUser } from "@ppm/core";
 import type { AppInfo } from "../platform/tauri";
+import { journalFor } from "./undo";
 
 export interface Session {
   env: Env;
@@ -25,7 +26,8 @@ export function useSession(): Session {
 }
 
 export function buildCtx(env: Env, archive: Archive, user: PublicUser): Ctx {
-  return makeCtx(env, archive.db, user.id, "ui");
+  // Writes go through the undo journal so a deletion can be undone with Ctrl+Z.
+  return makeCtx(env, journalFor(archive.db, user.id).wrap(archive.db), user.id, "ui");
 }
 
 /** Friendly message for any error thrown by core. */

@@ -6,6 +6,7 @@
  * module's default icon and the record's photo at the left of a list row.
  */
 import type { DbAdapter } from "../db/adapter";
+import { recordDeletes, recordUndo } from "../db/journal";
 import { ValidationError, writeAudit, type Ctx } from "./entities";
 
 /** Record types that can have an icon: the lists with an icon column. */
@@ -169,6 +170,7 @@ export async function setRecordIcon(ctx: Ctx, type: string, id: string, value: {
     const prev = before[0] ? (JSON.parse(before[0].value_json) as unknown) : null;
     if (!next) {
       if (!before[0]) return;
+      await recordDeletes(tx, "setting", "key = ?", [key]);
       await tx.execute("DELETE FROM setting WHERE key = ?", [key]);
       await writeAudit({ ...ctx, db: tx }, "setting", key, "delete", { value: [prev, null] });
       return;
@@ -176,6 +178,9 @@ export async function setRecordIcon(ctx: Ctx, type: string, id: string, value: {
     const json = JSON.stringify(next);
     if (before[0]?.value_json === json) return;
     await tx.execute("INSERT INTO setting (key, value_json) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json", [key, json]);
+    recordUndo(tx, before[0]
+      ? { kind: "update", table: "setting", key: { key }, before: { value_json: before[0].value_json }, after: { value_json: json } }
+      : { kind: "insert", table: "setting", key: { key } });
     await writeAudit({ ...ctx, db: tx }, "setting", key, before[0] ? "update" : "create", { value: [prev, next] });
   });
 }

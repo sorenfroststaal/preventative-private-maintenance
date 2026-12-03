@@ -181,6 +181,22 @@ describe("timeline on Overblik", () => {
     expect((await screen.findByTestId("where")).textContent).toBe("/okonomi/detaljer?fra=2026-11-01&til=2026-11-30");
   });
 
+  it("the person filter limits the money series and is passed on to the detail view", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const kid = String((await createEntity(ctx, "person", { name: "Tidslinjebarn" })).id);
+    renderPanel();
+    await chart();
+    fireEvent.click(await screen.findByText("Alle personer"));
+    fireEvent.click(await screen.findByLabelText("Tidslinjebarn"));
+    expect(await screen.findByText("Tidslinjebarn", { selector: "summary" })).toBeInTheDocument();
+    // Nothing belongs to the child yet: November has no expenses.
+    const wrap = (await chart()).closest(".ot-chart") as HTMLElement;
+    fireEvent.keyDown(wrap, { key: "End" });
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/november 2026.*Udgifter0,00 kr\./));
+    fireEvent.keyDown(wrap, { key: "Enter" });
+    expect((await screen.findByTestId("where")).textContent).toBe(`/okonomi/detaljer?fra=2026-11-01&til=2026-11-30&personer=${kid}`);
+  });
+
   it("a mouse click on the chart picks the month under the pointer", async () => {
     renderPanel();
     const svg = await chart();

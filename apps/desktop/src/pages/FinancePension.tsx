@@ -2,12 +2,13 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { pensionSummary, testamentList, type PensionItem, type TestamentItem } from "@ppm/core";
+import { pensionSummary, testamentList, type PensionItem, type PensionPersonGroup, type TestamentItem } from "@ppm/core";
 import { useSession } from "../app/session";
 import { EntityForm } from "../components/EntityForm";
 import { DocumentsTab } from "../components/DetailTabs";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { Empty, Modal, rowProps, Tabs } from "../components/ui";
+import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { StatusBadge } from "../components/visual";
 import { formatDate, formatMoney } from "../lib/format";
 import { optionLabel, PENSION_KINDS, TESTAMENT_FORMS, TESTAMENT_KINDS } from "../lib/entityFields";
@@ -42,6 +43,33 @@ function coverText(p: PensionItem): string {
 }
 
 /** Pension schemes with totals overall and per person, and a detail pane with form and documents. */
+/** An amount column with the shared sort and filter menu. */
+function moneyCol<T>(key: string, label: string, get: (r: T) => number | null | undefined): ColumnDef<T> {
+  return { key, label, type: "number", num: true, text: (r) => formatMoney(get(r) ?? null), value: (r) => get(r) ?? null };
+}
+
+const PERSON_COLUMNS: ColumnDef<PensionPersonGroup>[] = [
+  { key: "person", label: "Person", text: (g) => g.person_name ?? "Ingen ejer angivet" },
+  { key: "count", label: "Ordninger", type: "number", num: true, text: (g) => String(g.count), value: (g) => g.count },
+  moneyCol("value", "Depotværdi", (g) => g.value_minor),
+  moneyCol("contribution", "Indbetaling pr. md.", (g) => g.contribution_monthly_minor),
+  moneyCol("payout", "Udbetaling pr. md.", (g) => g.payout_monthly_minor),
+  moneyCol("death", "Ved død", (g) => g.death_cover_minor),
+  moneyCol("disability", "Erhvervsevne pr. md.", (g) => g.disability_monthly_minor),
+  moneyCol("critical", "Kritisk sygdom", (g) => g.critical_illness_minor),
+];
+
+const PENSION_COLUMNS: ColumnDef<PensionItem>[] = [
+  { key: "name", label: "Ordning", text: (p) => String(p.name ?? "") },
+  { key: "owner", label: "Ejer", text: (p) => p.person_name ?? "" },
+  { key: "kind", label: "Type", text: (p) => (p.kind ? optionLabel(PENSION_KINDS, p.kind) : "") },
+  moneyCol("value", "Depotværdi", (p) => p.value_minor as number | null),
+  moneyCol("contribution", "Indbetaling pr. md.", (p) => p.contribution_monthly_minor as number | null),
+  moneyCol("payout", "Udbetaling pr. md.", (p) => p.payout_monthly_minor as number | null),
+  { key: "from", label: "Udbetaling fra", text: (p) => payoutFrom(p) },
+  { key: "covers", label: "Dækninger", text: (p) => coverText(p) },
+];
+
 export function Pensions() {
   const session = useSession();
   const [params, setParams] = useSearchParams();
@@ -57,6 +85,8 @@ export function Pensions() {
     setParams(id ? { tab: "pension", pension: id } : { tab: "pension" });
   const t = q.data?.totals;
   const persons = q.data?.persons ?? [];
+  const perPerson = useColumnTable(persons, PERSON_COLUMNS);
+  const table = useColumnTable(q.data?.items ?? [], PENSION_COLUMNS);
   return (
     <div>
       <div className="row">
@@ -83,18 +113,11 @@ export function Pensions() {
         <table className="list" aria-label="Pension pr. person">
           <thead>
             <tr>
-              <th>Person</th>
-              <th className="num">Ordninger</th>
-              <th className="num">Depotværdi</th>
-              <th className="num">Indbetaling pr. md.</th>
-              <th className="num">Udbetaling pr. md.</th>
-              <th className="num">Ved død</th>
-              <th className="num">Erhvervsevne pr. md.</th>
-              <th className="num">Kritisk sygdom</th>
+              {perPerson.heads()}
             </tr>
           </thead>
           <tbody>
-            {persons.map((g) => (
+            {perPerson.rows.map((g) => (
               <tr key={g.person_id ?? "none"}>
                 <td>{g.person_name ?? <span className="muted">Ingen ejer angivet</span>}</td>
                 <td className="num">{g.count}</td>
@@ -113,18 +136,11 @@ export function Pensions() {
         <table className="list" aria-label="Pensionsordninger">
           <thead>
             <tr>
-              <th>Ordning</th>
-              <th>Ejer</th>
-              <th>Type</th>
-              <th className="num">Depotværdi</th>
-              <th className="num">Indbetaling pr. md.</th>
-              <th className="num">Udbetaling pr. md.</th>
-              <th>Udbetaling fra</th>
-              <th>Dækninger</th>
+              {table.heads()}
             </tr>
           </thead>
           <tbody>
-            {(q.data?.items ?? []).map((p) => (
+            {table.rows.map((p) => (
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => select(String(p.id)))}>
                 <td>
                   {String(p.name)}
@@ -234,6 +250,15 @@ function persons(t: TestamentItem): string {
   return [t.person_name, t.co_person_name].filter(Boolean).join(" og ") || "–";
 }
 
+const TESTAMENT_COLUMNS: ColumnDef<TestamentItem>[] = [
+  { key: "title", label: "Titel", text: (t) => String(t.title ?? "") },
+  { key: "kind", label: "Type", text: (t) => (t.kind ? optionLabel(TESTAMENT_KINDS, t.kind) : "") },
+  { key: "person", label: "Person", text: (t) => persons(t) },
+  { key: "signed", label: "Underskrevet", type: "date", text: (t) => formatDate(t.signed_date as string | null), value: (t) => (t.signed_date as string | null) ?? null },
+  { key: "storage", label: "Originalen opbevares", text: (t) => (t.storage_location as string | null) ?? "" },
+  { key: "status", label: "Status", text: (t) => STATUS_LABEL[t.status] },
+];
+
 /** Testaments and related arrangements (ægtepagt, fremtidsfuldmagt), valid ones first. */
 export function Testaments() {
   const session = useSession();
@@ -244,6 +269,7 @@ export function Testaments() {
     queryKey: ["testament", "list", today],
     queryFn: () => testamentList(session.archive.db, { today }),
   });
+  const table = useColumnTable(q.data ?? [], TESTAMENT_COLUMNS);
   const selectedId = params.get("testamente");
   const sel = q.data?.find((t) => t.id === selectedId) ?? null;
   const select = (id: string | null) =>
@@ -263,16 +289,11 @@ export function Testaments() {
         <table className="list" aria-label="Testamenter">
           <thead>
             <tr>
-              <th>Titel</th>
-              <th>Type</th>
-              <th>Person</th>
-              <th>Underskrevet</th>
-              <th>Originalen opbevares</th>
-              <th>Status</th>
+              {table.heads()}
             </tr>
           </thead>
           <tbody>
-            {(q.data ?? []).map((t) => (
+            {table.rows.map((t) => (
               <tr
                 key={String(t.id)}
                 {...rowProps(t.id === selectedId, () => select(String(t.id)))}

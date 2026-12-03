@@ -9,6 +9,7 @@ import { withCategoryPaths } from "./categories";
 import { createEntity, mustGet, updateEntity, ValidationError, type Ctx } from "./entities";
 import { monthlyAverage } from "./modules";
 import { getSetting } from "./settings";
+import { partySql } from "./transactionParties";
 
 // ---------- Parsing primitives ----------
 
@@ -403,7 +404,7 @@ export function suggestPattern(text: string): string {
 
 export async function listTransactions(
   db: DbAdapter,
-  f: { accountId?: string; from?: string; to?: string; categoryId?: string; text?: string; uncategorized?: boolean; limit?: number } = {},
+  f: { accountId?: string; from?: string; to?: string; categoryId?: string; text?: string; uncategorized?: boolean; parties?: string[]; limit?: number } = {},
 ): Promise<Row[]> {
   const conds: string[] = [];
   const params: SqlValue[] = [];
@@ -416,6 +417,11 @@ export async function listTransactions(
   if (f.to) add("t.booking_date <= ?", f.to);
   if (f.categoryId) add("t.category_id = ?", f.categoryId);
   if (f.uncategorized) add("t.category_id IS NULL");
+  const party = partySql(f.parties);
+  if (party.sql) {
+    conds.push(party.sql);
+    params.push(...party.params);
+  }
   if (f.text) {
     conds.push("(t.text LIKE ? OR t.note LIKE ?)");
     params.push(`%${f.text}%`, `%${f.text}%`);

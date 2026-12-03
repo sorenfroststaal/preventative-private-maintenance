@@ -1,10 +1,19 @@
 import { useEffect, useState } from "react";
 import { PersonPicker } from "../components/PersonPicker";
+import { PartyFilter } from "../components/PartyFilter";
 import { Link, useSearchParams } from "react-router-dom";
 import { DocumentsTab } from "../components/DetailTabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   acceptCategorySuggestions,
+  itemOptions,
+  listHouseholds,
+  partiesLabel,
+  setTransactionItem,
+  setTransactionParties,
+  transactionItems,
+  transactionParties,
+  type TransactionParties,
   personLinks,
   setPersonLinks,
   BANK_PRESETS,
@@ -61,7 +70,8 @@ import {
 import { errorText, useSession } from "../app/session";
 import { pickFiles } from "../platform/tauri";
 import { EntityForm, RefSelect } from "../components/EntityForm";
-import { Empty, includesText, Modal, rowProps, SearchBox, Tabs, useSort } from "../components/ui";
+import { Empty, includesText, Modal, rowProps, SearchBox, Tabs } from "../components/ui";
+import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { formatDate, formatMoney, MONTH_NAMES } from "../lib/format";
 import { optionLabel, PERIODS } from "../lib/entityFields";
 import { useToast } from "../layout/Shell";
@@ -100,7 +110,6 @@ function useCategories() {
   return useQuery({ queryKey: ["category", "all"], queryFn: () => listEntities(archive.db, "category", { orderBy: "name" }) });
 }
 
-type TxSortKey = "date" | "text" | "type" | "amount" | "category";
 const TX_TYPE_LABEL = { expense: "Udgift", income: "Indtægt", transfer: "Overførsel" } as const;
 
 /**
@@ -137,13 +146,20 @@ function Transactions() {
   const [learn, setLearn] = useState<{ tx: Row; categoryId: string; pattern: string } | null>(null);
   const [linkTx, setLinkTx] = useState<Row | null>(null);
   const [noteTx, setNoteTx] = useState<Row | null>(null);
+  const [partyTx, setPartyTx] = useState<Row | null>(null);
+  const [itemTx, setItemTx] = useState<Row | null>(null);
+  const [parties, setParties] = useState<string[]>([]);
   const cats = useCategories();
   const from = period.from || undefined;
   const to = period.to || undefined;
   const list = useQuery({
-    queryKey: ["bank_transaction", text, onlyUncat, from ?? "", to ?? ""],
-    queryFn: () => listTransactions(session.archive.db, { text: text || undefined, uncategorized: onlyUncat, from, to, limit: 5000 }),
+    queryKey: ["bank_transaction", text, onlyUncat, from ?? "", to ?? "", parties],
+    queryFn: () => listTransactions(session.archive.db, { text: text || undefined, uncategorized: onlyUncat, from, to, parties, limit: 5000 }),
   });
+  const partiesQ = useQuery({ queryKey: ["bank_transaction", "parties"], queryFn: () => transactionParties(session.archive.db) });
+  const itemsQ = useQuery({ queryKey: ["bank_transaction", "items"], queryFn: () => transactionItems(session.archive.db) });
+  const partiesOf = (t: Row) => partiesQ.data?.get(String(t.id));
+  const itemLabel = (t: Row) => (itemsQ.data?.get(String(t.id)) ?? []).map((i) => i.label).join(", ");
   const setCat = useMutation({
     mutationFn: (v: { id: string; categoryId: string | null; learnPattern?: string }) =>
       setTransactionCategory(session.ctx(), v.id, v.categoryId, { learnPattern: v.learnPattern }),
@@ -154,9 +170,6 @@ function Transactions() {
     },
     onError: (e) => toast(errorText(e), "error"),
   });
-  const [typeFilter, setTypeFilter] = useState("");
-  const [catFilter, setCatFilter] = useState("");
-  const { head, sorted } = useSort<TxSortKey>({ key: "date", dir: -1 }, ["date", "amount"]);
   const catById = new Map((cats.data ?? []).map((c) => [String(c.id), c]));
   const catPaths = categoryPathMap((cats.data ?? []).map((c) => ({ id: String(c.id), name: String(c.name), parent_id: c.parent_id ? String(c.parent_id) : null })));
   const catLabel = (id: unknown) => (id ? (catPaths.get(String(id)) ?? null) : null);
@@ -167,27 +180,31 @@ function Transactions() {
     return Number(t.amount_minor) < 0 ? "expense" : "income";
   };
   const catOptions = [...(cats.data ?? [])].map((c) => ({ id: String(c.id), kind: String(c.kind), label: catLabel(c.id)! })).sort((x, y) => x.label.localeCompare(y.label, "da"));
-  const rows = sorted(
-    (list.data ?? []).filter((t) => (!typeFilter || typeOf(t) === typeFilter) && (!catFilter || (catFilter === "none" ? !t.category_id : String(t.category_id ?? "") === catFilter))),
-    (t, key) => {
-      switch (key) {
-        case "text":
-          return String(t.text);
-        case "type":
-          return TX_TYPE_LABEL[typeOf(t)];
-        case "amount":
-          return Number(t.amount_minor);
-        case "category":
-          return catLabel(t.category_id);
-        default:
-          return String(t.booking_date);
-      }
+  // Sort and filter in every column header, the same way as in all other tables (Excel-style).
+  const txColumns: ColumnDef<Row>[] = [
+    { key: "date", label: "Dato", type: "date", text: (t) => formatDate(t.booking_date as string), value: (t) => String(t.booking_date) },
+    { key: "text", label: "Tekst", text: (t) => String(t.text ?? "") },
+    { key: "account", label: "Konto", text: (t) => String(t.account_name ?? "") },
+    { key: "type", label: "Type", text: (t) => TX_TYPE_LABEL[typeOf(t)] },
+    { key: "amount", label: "Beløb", type: "number", num: true, text: (t) => formatMoney(t.amount_minor as number), value: (t) => Number(t.amount_minor) },
+    { key: "category", label: "Kategori", text: (t) => catLabel(t.category_id) ?? "" },
+    {
+      key: "persons",
+      label: "Personer",
+      text: (t) => partiesLabel(partiesOf(t)),
+      group: (t) => {
+        const p = partiesOf(t);
+        return p ? [...(p.household ? [p.household.name] : []), ...p.persons.map((x) => x.name)] : [];
+      },
     },
-  );
+    { key: "item", label: "Komponent", text: (t) => itemLabel(t), group: (t) => (itemsQ.data?.get(String(t.id)) ?? []).map((i) => i.label) },
+  ];
+  const table = useColumnTable(list.data ?? [], txColumns, { sort: { key: "date", dir: -1 } });
+  const rows = table.rows;
   const sum = rows.reduce((a, t) => a + Number(t.amount_minor), 0);
   const income = rows.filter((t) => typeOf(t) === "income").reduce((a, t) => a + Number(t.amount_minor), 0);
   const expense = rows.filter((t) => typeOf(t) === "expense").reduce((a, t) => a + Number(t.amount_minor), 0);
-  const filtering = Boolean(typeFilter || catFilter);
+  const filtering = Boolean(table.filtering || parties.length);
 
   return (
     <div>
@@ -219,21 +236,7 @@ function Transactions() {
           Til
           <input type="date" value={period.to} min={period.from || undefined} onChange={(e) => setPeriod((p) => ({ ...p, to: e.target.value }))} />
         </label>
-        <select aria-label="Filtrér på type" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-          <option value="">Indtægter og udgifter</option>
-          <option value="income">Indtægter</option>
-          <option value="expense">Udgifter</option>
-          <option value="transfer">Overførsler</option>
-        </select>
-        <select aria-label="Filtrér på kategori" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
-          <option value="">Alle kategorier</option>
-          <option value="none">Uden kategori</option>
-          {catOptions.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
-        </select>
+        <PartyFilter value={parties} onChange={setParties} />
         <label className="inline">
           <input type="checkbox" checked={onlyUncat} onChange={(e) => setOnlyUncat(e.target.checked)} /> Kun uden kategori
         </label>
@@ -241,8 +244,8 @@ function Transactions() {
           <button
             className="link"
             onClick={() => {
-              setTypeFilter("");
-              setCatFilter("");
+              table.clearFilters();
+              setParties([]);
             }}
           >
             Nulstil filtre
@@ -252,11 +255,7 @@ function Transactions() {
       <table className="list sortable" aria-label="Posteringer">
         <thead>
           <tr>
-            {head("date", "Dato")}
-            {head("text", "Tekst")}
-            {head("type", "Type")}
-            {head("amount", "Beløb", { num: true })}
-            {head("category", "Kategori")}
+            {table.heads()}
             <th />
           </tr>
         </thead>
@@ -268,6 +267,7 @@ function Transactions() {
                 {String(t.text)}
                 {t.note ? <div className="small muted tx-note">{String(t.note)}</div> : null}
               </td>
+              <td className="small">{String(t.account_name ?? "")}</td>
               <td>
                 <span className={`tx-type ${typeOf(t)}`}>{TX_TYPE_LABEL[typeOf(t)]}</span>
               </td>
@@ -289,6 +289,19 @@ function Transactions() {
                 {t.category_source === "rule" && <span className="small muted"> (regel)</span>}
               </td>
               <td>
+                <PartiesCell parties={partiesOf(t)} text={String(t.text)} readOnly={session.archive.readOnly} onEdit={() => setPartyTx(t)} />
+              </td>
+              <td>
+                <button
+                  className={`link tx-cell${itemLabel(t) ? "" : " muted"}`}
+                  aria-label={`Komponent for ${t.text}`}
+                  disabled={session.archive.readOnly}
+                  onClick={() => setItemTx(t)}
+                >
+                  {itemLabel(t) || "– ingen –"}
+                </button>
+              </td>
+              <td>
                 <button className="link" onClick={() => setLinkTx(t)}>
                   Kobl
                 </button>{" "}
@@ -306,7 +319,7 @@ function Transactions() {
           ))}
           {list.data && rows.length === 0 && (
             <tr>
-              <td colSpan={6} className="muted">
+              <td colSpan={9} className="muted">
                 {list.data.length === 0 ? "Ingen posteringer i perioden. Importér et kontoudtog, eller vælg en anden periode." : "Ingen posteringer passer til filtrene."}
               </td>
             </tr>
@@ -314,7 +327,7 @@ function Transactions() {
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={3}>
+            <td colSpan={4}>
               I alt ({rows.length})
               {(income !== 0 || expense !== 0) && (
                 <span className="small muted">
@@ -324,7 +337,7 @@ function Transactions() {
               )}
             </td>
             <td className="num">{formatMoney(sum)}</td>
-            <td colSpan={2} />
+            <td colSpan={4} />
           </tr>
         </tfoot>
       </table>
@@ -361,7 +374,139 @@ function Transactions() {
       )}
       {linkTx && <LinkTransaction tx={linkTx} onClose={() => setLinkTx(null)} />}
       {noteTx && <TransactionNote tx={noteTx} onClose={() => setNoteTx(null)} />}
+      {partyTx && <TransactionPartiesDialog tx={partyTx} current={partiesOf(partyTx)} onClose={() => setPartyTx(null)} />}
+      {itemTx && <TransactionItemDialog tx={itemTx} current={itemsQ.data?.get(String(itemTx.id))?.[0]?.id ?? null} onClose={() => setItemTx(null)} />}
     </div>
+  );
+}
+
+/** Persons and household of a transaction as small chips, or "– ingen –"; a click opens the dialog. */
+function PartiesCell({ parties, text, readOnly, onEdit }: { parties: TransactionParties | undefined; text: string; readOnly: boolean; onEdit(): void }) {
+  const names = [...(parties?.household ? [{ id: parties.household.id, name: parties.household.name, household: true }] : []), ...(parties?.persons ?? []).map((p) => ({ ...p, household: false }))];
+  return (
+    <button className="link tx-cell tx-parties" aria-label={`Personer for ${text}`} disabled={readOnly} onClick={onEdit}>
+      {names.length === 0 ? (
+        <span className="muted">– ingen –</span>
+      ) : (
+        names.map((n) => (
+          <span key={n.id} className={`tx-party${n.household ? " household" : ""}`} title={n.household ? `Husstand: ${n.name}` : n.name}>
+            {n.name}
+          </span>
+        ))
+      )}
+    </button>
+  );
+}
+
+function TransactionPartiesDialog({ tx, current, onClose }: { tx: Row; current: TransactionParties | undefined; onClose(): void }) {
+  const session = useSession();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const households = useQuery({ queryKey: ["household", "list"], queryFn: () => listHouseholds(session.archive.db) });
+  const [personIds, setPersonIds] = useState<string[]>((current?.persons ?? []).map((p) => p.id));
+  const [householdId, setHouseholdId] = useState<string | null>(current?.household?.id ?? null);
+  const save = useMutation({
+    mutationFn: () => setTransactionParties(session.ctx(), String(tx.id), { personIds, householdId }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["bank_transaction"] });
+      await qc.invalidateQueries({ queryKey: ["timeline-data"] });
+      toast("Personerne er gemt");
+      onClose();
+    },
+    onError: (e) => toast(errorText(e), "error"),
+  });
+  return (
+    <Modal title="Personer på postering" onClose={onClose}>
+      <p>
+        {formatDate(tx.booking_date as string)} · {String(tx.text)} · {formatMoney(tx.amount_minor as number)}
+      </p>
+      {households.data && households.data.length > 0 ? (
+        <div className="person-picker">
+          <div className="small">Husstand</div>
+          <div className="row" role="group" aria-label="Husstand">
+            {households.data.map((h) => (
+              <button key={h.id} type="button" className="person-toggle household" aria-pressed={householdId === h.id} onClick={() => setHouseholdId(householdId === h.id ? null : h.id)}>
+                {h.name}
+                {h.kind === "external" ? <span className="small muted"> (anden husstand)</span> : null}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        households.data && <p className="small muted">Opret en husstand under Lister → Husstande for at markere en postering som fælles for husstanden.</p>
+      )}
+      <PersonPicker label="Personer" value={personIds} onChange={setPersonIds} all />
+      <div className="row">
+        <button className="primary" disabled={save.isPending} onClick={() => save.mutate()}>
+          Gem
+        </button>
+        {(personIds.length > 0 || householdId) && (
+          <button
+            onClick={() => {
+              setPersonIds([]);
+              setHouseholdId(null);
+            }}
+          >
+            Fjern alle
+          </button>
+        )}
+        <button onClick={onClose}>Annuller</button>
+      </div>
+    </Modal>
+  );
+}
+
+function TransactionItemDialog({ tx, current, onClose }: { tx: Row; current: string | null; onClose(): void }) {
+  const session = useSession();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const items = useQuery({ queryKey: ["item", "options"], queryFn: () => itemOptions(session.archive.db) });
+  const [itemId, setItemId] = useState(current ?? "");
+  const [match, setMatch] = useState("");
+  const options = (items.data ?? []).filter((o) => o.id === itemId || o.label.toLocaleLowerCase("da").includes(match.trim().toLocaleLowerCase("da")));
+  const save = useMutation({
+    mutationFn: (id: string | null) => setTransactionItem(session.ctx(), String(tx.id), id),
+    onSuccess: async (_r, id) => {
+      await qc.invalidateQueries({ queryKey: ["bank_transaction"] });
+      await qc.invalidateQueries({ queryKey: ["item"] });
+      toast(id ? "Posteringen er knyttet til komponenten" : "Komponenten er fjernet fra posteringen");
+      onClose();
+    },
+    onError: (e) => toast(errorText(e), "error"),
+  });
+  return (
+    <Modal title="Komponent på postering" onClose={onClose}>
+      <p>
+        {formatDate(tx.booking_date as string)} · {String(tx.text)} · {formatMoney(tx.amount_minor as number)}
+      </p>
+      {items.data && items.data.length === 0 ? (
+        <p className="small muted">Der er ingen genstande eller komponenter endnu. Opret dem under Bolig og inventar.</p>
+      ) : (
+        <>
+          <label>
+            Søg
+            <input value={match} autoFocus onChange={(e) => setMatch(e.target.value)} placeholder="Navn på genstand eller komponent" />
+          </label>
+          <label>
+            Genstand eller komponent
+            <select value={itemId} onChange={(e) => setItemId(e.target.value)} size={Math.min(10, Math.max(4, options.length + 1))}>
+              <option value="">– ingen –</option>
+              {options.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+      <div className="row">
+        <button className="primary" disabled={save.isPending || (itemId || null) === current} onClick={() => save.mutate(itemId || null)}>
+          Gem
+        </button>
+        <button onClick={onClose}>Annuller</button>
+      </div>
+    </Modal>
   );
 }
 
@@ -459,6 +604,14 @@ function LinkTransaction({ tx, onClose }: { tx: Row; onClose(): void }) {
   );
 }
 
+type SampleRow = ImportPreview["sample"][number];
+const SAMPLE_COLUMNS: ColumnDef<SampleRow>[] = [
+  { key: "date", label: "Dato", type: "date", text: (r) => formatDate(r.booking_date), value: (r) => r.booking_date },
+  { key: "text", label: "Tekst", text: (r) => r.text },
+  { key: "amount", label: "Beløb", type: "number", num: true, text: (r) => formatMoney(r.amount_minor), value: (r) => r.amount_minor },
+  { key: "status", label: "Status", text: (r) => (r.duplicate ? "Dublet" : "Ny") },
+];
+
 function ImportWizard() {
   const session = useSession();
   const qc = useQueryClient();
@@ -477,6 +630,7 @@ function ImportWizard() {
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const sampleTable = useColumnTable(preview?.sample ?? [], SAMPLE_COLUMNS);
 
   async function choose() {
     const [p] = await pickFiles("Vælg kontoudtog (CSV)", { filterName: "CSV", extensions: ["csv", "txt"] });
@@ -705,14 +859,11 @@ function ImportWizard() {
           <table className="list">
             <thead>
               <tr>
-                <th>Dato</th>
-                <th>Tekst</th>
-                <th className="num">Beløb</th>
-                <th />
+                {sampleTable.heads()}
               </tr>
             </thead>
             <tbody>
-              {preview.sample.map((r) => (
+              {sampleTable.rows.map((r) => (
                 <tr key={r.line} className={r.duplicate ? "muted" : ""}>
                   <td>{formatDate(r.booking_date)}</td>
                   <td>{r.text}</td>
@@ -730,6 +881,13 @@ function ImportWizard() {
     </div>
   );
 }
+
+type BudgetLine = Awaited<ReturnType<typeof budgetVsActual>>[number];
+const BUDGET_COLUMNS: ColumnDef<BudgetLine>[] = [
+  { key: "category", label: "Kategori", text: (r) => `${r.parent_name ? `${r.parent_name} › ` : ""}${r.name}` },
+  { key: "per_month", label: "Budget pr. md.", type: "number", num: true, text: (r) => (r.per_month == null ? "" : formatMoney(r.per_month)), value: (r) => r.per_month },
+  { key: "year", label: "År", type: "number", num: true, text: (r) => formatMoney(r.actual_total), value: (r) => r.actual_total },
+];
 
 function Budget() {
   const session = useSession();
@@ -777,7 +935,8 @@ function Budget() {
   }, [showAll, rows.data, budget, hasLines]);
   useEffect(() => setShowAll(null), [budget?.id]);
   const expanded = showAll ?? !hasLines;
-  const shown = expanded ? all : all.filter((r) => r.budget_total !== 0 || r.actual_total !== 0 || r.per_month !== null);
+  const budgetTable = useColumnTable(expanded ? all : all.filter((r) => r.budget_total !== 0 || r.actual_total !== 0 || r.per_month !== null), BUDGET_COLUMNS);
+  const shown = budgetTable.rows;
   const years = [...new Set([year - 1, year, year + 1, ...(budgets.data ?? []).map((b) => Number(b.year))])].sort((x, y) => y - x);
   const totals = (kind: string) => shown.filter((r) => r.kind === kind).reduce((a, r) => ({ budget: a.budget + r.budget_total, actual: a.actual + r.actual_total }), { budget: 0, actual: 0 });
   const exp = totals("expense");
@@ -850,14 +1009,14 @@ function Budget() {
             <table className="list budget" aria-label={`Budget ${selectedYear}`}>
               <thead>
                 <tr>
-                  <th>Kategori</th>
-                  <th className="num">Budget pr. md.</th>
+                  {budgetTable.head("category")}
+                  {budgetTable.head("per_month")}
                   {MONTH_NAMES.map((m) => (
                     <th key={m} className="num">
                       {m.slice(0, 3)}
                     </th>
                   ))}
-                  <th className="num">År</th>
+                  {budgetTable.head("year")}
                 </tr>
               </thead>
               <tbody>
@@ -961,20 +1120,14 @@ function MonthlyInput({ label, value, disabled, onSave }: { label: string; value
 
 const priorityLabel = (p: unknown) => RECURRING_PRIORITY.find(([n]) => n === Number(p))?.[1] ?? "";
 
-type RecSortKey = "name" | "category" | "priority" | "amount" | "period" | "monthly" | "payment" | "binding";
-
 function Recurring() {
   const session = useSession();
   const { archive } = session;
   const qc = useQueryClient();
   const toast = useToast();
   const [editing, setEditing] = useState<Row | "new" | null>(null);
-  const { head, sorted } = useSort<RecSortKey>({ key: "name", dir: 1 }, ["priority", "amount", "period", "monthly"]);
   const [personFilter, setPersonFilter] = useState("");
   const [text, setText] = useState("");
-  const [catFilter, setCatFilter] = useState("");
-  const [prioFilter, setPrioFilter] = useState("");
-  const [payFilter, setPayFilter] = useState("");
   const today = session.env.clock.today();
   const [, setParams] = useSearchParams();
   const fixed = useQuery({ queryKey: ["recurring_expense", "with-loans", today], queryFn: () => fixedCostsWithLoans(archive.db, { today }) });
@@ -992,41 +1145,28 @@ function Recurring() {
   });
   const recLinks = useQuery({ queryKey: ["person_link", "recurring_expense"], queryFn: () => personLinks(archive.db, "recurring_expense") });
   const all = q.data?.items ?? [];
-  const sortValue = (r: (typeof all)[number], key: RecSortKey): string | number | null => {
-    switch (key) {
-      case "category":
-        return r.category_name == null ? null : String(r.category_name);
-      case "priority":
-        return r.priority == null ? null : Number(r.priority);
-      case "amount":
-        return Number(r.amount_minor);
-      case "period":
-        return ["month", "quarter", "half_year", "year"].indexOf(String(r.period));
-      case "monthly":
-        return r.ended ? -1 : r.monthly_minor;
-      case "payment":
-        return r.payment_channel_name == null ? null : String(r.payment_channel_name);
-      case "binding":
-        return (r.binding_until ?? r.end_date ?? null) as string | null;
-      default:
-        return String(r.name);
-    }
-  };
-  const filtered = all.filter(
-    (r) =>
-      (!personFilter || (recLinks.data?.get(String(r.id)) ?? []).some((p) => p.id === personFilter)) &&
-      (!text || includesText(r, ["name", "category_name", "payment_channel_name", "payment_account_name", "notes", "property_name", "vehicle_name", "person_name"], text)) &&
-      (!catFilter || (catFilter === "none" ? !r.category_id : r.category_id === catFilter)) &&
-      (!prioFilter || (prioFilter === "none" ? r.priority == null : String(r.priority) === prioFilter)) &&
-      (!payFilter || (payFilter === "none" ? !r.payment_channel_id : r.payment_channel_id === payFilter)),
-  );
-  const items = sorted(
-    [...filtered].sort((x, y) => String(x.name).localeCompare(String(y.name), "da")),
-    sortValue,
-  );
-  const filtering = Boolean(personFilter || text || catFilter || prioFilter || payFilter);
-  const categories = [...new Map(all.filter((r) => r.category_id).map((r) => [String(r.category_id), String(r.category_name)])).entries()].sort((x, y) => x[1].localeCompare(y[1], "da"));
-  const channels = [...new Map(all.filter((r) => r.payment_channel_id).map((r) => [String(r.payment_channel_id), String(r.payment_channel_name)])).entries()].sort((x, y) => x[1].localeCompare(y[1], "da"));
+  type Rec = (typeof all)[number];
+  const filtered = all
+    .filter(
+      (r) =>
+        (!personFilter || (recLinks.data?.get(String(r.id)) ?? []).some((p) => p.id === personFilter)) &&
+        (!text || includesText(r, ["name", "category_name", "payment_channel_name", "payment_account_name", "notes", "property_name", "vehicle_name", "person_name"], text)),
+    )
+    .sort((x, y) => String(x.name).localeCompare(String(y.name), "da"));
+  // Sort and filter in every column header, as in all tables (Excel-style).
+  const recColumns: ColumnDef<Rec>[] = [
+    { key: "name", label: "Navn", text: (r) => String(r.name) },
+    { key: "category", label: "Kategori", text: (r) => String(r.category_name ?? "") },
+    { key: "priority", label: "Prioritet", text: (r) => (r.priority == null ? "Ikke vurderet" : `${Number(r.priority)} – ${priorityLabel(r.priority)}`), value: (r) => (r.priority == null ? null : Number(r.priority)) },
+    { key: "amount", label: "Beløb", type: "number", num: true, text: (r) => formatMoney(r.amount_minor as number), value: (r) => Number(r.amount_minor) },
+    { key: "period", label: "Pr.", text: (r) => optionLabel(PERIODS, r.period), value: (r) => ["month", "quarter", "half_year", "year"].indexOf(String(r.period)) },
+    { key: "monthly", label: "Pr. måned", type: "number", num: true, text: (r) => (r.ended ? "Ophørt" : formatMoney(r.monthly_minor)), value: (r) => (r.ended ? -1 : r.monthly_minor) },
+    { key: "payment", label: "Betaling", text: (r) => String(r.payment_channel_name ?? "") },
+    { key: "binding", label: "Binding / slut", type: "date", text: (r) => (r.binding_until ? formatDate(r.binding_until as string) : r.end_date ? formatDate(r.end_date as string) : ""), value: (r) => (r.binding_until ?? r.end_date ?? null) as string | null },
+  ];
+  const table = useColumnTable(filtered, recColumns, { sort: { key: "name", dir: 1 } });
+  const items = table.rows;
+  const filtering = Boolean(personFilter || text || table.filtering);
   const shownTotal = items.filter((r) => !r.ended).reduce((a, r) => a + r.monthly_minor, 0);
   const byP = q.data?.monthly_by_priority ?? {};
   const optional = (byP["1"] ?? 0) + (byP["2"] ?? 0);
@@ -1043,41 +1183,12 @@ function Recurring() {
       </div>
       <div className="row filters">
         <SearchBox value={text} onChange={setText} placeholder="Søg i faste udgifter" />
-        <select aria-label="Filtrér på kategori" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
-          <option value="">Alle kategorier</option>
-          {categories.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-          <option value="none">Uden kategori</option>
-        </select>
-        <select aria-label="Filtrér på prioritet" value={prioFilter} onChange={(e) => setPrioFilter(e.target.value)}>
-          <option value="">Alle prioriteter</option>
-          {RECURRING_PRIORITY.map(([n, l]) => (
-            <option key={n} value={String(n)}>
-              {n} – {l}
-            </option>
-          ))}
-          <option value="none">Ikke vurderet</option>
-        </select>
-        <select aria-label="Filtrér på betaling" value={payFilter} onChange={(e) => setPayFilter(e.target.value)}>
-          <option value="">Alle betalingsmåder</option>
-          {channels.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-          <option value="none">Uden betalingsmåde</option>
-        </select>
         {filtering && (
           <button
             className="link"
             onClick={() => {
               setText("");
-              setCatFilter("");
-              setPrioFilter("");
-              setPayFilter("");
+              table.clearFilters();
               setPersonFilter("");
             }}
           >
@@ -1088,14 +1199,7 @@ function Recurring() {
       <table className="list sortable">
         <thead>
           <tr>
-            {head("name", "Navn")}
-            {head("category", "Kategori")}
-            {head("priority", "Prioritet")}
-            {head("amount", "Beløb", { num: true })}
-            {head("period", "Pr.")}
-            {head("monthly", "Pr. måned", { num: true })}
-            {head("payment", "Betaling")}
-            {head("binding", "Binding / slut")}
+            {table.heads()}
             <th>
               <span className="sr-only">Handlinger</span>
             </th>
@@ -1166,7 +1270,7 @@ function Recurring() {
         <tfoot>
           {filtering ? (
             <tr>
-              <td colSpan={5}>{personFilter && !text && !catFilter && !prioFilter && !payFilter ? "I alt pr. måned for den valgte person" : `I alt pr. måned for de viste (${items.length})`}</td>
+              <td colSpan={5}>{personFilter && !text && !table.filtering ? "I alt pr. måned for den valgte person" : `I alt pr. måned for de viste (${items.length})`}</td>
               <td className="num">
                 <strong>{formatMoney(shownTotal)}</strong>
               </td>
@@ -1296,6 +1400,14 @@ function Accounts() {
 }
 
 /** Økonomi → Overblik: income/expense over time, the food budget and history per category. */
+type TrendRow = Awaited<ReturnType<typeof categoryTrends>>["rows"][number];
+const trendAvg = (r: TrendRow) => Math.round(r.total_minor / Math.max(1, r.values.filter((v) => v !== 0).length));
+const TREND_COLUMNS: ColumnDef<TrendRow>[] = [
+  { key: "name", label: "Kategori", text: (r) => r.name },
+  { key: "avg", label: "Gns. pr. måned", type: "number", num: true, text: (r) => formatMoney(trendAvg(r)), value: trendAvg },
+  { key: "total", label: "I alt", type: "number", num: true, text: (r) => formatMoney(r.total_minor), value: (r) => r.total_minor },
+];
+
 function FinanceOverview() {
   const session = useSession();
   const today = session.env.clock.today();
@@ -1309,7 +1421,8 @@ function FinanceOverview() {
   const avg = (f: (d: (typeof data)[number]) => number) => (full.length ? Math.round(full.reduce((a, d) => a + f(d), 0) / full.length) : 0);
   const avgIn = avg((d) => d.income_minor);
   const avgOut = avg((d) => d.expense_minor);
-  const rows = trends.data?.rows ?? [];
+  const trendTable = useColumnTable(trends.data?.rows ?? [], TREND_COLUMNS);
+  const rows = trendTable.rows;
   const sel = rows.find((r) => r.category_id === picked) ?? rows.find((r) => r.kind === "expense");
   const empty = data.length > 0 && data.every((d) => !d.income_minor && !d.expense_minor);
   return (
@@ -1366,10 +1479,10 @@ function FinanceOverview() {
             <table className="list">
               <thead>
                 <tr>
-                  <th>Kategori</th>
+                  {trendTable.head("name")}
                   <th>Udvikling</th>
-                  <th className="num" title="Gennemsnit af de måneder, der har posteringer">Gns. pr. måned</th>
-                  <th className="num">I alt</th>
+                  {trendTable.head("avg")}
+                  {trendTable.head("total")}
                 </tr>
               </thead>
               <tbody>
@@ -1492,6 +1605,35 @@ function Loans() {
   });
   const byLoan = new Map((interest.data?.loans ?? []).map((l) => [l.loan_id, l]));
   const money = (v: number | null | undefined) => (v == null ? "–" : formatMoney(afterTax ? afterDeduction(v, pct) : v));
+  type LoanRow = NonNullable<typeof q.data>["items"][number];
+  const loanMoney = (key: string, label: string, get: (l: LoanRow) => number | null | undefined): ColumnDef<LoanRow> => ({
+    key,
+    label,
+    type: "number",
+    num: true,
+    text: (l) => (get(l) == null ? "" : money(get(l))),
+    value: (l) => get(l) ?? null,
+  });
+  // Sort and filter in every column header, as in all tables (Excel-style).
+  const loanColumns: ColumnDef<LoanRow>[] = [
+    { key: "name", label: "Lån", text: (l) => String(l.name ?? "") },
+    { key: "kind", label: "Type", text: (l) => (l.kind ? optionLabel(LOAN_KINDS, l.kind) : "") },
+    { key: "balance", label: "Restgæld", type: "number", num: true, text: (l) => formatMoney(l.balance_minor as number), value: (l) => (l.balance_minor as number) ?? null },
+    {
+      key: "rate",
+      label: "Rente",
+      type: "number",
+      num: true,
+      text: (l) => (l.interest_rate == null ? "" : `${Number(l.interest_rate).toLocaleString("da-DK")} %`),
+      value: (l) => (l.interest_rate == null ? null : Number(l.interest_rate)),
+    },
+    { key: "payment", label: "Ydelse pr. måned", type: "number", num: true, text: (l) => formatMoney(l.monthly_payment_minor), value: (l) => l.monthly_payment_minor },
+    loanMoney("interest_now", "Rente pr. md.", (l) => byLoan.get(String(l.id))?.monthly_now_minor),
+    loanMoney("paid", "Betalt i renter", (l) => byLoan.get(String(l.id))?.paid_minor),
+    loanMoney("remaining", "Tilbage i renter", (l) => byLoan.get(String(l.id))?.remaining_minor),
+    { key: "end", label: "Sidste ydelse", type: "date", text: (l) => formatDate(l.end_date as string), value: (l) => (l.end_date as string) ?? null },
+  ];
+  const loanTable = useColumnTable(q.data?.items ?? [], loanColumns);
   const selectedId = params.get("loan");
   const sel = q.data?.items.find((l) => l.id === selectedId) ?? null;
   const select = (id: string | null) => setParams(id ? { tab: "loans", loan: id } : { tab: "loans" });
@@ -1541,19 +1683,11 @@ function Loans() {
         <table className="list">
           <thead>
             <tr>
-              <th>Lån</th>
-              <th>Type</th>
-              <th className="num">Restgæld</th>
-              <th className="num">Rente</th>
-              <th className="num">Ydelse pr. måned</th>
-              <th className="num">Rente pr. md.</th>
-              <th className="num">Betalt i renter</th>
-              <th className="num">Tilbage i renter</th>
-              <th>Sidste ydelse</th>
+              {loanTable.heads()}
             </tr>
           </thead>
           <tbody>
-            {(q.data?.items ?? []).map((l) => (
+            {loanTable.rows.map((l) => (
               <tr key={String(l.id)} {...rowProps(l.id === selectedId, () => select(String(l.id)))}>
                 <td>
                   {String(l.name)}
@@ -1638,6 +1772,13 @@ function Loans() {
 }
 
 /** Phase 4.2: suggestions for transactions without category, accepted one by one or all at once. */
+const SUGGESTION_COLUMNS: ColumnDef<CategorySuggestion>[] = [
+  { key: "date", label: "Dato", type: "date", text: (x) => formatDate(x.booking_date), value: (x) => x.booking_date },
+  { key: "text", label: "Tekst", text: (x) => x.text },
+  { key: "amount", label: "Beløb", type: "number", num: true, text: (x) => formatMoney(x.amount_minor), value: (x) => x.amount_minor },
+  { key: "category", label: "Forslag", text: (x) => x.category_name },
+];
+
 function CategorySuggestions() {
   const session = useSession();
   const qc = useQueryClient();
@@ -1656,6 +1797,7 @@ function CategorySuggestions() {
     onError: (e) => toast(errorText(e), "error"),
   });
   const items = q.data ?? [];
+  const suggestionTable = useColumnTable(items, SUGGESTION_COLUMNS);
   if (items.length === 0) return null;
   const ro = session.archive.readOnly;
   return (
@@ -1681,17 +1823,14 @@ function CategorySuggestions() {
         <table className="list">
           <thead>
             <tr>
-              <th>Dato</th>
-              <th>Tekst</th>
-              <th className="num">Beløb</th>
-              <th>Forslag</th>
+              {suggestionTable.heads()}
               <th>
                 <span className="sr-only">Handlinger</span>
               </th>
             </tr>
           </thead>
           <tbody>
-            {items.map((x) => (
+            {suggestionTable.rows.map((x) => (
               <tr key={x.transaction_id}>
                 <td>{formatDate(x.booking_date)}</td>
                 <td>{x.text}</td>

@@ -2,6 +2,28 @@
 
 Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
+## Ens filtrering og sortering i alle tabeller, som i Excel (ønske 03.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Klik på en kolonneoverskrift åbner en menu: *Sortér fra A til Å* og *Sortér fra Å til A* (tal: mindste/største, datoer: ældste/nyeste), tekstfilter (indeholder), afkrydsningsliste med søgning og *(Markér alle)*, *Ryd filter fra "…"*, OK og Annuller | Opfyldt **[T]** | `ColumnMenu.tsx` og `lib/columnFilter.ts` (`columnFilter.test.ts`), `test/columnMenu.ts` bruges i `rendered.test.tsx` |
+| Afkrydsningslisten viser kun de værdier, de andre kolonners filtre efterlader; tomme celler hedder *(Tomme)*; datoer grupperes pr. år; celler med flere værdier (koblinger, tags, personer) kan vælges hver for sig | Opfyldt **[T]** | `columnFilter.test.ts`, `rendered.test.tsx` (arbejdsordrer, dokumenter) |
+| Samme menu i alle tabeller: arbejdsordrer, posteringer, faste udgifter, budget, lån, forslag til kategorier, importforhåndsvisning, økonomioverblik, detaljer for en periode, dokumenter, kommunikation, lister (også træet, hvor søskende sorteres), genstande, bygningsdele, husdyr, udlån, arkiv, gaver, fejl og mangler, arbejdsordrer på en genstand, biler og deres omkostninger, forsikring, pension, testamenter, opgaver, helbred, opskrifter, AI-loggen og tidslinjens tabel | Opfyldt | Den gamle `useSort` og filterrækken under overskrifterne er fjernet |
+| Rullelister over tabellerne, som nu er kolonnefiltre, er fjernet (fx status, mål, år og pris på arbejdsordrer; type og kategori på posteringer; kilde og kobling på dokumenter) | Opfyldt **[T]** | Filtre på noget, der ikke er en kolonne (periode, person, importkø, filtype), er bevaret |
+| Undtagelser: redigeringstabeller (ingredienser i en opskrift, forslag fra en kvittering) og kategoritræet i *Detaljer*, der bruges til at vælge kategorier | Bevidst | Rækkefølgen er en del af indholdet, eller tabellen er en formular |
+
+## Personer, konto og komponent på posteringer (ønske 03.12.2026, migration 0025)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| En postering kan knyttes til en eller flere personer og/eller en husstand, i en egen kolonne *Personer* under *Økonomi › Posteringer* | Opfyldt **[T]** | `transactionParties.test.ts` (sæt, erstat, audit, arkiverede afvises), `rendered.test.tsx` (dialog, chips i kolonnen) |
+| Kolonnen *Konto* viser, hvilken konto posteringen er fra (kan sorteres) | Opfyldt **[T]** | `rendered.test.tsx` |
+| Kolonnen *Komponent* knytter en udgift til en genstand eller komponent ("Printer › Dyse") | Opfyldt **[T]** | `setTransactionItem` (gemmes som `transaction_link` med typen `item`; andre koblinger røres ikke), `transactionParties.test.ts`, `rendered.test.tsx` |
+| Filter på personer og husstand (og "Ingen") på posteringslisten, tidslinjen på Overblik og detaljevisningen for en periode | Opfyldt **[T]** | `partySql` i `listTransactions`, `flowBreakdown` og `timelineData` (`filters.partyIds`; Udgifter, Indtægter, Netto og Kategori), `timeline.test.tsx` (filteret følger med til `/okonomi/detaljer?…&personer=…`) |
+
+- **Migration 0025** (`docs/spec/schema-0025.sql`, foreslået i denne PR; 0017 er stadig reserveret): tabellen `transaction_person` og `bank_transaction.household_id`. Den hed først 0024, men det nummer gik til navngivning af dokumenter (#28).
+- Der er ingen arv mellem husstand og personer: filtrerer man på en person, kommer posteringer, der kun er markeret med husstanden, ikke med. Vælg både personen og husstanden for at se begge.
+
 ## Detaljer for en måned i tidslinjen (ønske 03.12.2026)
 
 | Krav | Status | Bevis |
@@ -32,6 +54,17 @@ Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skab
 | Mobiladgang genkender routeren på macOS | Opfyldt **[T]** | `parseMacGateway` i `network.test.ts` |
 | Pakkestørrelse og opstartstid | Delvist | Størrelsen skrives i CI-loggen (`ls -l` på `.dmg`); opstartstid er ikke målt, fordi der ikke er E2E på macOS |
 | Linux `.deb`/AppImage med `ppm-mcp` i `PATH` | Ikke påbegyndt | Uden for dette ønske |
+
+## Fortryd sletning (ønske 03.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Ctrl+Z fortryder en sletning i hele programmet | Opfyldt **[T]** | `UndoToast` lytter på Ctrl+Z/Cmd+Z; `apps/desktop/test/undo.test.tsx` |
+| Ctrl+Z i tekstfelter bevarer feltets egen fortryd | Opfyldt **[T]** | `isTextField`; samme test |
+| Alt bringes tilbage, også koblinger, bilag og følgeændringer | Opfyldt **[T]** | Undo-journal i core (`db/journal.ts`, `repo/undo.ts`) registrerer rækker før sletning (også ON DELETE CASCADE) og ændringer i samme handling; `packages/core/test/undo.test.ts` (permanent sletning af genstand med komponenter, bilag, personer, ikon, udlån, opgave og arbejdsordre; arkivering; dækning; henvendelse med bilag; layout) |
+| Besked med *Fortryd* efter sletning | Opfyldt **[T]** | Beskeden navngiver posten, fx "Printer" og 2 til er slettet |
+
+Hver gemning via React Query er én handling. Kun handlinger, der sletter eller arkiverer, kan fortrydes (højst 20 i træk pr. bruger, så længe arkivet er åbent). Fortrydelsen auditeres som `create`/`restore`/`update`, og søgeindekset opdateres. Filer i arkivet slettes aldrig ved sletning, så de skal ikke gendannes.
 
 ## Åbn originalt dokument og Vis i Stifinder (ønske 03.12.2026)
 

@@ -28,6 +28,7 @@ import {
   type TreeNode,
   type MoveTarget,
   type MoveUndo,
+  type ItemWorkOrderRow,
 } from "@ppm/core";
 import { DisposeDialog } from "./Disposal";
 import { NewWorkOrder } from "../pages/WorkOrders";
@@ -36,6 +37,7 @@ import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { EntityForm } from "./EntityForm";
 import { Empty, Modal } from "./ui";
+import { useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { StatusBadge, TextIconButton } from "./visual";
 import { useRecordIcons } from "./RecordIcon";
 import { RowThumb, useThumbnails } from "./RowThumb";
@@ -1199,6 +1201,14 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
   );
 }
 
+/** Columns of an item's work orders, with the shared sort and filter menu (Excel-style). */
+const ITEM_WO_COLUMNS: ColumnDef<ItemWorkOrderRow>[] = [
+  { key: "date", label: "Dato", type: "date", text: (w) => formatDate(w.completed_date ?? w.reported_date), value: (w) => w.completed_date ?? w.reported_date },
+  { key: "title", label: "Titel", text: (w) => w.title },
+  { key: "status", label: "Status", text: (w) => optionLabel(WO_STATUS, w.status), value: (w) => WO_STATUS.findIndex(([k]) => k === w.status) },
+  { key: "cost", label: "Pris", type: "number", num: true, text: (w) => (w.cost_minor != null ? formatMoney(w.cost_minor) : ""), value: (w) => w.cost_minor },
+];
+
 /** The item's work orders and those on its components (fanen Arbejdsordrer). */
 export function ItemWorkOrders({ item }: { item: Row }) {
   const session = useSession();
@@ -1207,6 +1217,7 @@ export function ItemWorkOrders({ item }: { item: Row }) {
   const id = String(item.id);
   const q = useQuery({ queryKey: ["work_order", "for-item", id], queryFn: () => workOrdersForItem(session.archive.db, id) });
   const rows = q.data ?? [];
+  const table = useColumnTable(rows, ITEM_WO_COLUMNS);
   const onComponents = rows.filter((r) => !r.own).length;
   return (
     <div>
@@ -1223,14 +1234,11 @@ export function ItemWorkOrders({ item }: { item: Row }) {
         <table className="list" aria-label="Arbejdsordrer på genstanden">
           <thead>
             <tr>
-              <th>Dato</th>
-              <th>Titel</th>
-              <th>Status</th>
-              <th className="num">Pris</th>
+              {table.heads()}
             </tr>
           </thead>
           <tbody>
-            {rows.map((w) => (
+            {table.rows.map((w) => (
               <tr key={w.id}>
                 <td>{formatDate(w.completed_date ?? w.reported_date)}</td>
                 <td>

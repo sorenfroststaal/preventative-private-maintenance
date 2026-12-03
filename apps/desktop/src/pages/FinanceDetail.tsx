@@ -2,17 +2,20 @@
  * Økonomi › Detaljer: opens when a period (a month) is clicked in the timeline on Overblik. Shows the
  * period's expenses and income, which can be switched on and off, grouped by main category and
  * subcategory and as a list. Ticking categories (separately for expenses and income) limits the
- * totals and the list to them. All numbers come from
+ * totals and the list to them. A person filter (also passed from the timeline) limits everything to
+ * transactions of the chosen persons or households. All numbers come from
  * `flowBreakdown` in @ppm/core.
  */
 import { Fragment, useState, type CSSProperties, type ReactElement } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { addDays, addMonths, flowBreakdown, flowCategoryIds, timelineAccounts, type FlowCategoryNode, type FlowKind } from "@ppm/core";
+import { addDays, addMonths, flowBreakdown, flowCategoryIds, partiesLabel, timelineAccounts, transactionParties, type FlowCategoryNode, type FlowKind } from "@ppm/core";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { useSession } from "../app/session";
-import { Empty, includesText, SearchBox, useSort } from "../components/ui";
+import { Empty, includesText, SearchBox } from "../components/ui";
+import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { PageHeader } from "../components/visual";
+import { PartyFilter } from "../components/PartyFilter";
 import { formatDate, formatMoney, MONTH_NAMES } from "../lib/format";
 
 const KIND_LABEL: Record<FlowKind, string> = { expense: "Udgifter", income: "Indtægter" };
@@ -53,7 +56,6 @@ function shiftPeriod(from: string, to: string, dir: 1 | -1): { from: string; to:
   return { from: addDays(from, dir * days), to: addDays(to, dir * days) };
 }
 
-type SortKey = "date" | "text" | "account" | "category" | "kind" | "amount";
 
 export function FinanceDetail() {
   const session = useSession();
@@ -65,6 +67,7 @@ export function FinanceDetail() {
   const from = params.get("fra") ?? `${today.slice(0, 7)}-01`;
   const to = params.get("til") ?? monthEnd(`${today.slice(0, 7)}-01`);
   const accountIds = (params.get("konti") ?? "").split(",").filter(Boolean);
+  const partyIds = (params.get("personer") ?? "").split(",").filter(Boolean);
   const shown = KINDS.filter((k) => (params.get("vis") ?? "expense,income").split(",").includes(k));
   const chosen: Record<FlowKind, string[]> = {
     expense: (params.get(CAT_PARAM.expense) ?? "").split(",").filter(Boolean),
@@ -72,12 +75,13 @@ export function FinanceDetail() {
   };
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [text, setText] = useState("");
-  const { head, sorted } = useSort<SortKey>({ key: "date", dir: -1 }, ["date", "amount"]);
 
   const data = useQuery({
-    queryKey: ["bank_transaction", "breakdown", all ? null : from, all ? null : to, accountIds],
-    queryFn: () => flowBreakdown(session.archive.db, all ? { accountIds } : { from, to, accountIds }),
+    queryKey: ["bank_transaction", "breakdown", all ? null : from, all ? null : to, accountIds, partyIds],
+    queryFn: () => flowBreakdown(session.archive.db, all ? { accountIds, partyIds } : { from, to, accountIds, partyIds }),
   });
+  const parties = useQuery({ queryKey: ["bank_transaction", "parties"], queryFn: () => transactionParties(session.archive.db) });
+  const personsOf = (id: string) => partiesLabel(parties.data?.get(id));
   const accounts = useQuery({ queryKey: ["account", "timeline"], queryFn: () => timelineAccounts(session.archive.db), enabled: accountIds.length > 0 });
 
   const set = (patch: Record<string, string | null>) => {
@@ -124,25 +128,23 @@ export function FinanceDetail() {
   };
   const exp = side("expense");
   const inc = side("income");
-  const rows = sorted(
+  type Tx = (typeof counted)[number];
+  // Sort and filter in every column header, as in all tables (Excel-style).
+  const txColumns: ColumnDef<Tx>[] = [
+    { key: "date", label: "Dato", type: "date", text: (t) => formatDate(t.booking_date), value: (t) => t.booking_date },
+    { key: "text", label: "Tekst", text: (t) => t.text },
+    { key: "account", label: "Konto", text: (t) => t.account_name ?? "" },
+    { key: "category", label: "Kategori", text: (t) => t.category_path ?? "" },
+    { key: "persons", label: "Personer", text: (t) => personsOf(t.id) },
+    { key: "kind", label: "Type", text: (t) => KIND_ONE[t.kind] },
+    { key: "amount", label: "Beløb", type: "number", num: true, text: (t) => formatMoney(t.amount_minor), value: (t) => t.amount_minor },
+  ];
+  const table = useColumnTable(
     counted.filter((t) => !text || includesText(t as unknown as Record<string, unknown>, ["text", "note", "category_path", "account_name"], text)),
-    (t, key) => {
-      switch (key) {
-        case "text":
-          return t.text;
-        case "account":
-          return t.account_name;
-        case "category":
-          return t.category_path;
-        case "kind":
-          return KIND_ONE[t.kind];
-        case "amount":
-          return t.amount_minor;
-        default:
-          return t.booking_date;
-      }
-    },
+    txColumns,
+    { sort: { key: "date", dir: -1 } },
   );
+  const rows = table.rows;
   const listSum = rows.reduce((a, t) => a + t.amount_minor, 0);
   const net = inc.total - exp.total;
   const anyChosen = chosen.expense.length > 0 || chosen.income.length > 0;
@@ -230,6 +232,7 @@ export function FinanceDetail() {
         <label className="inline">
           <input type="checkbox" checked={all} onChange={(e) => set({ alle: e.target.checked ? "1" : null })} /> Alle perioder
         </label>
+        <PartyFilter value={partyIds} onChange={(ids) => set({ personer: ids.length ? ids.join(",") : null })} />
         {accountIds.length > 0 && (
           <span className="small">
             Kun {(accounts.data ?? []).filter((a) => accountIds.includes(a.id)).map((a) => a.name).join(", ") || "valgte konti"}{" "}
@@ -335,12 +338,7 @@ export function FinanceDetail() {
             <table className="list sortable" aria-label="Posteringer i perioden">
               <thead>
                 <tr>
-                  {head("date", "Dato")}
-                  {head("text", "Tekst")}
-                  {head("account", "Konto")}
-                  {head("category", "Kategori")}
-                  {head("kind", "Type")}
-                  {head("amount", "Beløb", { num: true })}
+                  {table.heads()}
                 </tr>
               </thead>
               <tbody>
@@ -353,6 +351,7 @@ export function FinanceDetail() {
                     </td>
                     <td>{t.account_name}</td>
                     <td>{t.category_path ?? <span className="muted">Uden kategori</span>}</td>
+                    <td className="small">{personsOf(t.id)}</td>
                     <td>
                       <span className={`tx-type ${t.kind}`}>{KIND_ONE[t.kind]}</span>
                     </td>
@@ -361,7 +360,7 @@ export function FinanceDetail() {
                 ))}
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="muted">
+                    <td colSpan={7} className="muted">
                       Ingen posteringer passer til valget.
                     </td>
                   </tr>
@@ -369,7 +368,7 @@ export function FinanceDetail() {
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={5}>I alt ({rows.length})</td>
+                  <td colSpan={6}>I alt ({rows.length})</td>
                   <td className="num">{formatMoney(listSum)}</td>
                 </tr>
               </tfoot>

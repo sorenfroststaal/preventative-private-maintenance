@@ -15,6 +15,8 @@ import { useRecordIcons } from "../components/RecordIcon";
 /** Types that can have documents (spec 03, migration 0006): contacts, persons, accounts, properties, rooms. */
 const ATTACHABLE = new Set<string>(fields.document_link.target_type.options);
 import { Modal, rowProps, SearchBox, Tabs, includesText } from "../components/ui";
+import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+import { comparator } from "../lib/columnFilter";
 import { IconButton, PageHeader, StatusBadge, TextIconButton } from "../components/visual";
 import { CONTACT_KINDS, optionLabel } from "../lib/entityFields";
 
@@ -127,9 +129,7 @@ const ENTITY_LISTS: EntityList[] = [
   },
 ];
 
-type SortDir = 1 | -1;
-
-/** The text a cell shows (also what the column filter and sort look at). */
+/** The text a cell shows (also what the column menu sorts and filters on). */
 const cellText = (c: Column, r: Row, today: string) => (c.render ? c.render(r, today) : String(r[c.key] ?? "–"));
 
 /** "Lister": see and edit the records and value lists that fill the dropdowns. */
@@ -160,28 +160,26 @@ function EntityListTab({ list }: { list: EntityList }) {
   const [creating, setCreating] = useState(false);
   // A contact can be created under the selected one (a caseworker under the municipality, migration 0020).
   const [under, setUnder] = useState<Row | null>(null);
-  // Column sort (click a header; again to reverse) and a filter field under each header.
-  const [sort, setSort] = useState<{ key: string; dir: SortDir } | null>(null);
-  const [filters, setFilters] = useState<Record<string, string>>({});
   // Tree lists keep the hierarchy by default: sorting orders siblings, filtering keeps the parents of a match.
   const [asTree, setAsTree] = useState(true);
   const tree = !!list.tree && asTree;
   const rows = useQuery({ queryKey: [list.type, "lists", list.id], queryFn: () => masterListRows(archive.db, list.id) });
-  const shown = useMemo((): (Row & { depth: number; match: boolean })[] => {
-    const data = rows.data ?? [];
-    const active = list.columns.filter((c) => filters[c.key]?.trim());
-    const keep = (r: Row) =>
-      includesText(r, list.search, q) && active.every((c) => cellText(c, r, today).toLowerCase().includes(filters[c.key]!.trim().toLowerCase()));
-    const by = (col: Column, dir: SortDir) => (a: Row, b: Row) => cellText(col, a, today).localeCompare(cellText(col, b, today), "da", { numeric: true }) * dir;
-    const col = sort ? list.columns.find((c) => c.key === sort.key) : undefined;
-    const compare = col && sort ? by(col, sort.dir) : undefined;
-    if (tree) return treeOrder(data, { compare, keep });
+  const data = useMemo(() => rows.data ?? [], [rows.data]);
+  // The shared Excel-style menu in each column header (sort, text filter, checklist, clear filter).
+  const columns = useMemo(
+    (): ColumnDef<Row>[] => list.columns.map((c) => ({ key: c.key, label: c.label, text: (r: Row) => cellText(c, r, today) })),
+    [list, today],
+  );
+  const table = useColumnTable(data, columns);
+  const shown = ((): (Row & { depth: number; match: boolean })[] => {
+    const keep = (r: Row) => includesText(r, list.search, q) && table.keep(r);
+    if (tree) return treeOrder(data, { compare: table.compare, keep });
     const flat = data.filter(keep).map((r): Row & { depth: number; match: boolean } => ({ ...r, depth: 0, match: true }));
     // A tree list shown flat is sorted by name until another column is chosen; other lists keep their order.
-    const flatCompare = compare ?? (list.tree ? by(list.columns[0]!, 1) : undefined);
+    const flatCompare = table.compare ?? (list.tree ? comparator(columns[0]!, 1) : undefined);
     return flatCompare ? flat.sort(flatCompare) : flat;
-  }, [rows.data, list, q, filters, sort, tree, today]);
-  const filtering = !!q || Object.values(filters).some((v) => v.trim());
+  })();
+  const filtering = !!q || table.filtering;
   const sel = shown.find((r) => r.id === selected) ?? null;
   const singular = TYPE_SINGULAR[list.type] ?? list.type;
   const thumbs = useThumbnails(list.thumb ? list.type : "");
@@ -196,17 +194,16 @@ function EntityListTab({ list }: { list: EntityList }) {
             Vis som træ
           </label>
         )}
-        {(filtering || sort) && (
+        {filtering && (
           <button
             type="button"
             className="link"
             onClick={() => {
               setQ("");
-              setFilters({});
-              setSort(null);
+              table.clearFilters();
             }}
           >
-            Nulstil filtre og sortering
+            Nulstil filtre
           </button>
         )}
         <TextIconButton icon={Plus} className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
@@ -218,32 +215,7 @@ function EntityListTab({ list }: { list: EntityList }) {
           <thead>
             <tr>
               {list.thumb && <th aria-label="Billede" />}
-              {list.columns.map((c) => (
-                <th key={c.key} aria-sort={sort?.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
-                  <button
-                    type="button"
-                    className="sort-head"
-                    onClick={() => setSort((s) => (s?.key === c.key ? { key: c.key, dir: s.dir === 1 ? -1 : 1 } : { key: c.key, dir: 1 }))}
-                  >
-                    {c.label}
-                    <span aria-hidden="true">{sort?.key === c.key ? (sort.dir === 1 ? " ▲" : " ▼") : ""}</span>
-                  </button>
-                </th>
-              ))}
-            </tr>
-            <tr className="column-filters">
-              {list.thumb && <td />}
-              {list.columns.map((c) => (
-                <td key={c.key}>
-                  <input
-                    type="search"
-                    aria-label={`Filtrér ${c.label}`}
-                    placeholder="Filtrér…"
-                    value={filters[c.key] ?? ""}
-                    onChange={(e) => setFilters((f) => ({ ...f, [c.key]: e.target.value }))}
-                  />
-                </td>
-              ))}
+              {table.heads()}
             </tr>
           </thead>
           <tbody>
@@ -340,6 +312,12 @@ function EntityListTab({ list }: { list: EntityList }) {
   );
 }
 
+type TextListValue = Awaited<ReturnType<typeof textListValues>>[number];
+const TEXT_LIST_COLUMNS: ColumnDef<TextListValue>[] = [
+  { key: "value", label: "Værdi", text: (v) => v.value },
+  { key: "used", label: "Bruges af", type: "number", num: true, text: (v) => String(v.used), value: (v) => v.used },
+];
+
 function TextListTab({ listKey }: { listKey: string }) {
   const session = useSession();
   const qc = useQueryClient();
@@ -354,6 +332,7 @@ function TextListTab({ listKey }: { listKey: string }) {
     onError: (e) => toast(errorText(e), "error"),
   });
   const ro = session.archive.readOnly;
+  const table = useColumnTable(values.data ?? [], TEXT_LIST_COLUMNS);
   return (
     <div>
       <form
@@ -375,13 +354,12 @@ function TextListTab({ listKey }: { listKey: string }) {
       <table className="list compact">
         <thead>
           <tr>
-            <th>Værdi</th>
-            <th className="num">Bruges af</th>
+            {table.heads()}
             <th aria-label="Handlinger" />
           </tr>
         </thead>
         <tbody>
-          {(values.data ?? []).map((v) => (
+          {table.rows.map((v) => (
             <tr key={v.value}>
               <td>
                 {renaming?.from === v.value ? (
