@@ -4,7 +4,14 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-const APP_PATHS = ["apps/", "packages/", "plugins/", "templates/", "package.json", "pnpm-lock.yaml"];
+const APP_PATHS = [
+  "apps/",
+  "packages/",
+  "plugins/",
+  "templates/",
+  "package.json",
+  "pnpm-lock.yaml",
+];
 
 const base = process.argv[2];
 if (!base) {
@@ -15,7 +22,9 @@ if (!base) {
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
 const mergeBase = git("merge-base", base, "HEAD").trim();
 const changed = git("diff", "--name-only", mergeBase, "HEAD").split("\n").filter(Boolean);
-const appChanges = changed.filter((f) => APP_PATHS.some((p) => (p.endsWith("/") ? f.startsWith(p) : f === p)));
+const appChanges = changed.filter((f) =>
+  APP_PATHS.some((p) => (p.endsWith("/") ? f.startsWith(p) : f === p)),
+);
 
 if (appChanges.length === 0) {
   console.log("Ingen ændringer i appen; versionen behøver ikke hæves.");
@@ -35,7 +44,9 @@ const greater = (a, b) => {
 
 const errors = [];
 if (!greater(after, before)) {
-  errors.push(`Versionen er ${after}, men skal være højere end ${before} på ${base}. Kør: pnpm version:set <ny version> (patch for rettelser, minor for nye funktioner).`);
+  errors.push(
+    `Versionen er ${after}, men skal være højere end ${before} på ${base}. Kør: pnpm version:set <ny version> (patch for rettelser, minor for nye funktioner).`,
+  );
 }
 const changelog = readFileSync("CHANGELOG.md", "utf8");
 const escaped = after.replace(/\./g, "\\.");
@@ -44,8 +55,12 @@ if (!new RegExp(`^## ${escaped}\\b`, "m").test(changelog)) {
 }
 
 if (errors.length) {
-  console.error(`Pull requesten ændrer appen (${appChanges.length} filer, fx ${appChanges.slice(0, 3).join(", ")}):`);
+  console.error(
+    `Pull requesten ændrer appen (${appChanges.length} filer, fx ${appChanges.slice(0, 3).join(", ")}):`,
+  );
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log(`Versionen er hævet fra ${before} til ${after}, og CHANGELOG.md har et afsnit for ${after}.`);
+console.log(
+  `Versionen er hævet fra ${before} til ${after}, og CHANGELOG.md har et afsnit for ${after}.`,
+);
