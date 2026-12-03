@@ -28,6 +28,7 @@ import {
   updateEntity,
   dashboard,
   documentRelPath,
+  documentNameOf,
   documentsFor,
   entriesBetween,
   formatShoppingItem,
@@ -327,7 +328,9 @@ export async function startMobileServer(o: MobileServerOptions) {
       const [doc] = await archive.db.select<{ sha256: string; ext: string; mime: string; filename: string }>("SELECT sha256, ext, mime, filename FROM document WHERE id = ?", [file[1]!]);
       if (!doc) throw new HttpError(404, "Dokumentet findes ikke.");
       const bytes = await fsp.readFile(archive.path(documentRelPath(doc.sha256, doc.ext)));
-      return send(res, 200, bytes, { "content-type": doc.mime, "cache-control": "private, max-age=86400", "content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(doc.filename)}` });
+      // Downloads get the archive name (YYYYMMDD_D00042_…), the same as everywhere else.
+      const fileName = (await documentNameOf(archive.db, file[1]!))?.name ?? doc.filename;
+      return send(res, 200, bytes, { "content-type": doc.mime, "cache-control": "private, max-age=86400", "content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(fileName)}` });
     }
     if (m === "POST" && path === "/api/upload") {
       const name = (url.searchParams.get("name") ?? "foto.jpg").replace(/[\\/:*?"<>|]/g, "_").slice(0, 120);

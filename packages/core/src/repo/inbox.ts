@@ -3,6 +3,7 @@ import type { Archive } from "../archive/archive";
 import type { Env } from "../env";
 import type { Ctx } from "./entities";
 import { importDocument, isSupported, type ImportResult } from "./documents";
+import { documentNameOf } from "./docnames";
 
 export const INBOX_STABLE_MS = 2000;
 
@@ -23,13 +24,14 @@ async function uniqueTarget(env: Env, dir: string, name: string): Promise<string
   const dot = name.lastIndexOf(".");
   const base = dot > 0 ? name.slice(0, dot) : name;
   const ext = dot > 0 ? name.slice(dot) : "";
-  for (let i = 2; await env.fs.exists(target); i++) target = env.fs.join(dir, `${base} (${i})${ext}`);
+  for (let i = 2; await env.fs.exists(target); i++) target = env.fs.join(dir, `${base}_${i}${ext}`);
   return target;
 }
 
 /**
  * Scans `<archive>/indbakke` (not sub-folders). Call it at start-up and then regularly
- * (the app polls every 2 seconds). Imported files are moved to indbakke/importeret/YYYY-MM/.
+ * (the app polls every 2 seconds). Imported files are moved to indbakke/importeret/YYYY-MM/ under their
+ * archive name.
  */
 export async function scanInbox(env: Env, archive: Archive, ctx: Ctx, state: InboxState): Promise<InboxScanResult> {
   const dir = archive.path("indbakke");
@@ -61,7 +63,9 @@ export async function scanInbox(env: Env, archive: Archive, ctx: Ctx, state: Inb
       const d = env.clock.now();
       const doneDir = archive.path("indbakke", "importeret", `${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
       await env.fs.mkdirp(doneDir);
-      await env.fs.rename(path, await uniqueTarget(env, doneDir, e.name));
+      // The moved copy gets the document's archive name (YYYYMMDD_D00042_…), see docname.ts.
+      const archiveName = (await documentNameOf(ctx.db, String(r.document.id)))?.name ?? e.name;
+      await env.fs.rename(path, await uniqueTarget(env, doneDir, archiveName));
       result.imported.push({ ...r, name: e.name });
       state.delete(e.name);
     } catch (err) {

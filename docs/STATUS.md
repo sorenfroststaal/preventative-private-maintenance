@@ -2,6 +2,17 @@
 
 Opdateret: 30.11.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
+## Navngivning af dokumenter (ønske 03.12.2026, migration 0024)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Fast nummer pr. dokument (`D00042`), tildelt ved import, unikt og søgbart | Opfyldt **[T]** | `docnaming.test.ts` (import, dublet beholder nummer, unikt indeks, søgning, migration nummererer eksisterende i importrækkefølge) |
+| Arkivnavn `ÅÅÅÅMMDD_D00042_Område-Type_Beskrivelse.ext` ud fra dato og første kobling | Opfyldt **[T]** | Eksempler fra bolig, inventar, mangel, bil, forsikring, lån, bank, opskrift og ukategoriseret; navnet følger kobling og dato |
+| Uden æ, ø og å; faste regler for forkortelse og længde | Opfyldt **[T]** | `toAscii`, `shortDescription` (fyldord, forkortelser, 4 ord, 30 tegn), højst 100 tegn, CPR- og kontonumre fjernes |
+| GDPR-markering `-P`/`-F` | Opfyldt **[T]** | Fra koblinger, bankimport og CPR/kontonumre i teksten; strengeste vinder; brugeren kan hæve den; `-F` uden beskrivelse |
+| Navnet bruges overalt | Opfyldt **[T]** | Indbakkens `importeret/` (`documents2.test.ts`), eksport med kollisioner og bekræftelse af `-F`, dokumentliste med filter og søgning (`rendered.test.tsx`), telefon-download, forsikringsrapport, AI (nummer og markering) |
+| `bilag/` uændret | Opfyldt | Brugerens valg 03.12.2026; se AFVIGELSER F63 |
+
 ## Kommunikation (ønske 01.12.2026, migration 0020)
 
 | Krav | Status | Bevis |

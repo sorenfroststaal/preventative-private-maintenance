@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { documentRelPath, type Row } from "@ppm/core";
+import { useQuery } from "@tanstack/react-query";
+import { documentNameOf, documentRelPath, type Row } from "@ppm/core";
 import { useSession } from "../app/session";
 import { renderPdf } from "../lib/pdf";
 import { formatBytes, formatDate } from "../lib/format";
@@ -12,6 +13,7 @@ export function DocumentPreview({ doc }: { doc: Row }) {
   const [error, setError] = useState<string | null>(null);
   const pdfRef = useRef<HTMLDivElement>(null);
   const ext = String(doc.ext);
+  const name = useQuery({ queryKey: ["documents", "name", doc.id], queryFn: () => documentNameOf(archive.db, String(doc.id)) });
 
   useEffect(() => {
     let revoked: string | null = null;
@@ -38,7 +40,7 @@ export function DocumentPreview({ doc }: { doc: Row }) {
   return (
     <div className="preview">
       <div className="small muted">
-        {String(doc.filename)} · {formatBytes(Number(doc.size_bytes))}
+        <span title={`Oprindeligt filnavn: ${String(doc.filename)}`}>{name.data?.name ?? String(doc.filename)}</span> · {formatBytes(Number(doc.size_bytes))}
         {doc.doc_date ? ` · ${formatDate(String(doc.doc_date))}` : ""}
       </div>
       {error && <p className="error">Kan ikke vises: {error}</p>}
