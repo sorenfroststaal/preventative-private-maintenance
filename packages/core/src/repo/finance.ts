@@ -429,8 +429,12 @@ export async function listTransactions(
   const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
   params.push(Math.min(f.limit ?? 500, 5000));
   const rows = await db.select<Row>(
-    `SELECT t.*, c.name AS category_name, a.name AS account_name FROM bank_transaction t
+    `SELECT t.*, c.name AS category_name, a.name AS account_name,
+            COALESCE(dc.name, dp.name) AS debtor_name, COALESCE(cc.name, cp.name) AS creditor_name
+       FROM bank_transaction t
        LEFT JOIN category c ON c.id = t.category_id JOIN account a ON a.id = t.account_id
+       LEFT JOIN contact dc ON dc.id = t.debtor_contact_id LEFT JOIN person dp ON dp.id = t.debtor_person_id
+       LEFT JOIN contact cc ON cc.id = t.creditor_contact_id LEFT JOIN person cp ON cp.id = t.creditor_person_id
      ${where} ORDER BY t.booking_date DESC, t.rowid DESC LIMIT ?`,
     params,
   );

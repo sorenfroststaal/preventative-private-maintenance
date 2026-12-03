@@ -17,7 +17,7 @@ const MODULE_LABEL: Record<string, string> = {
   health: "Helbred",
   documents: "Dokumenter",
   food: "Madplan",
-  core: "Kontakter",
+  core: "Personer og virksomheder",
 };
 
 function route(hit: SearchHit): string {
