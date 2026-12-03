@@ -32,6 +32,26 @@ export const locationsWithProperty = (db: DbAdapter) =>
       WHERE l.archived_at IS NULL ORDER BY p.name, l.name`,
   );
 
+/**
+ * Ids of items placed in a property: in one of its rooms or a room nested under one, and
+ * components without their own placement whose parent item is in the property.
+ */
+export async function itemIdsInProperty(db: DbAdapter, propertyId: string): Promise<Set<string>> {
+  const rows = await db.select<{ id: string }>(
+    `WITH RECURSIVE rooms(id) AS (
+        SELECT id FROM location WHERE property_id = ?
+        UNION SELECT l.id FROM location l JOIN rooms r ON l.parent_id = r.id
+      ),
+      placed(id) AS (
+        SELECT id FROM item WHERE location_id IN (SELECT id FROM rooms)
+        UNION SELECT i.id FROM item i JOIN placed p ON i.parent_item_id = p.id WHERE i.location_id IS NULL
+      )
+      SELECT id FROM placed`,
+    [propertyId],
+  );
+  return new Set(rows.map((r) => r.id));
+}
+
 /** Ids of items that have a receipt or invoice attached. */
 export async function itemsWithReceipt(db: DbAdapter): Promise<Set<string>> {
   const rows = await db.select<{ target_id: string }>("SELECT DISTINCT target_id FROM document_link WHERE target_type = 'item' AND role IN ('receipt', 'invoice')");

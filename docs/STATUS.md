@@ -14,6 +14,15 @@ Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skab
 - **Migration 0027** (`docs/spec/schema-0027.sql`, foreslået i denne PR med brugerens godkendelse): `household.address` og `item.household_id`. Den hed først 0026, men det nummer gik til virksomheder (#38).
 - Som på posteringer er der ingen arv mellem husstand og personer: filteret på en person viser ikke genstande, der kun ejes af husstanden. Trævisningen grupperer stadig kun efter personer.
 
+## Filtrér genstande efter bolig (ønske 03.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| *Bolig og inventar › Genstande* har en rulleliste *Alle boliger* ved siden af *Alle personer*; vælges en bolig, vises de genstande, hvis placering hører til boligen, også i rum under rum | Opfyldt **[T]** | `itemIdsInProperty` (`itemsInProperty.test.ts`), `rendered.test.tsx` |
+| Komponenter uden egen placering følger den genstand, de sidder i | Opfyldt **[T]** | `itemsInProperty.test.ts` |
+
+- Rum er knyttet til en bolig, ikke til BBR-bygningerne (`property_building`), så filteret går på bolig.
+
 ## Virksomheder, debitor og kreditor (ønske 03.12.2026, migration 0026)
 
 | Krav | Status | Bevis |
@@ -201,10 +210,16 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 
 ## Ønske 01.12.2026: ikoner med farve på poster i listerne
 
-- Ingen migration: ikonet gemmes i `setting` under `record_icon:<type>:<id>` som `{"icon","color"}` (AFVIGELSER F56). Core (`recordIcons.ts`) validerer type, ikon (66 Lucide-ikoner med danske navne) og farve (`#rrggbb`), auditlogger og sletter ikonet, når en genstand slettes helt.
+- Ingen migration: ikonet gemmes i `setting` under `record_icon:<type>:<id>` som `{"icon","color"}` (AFVIGELSER F56). Core (`recordIcons.ts`) validerer type, ikon (Lucide-ikoner med danske navne) og farve (`#rrggbb`), auditlogger og sletter ikonet, når en genstand slettes helt.
 - Formularerne for genstande, bygningsdele, husdyr, biler, policer, rum, boliger, kontakter, personer, husstande, konti, betalingskanaler og kategorier har *Ikon i listen*: et gitter af ikoner, 9 færdige farver, *Temaets farve* og *Egen farve*. *Intet ikon* går tilbage til standarden.
 - Ikonet erstatter modulets ikon og postens foto i rækken (Bolig og inventar, komponenter, træet, Bil, Forsikring, Udlån). *Lister* viser nu et ikon foran navnet i alle postlister.
 - Tests: `recordIcons.test.ts` (sæt, ret, fjern med audit, validering, slet helt), `rendered.test.tsx` "record icons: …".
+
+## Ønske 03.12.2026: flere ikoner og søgning i ikonvælgeren
+
+- 275 Lucide-ikoner (før 66) i 15 grupper: Hjem og bolig, Køkken og mad, Teknik og elektronik, Værktøj og vedligehold, Energi og forsyning, Have og natur, Køretøjer og transport, Rejser og fritid, Hobby og sport, Tøj og personligt, Dyr, Personer og kontakter, Økonomi, Sundhed og forsikring samt Dokumenter og andet. Alle tidligere ikonnavne er bevaret, så gemte ikoner virker uændret.
+- Vælgeren har et søgefelt. `searchRecordIcons` i core matcher hvert ord mod ikonets danske navn, ekstra søgeord (fx *benzin* → brændstof), gruppen og Lucide-navnet. Grupperne vises med overskrift, og listen ruller.
+- Tests: `recordIcons.test.ts` (gamle navne findes, hvert ikon i præcis én gruppe, unikke navne, søgning), `rendered.test.tsx` "record icons: …" (grupper, søgning, ingen træf).
 ## Ønske 01.12.2026: pension og testamente (migration 0021)
 
 - **Migration 0021** (`docs/spec/schema-0021.sql`, foreslået i denne PR): tabellerne `pension` og `testament`, og `document_link` genopbygges, så begge kan få bilag. Nummeret er valgt, så det ikke støder sammen med 0015–0020 fra andre åbne ændringer; listen over bilagsmål tager også `comm_case` og `comm_entry` fra 0020 med (F62).

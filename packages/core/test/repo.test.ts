@@ -8,6 +8,7 @@ import {
   deleteLink,
   getOpenOccurrence,
   getSetting,
+  listTasksWithOpen,
   importDocument,
   linkDocument,
   listUsers,
@@ -218,6 +219,19 @@ describe("phase 1.7 – tasks with occurrences", () => {
     const b = await createTask(ctx, { title: "Skift dørhåndtag", module: "custom", firstDueDate: "2026-12-01" });
     const r = await completeOccurrence(ctx, String(b.occurrence.id), { completedDate: "2026-12-02" });
     expect(r.next).toBeNull();
+  });
+
+  it("the task list carries the category of the target item or building part", async () => {
+    const { env, archive } = await newArchive();
+    const ctx = ctxFor(env, archive);
+    const tv = await createEntity(ctx, "item", { name: "Fjernsyn", category: "Elektronik" });
+    const prop = await createEntity(ctx, "property", { name: "Hus", kind: "house" });
+    const roof = await createEntity(ctx, "building_part", { property_id: String(prop.id), name: "Tag", kind: "Tag og facade" });
+    await createTask(ctx, { title: "A tv", module: "home", target_type: "item", target_id: String(tv.id) });
+    await createTask(ctx, { title: "B tag", module: "maintenance", target_type: "building_part", target_id: String(roof.id) });
+    await createTask(ctx, { title: "C intet", module: "custom" });
+    const rows = await listTasksWithOpen(archive.db);
+    expect(Object.fromEntries(rows.map((r) => [r.title, r.category]))).toEqual({ "A tv": "Elektronik", "B tag": "Tag og facade", "C intet": null });
   });
 
   it("rejects invalid recurrence without writing", async () => {

@@ -4,7 +4,7 @@ import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { Hammer, Package, PawPrint } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { addMonths, itemHouseholds, itemsWithReceipt, listEntities, listHouseholds, locationsWithProperty, personLinks, petsWithNames, policiesForItem, policiesForPet, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
+import { addMonths, itemHouseholds, itemIdsInProperty, itemsWithReceipt, listEntities, listHouseholds, locationsWithProperty, personLinks, petsWithNames, policiesForItem, policiesForPet, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
 import { PersonPicker } from "../components/PersonPicker";
 import { HouseholdPicker } from "../components/HouseholdPicker";
 import { errorText, useSession } from "../app/session";
@@ -63,6 +63,7 @@ function Items() {
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState("");
   const [owner, setOwner] = useState("");
+  const [property, setProperty] = useState("");
   const [creating, setCreating] = useState(false);
   const [view, setView] = useState<"list" | "tree">(() => {
     try {
@@ -93,6 +94,12 @@ function Items() {
     owner.startsWith("h:") ? ownerHouseholds.data?.get(String(i.id))?.id === owner.slice(2) : (owners.data?.get(String(i.id)) ?? []).some((p) => p.id === owner);
   const locations = useLocations();
   const locName = useMemo(() => new Map((locations.data ?? []).map((l) => [l.id, `${l.name}`])), [locations.data]);
+  const properties = useQuery({ queryKey: ["property", "list"], queryFn: () => listEntities(archive.db, "property", { orderBy: "name" }) });
+  const inProperty = useQuery({
+    queryKey: ["item", "inProperty", property],
+    queryFn: () => itemIdsInProperty(archive.db, property),
+    enabled: property !== "",
+  });
   const receipts = useQuery({ queryKey: ["documents", "itemReceipts"], queryFn: () => itemsWithReceipt(archive.db) });
   const hasReceipt = receipts.data ?? new Set<string>();
   const thumbs = useThumbnails("item");
@@ -112,7 +119,7 @@ function Items() {
   ];
   const table = useColumnTable(
     (items.data ?? []).filter(
-    (i) => (showComponents || q || !i.parent_item_id) && (!owner || ownedBy(i)) && includesText(i, ["name", "brand", "model", "serial_number", "category"], q),
+    (i) => (showComponents || q || !i.parent_item_id) && (!owner || ownedBy(i)) && (!property || (inProperty.data?.has(String(i.id)) ?? false)) && includesText(i, ["name", "brand", "model", "serial_number", "category"], q),
     ),
     columns,
   );
@@ -163,6 +170,16 @@ function Items() {
               </option>
             ))}
             {(persons.data ?? []).map((p) => (
+              <option key={String(p.id)} value={String(p.id)}>
+                {String(p.name)}
+              </option>
+            ))}
+          </select>
+        )}
+        {view === "list" && (properties.data ?? []).length > 0 && (
+          <select aria-label="Bolig" value={property} onChange={(e) => setProperty(e.target.value)}>
+            <option value="">Alle boliger</option>
+            {(properties.data ?? []).map((p) => (
               <option key={String(p.id)} value={String(p.id)}>
                 {String(p.name)}
               </option>

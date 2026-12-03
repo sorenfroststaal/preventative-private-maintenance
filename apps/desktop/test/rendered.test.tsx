@@ -858,6 +858,15 @@ describe("phase 2b.9 – rendered components", () => {
     const dialog = await screen.findByRole("dialog", { name: "Ny person" });
     fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Ikon Eksempel" } });
     fireEvent.click(within(dialog).getByLabelText("Ikon i listen"));
+    // The picker is grouped and searchable.
+    expect(within(dialog).getByRole("region", { name: "Økonomi" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Kat" })).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText("Søg efter ikon"), { target: { value: "hund" } });
+    expect(within(dialog).queryByRole("button", { name: "Kat" })).toBeNull();
+    expect(within(dialog).queryByRole("region", { name: "Økonomi" })).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText("Søg efter ikon"), { target: { value: "zzqq" } });
+    expect(within(dialog).getByText(/Ingen ikoner passer/)).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText("Søg efter ikon"), { target: { value: "hund" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Hund" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Rød" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
@@ -1132,6 +1141,34 @@ describe("phase 2b.9 – rendered components", () => {
     await archive.db.execute("UPDATE household SET archived_at = 'x' WHERE id = ?", [String(home.id)]);
   });
 
+  it("items: the list can be filtered by bolig, including rooms nested under its rooms", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const house = await createEntity(ctx, "property", { name: "Filterhus", kind: "house" });
+    const cabin = await createEntity(ctx, "property", { name: "Filtersommerhus", kind: "summerhouse" });
+    const hall = await createEntity(ctx, "location", { property_id: String(house.id), name: "Filtergang" });
+    const closet = await createEntity(ctx, "location", { property_id: String(house.id), parent_id: String(hall.id), name: "Filterskab" });
+    const shed = await createEntity(ctx, "location", { property_id: String(cabin.id), name: "Filterskur" });
+    await createEntity(ctx, "item", { name: "Filtertest-støvsuger", location_id: String(hall.id) });
+    await createEntity(ctx, "item", { name: "Filtertest-strygejern", location_id: String(closet.id) });
+    await createEntity(ctx, "item", { name: "Filtertest-plæneklipper", location_id: String(shed.id) });
+    renderAt("/bolig");
+    await settle("Bolig og inventar");
+    const filter = (await screen.findByLabelText("Bolig")) as HTMLSelectElement;
+    await waitFor(() => expect([...filter.options].map((o) => o.textContent)).toContain("Filterhus"));
+    fireEvent.change(filter, { target: { value: String(house.id) } });
+    await waitFor(() =>
+      expect(screen.getAllByRole("row").slice(1).map((r) => within(r).queryByText(/^Filtertest-/)?.textContent).filter(Boolean).sort()).toEqual([
+        "Filtertest-strygejern",
+        "Filtertest-støvsuger",
+      ]),
+    );
+    expect(screen.getAllByRole("row")).toHaveLength(3);
+    fireEvent.change(filter, { target: { value: String(cabin.id) } });
+    await screen.findByText("Filtertest-plæneklipper");
+    expect(screen.queryByText("Filtertest-støvsuger")).toBeNull();
+    for (const p of [house, cabin]) await archive.db.execute("UPDATE property SET archived_at = 'x' WHERE id = ?", [String(p.id)]);
+  });
+
   it("Økonomi 30.11.2026: posteringer default to the last 12 months with from/to dates; import creates an account in the dropdown; the budget takes amounts per month; loans show under faste udgifter", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const acc = await createEntity(ctx, "account", { name: "Periodekonto" });
@@ -1402,6 +1439,43 @@ describe("phase 2b.9 – rendered components", () => {
     await settle("Arbejdsordrer");
     const row = (await screen.findByText("WO-hotend: skift termistor")).closest("tr")!;
     expect(row.textContent).toContain("WO-printer › WO-hotend");
+  });
+  it("work orders: the target (item or component) can be changed on the Oplysninger tab", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const pump = await createEntity(ctx, "item", { name: "Wotarget-varmepumpe" });
+    const filter = await createEntity(ctx, "item", { name: "Wotarget-filter", parent_item_id: String(pump.id), component_role: "spare_part" });
+    const wo = await createEntity(ctx, "work_order", { title: "Wotarget service", kind: "service", reported_date: "2026-11-01", target_type: "item", target_id: String(pump.id) });
+    renderAt(`/arbejdsordrer?id=${String(wo.id)}`);
+    await settle("Arbejdsordrer");
+    const detail = await screen.findByRole("complementary", { name: "Arbejdsordre" });
+    fireEvent.click(within(detail).getByRole("tab", { name: "Oplysninger" }));
+    const group = await within(detail).findByRole("group", { name: "Gælder" });
+    const save = within(group).getByRole("button", { name: "Gem" });
+    expect(save).toBeDisabled();
+    const select = within(group).getByLabelText("Genstand");
+    await waitFor(() => expect(within(select).getByRole("option", { name: "Wotarget-varmepumpe › Wotarget-filter" })).toBeInTheDocument());
+    fireEvent.change(select, { target: { value: String(filter.id) } });
+    fireEvent.click(save);
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT target_type, target_id FROM work_order WHERE id = ?", [String(wo.id)])).toEqual([{ target_type: "item", target_id: String(filter.id) }]),
+    );
+    const row = (await screen.findAllByText("Wotarget service"))[0]!.closest("tr")!;
+    await waitFor(() => expect(row.textContent).toContain("Wotarget-varmepumpe › Wotarget-filter"));
+  });
+  it("tasks: a Kategori column shows the target's category and can be filtered from its column menu", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const tv = await createEntity(ctx, "item", { name: "Taskcat-tv", category: "Taskcat-Elektronik" });
+    await createTask(ctx, { title: "Taskcat støvsug bag tv", module: "home", target_type: "item", target_id: String(tv.id), firstDueDate: "2027-01-01" });
+    await createTask(ctx, { title: "Taskcat uden mål", module: "custom", firstDueDate: "2027-01-02" });
+    renderAt("/opgaver");
+    await settle("Opgaver");
+    const table = await screen.findByRole("table", { name: "Opgaver" });
+    const row = (await within(table).findByText("Taskcat støvsug bag tv")).closest("tr")!;
+    expect(row.textContent).toContain("Taskcat-Elektronik");
+    expect(checklistOf(table, "Kategori")).toContain("Taskcat-Elektronik");
+    checkOnly(table, "Kategori", ["Taskcat-Elektronik"]);
+    const titles = [...table.querySelectorAll("tbody tr td:first-child")].map((td) => td.textContent);
+    expect(titles).toEqual(["Taskcat støvsug bag tv"]);
   });
   it("work orders: sort by clicking the column headers and filter by target, year and price", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
