@@ -1,6 +1,28 @@
 # Status (branch `claude/app`)
 
-Opdateret: 30.11.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+
+## Personer, konto og komponent på posteringer (ønske 03.12.2026, migration 0024)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| En postering kan knyttes til en eller flere personer og/eller en husstand, i en egen kolonne *Personer* under *Økonomi › Posteringer* | Opfyldt **[T]** | `transactionParties.test.ts` (sæt, erstat, audit, arkiverede afvises), `rendered.test.tsx` (dialog, chips i kolonnen) |
+| Kolonnen *Konto* viser, hvilken konto posteringen er fra (kan sorteres) | Opfyldt **[T]** | `rendered.test.tsx` |
+| Kolonnen *Komponent* knytter en udgift til en genstand eller komponent ("Printer › Dyse") | Opfyldt **[T]** | `setTransactionItem` (gemmes som `transaction_link` med typen `item`; andre koblinger røres ikke), `transactionParties.test.ts`, `rendered.test.tsx` |
+| Filter på personer og husstand (og "Ingen") på posteringslisten, tidslinjen på Overblik og detaljevisningen for en periode | Opfyldt **[T]** | `partySql` i `listTransactions`, `flowBreakdown` og `timelineData` (`filters.partyIds`; Udgifter, Indtægter, Netto og Kategori), `timeline.test.tsx` (filteret følger med til `/okonomi/detaljer?…&personer=…`) |
+
+- **Migration 0024** (`docs/spec/schema-0024.sql`, foreslået i denne PR; 0017 er stadig reserveret): tabellen `transaction_person` og `bank_transaction.household_id`. Nummeret følger efter 0023.
+- Der er ingen arv mellem husstand og personer: filtrerer man på en person, kommer posteringer, der kun er markeret med husstanden, ikke med. Vælg både personen og husstanden for at se begge.
+
+## Detaljer for en måned i tidslinjen (ønske 03.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Klik (eller Enter) på en måned i tidslinjen på Overblik åbner en ny visning med Tilbage | Opfyldt **[T]** | `timeline.test.tsx` (klik og Enter giver `/okonomi/detaljer?fra=…&til=…`, kontofilteret følger med), `financeDetail.test.tsx` (Tilbage) |
+| Udgifter og indtægter kan slås til og fra; nøgletal for udgifter, indtægter og netto | Opfyldt **[T]** | `financeDetail.test.tsx` |
+| Grupperet pr. overkategori med underkategorier (fold ud), andel, antal og beløb | Opfyldt **[T]** | `flowBreakdown` i `financeBreakdown.test.ts` (samme regler som `monthlyFlow`: overførsler tæller ikke, refusion trækker fra, uden kategori efter fortegn) |
+| Kategorier vælges hver for sig for udgifter og indtægter (fx kun Forsikringer og Lån / kun Børnepenge) | Opfyldt **[T]** | Flueben pr. kategori; en valgt overkategori tager underkategorierne med; valget står i adressen |
+| Liste over posteringerne med søgning og sortering, forrige/næste måned og "Alle perioder" | Opfyldt **[T]** | `financeDetail.test.tsx`; visningen kan også åbnes fra *Økonomi › Overblik* |
 
 ## Kategorier som træ med filtre og sortering (ønske 03.12.2026)
 

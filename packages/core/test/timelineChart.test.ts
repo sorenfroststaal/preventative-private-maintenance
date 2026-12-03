@@ -103,7 +103,7 @@ describe("timeline series", () => {
     expect(d.series[0]!.unit).toBe("money");
 
     // Account filter.
-    const only2 = await timelineData(archive.db, { ...l, filters: { accountIds: [a2] } }, { today: TODAY, userId });
+    const only2 = await timelineData(archive.db, { ...l, filters: { accountIds: [a2], partyIds: [] } }, { today: TODAY, userId });
     expect(only2.series.find((s) => s.id === "e")!.values).toEqual([0, 120000]);
 
     // Weekly budget is the month's share per day: 7/31 of 3.100 kr.
