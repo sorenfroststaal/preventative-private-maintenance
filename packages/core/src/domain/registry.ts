@@ -202,6 +202,7 @@ export const registry: Record<EntityType, EntityMeta> = {
     },
   }),
   transaction_link: link("finance", ["transaction_id", "target_type", "target_id"]),
+  transaction_person: link("finance", ["transaction_id", "person_id"]),
   category_rule: plain("finance"),
   budget: plain("finance"),
   budget_line: plain("finance"),

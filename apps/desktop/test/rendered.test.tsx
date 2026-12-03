@@ -1584,6 +1584,51 @@ describe("phase 2b.9 – rendered components", () => {
     const [after] = await archive.db.select<{ note: string | null }>("SELECT note FROM bank_transaction WHERE id = ?", [String(tx.id)]);
     expect(after!.note).toBeNull();
   });
+  it("posteringer: account column, persons/household and a component per transaction, and the person filter", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const acc = await createEntity(ctx, "account", { name: "Pkonto Fælles" });
+    const hh = await createEntity(ctx, "household", { name: "Ptest-hjemmet" });
+    await createEntity(ctx, "person", { name: "Ptest Kalle", household_id: String(hh.id) });
+    const printer = await createEntity(ctx, "item", { name: "Ptest-printer" });
+    const hotend = await createEntity(ctx, "item", { name: "Dyse", parent_item_id: String(printer.id), component_role: "part" });
+    const today = env.clock.today();
+    const t1 = await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: today, text: "Ptest tøj til Kalle", amount_minor: -40_000, dedupe_hash: "ptest1" });
+    await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: today, text: "Ptest husleje", amount_minor: -900_000, dedupe_hash: "ptest2" });
+    renderAt("/okonomi?tab=tx");
+    await settle("Økonomi");
+    const table = await screen.findByRole("table", { name: "Posteringer" });
+    expect(within(table).getByRole("button", { name: "Konto" })).toBeInTheDocument();
+    expect(within(table).getAllByText("Pkonto Fælles").length).toBe(2);
+
+    // Persons: Kalle on the clothes, the household on the rent.
+    fireEvent.click(await within(table).findByRole("button", { name: "Personer for Ptest tøj til Kalle" }));
+    let dialog = await screen.findByRole("dialog", { name: "Personer på postering" });
+    fireEvent.click(await within(dialog).findByRole("button", { name: /Ptest Kalle/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Personer på postering" })).toBeNull());
+    fireEvent.click(within(table).getByRole("button", { name: "Personer for Ptest husleje" }));
+    dialog = await screen.findByRole("dialog", { name: "Personer på postering" });
+    fireEvent.click(await within(dialog).findByRole("button", { name: /Ptest-hjemmet/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Personer på postering" })).toBeNull());
+    await waitFor(() => expect(within(table).getByRole("button", { name: "Personer for Ptest husleje" }).textContent).toBe("Ptest-hjemmet"));
+    expect(within(table).getByRole("button", { name: "Personer for Ptest tøj til Kalle" }).textContent).toBe("Ptest Kalle");
+
+    // Component.
+    fireEvent.click(within(table).getByRole("button", { name: "Komponent for Ptest tøj til Kalle" }));
+    dialog = await screen.findByRole("dialog", { name: "Komponent på postering" });
+    fireEvent.change(within(dialog).getByLabelText("Søg"), { target: { value: "dyse" } });
+    fireEvent.change(await within(dialog).findByLabelText("Genstand eller komponent"), { target: { value: String(hotend.id) } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
+    await waitFor(() => expect(within(table).getByRole("button", { name: "Komponent for Ptest tøj til Kalle" }).textContent).toBe("Ptest-printer › Dyse"));
+    expect(await archive.db.select("SELECT target_type, target_id FROM transaction_link WHERE transaction_id = ?", [String(t1.id)])).toEqual([{ target_type: "item", target_id: String(hotend.id) }]);
+
+    // Filter on the household: only the rent is left.
+    fireEvent.click(screen.getByText("Alle personer"));
+    fireEvent.click(screen.getByLabelText("Husstand: Ptest-hjemmet"));
+    expect(await within(table).findByText("Ptest husleje")).toBeInTheDocument();
+    expect(within(table).queryByText("Ptest tøj til Kalle")).toBeNull();
+  });
   it("recurring expense: several persons can be chosen in the dialog; the list filters by person", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const a = await createEntity(ctx, "person", { name: "Udgift Person A" });

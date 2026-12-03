@@ -1,10 +1,19 @@
 import { useEffect, useState } from "react";
 import { PersonPicker } from "../components/PersonPicker";
+import { PartyFilter } from "../components/PartyFilter";
 import { Link, useSearchParams } from "react-router-dom";
 import { DocumentsTab } from "../components/DetailTabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   acceptCategorySuggestions,
+  itemOptions,
+  listHouseholds,
+  partiesLabel,
+  setTransactionItem,
+  setTransactionParties,
+  transactionItems,
+  transactionParties,
+  type TransactionParties,
   personLinks,
   setPersonLinks,
   BANK_PRESETS,
@@ -100,7 +109,7 @@ function useCategories() {
   return useQuery({ queryKey: ["category", "all"], queryFn: () => listEntities(archive.db, "category", { orderBy: "name" }) });
 }
 
-type TxSortKey = "date" | "text" | "type" | "amount" | "category";
+type TxSortKey = "date" | "text" | "account" | "type" | "amount" | "category" | "persons" | "item";
 const TX_TYPE_LABEL = { expense: "Udgift", income: "Indtægt", transfer: "Overførsel" } as const;
 
 /**
@@ -137,13 +146,20 @@ function Transactions() {
   const [learn, setLearn] = useState<{ tx: Row; categoryId: string; pattern: string } | null>(null);
   const [linkTx, setLinkTx] = useState<Row | null>(null);
   const [noteTx, setNoteTx] = useState<Row | null>(null);
+  const [partyTx, setPartyTx] = useState<Row | null>(null);
+  const [itemTx, setItemTx] = useState<Row | null>(null);
+  const [parties, setParties] = useState<string[]>([]);
   const cats = useCategories();
   const from = period.from || undefined;
   const to = period.to || undefined;
   const list = useQuery({
-    queryKey: ["bank_transaction", text, onlyUncat, from ?? "", to ?? ""],
-    queryFn: () => listTransactions(session.archive.db, { text: text || undefined, uncategorized: onlyUncat, from, to, limit: 5000 }),
+    queryKey: ["bank_transaction", text, onlyUncat, from ?? "", to ?? "", parties],
+    queryFn: () => listTransactions(session.archive.db, { text: text || undefined, uncategorized: onlyUncat, from, to, parties, limit: 5000 }),
   });
+  const partiesQ = useQuery({ queryKey: ["bank_transaction", "parties"], queryFn: () => transactionParties(session.archive.db) });
+  const itemsQ = useQuery({ queryKey: ["bank_transaction", "items"], queryFn: () => transactionItems(session.archive.db) });
+  const partiesOf = (t: Row) => partiesQ.data?.get(String(t.id));
+  const itemLabel = (t: Row) => (itemsQ.data?.get(String(t.id)) ?? []).map((i) => i.label).join(", ");
   const setCat = useMutation({
     mutationFn: (v: { id: string; categoryId: string | null; learnPattern?: string }) =>
       setTransactionCategory(session.ctx(), v.id, v.categoryId, { learnPattern: v.learnPattern }),
@@ -173,8 +189,14 @@ function Transactions() {
       switch (key) {
         case "text":
           return String(t.text);
+        case "account":
+          return String(t.account_name ?? "");
         case "type":
           return TX_TYPE_LABEL[typeOf(t)];
+        case "persons":
+          return partiesLabel(partiesOf(t)) || null;
+        case "item":
+          return itemLabel(t) || null;
         case "amount":
           return Number(t.amount_minor);
         case "category":
@@ -187,7 +209,7 @@ function Transactions() {
   const sum = rows.reduce((a, t) => a + Number(t.amount_minor), 0);
   const income = rows.filter((t) => typeOf(t) === "income").reduce((a, t) => a + Number(t.amount_minor), 0);
   const expense = rows.filter((t) => typeOf(t) === "expense").reduce((a, t) => a + Number(t.amount_minor), 0);
-  const filtering = Boolean(typeFilter || catFilter);
+  const filtering = Boolean(typeFilter || catFilter || parties.length);
 
   return (
     <div>
@@ -234,6 +256,7 @@ function Transactions() {
             </option>
           ))}
         </select>
+        <PartyFilter value={parties} onChange={setParties} />
         <label className="inline">
           <input type="checkbox" checked={onlyUncat} onChange={(e) => setOnlyUncat(e.target.checked)} /> Kun uden kategori
         </label>
@@ -243,6 +266,7 @@ function Transactions() {
             onClick={() => {
               setTypeFilter("");
               setCatFilter("");
+              setParties([]);
             }}
           >
             Nulstil filtre
@@ -254,9 +278,12 @@ function Transactions() {
           <tr>
             {head("date", "Dato")}
             {head("text", "Tekst")}
+            {head("account", "Konto")}
             {head("type", "Type")}
             {head("amount", "Beløb", { num: true })}
             {head("category", "Kategori")}
+            {head("persons", "Personer")}
+            {head("item", "Komponent")}
             <th />
           </tr>
         </thead>
@@ -268,6 +295,7 @@ function Transactions() {
                 {String(t.text)}
                 {t.note ? <div className="small muted tx-note">{String(t.note)}</div> : null}
               </td>
+              <td className="small">{String(t.account_name ?? "")}</td>
               <td>
                 <span className={`tx-type ${typeOf(t)}`}>{TX_TYPE_LABEL[typeOf(t)]}</span>
               </td>
@@ -289,6 +317,19 @@ function Transactions() {
                 {t.category_source === "rule" && <span className="small muted"> (regel)</span>}
               </td>
               <td>
+                <PartiesCell parties={partiesOf(t)} text={String(t.text)} readOnly={session.archive.readOnly} onEdit={() => setPartyTx(t)} />
+              </td>
+              <td>
+                <button
+                  className={`link tx-cell${itemLabel(t) ? "" : " muted"}`}
+                  aria-label={`Komponent for ${t.text}`}
+                  disabled={session.archive.readOnly}
+                  onClick={() => setItemTx(t)}
+                >
+                  {itemLabel(t) || "– ingen –"}
+                </button>
+              </td>
+              <td>
                 <button className="link" onClick={() => setLinkTx(t)}>
                   Kobl
                 </button>{" "}
@@ -306,7 +347,7 @@ function Transactions() {
           ))}
           {list.data && rows.length === 0 && (
             <tr>
-              <td colSpan={6} className="muted">
+              <td colSpan={9} className="muted">
                 {list.data.length === 0 ? "Ingen posteringer i perioden. Importér et kontoudtog, eller vælg en anden periode." : "Ingen posteringer passer til filtrene."}
               </td>
             </tr>
@@ -314,7 +355,7 @@ function Transactions() {
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={3}>
+            <td colSpan={4}>
               I alt ({rows.length})
               {(income !== 0 || expense !== 0) && (
                 <span className="small muted">
@@ -324,7 +365,7 @@ function Transactions() {
               )}
             </td>
             <td className="num">{formatMoney(sum)}</td>
-            <td colSpan={2} />
+            <td colSpan={4} />
           </tr>
         </tfoot>
       </table>
@@ -361,7 +402,139 @@ function Transactions() {
       )}
       {linkTx && <LinkTransaction tx={linkTx} onClose={() => setLinkTx(null)} />}
       {noteTx && <TransactionNote tx={noteTx} onClose={() => setNoteTx(null)} />}
+      {partyTx && <TransactionPartiesDialog tx={partyTx} current={partiesOf(partyTx)} onClose={() => setPartyTx(null)} />}
+      {itemTx && <TransactionItemDialog tx={itemTx} current={itemsQ.data?.get(String(itemTx.id))?.[0]?.id ?? null} onClose={() => setItemTx(null)} />}
     </div>
+  );
+}
+
+/** Persons and household of a transaction as small chips, or "– ingen –"; a click opens the dialog. */
+function PartiesCell({ parties, text, readOnly, onEdit }: { parties: TransactionParties | undefined; text: string; readOnly: boolean; onEdit(): void }) {
+  const names = [...(parties?.household ? [{ id: parties.household.id, name: parties.household.name, household: true }] : []), ...(parties?.persons ?? []).map((p) => ({ ...p, household: false }))];
+  return (
+    <button className="link tx-cell tx-parties" aria-label={`Personer for ${text}`} disabled={readOnly} onClick={onEdit}>
+      {names.length === 0 ? (
+        <span className="muted">– ingen –</span>
+      ) : (
+        names.map((n) => (
+          <span key={n.id} className={`tx-party${n.household ? " household" : ""}`} title={n.household ? `Husstand: ${n.name}` : n.name}>
+            {n.name}
+          </span>
+        ))
+      )}
+    </button>
+  );
+}
+
+function TransactionPartiesDialog({ tx, current, onClose }: { tx: Row; current: TransactionParties | undefined; onClose(): void }) {
+  const session = useSession();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const households = useQuery({ queryKey: ["household", "list"], queryFn: () => listHouseholds(session.archive.db) });
+  const [personIds, setPersonIds] = useState<string[]>((current?.persons ?? []).map((p) => p.id));
+  const [householdId, setHouseholdId] = useState<string | null>(current?.household?.id ?? null);
+  const save = useMutation({
+    mutationFn: () => setTransactionParties(session.ctx(), String(tx.id), { personIds, householdId }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["bank_transaction"] });
+      await qc.invalidateQueries({ queryKey: ["timeline-data"] });
+      toast("Personerne er gemt");
+      onClose();
+    },
+    onError: (e) => toast(errorText(e), "error"),
+  });
+  return (
+    <Modal title="Personer på postering" onClose={onClose}>
+      <p>
+        {formatDate(tx.booking_date as string)} · {String(tx.text)} · {formatMoney(tx.amount_minor as number)}
+      </p>
+      {households.data && households.data.length > 0 ? (
+        <div className="person-picker">
+          <div className="small">Husstand</div>
+          <div className="row" role="group" aria-label="Husstand">
+            {households.data.map((h) => (
+              <button key={h.id} type="button" className="person-toggle household" aria-pressed={householdId === h.id} onClick={() => setHouseholdId(householdId === h.id ? null : h.id)}>
+                {h.name}
+                {h.kind === "external" ? <span className="small muted"> (anden husstand)</span> : null}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        households.data && <p className="small muted">Opret en husstand under Lister → Husstande for at markere en postering som fælles for husstanden.</p>
+      )}
+      <PersonPicker label="Personer" value={personIds} onChange={setPersonIds} all />
+      <div className="row">
+        <button className="primary" disabled={save.isPending} onClick={() => save.mutate()}>
+          Gem
+        </button>
+        {(personIds.length > 0 || householdId) && (
+          <button
+            onClick={() => {
+              setPersonIds([]);
+              setHouseholdId(null);
+            }}
+          >
+            Fjern alle
+          </button>
+        )}
+        <button onClick={onClose}>Annuller</button>
+      </div>
+    </Modal>
+  );
+}
+
+function TransactionItemDialog({ tx, current, onClose }: { tx: Row; current: string | null; onClose(): void }) {
+  const session = useSession();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const items = useQuery({ queryKey: ["item", "options"], queryFn: () => itemOptions(session.archive.db) });
+  const [itemId, setItemId] = useState(current ?? "");
+  const [match, setMatch] = useState("");
+  const options = (items.data ?? []).filter((o) => o.id === itemId || o.label.toLocaleLowerCase("da").includes(match.trim().toLocaleLowerCase("da")));
+  const save = useMutation({
+    mutationFn: (id: string | null) => setTransactionItem(session.ctx(), String(tx.id), id),
+    onSuccess: async (_r, id) => {
+      await qc.invalidateQueries({ queryKey: ["bank_transaction"] });
+      await qc.invalidateQueries({ queryKey: ["item"] });
+      toast(id ? "Posteringen er knyttet til komponenten" : "Komponenten er fjernet fra posteringen");
+      onClose();
+    },
+    onError: (e) => toast(errorText(e), "error"),
+  });
+  return (
+    <Modal title="Komponent på postering" onClose={onClose}>
+      <p>
+        {formatDate(tx.booking_date as string)} · {String(tx.text)} · {formatMoney(tx.amount_minor as number)}
+      </p>
+      {items.data && items.data.length === 0 ? (
+        <p className="small muted">Der er ingen genstande eller komponenter endnu. Opret dem under Bolig og inventar.</p>
+      ) : (
+        <>
+          <label>
+            Søg
+            <input value={match} autoFocus onChange={(e) => setMatch(e.target.value)} placeholder="Navn på genstand eller komponent" />
+          </label>
+          <label>
+            Genstand eller komponent
+            <select value={itemId} onChange={(e) => setItemId(e.target.value)} size={Math.min(10, Math.max(4, options.length + 1))}>
+              <option value="">– ingen –</option>
+              {options.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+      <div className="row">
+        <button className="primary" disabled={save.isPending || (itemId || null) === current} onClick={() => save.mutate(itemId || null)}>
+          Gem
+        </button>
+        <button onClick={onClose}>Annuller</button>
+      </div>
+    </Modal>
   );
 }
 

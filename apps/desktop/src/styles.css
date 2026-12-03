@@ -2181,3 +2181,58 @@ body.tree-dragging * {
   margin-right: 0.4rem;
   vertical-align: middle;
 }
+
+/* Persons, household and component on transactions (migration 0025) */
+.tx-cell {
+  text-align: left;
+  white-space: normal;
+}
+.tx-parties {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.tx-party {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c-insurance) 18%, transparent);
+  color: var(--text);
+  font-size: 0.85em;
+}
+.tx-party.household {
+  background: color-mix(in srgb, var(--c-home) 22%, transparent);
+}
+.person-toggle.household {
+  padding: 0.15rem 0.8rem;
+}
+.party-filter {
+  position: relative;
+}
+.party-filter summary {
+  cursor: pointer;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  list-style: none;
+  white-space: nowrap;
+}
+.party-pop {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 240px;
+  max-height: 60vh;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 18%);
+}
+.party-pop label.inline {
+  display: flex;
+  margin-bottom: 0.3rem;
+}
