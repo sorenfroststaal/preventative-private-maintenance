@@ -2,6 +2,26 @@
 
 Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
+## Filtrér genstande efter bolig (ønske 03.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| *Bolig og inventar › Genstande* har en rulleliste *Alle boliger* ved siden af *Alle personer*; vælges en bolig, vises de genstande, hvis placering hører til boligen, også i rum under rum | Opfyldt **[T]** | `itemIdsInProperty` (`itemsInProperty.test.ts`), `rendered.test.tsx` |
+| Komponenter uden egen placering følger den genstand, de sidder i | Opfyldt **[T]** | `itemsInProperty.test.ts` |
+
+- Rum er knyttet til en bolig, ikke til BBR-bygningerne (`property_building`), så filteret går på bolig.
+
+## Virksomheder, debitor og kreditor (ønske 03.12.2026, migration 0026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| *Kontakter* hedder *Virksomheder* i brugerfladen (fanen i Lister, *Ny virksomhed*, feltetiketter som *Forhandler (virksomhed)*, søgning og dokumentkoblinger) | Opfyldt **[T]** | `rendered.test.tsx` (fanerne i Lister, "+ Ny virksomhed…" på en genstand, Kommunikation) |
+| Adresse og CVR-nummer på en virksomhed, vist som kolonner | Opfyldt **[T]** | `zCvr` (8 cifre, mellemrum fjernes, tom = ingen) i `companies.test.ts`; `rendered.test.tsx` (kolonner og formular) |
+| En person kan knyttes til en eller flere virksomheder | Opfyldt **[T]** | `setPersonCompanies` med audit, arkiverede afvises (`companies.test.ts`); valg i personformularen og kolonnerne *Virksomheder* og *Personer* (`rendered.test.tsx`) |
+| *Debitor* og *Kreditor* på posteringer, valgt blandt virksomheder eller personer, i kolonnemenuen | Opfyldt **[T]** | `setTransactionCounterparty` (én part, den anden kolonne ryddes, arkiverede afvises) og navnene i `listTransactions` (`companies.test.ts`); dialog med grupperne Virksomheder og Personer (`rendered.test.tsx`) |
+
+- **Migration 0026** (`docs/spec/schema-0026.sql`, foreslået i denne PR): `contact.address`, `contact.cvr`, `person_company` og fire kolonner på `bank_transaction`. Se AFVIGELSER F64.
+
 ## Ens filtrering og sortering i alle tabeller, som i Excel (ønske 03.12.2026)
 
 | Krav | Status | Bevis |
@@ -49,7 +69,7 @@ Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skab
 
 | Krav | Status | Bevis |
 | --- | --- | --- |
-| CI bygger en `.dmg` til macOS med `ppm-mcp` til platformen | Opfyldt | CI-jobbet `build-macos` (arm64 på `macos-latest`, x64 på `macos-15-intel`), artefakterne `ppm-macos-arm64-dmg` og `ppm-macos-x64-dmg` (F64) |
+| CI bygger en `.dmg` til macOS med `ppm-mcp` til platformen | Opfyldt | CI-jobbet `build-macos` (arm64 på `macos-latest`, x64 på `macos-15-intel`), artefakterne `ppm-macos-arm64-dmg` og `ppm-macos-x64-dmg` (F65) |
 | `ppm-mcp` røgtestes på macOS | Opfyldt | `smoke.mjs` mod den byggede binær og mod den, der ligger i `PPM.app` |
 | Mobiladgang genkender routeren på macOS | Opfyldt **[T]** | `parseMacGateway` i `network.test.ts` |
 | Pakkestørrelse og opstartstid | Delvist | Størrelsen skrives i CI-loggen (`ls -l` på `.dmg`); opstartstid er ikke målt, fordi der ikke er E2E på macOS |
@@ -188,10 +208,16 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 
 ## Ønske 01.12.2026: ikoner med farve på poster i listerne
 
-- Ingen migration: ikonet gemmes i `setting` under `record_icon:<type>:<id>` som `{"icon","color"}` (AFVIGELSER F56). Core (`recordIcons.ts`) validerer type, ikon (66 Lucide-ikoner med danske navne) og farve (`#rrggbb`), auditlogger og sletter ikonet, når en genstand slettes helt.
+- Ingen migration: ikonet gemmes i `setting` under `record_icon:<type>:<id>` som `{"icon","color"}` (AFVIGELSER F56). Core (`recordIcons.ts`) validerer type, ikon (Lucide-ikoner med danske navne) og farve (`#rrggbb`), auditlogger og sletter ikonet, når en genstand slettes helt.
 - Formularerne for genstande, bygningsdele, husdyr, biler, policer, rum, boliger, kontakter, personer, husstande, konti, betalingskanaler og kategorier har *Ikon i listen*: et gitter af ikoner, 9 færdige farver, *Temaets farve* og *Egen farve*. *Intet ikon* går tilbage til standarden.
 - Ikonet erstatter modulets ikon og postens foto i rækken (Bolig og inventar, komponenter, træet, Bil, Forsikring, Udlån). *Lister* viser nu et ikon foran navnet i alle postlister.
 - Tests: `recordIcons.test.ts` (sæt, ret, fjern med audit, validering, slet helt), `rendered.test.tsx` "record icons: …".
+
+## Ønske 03.12.2026: flere ikoner og søgning i ikonvælgeren
+
+- 275 Lucide-ikoner (før 66) i 15 grupper: Hjem og bolig, Køkken og mad, Teknik og elektronik, Værktøj og vedligehold, Energi og forsyning, Have og natur, Køretøjer og transport, Rejser og fritid, Hobby og sport, Tøj og personligt, Dyr, Personer og kontakter, Økonomi, Sundhed og forsikring samt Dokumenter og andet. Alle tidligere ikonnavne er bevaret, så gemte ikoner virker uændret.
+- Vælgeren har et søgefelt. `searchRecordIcons` i core matcher hvert ord mod ikonets danske navn, ekstra søgeord (fx *benzin* → brændstof), gruppen og Lucide-navnet. Grupperne vises med overskrift, og listen ruller.
+- Tests: `recordIcons.test.ts` (gamle navne findes, hvert ikon i præcis én gruppe, unikke navne, søgning), `rendered.test.tsx` "record icons: …" (grupper, søgning, ingen træf).
 ## Ønske 01.12.2026: pension og testamente (migration 0021)
 
 - **Migration 0021** (`docs/spec/schema-0021.sql`, foreslået i denne PR): tabellerne `pension` og `testament`, og `document_link` genopbygges, så begge kan få bilag. Nummeret er valgt, så det ikke støder sammen med 0015–0020 fra andre åbne ændringer; listen over bilagsmål tager også `comm_case` og `comm_entry` fra 0020 med (F62).

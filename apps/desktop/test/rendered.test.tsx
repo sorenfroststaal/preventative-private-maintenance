@@ -406,7 +406,7 @@ describe("phase 2b.9 – rendered components", () => {
     for (const t of [
       "Rum og placeringer",
       "Boliger",
-      "Kontakter",
+      "Virksomheder",
       "Personer",
       "Konti",
       "Økonomikategorier",
@@ -800,28 +800,28 @@ describe("phase 2b.9 – rendered components", () => {
     await waitFor(() => expect(screen.queryByText("Stige 4 m", { selector: ".text" })).toBeNull());
   });
 
-  it("'+ Ny kontakt…' on an item's vendor creates and selects the contact without saving the item form", async () => {
+  it("'+ Ny virksomhed…' on an item's vendor creates and selects the company without saving the item form", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const item = await createEntity(ctx, "item", { name: "Harddisk-beslag" });
     renderAt(`/bolig?id=${String(item.id)}`);
     await settle("Bolig og inventar");
     const detail = await screen.findByRole("complementary", { name: "Genstand" });
-    const vendor = within(detail).getByLabelText("Forhandler (kontakt)") as HTMLSelectElement;
+    const vendor = within(detail).getByLabelText("Forhandler (virksomhed)") as HTMLSelectElement;
     fireEvent.change(vendor, { target: { value: "__new__" } });
-    const dialog = await screen.findByRole("dialog", { name: "Ny kontakt" });
+    const dialog = await screen.findByRole("dialog", { name: "Ny virksomhed" });
     fireEvent.change(within(dialog).getByLabelText(/^Navn/), {
       target: { value: "Netbutik Eksempel" },
     });
     fireEvent.change(within(dialog).getByLabelText(/^Type/), { target: { value: "shop" } });
     fireEvent.click(within(dialog).getByRole("button", { name: /Opret|Gem/ }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Ny kontakt" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Ny virksomhed" })).toBeNull());
     const [c] = await archive.db.select<{ id: string }>(
       "SELECT id FROM contact WHERE name = 'Netbutik Eksempel'",
     );
     expect(c).toBeTruthy();
     await waitFor(() =>
       expect(
-        (within(detail).getByLabelText("Forhandler (kontakt)") as HTMLSelectElement).value,
+        (within(detail).getByLabelText("Forhandler (virksomhed)") as HTMLSelectElement).value,
       ).toBe(c!.id),
     );
     // The item itself is saved only when the user saves the form (the dialog's submit must not bubble).
@@ -857,6 +857,15 @@ describe("phase 2b.9 – rendered components", () => {
     const dialog = await screen.findByRole("dialog", { name: "Ny person" });
     fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Ikon Eksempel" } });
     fireEvent.click(within(dialog).getByLabelText("Ikon i listen"));
+    // The picker is grouped and searchable.
+    expect(within(dialog).getByRole("region", { name: "Økonomi" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Kat" })).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText("Søg efter ikon"), { target: { value: "hund" } });
+    expect(within(dialog).queryByRole("button", { name: "Kat" })).toBeNull();
+    expect(within(dialog).queryByRole("region", { name: "Økonomi" })).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText("Søg efter ikon"), { target: { value: "zzqq" } });
+    expect(within(dialog).getByText(/Ingen ikoner passer/)).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText("Søg efter ikon"), { target: { value: "hund" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Hund" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Rød" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
@@ -1103,6 +1112,34 @@ describe("phase 2b.9 – rendered components", () => {
           .sort(),
       ).toEqual([String(owner.id), String(other.id)].sort()),
     );
+  });
+
+  it("items: the list can be filtered by bolig, including rooms nested under its rooms", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const house = await createEntity(ctx, "property", { name: "Filterhus", kind: "house" });
+    const cabin = await createEntity(ctx, "property", { name: "Filtersommerhus", kind: "summerhouse" });
+    const hall = await createEntity(ctx, "location", { property_id: String(house.id), name: "Filtergang" });
+    const closet = await createEntity(ctx, "location", { property_id: String(house.id), parent_id: String(hall.id), name: "Filterskab" });
+    const shed = await createEntity(ctx, "location", { property_id: String(cabin.id), name: "Filterskur" });
+    await createEntity(ctx, "item", { name: "Filtertest-støvsuger", location_id: String(hall.id) });
+    await createEntity(ctx, "item", { name: "Filtertest-strygejern", location_id: String(closet.id) });
+    await createEntity(ctx, "item", { name: "Filtertest-plæneklipper", location_id: String(shed.id) });
+    renderAt("/bolig");
+    await settle("Bolig og inventar");
+    const filter = (await screen.findByLabelText("Bolig")) as HTMLSelectElement;
+    await waitFor(() => expect([...filter.options].map((o) => o.textContent)).toContain("Filterhus"));
+    fireEvent.change(filter, { target: { value: String(house.id) } });
+    await waitFor(() =>
+      expect(screen.getAllByRole("row").slice(1).map((r) => within(r).queryByText(/^Filtertest-/)?.textContent).filter(Boolean).sort()).toEqual([
+        "Filtertest-strygejern",
+        "Filtertest-støvsuger",
+      ]),
+    );
+    expect(screen.getAllByRole("row")).toHaveLength(3);
+    fireEvent.change(filter, { target: { value: String(cabin.id) } });
+    await screen.findByText("Filtertest-plæneklipper");
+    expect(screen.queryByText("Filtertest-støvsuger")).toBeNull();
+    for (const p of [house, cabin]) await archive.db.execute("UPDATE property SET archived_at = 'x' WHERE id = ?", [String(p.id)]);
   });
 
   it("Økonomi 30.11.2026: posteringer default to the last 12 months with from/to dates; import creates an account in the dropdown; the budget takes amounts per month; loans show under faste udgifter", async () => {
@@ -1371,6 +1408,43 @@ describe("phase 2b.9 – rendered components", () => {
     await settle("Arbejdsordrer");
     const row = (await screen.findByText("WO-hotend: skift termistor")).closest("tr")!;
     expect(row.textContent).toContain("WO-printer › WO-hotend");
+  });
+  it("work orders: the target (item or component) can be changed on the Oplysninger tab", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const pump = await createEntity(ctx, "item", { name: "Wotarget-varmepumpe" });
+    const filter = await createEntity(ctx, "item", { name: "Wotarget-filter", parent_item_id: String(pump.id), component_role: "spare_part" });
+    const wo = await createEntity(ctx, "work_order", { title: "Wotarget service", kind: "service", reported_date: "2026-11-01", target_type: "item", target_id: String(pump.id) });
+    renderAt(`/arbejdsordrer?id=${String(wo.id)}`);
+    await settle("Arbejdsordrer");
+    const detail = await screen.findByRole("complementary", { name: "Arbejdsordre" });
+    fireEvent.click(within(detail).getByRole("tab", { name: "Oplysninger" }));
+    const group = await within(detail).findByRole("group", { name: "Gælder" });
+    const save = within(group).getByRole("button", { name: "Gem" });
+    expect(save).toBeDisabled();
+    const select = within(group).getByLabelText("Genstand");
+    await waitFor(() => expect(within(select).getByRole("option", { name: "Wotarget-varmepumpe › Wotarget-filter" })).toBeInTheDocument());
+    fireEvent.change(select, { target: { value: String(filter.id) } });
+    fireEvent.click(save);
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT target_type, target_id FROM work_order WHERE id = ?", [String(wo.id)])).toEqual([{ target_type: "item", target_id: String(filter.id) }]),
+    );
+    const row = (await screen.findAllByText("Wotarget service"))[0]!.closest("tr")!;
+    await waitFor(() => expect(row.textContent).toContain("Wotarget-varmepumpe › Wotarget-filter"));
+  });
+  it("tasks: a Kategori column shows the target's category and can be filtered from its column menu", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const tv = await createEntity(ctx, "item", { name: "Taskcat-tv", category: "Taskcat-Elektronik" });
+    await createTask(ctx, { title: "Taskcat støvsug bag tv", module: "home", target_type: "item", target_id: String(tv.id), firstDueDate: "2027-01-01" });
+    await createTask(ctx, { title: "Taskcat uden mål", module: "custom", firstDueDate: "2027-01-02" });
+    renderAt("/opgaver");
+    await settle("Opgaver");
+    const table = await screen.findByRole("table", { name: "Opgaver" });
+    const row = (await within(table).findByText("Taskcat støvsug bag tv")).closest("tr")!;
+    expect(row.textContent).toContain("Taskcat-Elektronik");
+    expect(checklistOf(table, "Kategori")).toContain("Taskcat-Elektronik");
+    checkOnly(table, "Kategori", ["Taskcat-Elektronik"]);
+    const titles = [...table.querySelectorAll("tbody tr td:first-child")].map((td) => td.textContent);
+    expect(titles).toEqual(["Taskcat støvsug bag tv"]);
   });
   it("work orders: sort by clicking the column headers and filter by target, year and price", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
@@ -1642,6 +1716,70 @@ describe("phase 2b.9 – rendered components", () => {
     fireEvent.click(screen.getByLabelText("Husstand: Ptest-hjemmet"));
     expect(await within(table).findByText("Ptest husleje")).toBeInTheDocument();
     expect(within(table).queryByText("Ptest tøj til Kalle")).toBeNull();
+  });
+  it("posteringer: debtor and creditor are chosen from companies or persons (migration 0026)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const acc = await createEntity(ctx, "account", { name: "Dkonto" });
+    const shop = await createEntity(ctx, "contact", { name: "Dtest Byggemarked", kind: "shop" });
+    const me = await createEntity(ctx, "person", { name: "Dtest Mig" });
+    const tx = await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: env.clock.today(), text: "Dtest maling", amount_minor: -25_000, dedupe_hash: "dtest1" });
+    renderAt("/okonomi?tab=tx");
+    await settle("Økonomi");
+    const table = await screen.findByRole("table", { name: "Posteringer" });
+    expect(within(table).getByRole("button", { name: "Debitor" })).toBeInTheDocument();
+    expect(within(table).getByRole("button", { name: "Kreditor" })).toBeInTheDocument();
+
+    fireEvent.click(await within(table).findByRole("button", { name: "Kreditor for Dtest maling" }));
+    let dialog = await screen.findByRole("dialog", { name: "Kreditor på postering" });
+    const select = (await within(dialog).findByLabelText("Kreditor")) as HTMLSelectElement;
+    expect(within(select).getByRole("group", { name: "Virksomheder" })).toBeInTheDocument();
+    expect(within(select).getByRole("group", { name: "Personer" })).toBeInTheDocument();
+    fireEvent.change(select, { target: { value: `contact:${String(shop.id)}` } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
+    await waitFor(() => expect(within(table).getByRole("button", { name: "Kreditor for Dtest maling" }).textContent).toBe("Dtest Byggemarked"));
+
+    fireEvent.click(within(table).getByRole("button", { name: "Debitor for Dtest maling" }));
+    dialog = await screen.findByRole("dialog", { name: "Debitor på postering" });
+    fireEvent.change(within(dialog).getByLabelText("Søg"), { target: { value: "dtest mig" } });
+    fireEvent.change(await within(dialog).findByLabelText("Debitor"), { target: { value: `person:${String(me.id)}` } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
+    await waitFor(() => expect(within(table).getByRole("button", { name: "Debitor for Dtest maling" }).textContent).toBe("Dtest Mig"));
+    const [row] = await archive.db.select<Record<string, unknown>>(
+      "SELECT debtor_contact_id, debtor_person_id, creditor_contact_id, creditor_person_id FROM bank_transaction WHERE id = ?",
+      [String(tx.id)],
+    );
+    expect(row).toEqual({ debtor_contact_id: null, debtor_person_id: String(me.id), creditor_contact_id: String(shop.id), creditor_person_id: null });
+  });
+  it("Lister → Virksomheder: address and CVR; a person is linked to several companies (migration 0026)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    await createEntity(ctx, "contact", { name: "Vtest Firma A", kind: "other", cvr: "11223344", address: "Testgade 2" });
+    await createEntity(ctx, "contact", { name: "Vtest Firma B", kind: "other" });
+    const person = await createEntity(ctx, "person", { name: "Vtest Person" });
+    renderAt("/lister?liste=person");
+    await settle("Lister");
+    fireEvent.click(await screen.findByText("Vtest Person", { selector: "td, td span.text" }));
+    const detail = await screen.findByRole("complementary", { name: "Vtest Person" });
+    const add = (await within(detail).findByLabelText("Tilføj virksomheder")) as HTMLSelectElement;
+    const optionId = (name: string) => [...add.options].find((o) => o.text === name)!.value;
+    fireEvent.change(add, { target: { value: optionId("Vtest Firma A") } });
+    fireEvent.change(within(detail).getByLabelText("Tilføj virksomheder"), { target: { value: optionId("Vtest Firma B") } });
+    fireEvent.click(within(detail).getByRole("button", { name: /^Gem/ }));
+    await waitFor(async () =>
+      expect((await archive.db.select("SELECT contact_id FROM person_company WHERE person_id = ?", [String(person.id)])).length).toBe(2),
+    );
+    const personRow = (await screen.findByText("Vtest Firma A, Vtest Firma B", { selector: "td" })).closest("tr")!;
+    expect(within(personRow).getByText("Vtest Person")).toBeInTheDocument();
+    cleanup();
+
+    renderAt("/lister?liste=contact");
+    await settle("Lister");
+    const row = (await screen.findByText("Vtest Firma A", { selector: "td .text" })).closest("tr")!;
+    expect(within(row).getByText("11223344")).toBeInTheDocument();
+    expect(within(row).getByText("Testgade 2")).toBeInTheDocument();
+    expect(within(row).getByText("Vtest Person")).toBeInTheDocument();
+    fireEvent.click(within(row).getByText("Vtest Firma A"));
+    const detail2 = await screen.findByRole("complementary", { name: "Vtest Firma A" });
+    expect(within(detail2).getByLabelText("CVR-nummer")).toHaveValue("11223344");
   });
   it("recurring expense: several persons can be chosen in the dialog; the list filters by person", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
@@ -2429,12 +2567,12 @@ describe("Kommunikation (migration 0020)", () => {
     checkButtons(container, "Kommunikation/Kontakter");
     cleanup();
 
-    // Lister → Kontakter: the caseworker indented under the municipality, and a contact can be added under one.
+    // Lister → Virksomheder: the caseworker indented under the municipality, and a contact can be added under one.
     renderAt("/lister?liste=contact");
     await settle("Lister");
     expect(await screen.findByText("└ Sagsbehandler Test", { selector: "td, td span.text" })).toBeInTheDocument();
     fireEvent.click(screen.getByText("Kommune Test", { selector: "td, td span.text" }));
-    expect(await screen.findByRole("button", { name: "+ Ny kontakt under Kommune Test" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "+ Ny under Kommune Test" })).toBeInTheDocument();
     cleanup();
 
     // Overblik: the deadline within 14 days.

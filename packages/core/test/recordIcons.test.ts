@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { createEntity, deleteItemsPermanently, getRecordIcon, RECORD_ICON_COLORS, RECORD_ICON_NAMES, recordIcons, setRecordIcon, ValidationError } from "../src";
+import {
+  createEntity,
+  deleteItemsPermanently,
+  getRecordIcon,
+  RECORD_ICON_COLORS,
+  RECORD_ICON_GROUPS,
+  RECORD_ICON_KEYWORDS,
+  RECORD_ICON_NAMES,
+  RECORD_ICONS,
+  recordIcons,
+  searchRecordIcons,
+  setRecordIcon,
+  ValidationError,
+} from "../src";
 import { ctxFor, newArchive } from "./helpers";
 
 describe("record icons", () => {
@@ -41,7 +54,7 @@ describe("record icons", () => {
   });
 
   it("offers plenty of icons and colors, and the icon goes when an item is deleted for good", async () => {
-    expect(RECORD_ICON_NAMES.length).toBeGreaterThanOrEqual(40);
+    expect(RECORD_ICON_NAMES.length).toBeGreaterThanOrEqual(250);
     for (const c of RECORD_ICON_COLORS) expect(c.color).toMatch(/^#[0-9a-f]{6}$/);
     const { env, archive } = await newArchive();
     const ctx = ctxFor(env, archive);
@@ -49,5 +62,34 @@ describe("record icons", () => {
     await setRecordIcon(ctx, "item", String(item.id), { icon: "armchair", color: "#78716c" });
     await deleteItemsPermanently(ctx, [String(item.id)], { withComponents: false });
     expect(await getRecordIcon(archive.db, "item", String(item.id))).toBeNull();
+  });
+
+  it("keeps the icons stored by earlier versions and puts every icon in exactly one group", () => {
+    // Names from the first icon set (01.12.2026) may be stored in archives.
+    for (const n of ["package", "house", "drill", "lamp", "car", "bike", "dog", "paw-print", "piggy-bank", "shield", "archive", "tag"]) {
+      expect(n in RECORD_ICONS).toBe(true);
+    }
+    const grouped = RECORD_ICON_GROUPS.flatMap((g) => g.icons);
+    expect(new Set(grouped).size).toBe(grouped.length);
+    expect([...grouped].sort()).toEqual([...RECORD_ICON_NAMES].sort());
+    for (const g of ["Hjem og bolig", "Økonomi", "Køretøjer og transport", "Sundhed og forsikring", "Hobby og sport"]) {
+      expect(RECORD_ICON_GROUPS.some((x) => x.label === g)).toBe(true);
+    }
+    // Labels name the buttons, so they must be unique.
+    const labels = Object.values(RECORD_ICONS);
+    expect(new Set(labels).size).toBe(labels.length);
+    for (const n of Object.keys(RECORD_ICON_KEYWORDS)) expect(n in RECORD_ICONS).toBe(true);
+  });
+
+  it("searches icons by Danish label, search word, group and Lucide name", () => {
+    expect(searchRecordIcons("")).toEqual(RECORD_ICON_NAMES);
+    expect(searchRecordIcons("  ")).toEqual(RECORD_ICON_NAMES);
+    expect(searchRecordIcons("Køleskab")).toContain("refrigerator");
+    expect(searchRecordIcons("benzin")).toContain("fuel");
+    expect(searchRecordIcons("økonomi")).toContain("piggy-bank");
+    expect(searchRecordIcons("washing")).toContain("washing-machine");
+    expect(searchRecordIcons("bad bruser")).toEqual(["shower-head"]);
+    expect(searchRecordIcons("bil")).not.toContain("dog");
+    expect(searchRecordIcons("zzqq")).toEqual([]);
   });
 });
