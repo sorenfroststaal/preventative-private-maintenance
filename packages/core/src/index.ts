@@ -23,6 +23,7 @@ export * from "./repo/finance";
 export * from "./repo/financeHistory";
 export * from "./repo/financeBreakdown";
 export * from "./repo/transactionParties";
+export * from "./repo/companies";
 export * from "./repo/transactionItems";
 export * from "./repo/categorySuggest";
 export * from "./repo/categories";
