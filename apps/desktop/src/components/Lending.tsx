@@ -8,9 +8,19 @@ import { activeLendingForItem, lendItem, listLendings, returnLending, Validation
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { Modal, rowProps } from "./ui";
+import { useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { EmptyState, StatusBadge, TextIconButton } from "./visual";
 import { formatDate } from "../lib/format";
 import { EntityForm, RefSelect } from "./EntityForm";
+
+/** Columns of the lending list, with the shared sort and filter menu (Excel-style). */
+const LENDING_COLUMNS: ColumnDef<LendingRow>[] = [
+  { key: "thing", label: "Ting", text: (l) => l.thing },
+  { key: "borrower", label: "Lånt af", text: (l) => l.borrower ?? "" },
+  { key: "lent", label: "Udlånt", type: "date", text: (l) => formatDate(l.lent_date), value: (l) => l.lent_date },
+  { key: "due", label: "Afleveres", type: "date", text: (l) => formatDate(l.due_date), value: (l) => l.due_date },
+  { key: "status", label: "Status", text: (l) => (l.returned_date ? "Afleveret" : l.overdue ? "Overskredet" : "Udlånt") },
+];
 
 /** Bolig og inventar → Udlån: what is lent out, to whom and until when (migration 0007). */
 export function LendingTab() {
@@ -38,6 +48,8 @@ export function LendingTab() {
   const all = [...(active.data ?? []), ...(returned.data ?? [])];
   const selected = all.find((l) => l.id === selectedId) ?? null;
   const ro = session.archive.readOnly;
+  const shown = showReturned ? all : (active.data ?? []);
+  const table = useColumnTable(shown, LENDING_COLUMNS);
   return (
     <div>
       <div className="row">
@@ -55,35 +67,12 @@ export function LendingTab() {
           <table className="list">
             <thead>
               <tr>
-                <th>Ting</th>
-                <th>Lånt af</th>
-                <th>Udlånt</th>
-                <th>Afleveres</th>
-                <th>Status</th>
+                {table.heads()}
               </tr>
             </thead>
             <tbody>
-              {(active.data ?? []).map((l) => (
-                <tr key={l.id} {...rowProps(l.id === selectedId, () => setParams({ tab: "lending", udlaan: l.id }))}>
-                  <td>
-                    <span className="with-thumb">
-                      <RowThumb doc={l.item_id ? thumbs?.get(String(l.item_id)) : null} icon={HandHelping} custom={l.item_id ? icons?.get(String(l.item_id)) : null} />
-                      <span className="text">{l.thing}</span>
-                    </span>
-                  </td>
-                  <td>{l.borrower}</td>
-                  <td>{formatDate(l.lent_date)}</td>
-                  <td>{formatDate(l.due_date)}</td>
-                  <td onClick={(e) => e.stopPropagation()}>
-                    {l.overdue && <StatusBadge kind="overdue">Overskredet</StatusBadge>}{" "}
-                    <button className="link" onClick={() => back.mutate(l)} disabled={ro || back.isPending} aria-label={`Markér ${l.thing} som afleveret`} title="Markér som afleveret">
-                      Markér afleveret
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {showReturned &&
-                (returned.data ?? []).map((l) => (
+              {table.rows.map((l) =>
+                l.returned_date ? (
                   <tr key={l.id} {...rowProps(l.id === selectedId, () => setParams({ tab: "lending", udlaan: l.id }))} className={`muted ${l.id === selectedId ? "selected" : ""}`}>
                     <td>{l.thing}</td>
                     <td>{l.borrower}</td>
@@ -93,7 +82,26 @@ export function LendingTab() {
                       <StatusBadge kind="done">Afleveret {formatDate(l.returned_date)}</StatusBadge>
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  <tr key={l.id} {...rowProps(l.id === selectedId, () => setParams({ tab: "lending", udlaan: l.id }))}>
+                    <td>
+                      <span className="with-thumb">
+                        <RowThumb doc={l.item_id ? thumbs?.get(String(l.item_id)) : null} icon={HandHelping} custom={l.item_id ? icons?.get(String(l.item_id)) : null} />
+                        <span className="text">{l.thing}</span>
+                      </span>
+                    </td>
+                    <td>{l.borrower}</td>
+                    <td>{formatDate(l.lent_date)}</td>
+                    <td>{formatDate(l.due_date)}</td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      {l.overdue && <StatusBadge kind="overdue">Overskredet</StatusBadge>}{" "}
+                      <button className="link" onClick={() => back.mutate(l)} disabled={ro || back.isPending} aria-label={`Markér ${l.thing} som afleveret`} title="Markér som afleveret">
+                        Markér afleveret
+                      </button>
+                    </td>
+                  </tr>
+                ),
+              )}
             </tbody>
           </table>
           {selected && (

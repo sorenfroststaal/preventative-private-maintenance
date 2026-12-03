@@ -6,9 +6,28 @@ import { deleteRow, giftSummary, listGifts, type GiftRow } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { Modal, rowProps } from "./ui";
+import { useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { EmptyState, StatusBadge, TextIconButton } from "./visual";
 import { EntityForm, RefSelect } from "./EntityForm";
 import { formatDate, formatMoney } from "../lib/format";
+
+type GiftSummaryRow = Awaited<ReturnType<typeof giftSummary>>[number];
+
+/** Columns of the gift list and the per-person summary, with the shared sort and filter menu (Excel-style). */
+const GIFT_COLUMNS: ColumnDef<GiftRow>[] = [
+  { key: "date", label: "Dato", type: "date", text: (g) => formatDate(g.gift_date), value: (g) => g.gift_date },
+  { key: "title", label: "Gave", text: (g) => g.title },
+  { key: "person", label: "Til / fra", text: (g) => `${g.direction === "given" ? "Til" : "Fra"} ${g.person}` },
+  { key: "occasion", label: "Anledning", text: (g) => g.occasion ?? "" },
+  { key: "amount", label: "Pris", type: "number", num: true, text: (g) => (g.amount_minor != null ? formatMoney(g.amount_minor) : ""), value: (g) => g.amount_minor },
+];
+const SUMMARY_COLUMNS: ColumnDef<GiftSummaryRow>[] = [
+  { key: "person", label: "Person", text: (s) => s.person },
+  { key: "given", label: "Givet", type: "number", num: true, text: (s) => String(s.given), value: (s) => s.given },
+  { key: "spent", label: "Brugt", type: "number", num: true, text: (s) => formatMoney(s.given_minor), value: (s) => s.given_minor },
+  { key: "last", label: "Senest givet", type: "date", text: (s) => (s.last_given ? formatDate(s.last_given) : ""), value: (s) => s.last_given },
+  { key: "received", label: "Fået", type: "number", num: true, text: (s) => String(s.received), value: (s) => s.received },
+];
 
 /** Bolig og inventar → Gaver: gifts given to and received from people, also outside the household (migration 0011). */
 export function GiftsTab() {
@@ -25,7 +44,12 @@ export function GiftsTab() {
   const all = useQuery({ queryKey: ["gift", "list"], queryFn: () => listGifts(db) });
   const summary = useQuery({ queryKey: ["gift", "summary", year], queryFn: () => giftSummary(db, { year: year ? Number(year) : undefined }) });
   const years = [...new Set((all.data ?? []).map((g) => g.gift_date.slice(0, 4)))].sort().reverse();
-  const shown = (all.data ?? []).filter((g) => (!direction || g.direction === direction) && (!personId || g.person_id === personId) && (!year || g.gift_date.startsWith(year)));
+  const table = useColumnTable(
+    (all.data ?? []).filter((g) => (!direction || g.direction === direction) && (!personId || g.person_id === personId) && (!year || g.gift_date.startsWith(year))),
+    GIFT_COLUMNS,
+  );
+  const shown = table.rows;
+  const perPerson = useColumnTable(summary.data ?? [], SUMMARY_COLUMNS);
   const selectedId = params.get("gave");
   const selected = (all.data ?? []).find((g) => g.id === selectedId) ?? null;
   const ro = session.archive.readOnly;
@@ -80,11 +104,7 @@ export function GiftsTab() {
             <table className="list">
               <thead>
                 <tr>
-                  <th>Dato</th>
-                  <th>Gave</th>
-                  <th>Til / fra</th>
-                  <th>Anledning</th>
-                  <th className="num">Pris</th>
+                  {table.heads()}
                 </tr>
               </thead>
               <tbody>
@@ -114,15 +134,11 @@ export function GiftsTab() {
                 <table className="list">
                   <thead>
                     <tr>
-                      <th>Person</th>
-                      <th className="num">Givet</th>
-                      <th className="num">Brugt</th>
-                      <th>Senest givet</th>
-                      <th className="num">Fået</th>
+                      {perPerson.heads()}
                     </tr>
                   </thead>
                   <tbody>
-                    {summary.data!.map((s) => (
+                    {perPerson.rows.map((s) => (
                       <tr key={s.person_id} {...rowProps(s.person_id === personId, () => setPersonId(s.person_id === personId ? "" : s.person_id))}>
                         <td>{s.person}</td>
                         <td className="num">{s.given}</td>
