@@ -3,7 +3,7 @@ import { onReportedError } from "../app/queryClient";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useMobileAutostart } from "../components/MobilePanel";
 import { mobileStatus } from "../platform/tauri";
-import { NavLink, Route, Routes } from "react-router-dom";
+import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { listen } from "@tauri-apps/api/event";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getSetting, importDocument, ocrPendingDocuments, pendingDraftGroupCount, scanInbox, type InboxState } from "@ppm/core";
@@ -30,6 +30,8 @@ import { MODULES } from "../lib/modules";
 import { ModuleIcon } from "../components/visual";
 import { useApplyAppearance } from "../lib/theme";
 import { Search, Smartphone } from "lucide-react";
+import { StatusBar } from "../components/StatusBar";
+import { formatDate } from "../lib/format";
 
 const NAV = MODULES;
 
@@ -198,6 +200,12 @@ export function Shell() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // The module name for the printed page header.
+  const location = useLocation();
+  const moduleLabel = [...NAV]
+    .sort((a, b) => b.to.length - a.to.length)
+    .find((n) => (n.to === "/" ? location.pathname === "/" : location.pathname.startsWith(n.to)))?.label;
+
   const aiPending = useQuery({
     queryKey: ["ai_draft", "pending-count"],
     queryFn: () => pendingDraftGroupCount(session.archive.db),
@@ -244,38 +252,47 @@ export function Shell() {
             </div>
           </nav>
           <main className="content">
-            {failedLoads > 0 && (
-              <div className="warning load-error" role="alert">
-                Noget kunne ikke hentes, så det, du ser, kan være ufuldstændigt.{" "}
-                <button className="link" onClick={() => qc.refetchQueries({ predicate: (q) => q.state.status === "error" })}>
-                  Prøv igen
-                </button>
+            <div className="sheet">
+              <div className="print-header" aria-hidden="true">
+                <span>PPM{moduleLabel ? ` · ${moduleLabel}` : ""}</span>
+                <span>
+                  Udskrevet {formatDate(session.env.clock.today())} af {session.user.name}
+                </span>
               </div>
-            )}
-            {session.archive.readOnly && (
-              <div className="warning" role="alert">
-                Arkivet er lavet med en nyere version af programmet og er åbnet skrivebeskyttet.
-              </div>
-            )}
-            <Routes>
-              <Route path="/" element={<Overview />} />
-              <Route path="/opgaver" element={<Tasks />} />
-              <Route path="/kalender" element={<Calendar />} />
-              <Route path="/bolig" element={<Home />} />
-              <Route path="/arbejdsordrer" element={<WorkOrders />} />
-              <Route path="/bil" element={<Vehicles />} />
-              <Route path="/okonomi" element={<Finance />} />
-              <Route path="/okonomi/detaljer" element={<FinanceDetail />} />
-              <Route path="/madplan" element={<Food />} />
-              <Route path="/forsikring" element={<Insurance />} />
-              <Route path="/helbred" element={<Health />} />
-              <Route path="/dokumenter" element={<Documents onImport={importFiles} />} />
-              <Route path="/kommunikation" element={<Communication />} />
-              <Route path="/lister" element={<Lists />} />
-              <Route path="/indstillinger" element={<Settings />} />
-              <Route path="/ai" element={<AiInbox />} />
-            </Routes>
+              {failedLoads > 0 && (
+                <div className="warning load-error" role="alert">
+                  Noget kunne ikke hentes, så det, du ser, kan være ufuldstændigt.{" "}
+                  <button className="link" onClick={() => qc.refetchQueries({ predicate: (q) => q.state.status === "error" })}>
+                    Prøv igen
+                  </button>
+                </div>
+              )}
+              {session.archive.readOnly && (
+                <div className="warning" role="alert">
+                  Arkivet er lavet med en nyere version af programmet og er åbnet skrivebeskyttet.
+                </div>
+              )}
+              <Routes>
+                <Route path="/" element={<Overview />} />
+                <Route path="/opgaver" element={<Tasks />} />
+                <Route path="/kalender" element={<Calendar />} />
+                <Route path="/bolig" element={<Home />} />
+                <Route path="/arbejdsordrer" element={<WorkOrders />} />
+                <Route path="/bil" element={<Vehicles />} />
+                <Route path="/okonomi" element={<Finance />} />
+                <Route path="/okonomi/detaljer" element={<FinanceDetail />} />
+                <Route path="/madplan" element={<Food />} />
+                <Route path="/forsikring" element={<Insurance />} />
+                <Route path="/helbred" element={<Health />} />
+                <Route path="/dokumenter" element={<Documents onImport={importFiles} />} />
+                <Route path="/kommunikation" element={<Communication />} />
+                <Route path="/lister" element={<Lists />} />
+                <Route path="/indstillinger" element={<Settings />} />
+                <Route path="/ai" element={<AiInbox />} />
+              </Routes>
+            </div>
           </main>
+          <StatusBar version={session.info.appVersion} />
           <div className="toasts" aria-live="polite">
             <UndoToast />
             {toasts.map((t) => (
