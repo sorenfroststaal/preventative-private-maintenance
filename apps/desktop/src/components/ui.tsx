@@ -113,37 +113,3 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
 
 export const includesText = (row: Record<string, unknown>, keys: string[], q: string) =>
   !q || keys.some((k) => String(row[k] ?? "").toLowerCase().includes(q.toLowerCase()));
-
-export interface SortState<K extends string> {
-  key: K;
-  dir: 1 | -1;
-}
-
-/**
- * Column sorting for a table: `head(key, label)` renders a clickable header (click again to reverse,
- * aria-sort for screen readers) and `sorted(rows, value)` sorts by the current column. `descFirst`
- * lists columns that start descending (amounts, sizes, dates).
- */
-export function useSort<K extends string>(initial: SortState<K>, descFirst: K[] = []) {
-  const [sort, setSort] = useState<SortState<K>>(initial);
-  const head = (key: K, label: string, opts: { num?: boolean } = {}) => (
-    <th className={opts.num ? "num" : undefined} aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
-      <button type="button" className="sort-head" onClick={() => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: descFirst.includes(key) ? -1 : 1 }))}>
-        {label}
-        <span aria-hidden="true">{sort.key === key ? (sort.dir === 1 ? " ▲" : " ▼") : ""}</span>
-      </button>
-    </th>
-  );
-  function sorted<T>(rows: T[], value: (row: T, key: K) => string | number | null | undefined): T[] {
-    return [...rows].sort((x, y) => {
-      const a = value(x, sort.key);
-      const b = value(y, sort.key);
-      if (a == null && b == null) return 0;
-      if (a == null) return 1;
-      if (b == null) return -1;
-      const c = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "da", { numeric: true });
-      return c * sort.dir;
-    });
-  }
-  return { sort, setSort, head, sorted };
-}
