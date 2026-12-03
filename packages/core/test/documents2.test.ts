@@ -125,15 +125,19 @@ describe("phase 2.8 – watched inbox", () => {
     expect(r.imported.map((i) => i.name)).toEqual(["kvittering.pdf"]);
     expect(r.imported[0]?.document.source).toBe("inbox");
     expect(readdirSync(inbox).sort()).toEqual(["ai", "importeret", "noter.docx", "undermappe"]);
-    expect(readdirSync(join(inbox, "importeret", "2026-11"))).toEqual(["kvittering.pdf"]);
+    // The moved copy gets the archive name (schemaVersion 24).
+    expect(readdirSync(join(inbox, "importeret", "2026-11"))).toEqual(["20261124_D00001_Ukategoriseret_kvittering.pdf"]);
 
-    // Same name again (different content) gets a unique name in importeret/.
+    // Same name again (different content) gets its own number, so the names never clash.
     await fsp.writeFile(join(inbox, "kvittering.pdf"), await makePdf("Anden kvittering"));
     await scanInbox(env, archive, ctx, state);
     clock.set("2026-11-24T10:00:07.000Z");
     r = await scanInbox(env, archive, ctx, state);
     expect(r.imported).toHaveLength(1);
-    expect(readdirSync(join(inbox, "importeret", "2026-11")).sort()).toEqual(["kvittering (2).pdf", "kvittering.pdf"]);
+    expect(readdirSync(join(inbox, "importeret", "2026-11")).sort()).toEqual([
+      "20261124_D00001_Ukategoriseret_kvittering.pdf",
+      "20261124_D00002_Ukategoriseret_kvittering.pdf",
+    ]);
     expect(await archive.db.select("SELECT * FROM document WHERE source = 'inbox'")).toHaveLength(2);
   });
 });

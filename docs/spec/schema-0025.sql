@@ -1,5 +1,5 @@
--- Preventative Private Maintenance: normativ migration 0024 (schemaVersion 24) – personer og husstand på posteringer.
--- Implementeringer kopierer denne fil uændret til packages/core/migrations/0024_transaction_persons.sql.
+-- Preventative Private Maintenance: normativ migration 0025 (schemaVersion 25) – personer og husstand på posteringer.
+-- Implementeringer kopierer denne fil uændret til packages/core/migrations/0025_transaction_persons.sql.
 -- 1. transaction_person: en postering (udgift eller indtægt) kan høre til en eller flere personer, fx tøj
 --    til et barn eller en løn. Personerne kan være i eller uden for husstanden. Koblingen forsvinder
 --    sammen med posteringen eller personen.

@@ -3,7 +3,23 @@ import { routeFor } from "../lib/routes";
 import { RowThumb } from "../components/RowThumb";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { datePeriods, documentLinkSummaries, documentRoles, linkDocument, linksOfDocument, listDocuments, MIME_BY_EXT, type LinkSummary, type Row } from "@ppm/core";
+import {
+  datePeriods,
+  documentLinkSummaries,
+  documentNames,
+  documentRoles,
+  exportDocuments,
+  GDPR_LABEL,
+  linkDocument,
+  linksOfDocument,
+  listDocuments,
+  MIME_BY_EXT,
+  updateEntity,
+  type DocumentName,
+  type GdprLevel,
+  type LinkSummary,
+  type Row,
+} from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { pickFiles } from "../platform/tauri";
 import { formatBytes, formatDateTime } from "../lib/format";
@@ -62,8 +78,12 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
   const [fileKind, setFileKind] = useState("");
   const periods = datePeriods(env.clock.today());
   const [period, setPeriod] = useState("all");
+  const [gdpr, setGdpr] = useState("");
   const docs = useQuery({ queryKey: ["documents", "list", unlinkedOnly], queryFn: () => listDocuments(archive.db, { unlinkedOnly }) });
   const links = useQuery({ queryKey: ["documents", "link-summaries"], queryFn: () => documentLinkSummaries(archive.db) });
+  // Archive names (YYYYMMDD_D00042_Area-Type_Description.ext) are computed from the data, see docname.ts.
+  const names = useQuery({ queryKey: ["documents", "names"], queryFn: () => documentNames(archive.db) });
+  const nameOf = (d: Row): DocumentName | undefined => names.data?.get(String(d.id));
   const navigate = useNavigate();
   const roles = useQuery({
     queryKey: ["documents", "roles"],
@@ -80,7 +100,8 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
       (!fileKind || fileKindOf(String(d.ext)) === fileKind) &&
       (!p?.from || day >= p.from) &&
       (!p?.to || day <= p.to) &&
-      includesText(d, ["title", "filename", "extracted_text"], q)
+      (!gdpr || nameOf(d)?.gdpr === gdpr) &&
+      (includesText(d, ["title", "filename", "extracted_text"], q) || includesText({ name: nameOf(d)?.name ?? "" }, ["name"], q))
     );
   });
   // Sort and filter in each column header (Excel-style); links are filtered by kind (Genstand, Police …).
@@ -103,7 +124,7 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
   ];
   const table = useColumnTable(filtered, columns, { sort: { key: "created", dir: -1 } });
   const rows = table.rows;
-  const filtering = Boolean(q || role || fileKind || period !== "all" || unlinkedOnly || table.filtering);
+  const filtering = Boolean(q || role || gdpr || fileKind || period !== "all" || unlinkedOnly || table.filtering);
   const selectedId = params.get("id");
   const selected = docs.data?.find((d) => d.id === selectedId);
 
@@ -116,9 +137,12 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
     <section>
       <div className="page-header">
         <PageTitle module="documents" />
-        <button className="primary" onClick={choose} disabled={archive.readOnly}>
-          Importér filer…
-        </button>
+        <div className="row">
+          <ExportDocumentsButton names={names.data} />
+          <button className="primary" onClick={choose} disabled={archive.readOnly}>
+            Importér filer…
+          </button>
+        </div>
       </div>
       <div className="dropzone" aria-hidden="true">
         Træk PDF-filer, billeder eller mails ind hvor som helst i vinduet – eller læg dem i arkivets mappe <code>indbakke</code>.
@@ -156,6 +180,14 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
               </option>
             ))}
         </select>
+        <select aria-label="GDPR" value={gdpr} onChange={(e) => setGdpr(e.target.value)}>
+          <option value="">Alle GDPR-markeringer</option>
+          {(Object.keys(GDPR_LABEL) as GdprLevel[]).map((k) => (
+            <option key={k} value={k}>
+              {GDPR_LABEL[k]}
+            </option>
+          ))}
+        </select>
         <label className="inline">
           <input type="checkbox" checked={unlinkedOnly} onChange={(e) => setUnlinkedOnly(e.target.checked)} /> Importkø (uden kobling)
         </label>
@@ -167,6 +199,7 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
               setRole("");
               setFileKind("");
               setPeriod("all");
+              setGdpr("");
               setUnlinkedOnly(false);
               table.clearFilters();
             }}
@@ -196,8 +229,10 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
                       </span>
                     )}
                     <span className="text">
-                      {String(d.title ?? d.filename)}
-                      <div className="small muted">{String(d.filename)}</div>
+                      {String(d.title ?? d.filename)} <GdprBadge level={nameOf(d)?.gdpr} />
+                      <div className="small muted archive-name" title={`Oprindeligt filnavn: ${String(d.filename)}`}>
+                        {nameOf(d)?.name ?? String(d.filename)}
+                      </div>
                     </span>
                   </span>
                 </td>
@@ -221,6 +256,7 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
         {selected && (
           <aside className="detail wide-detail" key={String(selected.id)} aria-label="Dokument">
             <h2>{String(selected.title ?? selected.filename)}</h2>
+            <NamePanel doc={selected} name={nameOf(selected)} />
             <LinkPanel doc={selected} roles={[...(rolesByDoc.get(String(selected.id)) ?? [])]} />
             <DocumentPreview doc={selected} />
           </aside>
@@ -326,5 +362,87 @@ function LinkChips({ links, onOpen }: { links: LinkSummary[]; onOpen(l: LinkSumm
         </span>
       )}
     </span>
+  );
+}
+
+function GdprBadge({ level }: { level: GdprLevel | undefined }) {
+  if (!level || level === "none") return null;
+  return (
+    <StatusBadge kind="private" title={GDPR_LABEL[level]}>
+      {level === "sensitive" ? "GDPR -F" : "GDPR -P"}
+    </StatusBadge>
+  );
+}
+
+/** Archive name, original file name and the GDPR level, which the user can raise but not lower. */
+function NamePanel({ doc, name }: { doc: Row; name: DocumentName | undefined }) {
+  const session = useSession();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const floor = (doc.gdpr as GdprLevel | null) ?? "none";
+  const levels = Object.keys(GDPR_LABEL) as GdprLevel[];
+  const computed = name?.gdpr ?? floor;
+  return (
+    <fieldset disabled={session.archive.readOnly}>
+      <legend>Arkivnavn</legend>
+      <p>
+        <code className="archive-name">{name?.name ?? String(doc.filename)}</code>
+      </p>
+      <p className="small muted">Oprindeligt filnavn: {String(doc.filename)}. Navnet følger dokumentets dato og første kobling; nummeret {name?.docNo} ændrer sig aldrig.</p>
+      <label>
+        Mindste GDPR-markering
+        <select
+          value={floor}
+          onChange={async (e) => {
+            try {
+              await updateEntity(session.ctx(), "document", String(doc.id), { gdpr: e.target.value as GdprLevel });
+              await qc.invalidateQueries({ queryKey: ["documents"] });
+            } catch (err) {
+              toast(errorText(err), "error");
+            }
+          }}
+        >
+          {levels.map((k) => (
+            <option key={k} value={k}>
+              {GDPR_LABEL[k]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {/* The level found from links and text is a minimum: choosing a lower one changes nothing. */}
+      <p className="small muted">Gældende markering: {GDPR_LABEL[computed]}. Appen hæver den selv ud fra koblinger og CPR- eller kontonumre i teksten.</p>
+    </fieldset>
+  );
+}
+
+/** Copies all documents with their archive names to eksport/dokumenter/<Område>/. -F documents need a confirmation. */
+function ExportDocumentsButton({ names }: { names: Map<string, DocumentName> | undefined }) {
+  const session = useSession();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const sensitive = [...(names?.values() ?? [])].filter((n) => n.gdpr === "sensitive").length;
+  return (
+    <button
+      disabled={busy || !names?.size}
+      onClick={async () => {
+        const includeSensitive =
+          sensitive > 0 &&
+          window.confirm(`${sensitive} dokument(er) er markeret -F (følsomme oplysninger, fx helbred). Skal de også kopieres til eksport-mappen?`);
+        setBusy(true);
+        try {
+          const r = await exportDocuments(session.env, session.archive, { includeSensitive });
+          const parts = [`${r.written.length} dokument(er) er gemt i eksport/dokumenter/`];
+          if (r.skipped.length) parts.push(`${r.skipped.length} fandtes allerede`);
+          if (r.sensitiveLeftOut) parts.push(`${r.sensitiveLeftOut} følsomme blev udeladt`);
+          toast(parts.join(", ") + ".");
+        } catch (e) {
+          toast(errorText(e), "error");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      Eksportér dokumenter
+    </button>
   );
 }

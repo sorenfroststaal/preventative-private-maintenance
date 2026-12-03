@@ -3,7 +3,7 @@ import { partyOptions } from "@ppm/core";
 import { useSession } from "../app/session";
 
 /**
- * Filter on persons and households of transactions (migration 0024): a pill with a popover of
+ * Filter on persons and households of transactions (migration 0025): a pill with a popover of
  * checkboxes. Used on Posteringer, the timeline on Overblik and the period detail view.
  */
 export function PartyFilter({ value, onChange }: { value: string[]; onChange(ids: string[]): void }) {

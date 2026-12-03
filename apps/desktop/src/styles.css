@@ -2168,7 +2168,7 @@ body.tree-dragging * {
   vertical-align: middle;
 }
 
-/* Persons, household and component on transactions (migration 0024) */
+/* Persons, household and component on transactions (migration 0025) */
 .tx-cell {
   text-align: left;
   white-space: normal;

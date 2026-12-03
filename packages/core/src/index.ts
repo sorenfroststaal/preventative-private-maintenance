@@ -13,6 +13,8 @@ export * from "./repo/settings";
 export * from "./repo/users";
 export * from "./repo/tasks";
 export * from "./repo/documents";
+export * from "./repo/docname";
+export * from "./repo/docnames";
 export * from "./recurrence/dates";
 export * from "./recurrence/next";
 export * from "./backup/backup";
