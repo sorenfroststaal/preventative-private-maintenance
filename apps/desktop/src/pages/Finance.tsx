@@ -9,6 +9,10 @@ import {
   acceptCategorySuggestions,
   itemOptions,
   partiesLabel,
+  counterpartyOf,
+  counterpartyOptions,
+  setTransactionCounterparty,
+  type CounterpartyRole,
   setTransactionItem,
   setTransactionParties,
   transactionItems,
@@ -148,6 +152,7 @@ function Transactions() {
   const [noteTx, setNoteTx] = useState<Row | null>(null);
   const [partyTx, setPartyTx] = useState<Row | null>(null);
   const [itemTx, setItemTx] = useState<Row | null>(null);
+  const [counterTx, setCounterTx] = useState<{ tx: Row; role: CounterpartyRole } | null>(null);
   const [parties, setParties] = useState<string[]>([]);
   const cats = useCategories();
   const from = period.from || undefined;
@@ -188,6 +193,9 @@ function Transactions() {
     { key: "type", label: "Type", text: (t) => TX_TYPE_LABEL[typeOf(t)] },
     { key: "amount", label: "Beløb", type: "number", num: true, text: (t) => formatMoney(t.amount_minor as number), value: (t) => Number(t.amount_minor) },
     { key: "category", label: "Kategori", text: (t) => catLabel(t.category_id) ?? "" },
+    // Debtor (payer) and creditor (payee): a company or a person (migration 0026).
+    { key: "debtor", label: "Debitor", text: (t) => String(t.debtor_name ?? "") },
+    { key: "creditor", label: "Kreditor", text: (t) => String(t.creditor_name ?? "") },
     {
       key: "persons",
       label: "Personer",
@@ -288,6 +296,18 @@ function Transactions() {
                 </select>
                 {t.category_source === "rule" && <span className="small muted"> (regel)</span>}
               </td>
+              {(["debtor", "creditor"] as const).map((role) => (
+                <td key={role}>
+                  <button
+                    className={`link tx-cell${t[`${role}_name`] ? "" : " muted"}`}
+                    aria-label={`${COUNTERPARTY_LABEL[role]} for ${t.text}`}
+                    disabled={session.archive.readOnly}
+                    onClick={() => setCounterTx({ tx: t, role })}
+                  >
+                    {t[`${role}_name`] ? String(t[`${role}_name`]) : "– ingen –"}
+                  </button>
+                </td>
+              ))}
               <td>
                 <PartiesCell parties={partiesOf(t)} text={String(t.text)} readOnly={session.archive.readOnly} onEdit={() => setPartyTx(t)} />
               </td>
@@ -319,7 +339,7 @@ function Transactions() {
           ))}
           {list.data && rows.length === 0 && (
             <tr>
-              <td colSpan={9} className="muted">
+              <td colSpan={11} className="muted">
                 {list.data.length === 0 ? "Ingen posteringer i perioden. Importér et kontoudtog, eller vælg en anden periode." : "Ingen posteringer passer til filtrene."}
               </td>
             </tr>
@@ -337,7 +357,7 @@ function Transactions() {
               )}
             </td>
             <td className="num">{formatMoney(sum)}</td>
-            <td colSpan={4} />
+            <td colSpan={6} />
           </tr>
         </tfoot>
       </table>
@@ -375,6 +395,7 @@ function Transactions() {
       {linkTx && <LinkTransaction tx={linkTx} onClose={() => setLinkTx(null)} />}
       {noteTx && <TransactionNote tx={noteTx} onClose={() => setNoteTx(null)} />}
       {partyTx && <TransactionPartiesDialog tx={partyTx} current={partiesOf(partyTx)} onClose={() => setPartyTx(null)} />}
+      {counterTx && <CounterpartyDialog tx={counterTx.tx} role={counterTx.role} onClose={() => setCounterTx(null)} />}
       {itemTx && <TransactionItemDialog tx={itemTx} current={itemsQ.data?.get(String(itemTx.id))?.[0]?.id ?? null} onClose={() => setItemTx(null)} />}
     </div>
   );
@@ -435,6 +456,89 @@ function TransactionPartiesDialog({ tx, current, onClose }: { tx: Row; current: 
             Fjern alle
           </button>
         )}
+        <button onClick={onClose}>Annuller</button>
+      </div>
+    </Modal>
+  );
+}
+
+const COUNTERPARTY_LABEL: Record<CounterpartyRole, string> = { debtor: "Debitor", creditor: "Kreditor" };
+const COUNTERPARTY_HELP: Record<CounterpartyRole, string> = {
+  debtor: "Den, der betaler (fx dig selv ved en udgift eller arbejdsgiveren ved en løn).",
+  creditor: "Den, der modtager pengene (fx butikken, håndværkeren eller dig selv ved en indtægt).",
+};
+
+/** Debtor or creditor of a transaction: one company or one person, chosen from a searchable list (migration 0026). */
+function CounterpartyDialog({ tx, role, onClose }: { tx: Row; role: CounterpartyRole; onClose(): void }) {
+  const session = useSession();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const options = useQuery({ queryKey: ["bank_transaction", "counterparty-options"], queryFn: () => counterpartyOptions(session.archive.db) });
+  const cur = counterpartyOf(tx, role);
+  const currentKey = cur ? `${cur.kind}:${cur.id}` : "";
+  const [choice, setChoice] = useState(currentKey);
+  const [match, setMatch] = useState("");
+  const needle = match.trim().toLocaleLowerCase("da");
+  const shown = (options.data ?? []).filter((o) => `${o.kind}:${o.id}` === choice || o.label.toLocaleLowerCase("da").includes(needle));
+  const companies = shown.filter((o) => o.kind === "contact");
+  const persons = shown.filter((o) => o.kind === "person");
+  const label = COUNTERPARTY_LABEL[role];
+  const save = useMutation({
+    mutationFn: (key: string) => {
+      const [kind, id] = key.split(":") as ["contact" | "person", string];
+      return setTransactionCounterparty(session.ctx(), String(tx.id), role, key ? { kind, id } : null);
+    },
+    onSuccess: async (_r, key) => {
+      await qc.invalidateQueries({ queryKey: ["bank_transaction"] });
+      toast(key ? `${label} er gemt` : `${label} er fjernet`);
+      onClose();
+    },
+    onError: (e) => toast(errorText(e), "error"),
+  });
+  return (
+    <Modal title={`${label} på postering`} onClose={onClose}>
+      <p>
+        {formatDate(tx.booking_date as string)} · {String(tx.text)} · {formatMoney(tx.amount_minor as number)}
+      </p>
+      <p className="small muted">{COUNTERPARTY_HELP[role]}</p>
+      {options.data && options.data.length === 0 ? (
+        <p className="small muted">Der er ingen virksomheder eller personer endnu. Opret dem under Lister → Virksomheder eller Lister → Personer.</p>
+      ) : (
+        <>
+          <label>
+            Søg
+            <input value={match} autoFocus onChange={(e) => setMatch(e.target.value)} placeholder="Navn på virksomhed eller person" />
+          </label>
+          <label>
+            {label}
+            <select value={choice} onChange={(e) => setChoice(e.target.value)} size={Math.min(12, Math.max(5, shown.length + 3))}>
+              <option value="">– ingen –</option>
+              {companies.length > 0 && (
+                <optgroup label="Virksomheder">
+                  {companies.map((o) => (
+                    <option key={o.id} value={`contact:${o.id}`}>
+                      {o.label}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {persons.length > 0 && (
+                <optgroup label="Personer">
+                  {persons.map((o) => (
+                    <option key={o.id} value={`person:${o.id}`}>
+                      {o.label}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </label>
+        </>
+      )}
+      <div className="row">
+        <button className="primary" disabled={save.isPending || choice === currentKey} onClick={() => save.mutate(choice)}>
+          Gem
+        </button>
         <button onClick={onClose}>Annuller</button>
       </div>
     </Modal>

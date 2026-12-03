@@ -2,7 +2,7 @@
 
 Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
-## Adresse på husstande og husstand som ejer af genstande (ønske 03.12.2026, migration 0026)
+## Adresse på husstande og husstand som ejer af genstande (ønske 03.12.2026, migration 0027)
 
 | Krav | Status | Bevis |
 | --- | --- | --- |
@@ -11,8 +11,19 @@ Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skab
 | Husstanden vises i genstandslisten, og filteret *Ejer* tilbyder husstande ("Husstand: …") | Opfyldt **[T]** | `rendered.test.tsx` |
 | *Ny genstand* kan også få en husstand som ejer | Opfyldt | `NewItem` i `Home.tsx` |
 
-- **Migration 0026** (`household.address` og `item.household_id`, foreslået i denne PR). `docs/spec/schema-0026.sql` mangler endnu, se afvigelse A12.
+- **Migration 0027** (`docs/spec/schema-0027.sql`, foreslået i denne PR med brugerens godkendelse): `household.address` og `item.household_id`. Den hed først 0026, men det nummer gik til virksomheder (#38).
 - Som på posteringer er der ingen arv mellem husstand og personer: filteret på en person viser ikke genstande, der kun ejes af husstanden. Trævisningen grupperer stadig kun efter personer.
+
+## Virksomheder, debitor og kreditor (ønske 03.12.2026, migration 0026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| *Kontakter* hedder *Virksomheder* i brugerfladen (fanen i Lister, *Ny virksomhed*, feltetiketter som *Forhandler (virksomhed)*, søgning og dokumentkoblinger) | Opfyldt **[T]** | `rendered.test.tsx` (fanerne i Lister, "+ Ny virksomhed…" på en genstand, Kommunikation) |
+| Adresse og CVR-nummer på en virksomhed, vist som kolonner | Opfyldt **[T]** | `zCvr` (8 cifre, mellemrum fjernes, tom = ingen) i `companies.test.ts`; `rendered.test.tsx` (kolonner og formular) |
+| En person kan knyttes til en eller flere virksomheder | Opfyldt **[T]** | `setPersonCompanies` med audit, arkiverede afvises (`companies.test.ts`); valg i personformularen og kolonnerne *Virksomheder* og *Personer* (`rendered.test.tsx`) |
+| *Debitor* og *Kreditor* på posteringer, valgt blandt virksomheder eller personer, i kolonnemenuen | Opfyldt **[T]** | `setTransactionCounterparty` (én part, den anden kolonne ryddes, arkiverede afvises) og navnene i `listTransactions` (`companies.test.ts`); dialog med grupperne Virksomheder og Personer (`rendered.test.tsx`) |
+
+- **Migration 0026** (`docs/spec/schema-0026.sql`, foreslået i denne PR): `contact.address`, `contact.cvr`, `person_company` og fire kolonner på `bank_transaction`. Se AFVIGELSER F64.
 
 ## Ens filtrering og sortering i alle tabeller, som i Excel (ønske 03.12.2026)
 

@@ -2,13 +2,14 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { BookUser, CreditCard, House, Landmark, MapPin, Pencil, Plus, Tag, Trash2, User, Users, UserRound, type LucideIcon } from "lucide-react";
-import { addTextListValue, fields, treeOrder, HOUSEHOLD_KINDS, masterListRows, PAYMENT_KINDS, personBirthText, personContactText, removeTextListValue, renameTextListValue, TEXT_LISTS, textListValues, type EntityType, type Row } from "@ppm/core";
+import { addTextListValue, companyIdsOfPerson, setPersonCompanies, fields, treeOrder, HOUSEHOLD_KINDS, masterListRows, PAYMENT_KINDS, personBirthText, personContactText, removeTextListValue, renameTextListValue, TEXT_LISTS, textListValues, type EntityType, type Row } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { EntityForm, newLabel, TYPE_SINGULAR } from "../components/EntityForm";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { DocumentsTab } from "../components/DetailTabs";
 import { PersonPhoto } from "../components/PersonPhoto";
+import { CompanyPicker } from "../components/CompanyPicker";
 import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { useRecordIcons } from "../components/RecordIcon";
 
@@ -24,7 +25,12 @@ interface Column {
   key: string;
   label: string;
   render?(r: Row, today: string): string;
+  /** Cells with several values (persons on a company): each one can be picked in the column filter. */
+  group?(r: Row): string[];
 }
+
+const namesOf = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
+const names = (v: unknown): string => namesOf(v).join(", ");
 
 interface EntityList {
   id: string;
@@ -66,16 +72,20 @@ const ENTITY_LISTS: EntityList[] = [
   { id: "property", label: "Boliger", type: "property", columns: [{ key: "name", label: "Navn" }, { key: "address", label: "Adresse" }], search: ["name", "address"] },
   {
     id: "contact",
-    label: "Kontakter",
+    label: "Virksomheder",
     type: "contact",
-    // Nested (migration 0020): a caseworker is listed right under the municipality, indented.
+    // Nested (migration 0020): a department or caseworker is listed right under the company or municipality, indented.
+    // Address, CVR number and linked persons: migration 0026.
     columns: [
       { key: "name", label: "Navn" },
       { key: "role", label: "Rolle" },
       { key: "kind", label: "Type", render: (r) => optionLabel(CONTACT_KINDS, r.kind) },
+      { key: "cvr", label: "CVR" },
+      { key: "address", label: "Adresse" },
       { key: "phone", label: "Telefon" },
+      { key: "person_names", label: "Personer", render: (r) => names(r.person_names) || "–", group: (r) => namesOf(r.person_names) },
     ],
-    search: ["path", "role", "phone", "email"],
+    search: ["path", "role", "phone", "email", "cvr", "address"],
     tree: true,
   },
   {
@@ -88,6 +98,7 @@ const ENTITY_LISTS: EntityList[] = [
       { key: "birth_date", label: "Født", render: (r, today) => personBirthText(r, today) || "–" },
       { key: "household_name", label: "Husstand", render: (r) => String(r.household_name ?? (Number(r.household) === 1 ? "Husstanden (ingen valgt)" : "Uden for husstanden")) },
       { key: "contact", label: "Kontakt", render: (r) => personContactText(r) || "–" },
+      { key: "company_names", label: "Virksomheder", render: (r) => names(r.company_names) || "–", group: (r) => namesOf(r.company_names) },
     ],
     search: ["name", "relation", "household_name", "phone", "email", "address"],
     thumb: UserRound,
@@ -159,7 +170,7 @@ function EntityListTab({ list }: { list: EntityList }) {
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  // A contact can be created under the selected one (a caseworker under the municipality, migration 0020).
+  // A company can get a record under it (a department, or a caseworker under the municipality, migration 0020).
   const [under, setUnder] = useState<Row | null>(null);
   // Tree lists keep the hierarchy by default: sorting orders siblings, filtering keeps the parents of a match.
   const [asTree, setAsTree] = useState(true);
@@ -168,7 +179,7 @@ function EntityListTab({ list }: { list: EntityList }) {
   const data = useMemo(() => rows.data ?? [], [rows.data]);
   // The shared Excel-style menu in each column header (sort, text filter, checklist, clear filter).
   const columns = useMemo(
-    (): ColumnDef<Row>[] => list.columns.map((c) => ({ key: c.key, label: c.label, text: (r: Row) => cellText(c, r, today) })),
+    (): ColumnDef<Row>[] => list.columns.map((c) => ({ key: c.key, label: c.label, text: (r: Row) => cellText(c, r, today), ...(c.group ? { group: c.group } : {}) })),
     [list, today],
   );
   const table = useColumnTable(data, columns);
@@ -267,25 +278,25 @@ function EntityListTab({ list }: { list: EntityList }) {
             {list.type === "contact" && (
               <p className="small">
                 <button type="button" className="link" onClick={() => setUnder(sel)} disabled={archive.readOnly}>
-                  + Ny kontakt under {String(sel.name)}
+                  + Ny under {String(sel.name)}
                 </button>
               </p>
             )}
             {ATTACHABLE.has(list.type) ? (
               <Tabs
                 tabs={[
-                  { id: "info", label: "Oplysninger", content: () => <EntityForm type={list.type} row={sel} invalidate={[[list.type]]} /> },
+                  { id: "info", label: "Oplysninger", content: () => <RecordForm type={list.type} row={sel} /> },
                   { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType={list.type as never} targetId={String(sel.id)} roles={["contract", "letter", "certificate", "warranty", "invoice", "receipt", "photo", "other"]} /> },
                 ]}
               />
             ) : (
-              <EntityForm type={list.type} row={sel} invalidate={[[list.type]]} />
+              <RecordForm type={list.type} row={sel} />
             )}
           </aside>
         )}
       </div>
       {under && (
-        <Modal title={`Ny kontakt under ${String(under.name)}`} onClose={() => setUnder(null)}>
+        <Modal title={`Ny under ${String(under.name)}`} onClose={() => setUnder(null)}>
           <EntityForm
             type="contact"
             defaults={{ kind: under.kind, parent_id: under.id }}
@@ -299,7 +310,7 @@ function EntityListTab({ list }: { list: EntityList }) {
       )}
       {creating && (
         <Modal title={newLabel(list.type)} onClose={() => setCreating(false)}>
-          <EntityForm
+          <RecordForm
             type={list.type}
             onSaved={(r) => {
               setCreating(false);
@@ -310,6 +321,49 @@ function EntityListTab({ list }: { list: EntityList }) {
         </Modal>
       )}
     </div>
+  );
+}
+
+/**
+ * The form of a record in a list. A person also gets the companies they belong to (migration 0026),
+ * saved together with the form.
+ */
+function RecordForm({ type, row, onSaved, onCancel }: { type: EntityType; row?: Row; onSaved?(r: Row): void; onCancel?(): void }) {
+  const session = useSession();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const isPerson = type === "person";
+  const linked = useQuery({
+    queryKey: ["person_company", row?.id ?? ""],
+    queryFn: () => companyIdsOfPerson(session.archive.db, String(row!.id)),
+    enabled: isPerson && !!row,
+  });
+  const [companies, setCompanies] = useState<string[] | null>(null);
+  const current = companies ?? linked.data ?? [];
+  if (!isPerson) return <EntityForm type={type} row={row} invalidate={[[type]]} onSaved={onSaved} onCancel={onCancel} />;
+  if (row && !linked.data) return null;
+  return (
+    <EntityForm
+      type={type}
+      row={row}
+      invalidate={[[type]]}
+      renderAfter={(key) => (key === "address" ? <CompanyPicker value={current} onChange={setCompanies} /> : null)}
+      onSaved={async (saved) => {
+        if (companies !== null) {
+          try {
+            await setPersonCompanies(session.ctx(), String(saved.id), companies);
+            setCompanies(null);
+          } catch (e) {
+            toast(errorText(e), "error");
+          }
+          await qc.invalidateQueries({ queryKey: ["person_company"] });
+          await qc.invalidateQueries({ queryKey: ["person"] });
+          await qc.invalidateQueries({ queryKey: ["contact"] });
+        }
+        onSaved?.(saved);
+      }}
+      onCancel={onCancel}
+    />
   );
 }
 

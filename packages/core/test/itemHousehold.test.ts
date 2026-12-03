@@ -4,15 +4,15 @@ import { archiveEntity, createEntity, getSchemaVersion, itemHouseholds, listHous
 import { ctxFor, newArchive, tempDir, testEnv } from "./helpers";
 import { migrations } from "../src/db/migrations.generated";
 
-describe("migration 0026 – household address and household as owner", () => {
+describe("migration 0027 – household address and household as owner", () => {
   it("adds household.address and item.household_id, empty on existing rows", async () => {
     const env = testEnv();
-    const db = await env.openDb(join(tempDir(), "v25.sqlite"));
-    await migrate(db, () => env.clock.nowIso(), migrations.filter((m) => m.version <= 25));
+    const db = await env.openDb(join(tempDir(), "v26.sqlite"));
+    await migrate(db, () => env.clock.nowIso(), migrations.filter((m) => m.version <= 26));
     await db.execute("INSERT INTO household (id, name, created_at) VALUES ('00000000-0000-4000-8000-000000000001', 'Hjemmet', 'x')");
     await db.execute("INSERT INTO item (id, name, created_at, updated_at) VALUES ('00000000-0000-4000-8000-000000000002', 'Cykel', 'x', 'x')");
-    await migrate(db, () => env.clock.nowIso(), migrations.filter((m) => m.version <= 26));
-    expect(await getSchemaVersion(db)).toBe(26);
+    await migrate(db, () => env.clock.nowIso(), migrations.filter((m) => m.version <= 27));
+    expect(await getSchemaVersion(db)).toBe(27);
     expect(await db.select("SELECT address FROM household")).toEqual([{ address: null }]);
     expect(await db.select("SELECT household_id FROM item")).toEqual([{ household_id: null }]);
   });

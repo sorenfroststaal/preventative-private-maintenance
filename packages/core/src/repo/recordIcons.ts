@@ -75,7 +75,7 @@ export const RECORD_ICONS = {
   user: "Person",
   users: "Familie",
   smile: "Smil",
-  contact: "Kontakt",
+  contact: "Virksomhed",
   phone: "Telefon",
   mail: "Post",
   "map-pin": "Sted",

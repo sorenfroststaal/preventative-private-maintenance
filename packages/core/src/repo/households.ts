@@ -71,7 +71,7 @@ export interface ItemHousehold {
   name: string;
 }
 
-/** The household that owns each item (migration 0026), by item id. Archived households are left out. */
+/** The household that owns each item (migration 0027), by item id. Archived households are left out. */
 export async function itemHouseholds(db: DbAdapter): Promise<Map<string, ItemHousehold>> {
   const rows = await db.select<{ item_id: string; id: string; name: string }>(
     "SELECT i.id AS item_id, h.id, h.name FROM item i JOIN household h ON h.id = i.household_id WHERE h.archived_at IS NULL",

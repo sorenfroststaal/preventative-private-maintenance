@@ -4,7 +4,7 @@ import { useSession } from "../app/session";
 
 /**
  * One household as toggle buttons (none or one chosen), next to PersonPicker: a transaction or an item can
- * belong to a whole household instead of, or as well as, single persons (migrations 0025 and 0026).
+ * belong to a whole household instead of, or as well as, single persons (migrations 0025 and 0027).
  */
 export function HouseholdPicker({ value, onChange, label = "Husstand", emptyText }: { value: string | null; onChange(id: string | null): void; label?: string; emptyText: string }) {
   const { archive } = useSession();

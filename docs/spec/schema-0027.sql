@@ -1,5 +1,5 @@
--- Preventative Private Maintenance: normativ migration 0026 (schemaVersion 26) – adresse på husstande og husstand som ejer.
--- Implementeringer kopierer denne fil uændret til packages/core/migrations/0026_household_address_and_items.sql.
+-- Preventative Private Maintenance: normativ migration 0027 (schemaVersion 27) – adresse på husstande og husstand som ejer.
+-- Implementeringer kopierer denne fil uændret til packages/core/migrations/0027_household_address_and_items.sql.
 -- 1. household.address: husstandens adresse som valgfri fri tekst (fx "Eksempelvej 1, 8000 Aarhus C").
 -- 2. item.household_id: en genstand eller komponent kan ejes af en hel husstand, i stedet for eller ud over
 --    enkelte personer (person_link, schemaVersion 10). NULL = ingen husstand.

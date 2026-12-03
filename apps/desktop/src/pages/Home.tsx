@@ -650,7 +650,7 @@ function PetPolicies({ petId }: { petId: string }) {
 const NO_HOUSEHOLDS = "Opret en husstand under Lister → Husstande for at lade hele husstanden eje genstanden.";
 
 /**
- * Owners of an item or component: a whole household (migration 0026) and/or persons (migration 0010).
+ * Owners of an item or component: a whole household (migration 0027) and/or persons (migration 0010).
  * Toggling saves at once.
  */
 function ItemOwners({ itemId }: { itemId: string }) {
