@@ -34,6 +34,7 @@ import {
   setPersonLinks,
   timelineEvents,
   importDocument,
+  documentRelPath,
   linkDocument,
   updateEntity,
   generateShoppingList,
@@ -54,10 +55,12 @@ const picked = vi.hoisted(() => ({
   mobile: null as null | Record<string, unknown>,
   network: null as null | string,
   calls: [] as string[],
+  args: [] as { cmd: string; args: unknown }[],
 }));
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: async (cmd: string) => {
+  invoke: async (cmd: string, args?: unknown) => {
     picked.calls.push(cmd);
+    picked.args.push({ cmd, args });
     if (cmd === "pick_files") return picked.files.splice(0);
     if (cmd === "mobile_status") return picked.mobile;
     if (cmd === "mobile_network") return { addresses: [], network: picked.network };
@@ -1719,6 +1722,35 @@ describe("phase 2b.9 – rendered components", () => {
     await own.execute(undefined).catch(() => undefined);
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText(/Egen fejl/)).toBeNull();
+  });
+  it("documents open in their default program and show in Stifinder, from Dokumenter and from Bilag", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const item = await createEntity(ctx, "item", { name: "Aabn-lampe" });
+    const tmp = join(mkdtempSync(join(tmpdir(), "ppm-open-")), "aabn-kvittering.pdf");
+    writeFileSync(tmp, "%PDF-1.4 aabn");
+    const { document } = await importDocument(env, archive, ctx, tmp, { source: "drop" });
+    await linkDocument(ctx, { document_id: String(document.id), target_type: "item", target_id: String(item.id), role: "receipt" });
+    const file = archive.path(documentRelPath(String(document.sha256), "pdf"));
+    const last = (cmd: string) => picked.args.filter((a) => a.cmd === cmd).at(-1)?.args;
+
+    renderAt(`/dokumenter?id=${String(document.id)}`);
+    await settle("Dokumenter");
+    const aside = await screen.findByRole("complementary", { name: "Dokument" });
+    fireEvent.click(within(aside).getByRole("button", { name: "Åbn originalt dokument" }));
+    await waitFor(() => expect(last("open_file")).toEqual({ path: file }));
+    fireEvent.click(within(aside).getByRole("button", { name: "Vis i Stifinder" }));
+    await waitFor(() => expect(last("reveal_file")).toEqual({ path: file }));
+    cleanup();
+
+    picked.args.length = 0;
+    renderAt(`/bolig?id=${String(item.id)}`);
+    await settle("Bolig og inventar");
+    const detail = await screen.findByRole("complementary", { name: "Genstand" });
+    fireEvent.click(within(detail).getByRole("tab", { name: "Bilag" }));
+    fireEvent.click(await within(detail).findByRole("button", { name: /^Åbn originalt dokument: aabn-kvittering/ }));
+    await waitFor(() => expect(last("open_file")).toEqual({ path: file }));
+    fireEvent.click(within(detail).getByRole("button", { name: /^Vis i Stifinder: aabn-kvittering/ }));
+    await waitFor(() => expect(last("reveal_file")).toEqual({ path: file }));
   });
   it("C5: archiving an item and removing an attachment ask first; cancelling keeps them", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");

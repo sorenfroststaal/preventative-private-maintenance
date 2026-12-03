@@ -23,6 +23,14 @@ Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skab
 | Navnet bruges overalt | Opfyldt **[T]** | Indbakkens `importeret/` (`documents2.test.ts`), eksport med kollisioner og bekræftelse af `-F`, dokumentliste med filter og søgning (`rendered.test.tsx`), telefon-download, forsikringsrapport, AI (nummer og markering) |
 | `bilag/` uændret | Opfyldt | Brugerens valg 03.12.2026; se AFVIGELSER F63 |
 
+## Åbn originalt dokument og Vis i Stifinder (ønske 03.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| *Åbn originalt dokument* og *Vis i Stifinder* i dokumentlisten | Opfyldt **[T]** | `rendered.test.tsx` ("documents open in their default program …"); kommandoerne `open_file`/`reveal_file` |
+| Samme muligheder under *Bilag* på en post (fx komponent) | Opfyldt **[T]** | Ikonknapper på hver bilagslinje og i forhåndsvisningen; samme test |
+| Kun filer i arkivet, kun dokumenttyper åbnes | Opfyldt **[T]** | `files::openable`/`revealable` med scope-tjek og liste over tilladte filtyper (`open_and_reveal_respect_scope_and_type`) |
+
 ## Kategorier som træ med filtre og sortering (ønske 03.12.2026)
 
 | Krav | Status | Bevis |

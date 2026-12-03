@@ -7,6 +7,7 @@ import { pickFiles } from "../platform/tauri";
 import { useToast } from "../layout/Shell";
 import { Modal } from "./ui";
 import { DocumentPreview } from "./DocumentPreview";
+import { DocumentFileActions } from "./DocumentFileActions";
 import { IconButton, TextIconButton } from "./visual";
 
 type DocTarget = Parameters<typeof linkDocument>[1]["target_type"];
@@ -131,6 +132,7 @@ export function PhotoStrip({ targetType, targetId }: { targetType: DocTarget; ta
       </TextIconButton>
       {open && (
         <Modal title={String(open.title ?? open.filename)} onClose={() => setOpen(null)} wide>
+          <DocumentFileActions doc={open} />
           <DocumentPreview doc={open} />
         </Modal>
       )}

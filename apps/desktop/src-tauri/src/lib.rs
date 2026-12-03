@@ -121,16 +121,13 @@ fn build_mcpb(app: &AppHandle) -> R<PathBuf> {
     Ok(dest)
 }
 
-/// "Lav ppm.mcpb til Claude Desktop": builds ppm.mcpb and shows it selected in the file
-/// manager, so it can be dragged into Claude Desktop. Windows has no file association for
-/// .mcpb unless Claude Desktop registers one, so the file is not opened directly.
-#[tauri::command]
-fn open_mcp_bundle(app: AppHandle) -> R<String> {
-    let path = build_mcpb(&app)?;
+/// Shows a file selected in the file manager (Stifinder on Windows, Finder on macOS; the
+/// containing folder elsewhere).
+fn reveal_in_file_manager(path: &std::path::Path) -> R<()> {
     #[cfg(windows)]
     {
         let mut arg = std::ffi::OsString::from("/select,");
-        arg.push(&path);
+        arg.push(path);
         std::process::Command::new("explorer.exe")
             .arg(arg)
             .spawn()
@@ -139,7 +136,7 @@ fn open_mcp_bundle(app: AppHandle) -> R<String> {
     #[cfg(target_os = "macos")]
     std::process::Command::new("open")
         .arg("-R")
-        .arg(&path)
+        .arg(path)
         .spawn()
         .map_err(|e| e.to_string())?;
     #[cfg(all(unix, not(target_os = "macos")))]
@@ -149,7 +146,50 @@ fn open_mcp_bundle(app: AppHandle) -> R<String> {
             .spawn()
             .map_err(|e| e.to_string())?;
     }
+    Ok(())
+}
+
+/// Opens a file in the operating system's default program for its type. No shell is
+/// involved, so the path is never interpreted as a command.
+fn open_with_default_app(path: &std::path::Path) -> R<()> {
+    #[cfg(windows)]
+    std::process::Command::new("explorer.exe")
+        .arg(path)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    std::process::Command::new("open")
+        .arg(path)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    #[cfg(all(unix, not(target_os = "macos")))]
+    std::process::Command::new("xdg-open")
+        .arg(path)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// "Lav ppm.mcpb til Claude Desktop": builds ppm.mcpb and shows it selected in the file
+/// manager, so it can be dragged into Claude Desktop. Windows has no file association for
+/// .mcpb unless Claude Desktop registers one, so the file is not opened directly.
+#[tauri::command]
+fn open_mcp_bundle(app: AppHandle) -> R<String> {
+    let path = build_mcpb(&app)?;
+    reveal_in_file_manager(&path)?;
     Ok(path.to_string_lossy().into_owned())
+}
+
+/// "Åbn originalt dokument": a document file in the archive, in its default program.
+#[tauri::command]
+fn open_file(scope: State<'_, Scope>, path: String) -> R<()> {
+    open_with_default_app(&files::openable(&scope, &path)?)
+}
+
+/// "Vis i Stifinder": a file in the archive, selected in the file manager.
+#[tauri::command]
+fn reveal_file(scope: State<'_, Scope>, path: String) -> R<()> {
+    reveal_in_file_manager(&files::revealable(&scope, &path)?)
 }
 
 fn mcp_binary(app: &AppHandle) -> R<PathBuf> {
@@ -484,6 +524,8 @@ pub fn run() {
             app_info,
             mcp_info,
             open_mcp_bundle,
+            open_file,
+            reveal_file,
             claude_desktop_add,
             mcp_selftest,
             config_read,

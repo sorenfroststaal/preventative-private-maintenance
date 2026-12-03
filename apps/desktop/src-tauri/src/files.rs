@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufReader, BufWriter, Read, Write};
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use crate::scope::{Access, Scope};
@@ -226,6 +226,40 @@ pub fn zip_extract(scope: &Scope, src: &str, dest_dir: &str) -> Result<Vec<Strin
     Ok(names)
 }
 
+/// Extensions the app may hand to the operating system's default program ("Åbn originalt
+/// dokument"): the document types the archive imports, plus bank files. Anything else,
+/// such as programs and scripts, is refused, even inside the archive.
+const OPENABLE_EXT: &[&str] = &[
+    "pdf", "jpg", "jpeg", "png", "heic", "eml", "msg", "csv", "txt",
+];
+
+/// An existing file in scope; directories and missing files are refused.
+fn existing_file(scope: &Scope, p: &str) -> Result<PathBuf, String> {
+    let path = scope.check(p, Access::Read)?;
+    if !path.is_file() {
+        return Err(format!("Filen findes ikke: {p}"));
+    }
+    Ok(path)
+}
+
+/// The file to open with the default program, if it is in scope and of a document type.
+pub fn openable(scope: &Scope, p: &str) -> Result<PathBuf, String> {
+    let path = existing_file(scope, p)?;
+    let ext = path
+        .extension()
+        .map(|x| x.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    if !OPENABLE_EXT.contains(&ext.as_str()) {
+        return Err(format!("Filtypen kan ikke åbnes fra PPM: {p}"));
+    }
+    Ok(path)
+}
+
+/// The file to show selected in the file manager, if it is in scope.
+pub fn revealable(scope: &Scope, p: &str) -> Result<PathBuf, String> {
+    existing_file(scope, p)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -310,6 +344,32 @@ mod tests {
         assert!(read(&scope, &outside.to_string_lossy()).is_ok());
         assert!(write(&scope, &outside.to_string_lossy(), b"y").is_err());
         assert_eq!(fs::read(&outside).unwrap(), b"x");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn open_and_reveal_respect_scope_and_type() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("arkiv");
+        fs::create_dir_all(root.join("bilag/ab")).unwrap();
+        let pdf = root.join("bilag/ab/abc.PDF");
+        let exe = root.join("bilag/ab/evil.exe");
+        let outside = dir.path().join("x.pdf");
+        for f in [&pdf, &exe, &outside] {
+            fs::write(f, b"x").unwrap();
+        }
+        let scope = Scope::default();
+        scope.allow_dir(&root);
+        let s = |p: &Path| p.to_string_lossy().into_owned();
+        assert_eq!(openable(&scope, &s(&pdf)).unwrap(), pdf);
+        assert!(openable(&scope, &s(&exe)).is_err());
+        assert!(openable(&scope, &s(&outside)).is_err());
+        assert!(openable(&scope, &s(&root.join("bilag/ab/missing.pdf"))).is_err());
+        assert!(openable(&scope, &s(&root.join("bilag"))).is_err());
+        assert_eq!(revealable(&scope, &s(&exe)).unwrap(), exe);
+        assert!(revealable(&scope, &s(&outside)).is_err());
+        let traversal = format!("{}/../x.pdf", root.display());
+        assert!(revealable(&scope, &traversal).is_err());
     }
 
     /// Streaming check for spec 07 nr. 15 – run manually with
