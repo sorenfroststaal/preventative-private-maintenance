@@ -21,6 +21,7 @@ import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu"
 const TASK_COLUMNS: ColumnDef<TaskListRow>[] = [
   { key: "title", label: "Opgave", text: (t) => t.title },
   { key: "module", label: "Modul", text: (t) => MODULE_LABELS[t.module] ?? t.module },
+  { key: "category", label: "Kategori", text: (t) => t.category ?? "" },
   { key: "recurrence", label: "Gentagelse", text: (t) => describeRecurrence(parseRecurrence(t.recurrence_json)) },
   {
     key: "next",
@@ -52,7 +53,7 @@ export function Tasks() {
       </div>
       {showNew && <NewTaskForm onClose={() => setShowNew(false)} />}
       <div className="split">
-        <table className="list">
+        <table className="list" aria-label="Opgaver">
           <thead>
             <tr>
               {table.heads()}
@@ -70,6 +71,7 @@ export function Tasks() {
                 <Cells table={table}>
                   <td>{t.title}</td>
                   <td>{MODULE_LABELS[t.module] ?? t.module}</td>
+                  <td>{t.category ?? <span className="muted">–</span>}</td>
                   <td>{describeRecurrence(parseRecurrence(t.recurrence_json))}</td>
                   <td>{t.occurrence_id ? (t.due_date ? formatDate(t.due_date) : <span className="muted">Dato mangler</span>) : "Afsluttet"}</td>
                 </Cells>

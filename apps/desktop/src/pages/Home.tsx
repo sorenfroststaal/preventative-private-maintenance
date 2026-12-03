@@ -4,7 +4,7 @@ import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { Hammer, Package, PawPrint } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { addMonths, itemsWithReceipt, listEntities, locationsWithProperty, personLinks, petsWithNames, policiesForItem, policiesForPet, setPersonLinks, type Row } from "@ppm/core";
+import { addMonths, itemIdsInProperty, itemsWithReceipt, listEntities, locationsWithProperty, personLinks, petsWithNames, policiesForItem, policiesForPet, setPersonLinks, type Row } from "@ppm/core";
 import { PersonPicker } from "../components/PersonPicker";
 import { errorText, useSession } from "../app/session";
 import { EntityForm } from "../components/EntityForm";
@@ -62,6 +62,7 @@ function Items() {
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState("");
   const [owner, setOwner] = useState("");
+  const [property, setProperty] = useState("");
   const [creating, setCreating] = useState(false);
   const [view, setView] = useState<"list" | "tree">(() => {
     try {
@@ -87,6 +88,12 @@ function Items() {
   const owners = useQuery({ queryKey: ["person_link", "item"], queryFn: () => personLinks(archive.db, "item") });
   const locations = useLocations();
   const locName = useMemo(() => new Map((locations.data ?? []).map((l) => [l.id, `${l.name}`])), [locations.data]);
+  const properties = useQuery({ queryKey: ["property", "list"], queryFn: () => listEntities(archive.db, "property", { orderBy: "name" }) });
+  const inProperty = useQuery({
+    queryKey: ["item", "inProperty", property],
+    queryFn: () => itemIdsInProperty(archive.db, property),
+    enabled: property !== "",
+  });
   const receipts = useQuery({ queryKey: ["documents", "itemReceipts"], queryFn: () => itemsWithReceipt(archive.db) });
   const hasReceipt = receipts.data ?? new Set<string>();
   const thumbs = useThumbnails("item");
@@ -106,7 +113,7 @@ function Items() {
   ];
   const table = useColumnTable(
     (items.data ?? []).filter(
-    (i) => (showComponents || q || !i.parent_item_id) && (!owner || (owners.data?.get(String(i.id)) ?? []).some((p) => p.id === owner)) && includesText(i, ["name", "brand", "model", "serial_number", "category"], q),
+    (i) => (showComponents || q || !i.parent_item_id) && (!owner || (owners.data?.get(String(i.id)) ?? []).some((p) => p.id === owner)) && (!property || (inProperty.data?.has(String(i.id)) ?? false)) && includesText(i, ["name", "brand", "model", "serial_number", "category"], q),
     ),
     columns,
     { id: "items" },
@@ -153,6 +160,16 @@ function Items() {
           <select aria-label="Ejer" value={owner} onChange={(e) => setOwner(e.target.value)}>
             <option value="">Alle personer</option>
             {(persons.data ?? []).map((p) => (
+              <option key={String(p.id)} value={String(p.id)}>
+                {String(p.name)}
+              </option>
+            ))}
+          </select>
+        )}
+        {view === "list" && (properties.data ?? []).length > 0 && (
+          <select aria-label="Bolig" value={property} onChange={(e) => setProperty(e.target.value)}>
+            <option value="">Alle boliger</option>
+            {(properties.data ?? []).map((p) => (
               <option key={String(p.id)} value={String(p.id)}>
                 {String(p.name)}
               </option>
