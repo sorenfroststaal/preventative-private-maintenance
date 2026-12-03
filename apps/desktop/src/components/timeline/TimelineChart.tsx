@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import type { TimelineData, TimelineLayout, TimelineSeries, TimelineSeriesData, TimelineUnit } from "@ppm/core";
 import { bucketLong, bucketShort, formatTick, formatValue, linePath, niceTicks, segments, smoothPath, stepPath, UNIT_LABEL } from "./chartMath";
-import { useColumnTable, type ColumnDef } from "../ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "../ColumnMenu";
 
 const HEIGHT = { s: 220, m: 300, l: 420 } as const;
 
@@ -384,7 +384,7 @@ export function TimelineTable({ data, layout }: { data: TimelineData; layout: Ti
       }),
     ),
   ];
-  const table = useColumnTable(rows, columns);
+  const table = useColumnTable(rows, columns, { id: "timeline_table" });
   return (
     <div className="ot-table-wrap">
       <table className="ot-table">
@@ -396,12 +396,14 @@ export function TimelineTable({ data, layout }: { data: TimelineData; layout: Ti
         <tbody>
           {table.rows.map(({ b, i }) => (
             <tr key={b.key}>
-              <td>{bucketLong(b)}</td>
-              {shown.map((s) => (
-                <td key={s.id} className="num">
-                  {formatValue(s.values[i] ?? null, s.unit)}
-                </td>
-              ))}
+              <Cells table={table}>
+                <td>{bucketLong(b)}</td>
+                {shown.map((s) => (
+                  <td key={s.id} className="num">
+                    {formatValue(s.values[i] ?? null, s.unit)}
+                  </td>
+                ))}
+              </Cells>
             </tr>
           ))}
         </tbody>

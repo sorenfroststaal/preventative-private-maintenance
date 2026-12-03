@@ -16,7 +16,7 @@ import {
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { Modal, rowProps, SearchBox } from "./ui";
-import { useColumnTable, type ColumnDef } from "./ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { EmptyState, TextIconButton } from "./visual";
 import { RefSelect } from "./EntityForm";
 import { formatDate, formatDateTime, formatMoney } from "../lib/format";
@@ -230,7 +230,7 @@ export function ArchiveTab() {
   });
   const ro = session.archive.readOnly;
   const rows = list.data ?? [];
-  const table = useColumnTable(rows, ARCHIVE_COLUMNS);
+  const table = useColumnTable(rows, ARCHIVE_COLUMNS, { id: "disposal_archive" });
   const sel = rows.find((r) => r.id === selected) ?? null;
   const totalSold = rows.reduce((s, r) => s + (r.disposal_kind === "sold" ? r.disposal_price_minor ?? 0 : 0), 0);
   return (
@@ -254,19 +254,21 @@ export function ArchiveTab() {
               <tbody>
                 {table.rows.map((r) => (
                   <tr key={r.id} {...rowProps(r.id === selected, () => setSelected(r.id))}>
-                    <td>
-                      {r.name}
-                      {r.parent_name && <span className="muted small"> · del af {r.parent_name}</span>}
-                    </td>
-                    <td>{disposalLabel(r.disposal_kind)}</td>
-                    <td>{formatDate(r.disposal_date ?? r.archived_at.slice(0, 10))}</td>
-                    <td>{r.disposal_person ?? "–"}</td>
-                    <td className="num">{r.disposal_price_minor != null ? formatMoney(r.disposal_price_minor) : "–"}</td>
+                    <Cells table={table}>
+                      <td>
+                        {r.name}
+                        {r.parent_name && <span className="muted small"> · del af {r.parent_name}</span>}
+                      </td>
+                      <td>{disposalLabel(r.disposal_kind)}</td>
+                      <td>{formatDate(r.disposal_date ?? r.archived_at.slice(0, 10))}</td>
+                      <td>{r.disposal_person ?? "–"}</td>
+                      <td className="num">{r.disposal_price_minor != null ? formatMoney(r.disposal_price_minor) : "–"}</td>
+                    </Cells>
                   </tr>
                 ))}
                 {table.rows.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="muted">
+                    <td colSpan={table.span} className="muted">
                       Intet i arkivet passer til søgningen.
                     </td>
                   </tr>

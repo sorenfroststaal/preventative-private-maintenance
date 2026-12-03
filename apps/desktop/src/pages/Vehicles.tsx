@@ -9,7 +9,7 @@ import { useSession } from "../app/session";
 import { EntityForm } from "../components/EntityForm";
 import { DocumentsTab, HistoryTab, TasksTab } from "../components/DetailTabs";
 import { Empty, Modal, rowProps, Tabs } from "../components/ui";
-import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { formatDate, formatMoney } from "../lib/format";
 import { NewWorkOrder } from "./WorkOrders";
 import { ArchiveButton } from "../components/ArchiveButton";
@@ -50,7 +50,7 @@ export function Vehicles() {
     queryKey: ["vehicle", "list"],
     queryFn: () => vehiclesWithKm(archive.db),
   });
-  const table = useColumnTable(list.data ?? [], VEHICLE_COLUMNS);
+  const table = useColumnTable(list.data ?? [], VEHICLE_COLUMNS, { id: "vehicles" });
   const selectedId = params.get("id");
   const selected = list.data?.find((v) => v.id === selectedId);
   const thumbs = useThumbnails("vehicle");
@@ -73,19 +73,21 @@ export function Vehicles() {
           <tbody>
             {table.rows.map((v) => (
               <tr key={String(v.id)} {...rowProps(v.id === selectedId, () => setParams({ id: String(v.id) }))}>
-                <td>
-                  <span className="with-thumb">
-                    <RowThumb doc={thumbs?.get(String(v.id))} icon={Car} custom={icons?.get(String(v.id))} />
-                    <span className="text">{String(v.name)}</span>
-                  </span>
-                </td>
-                <td>{String(v.registration ?? "–")}</td>
-                <td>{v.km ? Number(v.km).toLocaleString("da-DK") : "–"}</td>
+                <Cells table={table}>
+                  <td>
+                    <span className="with-thumb">
+                      <RowThumb doc={thumbs?.get(String(v.id))} icon={Car} custom={icons?.get(String(v.id))} />
+                      <span className="text">{String(v.name)}</span>
+                    </span>
+                  </td>
+                  <td>{String(v.registration ?? "–")}</td>
+                  <td>{v.km ? Number(v.km).toLocaleString("da-DK") : "–"}</td>
+                </Cells>
               </tr>
             ))}
             {list.data?.length === 0 && (
               <tr>
-                <td colSpan={3}>
+                <td colSpan={table.span}>
                   <EmptyState module="vehicle" text="Registrér bilen for at få servicebog, km-stand og påmindelser om syn og dækskifte." action="Opret din første bil" onAction={() => setCreating(true)} disabled={archive.readOnly} />
                 </td>
               </tr>
@@ -195,7 +197,7 @@ function Odometer({ vehicleId }: { vehicleId: string }) {
 function Costs({ vehicleId }: { vehicleId: string }) {
   const { archive, env } = useSession();
   const q = useQuery({ queryKey: ["work_order", "costs", vehicleId], queryFn: () => vehicleCostsByYear(archive.db, vehicleId) });
-  const years = useColumnTable(q.data ?? [], COST_COLUMNS);
+  const years = useColumnTable(q.data ?? [], COST_COLUMNS, { id: "vehicle_costs" });
   const rec = useQuery({ queryKey: ["recurring_expense", "vehicle", vehicleId], queryFn: () => recurringSummary(archive.db, { vehicleId, today: env.clock.today() }) });
   const loans = useQuery({ queryKey: ["loan", "vehicle", vehicleId], queryFn: () => loanSummary(archive.db, { vehicleId }) });
   const overlaps = useQuery({ queryKey: ["recurring_expense", "loan-overlap", vehicleId], queryFn: () => recurringLoanOverlaps(archive.db, { vehicleId, today: env.clock.today() }) });
@@ -247,12 +249,14 @@ function Costs({ vehicleId }: { vehicleId: string }) {
         <tbody>
           {years.rows.map((y) => (
             <tr key={y.year}>
-              <td>{y.year}</td>
-              <td>{formatMoney(y.work_orders_minor)}</td>
-              <td>{formatMoney(y.transactions_minor)}</td>
-              <td>
-                <strong>{formatMoney(y.total_minor)}</strong>
-              </td>
+              <Cells table={years}>
+                <td>{y.year}</td>
+                <td>{formatMoney(y.work_orders_minor)}</td>
+                <td>{formatMoney(y.transactions_minor)}</td>
+                <td>
+                  <strong>{formatMoney(y.total_minor)}</strong>
+                </td>
+              </Cells>
             </tr>
           ))}
         </tbody>

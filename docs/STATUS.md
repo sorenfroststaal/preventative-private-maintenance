@@ -2,6 +2,20 @@
 
 Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
+## Visninger og kolonner i alle tabeller, som i SharePoint (ønske 03.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| En knap i hver tabel (i den sidste kolonneoverskrift) åbner *Visninger og kolonner*: vælg visning, vis/skjul kolonner, flyt dem til venstre/højre, automatisk bredde, gem, fortryd og slet | Opfyldt **[T]** | `TableViews.tsx`, `apps/desktop/test/tableViews.test.tsx` |
+| Kolonner flyttes ved at trække i overskriften; cellerne følger med | Opfyldt **[T]** | Pointer-hændelser (HTML-træk-og-slip bruges af Tauris fil-drop på Windows); `useColumnTable().cells` / `<Cells>` stiller cellerne i den valgte rækkefølge; `tableViews.test.tsx` |
+| Kolonnebredden ændres ved at trække i overskriftens højre kant (dobbeltklik: automatisk, piletaster: 16 px) | Opfyldt **[T]** | `tableViews.test.tsx` |
+| Navngivne visninger med kolonner, bredder, sortering og filtre fra kolonnemenuen; pr. bruger og pr. tabel; den sidst valgte åbner næste gang | Opfyldt **[T]** | `packages/core/src/tableViews.ts` (indstillingen `table_views:<bruger>:<tabel>`, ingen migration), `packages/core/test/tableViews.test.ts`, `tableViews.test.tsx` |
+| Alle tabeller med kolonnemenuen har visninger (33 tabeller), også budgettet (månederne er nu kolonner) og udviklingen under *Økonomi › Overblik* | Opfyldt | Sumrækker (`table.foot`) følger kolonnerne |
+
+- Ændringer i kolonnerne (rækkefølge, skjulte, bredder), der ikke er gemt i en visning, huskes på denne computer (`localStorage`). En sortering eller et filter, der ikke er gemt, gælder kun, til siden forlades, som før.
+- Standardvisningen kan ikke overskrives; navnet *Standard* er reserveret. Højst 50 visninger pr. tabel.
+- Ikke kontrolleret i et rigtigt Tauri-vindue fra udviklingsmiljøet; trækket er testet med syntetiske pointer-hændelser i jsdom.
+
 ## Adresse på husstande og husstand som ejer af genstande (ønske 03.12.2026, migration 0027)
 
 | Krav | Status | Bevis |

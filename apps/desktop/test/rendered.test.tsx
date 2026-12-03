@@ -1569,7 +1569,7 @@ describe("phase 2b.9 – rendered components", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre" }));
     fireEvent.change(screen.getByPlaceholderText("Søg i titel og tekst"), { target: { value: "Sortdok" } });
     await waitFor(() => expect(titles()).toHaveLength(3));
-    fireEvent.change(screen.getByLabelText("Importeret"), { target: { value: "last_year" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Importeret" }), { target: { value: "last_year" } });
     expect(titles()).toEqual([]);
     expect(screen.getByText("Ingen dokumenter passer til filtrene.")).toBeInTheDocument();
   });

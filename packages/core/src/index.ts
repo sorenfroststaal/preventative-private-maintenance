@@ -74,5 +74,6 @@ export function makeCtx(env: Env, db: DbAdapter, userId: string | null, via: Via
 export * from "./onboarding";
 export * from "./mobile";
 export * from "./appearance";
+export * from "./tableViews";
 export * from "./repo/deductibles";
 export * from "./repo/bbr";

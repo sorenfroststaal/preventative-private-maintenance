@@ -9,7 +9,7 @@ import { EntityForm } from "../components/EntityForm";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { DocumentPreview } from "../components/DocumentPreview";
 import { Modal, rowProps, SearchBox, Tabs } from "../components/ui";
-import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { EmptyState, IconButton, PageHeader, StatusBadge, TextIconButton } from "../components/visual";
 import { HBar } from "../components/charts";
 import { formatDate, formatMoney } from "../lib/format";
@@ -369,7 +369,7 @@ function Recipes() {
   const [q, setQ] = useState("");
   const [creating, setCreating] = useState(false);
   const list = useQuery({ queryKey: ["recipe", "list", q], queryFn: () => listRecipes(session.archive.db, { q }) });
-  const table = useColumnTable(list.data ?? [], RECIPE_COLUMNS);
+  const table = useColumnTable(list.data ?? [], RECIPE_COLUMNS, { id: "recipes" });
   const selectedId = params.get("opskrift");
   const select = (id: string) => setParams({ tab: "recipes", opskrift: id });
   const empty = list.data?.length === 0 && !q;
@@ -398,29 +398,31 @@ function Recipes() {
                   <td>
                     <RecipeThumb recipe={r} />
                   </td>
-                  <td>
-                    {r.name}
-                    {r.ingredient_count === 0 && (
-                      <>
-                        {" "}
-                        <StatusBadge kind="missing">Ingen ingredienser</StatusBadge>
-                      </>
-                    )}
-                  </td>
-                  <td className="small">{r.tags.join(", ")}</td>
-                  <td>
-                    {r.allergens.length > 0 && (
-                      <StatusBadge kind="allergy" title="Allergener (markeret og udledt af ingredienserne)">
-                        {r.allergens.map(allergenLabel).join(", ")}
-                      </StatusBadge>
-                    )}
-                  </td>
-                  <td className="num">{r.estimated_cost_minor !== null ? formatMoney(Number(r.estimated_cost_minor)) : "–"}</td>
+                  <Cells table={table}>
+                    <td>
+                      {r.name}
+                      {r.ingredient_count === 0 && (
+                        <>
+                          {" "}
+                          <StatusBadge kind="missing">Ingen ingredienser</StatusBadge>
+                        </>
+                      )}
+                    </td>
+                    <td className="small">{r.tags.join(", ")}</td>
+                    <td>
+                      {r.allergens.length > 0 && (
+                        <StatusBadge kind="allergy" title="Allergener (markeret og udledt af ingredienserne)">
+                          {r.allergens.map(allergenLabel).join(", ")}
+                        </StatusBadge>
+                      )}
+                    </td>
+                    <td className="num">{r.estimated_cost_minor !== null ? formatMoney(Number(r.estimated_cost_minor)) : "–"}</td>
+                  </Cells>
                 </tr>
               ))}
               {list.data?.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="muted">
+                  <td colSpan={table.span + 1} className="muted">
                     Ingen opskrifter matcher.
                   </td>
                 </tr>

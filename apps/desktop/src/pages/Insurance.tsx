@@ -18,7 +18,7 @@ import { errorText, useSession } from "../app/session";
 import { EntityForm, RefSelect } from "../components/EntityForm";
 import { DocumentsTab } from "../components/DetailTabs";
 import { Empty, Modal, rowProps, Tabs } from "../components/ui";
-import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { CLAIM_STATUS, optionLabel, POLICY_KIND } from "../lib/entityFields";
 import { formatDate, formatMoney } from "../lib/format";
 import { useToast } from "../layout/Shell";
@@ -77,7 +77,7 @@ export function Insurance() {
     { key: "renewal", label: "Fornyelse", type: "date", text: (p) => formatDate(p.renewal_date as string), value: (p) => (p.renewal_date as string) ?? null },
     { key: "deductible", label: "Selvrisiko", type: "number", num: true, text: (p) => formatMoney(p.deductible_minor as number), value: (p) => (p.deductible_minor as number) ?? null },
   ];
-  const table = useColumnTable(list.data ?? [], columns);
+  const table = useColumnTable(list.data ?? [], columns, { id: "policies" });
   const total = table.rows.reduce((a, p) => a + (annualAmount(p.premium_minor as number, p.premium_period as string) ?? 0), 0);
   const selectedId = params.get("id");
   const selected = list.data?.find((p) => p.id === selectedId);
@@ -102,32 +102,30 @@ export function Insurance() {
           <tbody>
             {table.rows.map((p) => (
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ id: String(p.id) }))}>
-                <td>
-                  <span className="with-thumb">
-                    <RowThumb doc={thumbs?.get(String(p.id))} icon={ShieldCheck} custom={icons?.get(String(p.id))} />
-                    <span className="text">{String(p.title)}</span>
-                  </span>
-                </td>
-                <td>{optionLabel(POLICY_KIND, p.kind)}</td>
-                <td>
-                  <CoveredAvatars targets={coverBy.get(String(p.id)) ?? []} />
-                </td>
-                <td className="num">{formatMoney(annualAmount(p.premium_minor as number, p.premium_period as string))}</td>
-                <td>{formatDate(p.renewal_date as string)}</td>
-                <td className="num">
-                  {formatMoney(p.deductible_minor as number)}
-                  {p.annual_deductible_minor != null && <div className="small muted">{formatMoney(p.annual_deductible_minor as number)} pr. periode</div>}
-                </td>
+                <Cells table={table}>
+                  <td>
+                    <span className="with-thumb">
+                      <RowThumb doc={thumbs?.get(String(p.id))} icon={ShieldCheck} custom={icons?.get(String(p.id))} />
+                      <span className="text">{String(p.title)}</span>
+                    </span>
+                  </td>
+                  <td>{optionLabel(POLICY_KIND, p.kind)}</td>
+                  <td>
+                    <CoveredAvatars targets={coverBy.get(String(p.id)) ?? []} />
+                  </td>
+                  <td className="num">{formatMoney(annualAmount(p.premium_minor as number, p.premium_period as string))}</td>
+                  <td>{formatDate(p.renewal_date as string)}</td>
+                  <td className="num">
+                    {formatMoney(p.deductible_minor as number)}
+                    {p.annual_deductible_minor != null && <div className="small muted">{formatMoney(p.annual_deductible_minor as number)} pr. periode</div>}
+                  </td>
+                </Cells>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={3}>{table.filtering ? `Samlet præmie pr. år for de viste (${table.rows.length})` : "Samlet præmie pr. år"}</td>
-              <td className="num">
-                <strong>{formatMoney(total)}</strong>
-              </td>
-              <td colSpan={2} />
+              {table.foot(table.filtering ? `Samlet præmie pr. år for de viste (${table.rows.length})` : "Samlet præmie pr. år", { premium: <strong>{formatMoney(total)}</strong> })}
             </tr>
           </tfoot>
         </table>
