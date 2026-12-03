@@ -10,6 +10,7 @@ import { errorText, useSession } from "../app/session";
 import { EntityForm } from "../components/EntityForm";
 import { DocumentsTab, HistoryTab, TasksTab } from "../components/DetailTabs";
 import { Empty, includesText, Modal, rowProps, SearchBox, Tabs } from "../components/ui";
+import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { formatDate, formatMoney } from "../lib/format";
 import { COMPONENT_FIELDS, fieldsFor } from "../lib/entityFields";
 import { annualAmount } from "@ppm/core";
@@ -60,7 +61,6 @@ function Items() {
   const { archive } = useSession();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState("");
-  const [loc, setLoc] = useState("");
   const [owner, setOwner] = useState("");
   const [creating, setCreating] = useState(false);
   const [view, setView] = useState<"list" | "tree">(() => {
@@ -96,9 +96,21 @@ function Items() {
     for (const i of items.data ?? []) if (i.parent_item_id) m.set(String(i.parent_item_id), (m.get(String(i.parent_item_id)) ?? 0) + 1);
     return m;
   }, [items.data]);
-  const rows = (items.data ?? []).filter(
-    (i) => (showComponents || q || !i.parent_item_id) && (!loc || i.location_id === loc) && (!owner || (owners.data?.get(String(i.id)) ?? []).some((p) => p.id === owner)) && includesText(i, ["name", "brand", "model", "serial_number", "category"], q),
+  // Sort and filter in every column header, as in all tables (Excel-style).
+  const columns: ColumnDef<Row>[] = [
+    { key: "name", label: "Navn", text: (i) => String(i.name ?? "") },
+    { key: "location", label: "Placering", text: (i) => locName.get(String(i.location_id)) ?? "" },
+    { key: "purchased", label: "Købt", type: "date", text: (i) => formatDate(i.purchase_date as string), value: (i) => (i.purchase_date as string) ?? null },
+    { key: "price", label: "Pris", type: "number", text: (i) => formatMoney(i.purchase_price_minor as number), value: (i) => (i.purchase_price_minor as number) ?? null },
+    { key: "receipt", label: "Kvittering", text: (i) => (hasReceipt.has(String(i.id)) ? "Ja" : "Nej") },
+  ];
+  const table = useColumnTable(
+    (items.data ?? []).filter(
+    (i) => (showComponents || q || !i.parent_item_id) && (!owner || (owners.data?.get(String(i.id)) ?? []).some((p) => p.id === owner)) && includesText(i, ["name", "brand", "model", "serial_number", "category"], q),
+    ),
+    columns,
   );
+  const rows = table.rows;
   const selectedId = params.get("id");
   const selected = items.data?.find((i) => i.id === selectedId) ?? null;
   // Shift-click selects everything from the anchor (the last clicked or the open item) to the clicked one,
@@ -136,16 +148,6 @@ function Items() {
             Træ
           </button>
         </div>
-        {view === "list" && (
-        <select aria-label="Placering" value={loc} onChange={(e) => setLoc(e.target.value)}>
-          <option value="">Alle placeringer</option>
-          {(locations.data ?? []).map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.property_name} › {l.name}
-            </option>
-          ))}
-        </select>
-        )}
         {view === "list" && (persons.data ?? []).length > 0 && (
           <select aria-label="Ejer" value={owner} onChange={(e) => setOwner(e.target.value)}>
             <option value="">Alle personer</option>
@@ -181,11 +183,7 @@ function Items() {
                   onChange={(e) => setChosen(e.target.checked ? new Set(rows.map((r) => String(r.id))) : new Set())}
                 />
               </th>
-              <th>Navn</th>
-              <th>Placering</th>
-              <th>Købt</th>
-              <th>Pris</th>
-              <th>Kvittering</th>
+              {table.heads()}
             </tr>
           </thead>
           <tbody>
@@ -227,7 +225,14 @@ function Items() {
                 <td>{hasReceipt.has(String(i.id)) ? "Ja" : <span className="muted">Nej</span>}</td>
               </tr>
             ))}
-            {rows.length === 0 && (
+            {rows.length === 0 && table.filtering && (
+              <tr>
+                <td colSpan={6} className="muted">
+                  Ingen genstande passer til filtrene.
+                </td>
+              </tr>
+            )}
+            {rows.length === 0 && !table.filtering && (
               <tr>
                 <td colSpan={6}>
                   <EmptyState module="home" text="Hold styr på genstande med kvitteringer, garantier og reklamationsret." action="Opret din første genstand" onAction={() => setCreating(true)} disabled={archive.readOnly} />
@@ -417,6 +422,12 @@ function Properties() {
   );
 }
 
+const PART_COLUMNS: ColumnDef<Row>[] = [
+  { key: "name", label: "Navn", text: (p) => String(p.name ?? "") },
+  { key: "kind", label: "Type", text: (p) => String(p.kind ?? "") },
+  { key: "installed", label: "Installeret", type: "date", text: (p) => formatDate(p.installed_date as string), value: (p) => (p.installed_date as string) ?? null },
+];
+
 function BuildingParts() {
   const session = useSession();
   const { archive } = session;
@@ -426,6 +437,7 @@ function BuildingParts() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
   const parts = useQuery({ queryKey: ["building_part", "list"], queryFn: () => listEntities(archive.db, "building_part", { orderBy: "name" }) });
+  const table = useColumnTable(parts.data ?? [], PART_COLUMNS);
   const selectedId = params.get("part");
   const selected = parts.data?.find((p) => p.id === selectedId);
   const thumbs = useThumbnails("building_part");
@@ -439,13 +451,11 @@ function BuildingParts() {
         <table className="list">
           <thead>
             <tr>
-              <th>Navn</th>
-              <th>Type</th>
-              <th>Installeret</th>
+              {table.heads()}
             </tr>
           </thead>
           <tbody>
-            {(parts.data ?? []).map((p) => (
+            {table.rows.map((p) => (
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ part: String(p.id) }))}>
                 <td>
                   <span className="with-thumb">
@@ -501,6 +511,13 @@ function BuildingParts() {
 
 const SPECIES: Record<string, string> = { dog: "Hund", cat: "Kat", horse: "Hest", rabbit: "Kanin", bird: "Fugl", other: "Andet" };
 
+const PET_COLUMNS: ColumnDef<Row>[] = [
+  { key: "name", label: "Navn", text: (p) => String(p.name ?? "") },
+  { key: "species", label: "Art og race", text: (p) => `${SPECIES[String(p.species)] ?? String(p.species)}${p.breed ? `, ${String(p.breed)}` : ""}` },
+  { key: "chip", label: "Chipnummer", text: (p) => String(p.chip_number ?? "") },
+  { key: "vet", label: "Dyrlæge", text: (p) => String(p.vet_name ?? "") },
+];
+
 /** Husdyr (migration 0004): name, species, chip, owner, vet, photos, documents and insurance. */
 function Pets() {
   const session = useSession();
@@ -514,6 +531,7 @@ function Pets() {
     queryKey: ["pet", "list"],
     queryFn: () => petsWithNames(archive.db),
   });
+  const table = useColumnTable(pets.data ?? [], PET_COLUMNS);
   const selectedId = params.get("pet");
   const selected = pets.data?.find((p) => p.id === selectedId);
   const thumbs = useThumbnails("pet");
@@ -527,14 +545,11 @@ function Pets() {
         <table className="list">
           <thead>
             <tr>
-              <th>Navn</th>
-              <th>Art og race</th>
-              <th>Chipnummer</th>
-              <th>Dyrlæge</th>
+              {table.heads()}
             </tr>
           </thead>
           <tbody>
-            {(pets.data ?? []).map((p) => (
+            {table.rows.map((p) => (
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ tab: "pets", pet: String(p.id) }))}>
                 <td>
                   <span className="with-thumb">

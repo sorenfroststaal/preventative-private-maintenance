@@ -18,6 +18,7 @@ import { errorText, useSession } from "../app/session";
 import { EntityForm, RefSelect } from "../components/EntityForm";
 import { DocumentsTab } from "../components/DetailTabs";
 import { Empty, Modal, rowProps, Tabs } from "../components/ui";
+import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { CLAIM_STATUS, optionLabel, POLICY_KIND } from "../lib/entityFields";
 import { formatDate, formatMoney } from "../lib/format";
 import { useToast } from "../layout/Shell";
@@ -58,7 +59,26 @@ export function Insurance() {
   const icons = useRecordIcons("policy");
   const coverBy = new Map<string, CoveredTarget[]>();
   for (const c of coverages.data ?? []) coverBy.set(c.policy_id, [...(coverBy.get(c.policy_id) ?? []), c]);
-  const total = (list.data ?? []).reduce((a, p) => a + (annualAmount(p.premium_minor as number, p.premium_period as string) ?? 0), 0);
+  const coverText = (p: Row) =>
+    (coverBy.get(String(p.id)) ?? []).map((t) => (t.target_type === "person" ? (t.name ?? "") : `${COVER_TYPES.find(([k]) => k === t.target_type)?.[1] ?? ""}: ${t.name ?? ""}`));
+  // Sort and filter in every column header, as in all tables (Excel-style).
+  const columns: ColumnDef<Row>[] = [
+    { key: "title", label: "Police", text: (p) => String(p.title ?? "") },
+    { key: "kind", label: "Type", text: (p) => (p.kind ? optionLabel(POLICY_KIND, p.kind) : "") },
+    { key: "covers", label: "Dækker", text: (p) => coverText(p).join(", "), group: coverText },
+    {
+      key: "premium",
+      label: "Præmie pr. år",
+      type: "number",
+      num: true,
+      text: (p) => formatMoney(annualAmount(p.premium_minor as number, p.premium_period as string)),
+      value: (p) => annualAmount(p.premium_minor as number, p.premium_period as string),
+    },
+    { key: "renewal", label: "Fornyelse", type: "date", text: (p) => formatDate(p.renewal_date as string), value: (p) => (p.renewal_date as string) ?? null },
+    { key: "deductible", label: "Selvrisiko", type: "number", num: true, text: (p) => formatMoney(p.deductible_minor as number), value: (p) => (p.deductible_minor as number) ?? null },
+  ];
+  const table = useColumnTable(list.data ?? [], columns);
+  const total = table.rows.reduce((a, p) => a + (annualAmount(p.premium_minor as number, p.premium_period as string) ?? 0), 0);
   const selectedId = params.get("id");
   const selected = list.data?.find((p) => p.id === selectedId);
   return (
@@ -76,16 +96,11 @@ export function Insurance() {
         <table className="list">
           <thead>
             <tr>
-              <th>Police</th>
-              <th>Type</th>
-              <th>Dækker</th>
-              <th className="num">Præmie pr. år</th>
-              <th>Fornyelse</th>
-              <th className="num">Selvrisiko</th>
+              {table.heads()}
             </tr>
           </thead>
           <tbody>
-            {(list.data ?? []).map((p) => (
+            {table.rows.map((p) => (
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ id: String(p.id) }))}>
                 <td>
                   <span className="with-thumb">
@@ -108,7 +123,7 @@ export function Insurance() {
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={3}>Samlet præmie pr. år</td>
+              <td colSpan={3}>{table.filtering ? `Samlet præmie pr. år for de viste (${table.rows.length})` : "Samlet præmie pr. år"}</td>
               <td className="num">
                 <strong>{formatMoney(total)}</strong>
               </td>
