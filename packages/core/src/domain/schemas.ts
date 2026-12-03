@@ -19,6 +19,11 @@ export const zId = z.string().uuid({ message: "Ugyldigt id" });
 export const zText = z.string().trim().min(1, { message: "Feltet skal udfyldes" });
 export const zCurrency = z.string().regex(/^[A-Z]{3}$/, { message: "Valuta skal være en ISO-kode, fx DKK" });
 const opt = <T extends z.ZodTypeAny>(t: T) => t.nullish();
+/** Danish CVR number (schemaVersion 26): 8 digits; spaces are removed, an empty value means none. */
+export const zCvr = z.preprocess(
+  (v) => (typeof v === "string" ? v.replace(/\s+/g, "") || null : v),
+  z.string().regex(/^\d{8}$/, { message: "CVR-nummeret skal være 8 cifre" }).nullish(),
+);
 const zBool01 = z.union([z.literal(0), z.literal(1)]);
 const zArea = z.number().int({ message: "Arealet skal være et helt antal m²" }).min(0, { message: "Arealet kan ikke være negativt" });
 const zCount = z.number().int({ message: "Skal være et helt tal" }).min(0, { message: "Kan ikke være negativt" });
@@ -150,6 +155,14 @@ export const fields = {
     // Nested contacts (schemaVersion 20): a caseworker under a municipality.
     parent_id: opt(zId),
     role: opt(z.string()),
+    // Shown as "Virksomheder" (schemaVersion 26): address and CVR number
+    address: opt(z.string()),
+    cvr: zCvr,
+  },
+  // A person can belong to one or more companies (schemaVersion 26)
+  person_company: {
+    person_id: zId,
+    contact_id: zId,
   },
   property: {
     name: zText,
@@ -439,6 +452,11 @@ export const fields = {
     note: opt(z.string()),
     // Household the transaction belongs to (schemaVersion 25)
     household_id: opt(zId),
+    // Debtor (payer) and creditor (payee): a company or a person, never both (schemaVersion 26)
+    debtor_contact_id: opt(zId),
+    debtor_person_id: opt(zId),
+    creditor_contact_id: opt(zId),
+    creditor_person_id: opt(zId),
   },
   // Persons on a transaction (schemaVersion 25)
   transaction_person: {

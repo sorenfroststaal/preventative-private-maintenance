@@ -3,6 +3,7 @@
  * Each function returns rows shaped for one screen.
  */
 import { contactTree } from "./communication";
+import { companyPersons, personCompanies } from "./companies";
 import type { DbAdapter } from "../db/adapter";
 import type { Row } from "../domain/registry";
 import { categoryPaths, withCategoryPaths } from "./categories";
@@ -130,11 +131,17 @@ export function masterListRows(db: DbAdapter, listId: string): Promise<Row[]> {
   const sql = MASTER_LIST_SQL[listId];
   if (!sql) throw new Error(`Ukendt liste: ${listId}`);
   // Contacts in tree order: a caseworker right under the municipality (migration 0020).
+  // Companies get their linked persons, and persons their companies (schemaVersion 26).
   if (listId === "contact") {
-    return Promise.all([db.select<Row>(sql), contactTree(db)]).then(([rows, tree]) => {
+    return Promise.all([db.select<Row>(sql), contactTree(db), companyPersons(db)]).then(([rows, tree, persons]) => {
       const byId = new Map(rows.map((r) => [String(r.id), r]));
-      return tree.map((t) => ({ ...byId.get(t.id), path: t.path, depth: t.depth }));
+      return tree.map((t) => ({ ...byId.get(t.id), path: t.path, depth: t.depth, person_names: (persons.get(t.id) ?? []).map((p) => p.name) }));
     });
+  }
+  if (listId === "person") {
+    return Promise.all([db.select<Row>(sql), personCompanies(db)]).then(([rows, companies]) =>
+      rows.map((r) => ({ ...r, company_names: (companies.get(String(r.id)) ?? []).map((c) => c.name) })),
+    );
   }
   if (listId !== "category") return db.select<Row>(sql);
   // Categories in tree order (each subcategory right under its parent, siblings by name), with the whole

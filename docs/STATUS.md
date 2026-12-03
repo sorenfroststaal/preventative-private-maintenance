@@ -11,6 +11,17 @@ Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skab
 
 - Rum er knyttet til en bolig, ikke til BBR-bygningerne (`property_building`), så filteret går på bolig.
 
+## Virksomheder, debitor og kreditor (ønske 03.12.2026, migration 0026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| *Kontakter* hedder *Virksomheder* i brugerfladen (fanen i Lister, *Ny virksomhed*, feltetiketter som *Forhandler (virksomhed)*, søgning og dokumentkoblinger) | Opfyldt **[T]** | `rendered.test.tsx` (fanerne i Lister, "+ Ny virksomhed…" på en genstand, Kommunikation) |
+| Adresse og CVR-nummer på en virksomhed, vist som kolonner | Opfyldt **[T]** | `zCvr` (8 cifre, mellemrum fjernes, tom = ingen) i `companies.test.ts`; `rendered.test.tsx` (kolonner og formular) |
+| En person kan knyttes til en eller flere virksomheder | Opfyldt **[T]** | `setPersonCompanies` med audit, arkiverede afvises (`companies.test.ts`); valg i personformularen og kolonnerne *Virksomheder* og *Personer* (`rendered.test.tsx`) |
+| *Debitor* og *Kreditor* på posteringer, valgt blandt virksomheder eller personer, i kolonnemenuen | Opfyldt **[T]** | `setTransactionCounterparty` (én part, den anden kolonne ryddes, arkiverede afvises) og navnene i `listTransactions` (`companies.test.ts`); dialog med grupperne Virksomheder og Personer (`rendered.test.tsx`) |
+
+- **Migration 0026** (`docs/spec/schema-0026.sql`, foreslået i denne PR): `contact.address`, `contact.cvr`, `person_company` og fire kolonner på `bank_transaction`. Se AFVIGELSER F64.
+
 ## Ens filtrering og sortering i alle tabeller, som i Excel (ønske 03.12.2026)
 
 | Krav | Status | Bevis |
