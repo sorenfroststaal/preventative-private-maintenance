@@ -9,6 +9,7 @@ import { describeRecurrence, formatDate, formatMoney } from "../lib/format";
 import { parseRecurrence } from "@ppm/core";
 import { Modal, Empty } from "./ui";
 import { DocumentPreview } from "./DocumentPreview";
+import { DocumentFileActions } from "./DocumentFileActions";
 import { useToast } from "../layout/Shell";
 import { TEMPLATES, type Template } from "../lib/templates";
 
@@ -67,11 +68,12 @@ export function DocumentsTab({ targetType, targetId, roles }: { targetType: DocT
       {docs.data?.length === 0 && <Empty>Ingen bilag.</Empty>}
       <ul className="plain">
         {(docs.data ?? []).map((d) => (
-          <li key={`${d.id}:${d.role}`} className="line">
+          <li key={`${d.id}:${d.role}`} className="line with-file-actions">
             <button className="link" onClick={() => setPreview(d)}>
               {String(d.title ?? d.filename)}
             </button>
             <span className="muted">{optionLabel(DOC_ROLES, d.role)}</span>
+            <DocumentFileActions doc={d} compact />
             <button className="link" onClick={() => window.confirm(`Fjern bilaget "${d.title ?? d.filename}" fra posten? Selve dokumentet bevares under Dokumenter.`) && unlink.mutate(d)} aria-label={`Fjern ${d.title ?? d.filename}`}>
               Fjern
             </button>
@@ -80,6 +82,7 @@ export function DocumentsTab({ targetType, targetId, roles }: { targetType: DocT
       </ul>
       {preview && (
         <Modal title={String(preview.title ?? preview.filename)} onClose={() => setPreview(null)} wide>
+          <DocumentFileActions doc={preview} />
           <DocumentPreview doc={preview} />
         </Modal>
       )}
