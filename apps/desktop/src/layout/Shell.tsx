@@ -21,6 +21,7 @@ import { Finance } from "../pages/Finance";
 import { Insurance } from "../pages/Insurance";
 import { Health } from "../pages/Health";
 import { SearchDialog } from "../components/SearchDialog";
+import { UndoToast } from "../components/UndoToast";
 import { Food } from "../pages/Food";
 import { Lists } from "../pages/Lists";
 import { Communication } from "../pages/Communication";
@@ -274,6 +275,7 @@ export function Shell() {
             </Routes>
           </main>
           <div className="toasts" aria-live="polite">
+            <UndoToast />
             {toasts.map((t) => (
               <div key={t.id} className={`toast ${t.kind}`}>
                 {t.text}

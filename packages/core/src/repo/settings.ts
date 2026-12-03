@@ -1,4 +1,5 @@
 import type { DbAdapter } from "../db/adapter";
+import { recordUndo } from "../db/journal";
 import { writeAudit, type Ctx } from "./entities";
 
 export const DEFAULT_SETTINGS: Record<string, unknown> = {
@@ -33,6 +34,9 @@ export async function setSetting(ctx: Ctx, key: string, value: unknown): Promise
       "INSERT INTO setting (key, value_json) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json",
       [key, json],
     );
+    recordUndo(tx, before[0]
+      ? { kind: "update", table: "setting", key: { key }, before: { value_json: before[0].value_json }, after: { value_json: json } }
+      : { kind: "insert", table: "setting", key: { key } });
     await writeAudit({ ...ctx, db: tx }, "setting", key, before[0] ? "update" : "create", {
       value: [before[0] ? JSON.parse(before[0].value_json) : null, value],
     });

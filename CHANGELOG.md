@@ -4,6 +4,7 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 
 ## Ikke udgivet
 
+- **Fortryd sletning med Ctrl+Z:** når noget slettes eller arkiveres (en genstand, et bilag, en henvendelse, et layout …), viser programmet en besked med *Fortryd*. Ctrl+Z (Cmd+Z på Mac) fortryder den seneste sletning, også flere i træk. Alt, der skete ved sletningen, kommer tilbage: koblinger, bilag, komponenter, ikoner og opgaver eller arbejdsordrer, der blev frakoblet. I et tekstfelt virker Ctrl+Z som normalt på teksten.
 - **Pension og testamente under Økonomi:** fanen *Pension* samler pensionsordninger (fx fra PensionsInfo) med depotværdi, indbetaling, forventet udbetaling og dækninger, med summer samlet og pr. person. Fanen *Testamente* holder styr på testamenter, ægtepagter og fremtidsfuldmagter: hvor originalen ligger, hvem der er advokat og bobestyrer, og hvornår det skal gennemgås. Begge kan få bilag (migration 0021).
 - **Note på posteringer:** knappen *Note* under *Økonomi › Posteringer* tilføjer, retter eller fjerner en note. Noten vises under teksten, og søgefeltet finder også posteringer på noten.
 - **Fødselsdato på personer:** feltet *Fødselsdato* på personen (migration 0015). Fødselsåret udfyldes ud fra datoen, og *Lister › Personer* og *Indstillinger* viser datoen med alder.

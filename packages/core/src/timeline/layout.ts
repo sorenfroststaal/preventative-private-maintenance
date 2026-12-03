@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 import type { DbAdapter } from "../db/adapter";
+import { recordUndo } from "../db/journal";
 import { ValidationError, type Ctx } from "../repo/entities";
 import { getSetting, setSetting } from "../repo/settings";
 
@@ -167,6 +168,7 @@ export async function deleteTimelineLayout(ctx: Ctx, id: string): Promise<void> 
   if (rest.length === all.length) return;
   if (rest.length === 0) throw new ValidationError([{ path: "", message: "Det sidste layout kan ikke slettes" }], "timeline_layout");
   await writeLayouts(ctx, rest);
+  recordUndo(ctx.db, { kind: "mark", label: `Layoutet "${all.find((l) => l.id === id)!.name}" er slettet` });
 }
 
 /** The layout the user last chose (falls back to the first layout). */

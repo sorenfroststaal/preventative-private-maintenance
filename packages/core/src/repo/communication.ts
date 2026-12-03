@@ -4,6 +4,7 @@
  * A case with private_user_id is only shown to that user, like private health data (spec 03).
  */
 import type { DbAdapter, SqlValue } from "../db/adapter";
+import { recordDeletes } from "../db/journal";
 import type { Row } from "../domain/registry";
 import type { CommCategory, CommStatus } from "../domain/schemas";
 import { addDays } from "../recurrence/dates";
@@ -289,6 +290,7 @@ export async function deleteEntry(ctx: Ctx, id: string): Promise<boolean> {
   const e = await mustGet(ctx.db, "comm_entry", id);
   await assertVisible(ctx, String(e.case_id));
   return ctx.db.transaction(async (tx) => {
+    await recordDeletes(tx, "document_link", "target_type = 'comm_entry' AND target_id = ?", [id]);
     await tx.execute("DELETE FROM document_link WHERE target_type = 'comm_entry' AND target_id = ?", [id]);
     return deleteLink({ ...ctx, db: tx }, "comm_entry", { id });
   });

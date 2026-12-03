@@ -442,6 +442,14 @@ table.list tbody tr:hover {
 .toast.error {
   border-left-color: var(--danger);
 }
+.undo-toast {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.undo-toast span {
+  flex: 1;
+}
 
 /* ---------- Phase 2 components ---------- */
 textarea {
