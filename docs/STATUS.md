@@ -16,6 +16,18 @@ Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skab
 - Standardvisningen kan ikke overskrives; navnet *Standard* er reserveret. Højst 50 visninger pr. tabel.
 - Ikke kontrolleret i et rigtigt Tauri-vindue fra udviklingsmiljøet; trækket er testet med syntetiske pointer-hændelser i jsdom.
 
+## Adresse på husstande og husstand som ejer af genstande (ønske 03.12.2026, migration 0027)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| En husstand har en adresse, som kan udfyldes under *Lister › Husstande* og vises i en egen kolonne (kan søges) | Opfyldt **[T]** | `itemHousehold.test.ts` (`listHouseholds`), `rendered.test.tsx` (ny husstand med adresse) |
+| Under *Ejere* på en genstand eller komponent kan en husstand vælges som alternativ til (eller sammen med) personer; et klik gemmer, et nyt klik fjerner den | Opfyldt **[T]** | `setItemHousehold` (audit, arkiverede husstande afvises), `itemHouseholds`, `itemHousehold.test.ts`, `rendered.test.tsx` |
+| Husstanden vises i genstandslisten, og filteret *Ejer* tilbyder husstande ("Husstand: …") | Opfyldt **[T]** | `rendered.test.tsx` |
+| *Ny genstand* kan også få en husstand som ejer | Opfyldt | `NewItem` i `Home.tsx` |
+
+- **Migration 0027** (`docs/spec/schema-0027.sql`, foreslået i denne PR med brugerens godkendelse): `household.address` og `item.household_id`. Den hed først 0026, men det nummer gik til virksomheder (#38).
+- Som på posteringer er der ingen arv mellem husstand og personer: filteret på en person viser ikke genstande, der kun ejes af husstanden. Trævisningen grupperer stadig kun efter personer.
+
 ## Statuslinje med zoom og versionsnummer, sidelayout og udskrift (ønske 03.12.2026)
 
 | Krav | Status | Bevis |

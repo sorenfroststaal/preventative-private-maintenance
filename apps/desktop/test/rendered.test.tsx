@@ -34,6 +34,7 @@ import {
   setPersonLinks,
   timelineEvents,
   importDocument,
+  itemHouseholds,
   documentRelPath,
   linkDocument,
   updateEntity,
@@ -1096,7 +1097,7 @@ describe("phase 2b.9 – rendered components", () => {
     expect(within(rows[0]!).getByRole("img", { name: "Ejer Testesen" }).textContent).toBe("ET");
     fireEvent.click(within(rows[0]!).getByText("Ejertest-cykel"));
     const detail = await screen.findByRole("complementary", { name: "Genstand" });
-    const group = await within(detail).findByRole("group", { name: "Ejere" });
+    const group = await within(detail).findByRole("group", { name: "Personer" });
     await waitFor(() =>
       expect(within(group).getByRole("button", { name: /Ejer Testesen/ })).toHaveAttribute(
         "aria-pressed",
@@ -1112,6 +1113,32 @@ describe("phase 2b.9 – rendered components", () => {
           .sort(),
       ).toEqual([String(owner.id), String(other.id)].sort()),
     );
+  });
+
+  it("items: a whole household can own an item or component, shown in the list and usable as owner filter", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const home = await createEntity(ctx, "household", { name: "Husstandstest-hjem", address: "Eksempelvej 1, 8000 Aarhus C" });
+    const tv = await createEntity(ctx, "item", { name: "Husstandstest-TV" });
+    const remote = await createEntity(ctx, "item", { name: "Husstandstest-fjernbetjening", parent_item_id: String(tv.id), component_role: "accessory" });
+    renderAt(`/bolig?id=${String(remote.id)}`);
+    await settle("Bolig og inventar");
+    const detail = await screen.findByRole("complementary", { name: "Genstand" });
+    const group = await within(detail).findByRole("group", { name: "Husstand" });
+    fireEvent.click(within(group).getByRole("button", { name: /Husstandstest-hjem/ }));
+    await waitFor(async () => expect((await itemHouseholds(archive.db)).get(String(remote.id))?.id).toBe(String(home.id)));
+    await waitFor(() => expect(within(group).getByRole("button", { name: /Husstandstest-hjem/ })).toHaveAttribute("aria-pressed", "true"));
+    // The owner filter offers the household; the component shows when components are included.
+    const filter = (await screen.findByLabelText("Ejer")) as HTMLSelectElement;
+    await waitFor(() => expect([...filter.options].map((o) => o.textContent)).toContain("Husstand: Husstandstest-hjem"));
+    fireEvent.change(filter, { target: { value: `h:${String(home.id)}` } });
+    fireEvent.click(screen.getByLabelText(/Vis også komponenter/));
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(1);
+    expect(within(rows[0]!).getByText("Husstandstest-hjem")).toBeTruthy();
+    // Clicking again removes the household.
+    fireEvent.click(within(group).getByRole("button", { name: /Husstandstest-hjem/ }));
+    await waitFor(async () => expect((await itemHouseholds(archive.db)).has(String(remote.id))).toBe(false));
+    await archive.db.execute("UPDATE household SET archived_at = 'x' WHERE id = ?", [String(home.id)]);
   });
 
   it("items: the list can be filtered by bolig, including rooms nested under its rooms", async () => {
@@ -1216,9 +1243,13 @@ describe("phase 2b.9 – rendered components", () => {
     let dialog = await screen.findByRole("dialog", { name: "Ny husstand" });
     fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Bedsteforældre-test" } });
     fireEvent.change(within(dialog).getByLabelText(/^Art/), { target: { value: "external" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Adresse/), { target: { value: "Prøvevej 3, 5000 Odense C" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
     expect((await screen.findAllByText("Bedsteforældre-test")).length).toBeGreaterThan(0);
-    const [hh] = await archive.db.select<{ id: string }>("SELECT id FROM household WHERE name = 'Bedsteforældre-test'");
+    // The address is saved and shown in its own column (migration 0027).
+    expect((await screen.findAllByText("Prøvevej 3, 5000 Odense C")).length).toBeGreaterThan(0);
+    const [hh] = await archive.db.select<{ id: string; address: string }>("SELECT id, address FROM household WHERE name = 'Bedsteforældre-test'");
+    expect(hh!.address).toBe("Prøvevej 3, 5000 Odense C");
     const mormor = await createEntity(ctx, "person", { name: "Mormor-test", household_id: hh!.id });
     expect((await archive.db.select<{ household: number }>("SELECT household FROM person WHERE id = ?", [String(mormor.id)]))[0]!.household).toBe(0);
     cleanup();
@@ -1885,7 +1916,7 @@ describe("phase 2b.9 – rendered components", () => {
     renderAt(`/bolig?id=${String(bike.id)}`);
     await settle("Bolig og inventar");
     const detail = await screen.findByRole("complementary", { name: "Genstand" });
-    const group = await within(detail).findByRole("group", { name: "Ejere" });
+    const group = await within(detail).findByRole("group", { name: "Personer" });
     expect(within(group).queryByRole("button", { name: /Gavetest Ven/ })).toBeNull();
   });
   it("errors: a failed load and an unhandled failed save show an error toast instead of an empty page (review D1)", async () => {

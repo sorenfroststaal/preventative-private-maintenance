@@ -4,7 +4,7 @@
  * persons outside the household keep working. Payment channels say how a recurring expense is paid.
  */
 import type { DbAdapter } from "../db/adapter";
-import { registerAfterWrite, updateEntity } from "./entities";
+import { registerAfterWrite, updateEntity, ValidationError, type Ctx } from "./entities";
 
 export const HOUSEHOLD_KINDS: [string, string][] = [
   ["internal", "Intern (vores egen)"],
@@ -50,6 +50,7 @@ export interface HouseholdRow {
   name: string;
   kind: "internal" | "external";
   notes: string | null;
+  address: string | null;
   persons: number;
   names: string | null;
 }
@@ -57,12 +58,42 @@ export interface HouseholdRow {
 /** Households with their persons, internal first. */
 export async function listHouseholds(db: DbAdapter): Promise<HouseholdRow[]> {
   return db.select<HouseholdRow>(
-    `SELECT h.id, h.name, h.kind, h.notes,
+    `SELECT h.id, h.name, h.kind, h.notes, h.address,
             (SELECT count(*) FROM person p WHERE p.household_id = h.id AND p.archived_at IS NULL) AS persons,
             (SELECT group_concat(name, ', ') FROM (SELECT name FROM person p WHERE p.household_id = h.id AND p.archived_at IS NULL ORDER BY name)) AS names
        FROM household h WHERE h.archived_at IS NULL
       ORDER BY h.kind = 'external', h.name`,
   );
+}
+
+export interface ItemHousehold {
+  id: string;
+  name: string;
+}
+
+/** The household that owns each item (migration 0027), by item id. Archived households are left out. */
+export async function itemHouseholds(db: DbAdapter): Promise<Map<string, ItemHousehold>> {
+  const rows = await db.select<{ item_id: string; id: string; name: string }>(
+    "SELECT i.id AS item_id, h.id, h.name FROM item i JOIN household h ON h.id = i.household_id WHERE h.archived_at IS NULL",
+  );
+  return new Map(rows.map((r) => [r.item_id, { id: r.id, name: r.name }]));
+}
+
+/**
+ * Sets (or clears with null) the household that owns an item or component, with audit. It can be
+ * combined with owner persons (person_link). An archived household is refused when it is chosen.
+ */
+export async function setItemHousehold(ctx: Ctx, itemId: string, householdId: string | null): Promise<void> {
+  await ctx.db.transaction(async (tx) => {
+    const [item] = await tx.select<{ household_id: string | null }>("SELECT household_id FROM item WHERE id = ?", [itemId]);
+    if (!item) throw new ValidationError([{ path: "item_id", message: "Genstanden findes ikke" }], "item");
+    if ((householdId ?? null) === item.household_id) return;
+    if (householdId) {
+      const [h] = await tx.select<{ archived_at: string | null }>("SELECT archived_at FROM household WHERE id = ?", [householdId]);
+      if (!h || h.archived_at) throw new ValidationError([{ path: "household_id", message: "Husstanden findes ikke eller er arkiveret" }], "item");
+    }
+    await updateEntity({ ...ctx, db: tx }, "item", itemId, { household_id: householdId ?? null });
+  });
 }
 
 export interface PersonWithHousehold {
