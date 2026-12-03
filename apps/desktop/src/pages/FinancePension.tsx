@@ -8,7 +8,7 @@ import { EntityForm } from "../components/EntityForm";
 import { DocumentsTab } from "../components/DetailTabs";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { Empty, Modal, rowProps, Tabs } from "../components/ui";
-import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { StatusBadge } from "../components/visual";
 import { formatDate, formatMoney } from "../lib/format";
 import { optionLabel, PENSION_KINDS, TESTAMENT_FORMS, TESTAMENT_KINDS } from "../lib/entityFields";
@@ -85,8 +85,8 @@ export function Pensions() {
     setParams(id ? { tab: "pension", pension: id } : { tab: "pension" });
   const t = q.data?.totals;
   const persons = q.data?.persons ?? [];
-  const perPerson = useColumnTable(persons, PERSON_COLUMNS);
-  const table = useColumnTable(q.data?.items ?? [], PENSION_COLUMNS);
+  const perPerson = useColumnTable(persons, PERSON_COLUMNS, { id: "pension_per_person" });
+  const table = useColumnTable(q.data?.items ?? [], PENSION_COLUMNS, { id: "pensions" });
   return (
     <div>
       <div className="row">
@@ -119,14 +119,16 @@ export function Pensions() {
           <tbody>
             {perPerson.rows.map((g) => (
               <tr key={g.person_id ?? "none"}>
-                <td>{g.person_name ?? <span className="muted">Ingen ejer angivet</span>}</td>
-                <td className="num">{g.count}</td>
-                <td className="num">{formatMoney(g.value_minor)}</td>
-                <td className="num">{formatMoney(g.contribution_monthly_minor)}</td>
-                <td className="num">{formatMoney(g.payout_monthly_minor)}</td>
-                <td className="num">{formatMoney(g.death_cover_minor)}</td>
-                <td className="num">{formatMoney(g.disability_monthly_minor)}</td>
-                <td className="num">{formatMoney(g.critical_illness_minor)}</td>
+                <Cells table={perPerson}>
+                  <td>{g.person_name ?? <span className="muted">Ingen ejer angivet</span>}</td>
+                  <td className="num">{g.count}</td>
+                  <td className="num">{formatMoney(g.value_minor)}</td>
+                  <td className="num">{formatMoney(g.contribution_monthly_minor)}</td>
+                  <td className="num">{formatMoney(g.payout_monthly_minor)}</td>
+                  <td className="num">{formatMoney(g.death_cover_minor)}</td>
+                  <td className="num">{formatMoney(g.disability_monthly_minor)}</td>
+                  <td className="num">{formatMoney(g.critical_illness_minor)}</td>
+                </Cells>
               </tr>
             ))}
           </tbody>
@@ -142,38 +144,40 @@ export function Pensions() {
           <tbody>
             {table.rows.map((p) => (
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => select(String(p.id)))}>
-                <td>
-                  {String(p.name)}
-                  {p.provider_name && <div className="small muted">{p.provider_name}</div>}
-                </td>
-                <td>{p.person_name ?? "–"}</td>
-                <td>{optionLabel(PENSION_KINDS, p.kind)}</td>
-                <td className="num">
-                  {formatMoney(p.value_minor as number | null)}
-                  {p.value_date ? (
-                    <div className="small muted">pr. {formatDate(p.value_date as string)}</div>
-                  ) : null}
-                  {p.value_stale && (
-                    <div>
-                      <StatusBadge kind="overdue" title="Hent en ny oversigt fra PensionsInfo.dk">
-                        Over et år gammel
-                      </StatusBadge>
-                    </div>
-                  )}
-                </td>
-                <td className="num">
-                  {formatMoney(p.contribution_monthly_minor as number | null)}
-                </td>
-                <td className="num">
-                  {formatMoney(p.payout_monthly_minor as number | null)}
-                  {p.payout_monthly_minor != null && (
-                    <div className="small muted">
-                      {p.payout_years ? `i ${String(p.payout_years)} år` : "livsvarig/ukendt"}
-                    </div>
-                  )}
-                </td>
-                <td>{payoutFrom(p)}</td>
-                <td className="small">{coverText(p)}</td>
+                <Cells table={table}>
+                  <td>
+                    {String(p.name)}
+                    {p.provider_name && <div className="small muted">{p.provider_name}</div>}
+                  </td>
+                  <td>{p.person_name ?? "–"}</td>
+                  <td>{optionLabel(PENSION_KINDS, p.kind)}</td>
+                  <td className="num">
+                    {formatMoney(p.value_minor as number | null)}
+                    {p.value_date ? (
+                      <div className="small muted">pr. {formatDate(p.value_date as string)}</div>
+                    ) : null}
+                    {p.value_stale && (
+                      <div>
+                        <StatusBadge kind="overdue" title="Hent en ny oversigt fra PensionsInfo.dk">
+                          Over et år gammel
+                        </StatusBadge>
+                      </div>
+                    )}
+                  </td>
+                  <td className="num">
+                    {formatMoney(p.contribution_monthly_minor as number | null)}
+                  </td>
+                  <td className="num">
+                    {formatMoney(p.payout_monthly_minor as number | null)}
+                    {p.payout_monthly_minor != null && (
+                      <div className="small muted">
+                        {p.payout_years ? `i ${String(p.payout_years)} år` : "livsvarig/ukendt"}
+                      </div>
+                    )}
+                  </td>
+                  <td>{payoutFrom(p)}</td>
+                  <td className="small">{coverText(p)}</td>
+                </Cells>
               </tr>
             ))}
           </tbody>
@@ -269,7 +273,7 @@ export function Testaments() {
     queryKey: ["testament", "list", today],
     queryFn: () => testamentList(session.archive.db, { today }),
   });
-  const table = useColumnTable(q.data ?? [], TESTAMENT_COLUMNS);
+  const table = useColumnTable(q.data ?? [], TESTAMENT_COLUMNS, { id: "testaments" });
   const selectedId = params.get("testamente");
   const sel = q.data?.find((t) => t.id === selectedId) ?? null;
   const select = (id: string | null) =>
@@ -299,33 +303,35 @@ export function Testaments() {
                 {...rowProps(t.id === selectedId, () => select(String(t.id)))}
                 className={`${t.id === selectedId ? "selected" : ""}${t.status === "revoked" ? " muted" : ""}`}
               >
-                <td>
-                  {String(t.title)}
-                  {t.form ? (
-                    <div className="small muted">{optionLabel(TESTAMENT_FORMS, t.form)}</div>
-                  ) : null}
-                </td>
-                <td>{optionLabel(TESTAMENT_KINDS, t.kind)}</td>
-                <td>{persons(t)}</td>
-                <td>
-                  {formatDate(t.signed_date as string | null)}
-                  {t.registered ? <div className="small muted">Registreret</div> : null}
-                </td>
-                <td>{(t.storage_location as string | null) ?? "–"}</td>
-                <td>
-                  {t.status === "review_due" ? (
-                    <StatusBadge
-                      kind="today"
-                      title={`Gennemgå senest ${formatDate(t.review_date as string)}`}
-                    >
-                      {STATUS_LABEL[t.status]}
-                    </StatusBadge>
-                  ) : t.status === "revoked" ? (
-                    `${STATUS_LABEL.revoked} ${formatDate(t.revoked_date as string)}`
-                  ) : (
-                    STATUS_LABEL.active
-                  )}
-                </td>
+                <Cells table={table}>
+                  <td>
+                    {String(t.title)}
+                    {t.form ? (
+                      <div className="small muted">{optionLabel(TESTAMENT_FORMS, t.form)}</div>
+                    ) : null}
+                  </td>
+                  <td>{optionLabel(TESTAMENT_KINDS, t.kind)}</td>
+                  <td>{persons(t)}</td>
+                  <td>
+                    {formatDate(t.signed_date as string | null)}
+                    {t.registered ? <div className="small muted">Registreret</div> : null}
+                  </td>
+                  <td>{(t.storage_location as string | null) ?? "–"}</td>
+                  <td>
+                    {t.status === "review_due" ? (
+                      <StatusBadge
+                        kind="today"
+                        title={`Gennemgå senest ${formatDate(t.review_date as string)}`}
+                      >
+                        {STATUS_LABEL[t.status]}
+                      </StatusBadge>
+                    ) : t.status === "revoked" ? (
+                      `${STATUS_LABEL.revoked} ${formatDate(t.revoked_date as string)}`
+                    ) : (
+                      STATUS_LABEL.active
+                    )}
+                  </td>
+                </Cells>
               </tr>
             ))}
           </tbody>

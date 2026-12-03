@@ -27,7 +27,7 @@ import { DocumentFileActions } from "../components/DocumentFileActions";
 import { DocumentPreview } from "../components/DocumentPreview";
 import { RefSelect } from "../components/EntityForm";
 import { includesText, rowProps, SearchBox } from "../components/ui";
-import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { DOC_ROLES, optionLabel } from "../lib/entityFields";
 import { useInbox, useToast } from "../layout/Shell";
 import { FileTypeIcon, PageTitle, StatusBadge } from "../components/visual";
@@ -123,7 +123,7 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
       group: (d) => [...new Set(linksOf(d).map(linkKind))],
     },
   ];
-  const table = useColumnTable(filtered, columns, { sort: { key: "created", dir: -1 } });
+  const table = useColumnTable(filtered, columns, { id: "documents", sort: { key: "created", dir: -1 } });
   const rows = table.rows;
   const filtering = Boolean(q || role || gdpr || fileKind || period !== "all" || unlinkedOnly || table.filtering);
   const selectedId = params.get("id");
@@ -220,34 +220,36 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
           <tbody>
             {rows.map((d) => (
               <tr key={String(d.id)} {...rowProps(d.id === selectedId, () => setParams({ id: String(d.id), ...(unlinkedOnly ? { queue: "1" } : {}) }))}>
-                <td>
-                  <span className="with-thumb">
-                    {["jpg", "jpeg", "png"].includes(String(d.ext)) ? (
-                      <RowThumb doc={{ id: String(d.id), sha256: String(d.sha256), ext: String(d.ext), mime: String(d.mime) }} />
-                    ) : (
-                      <span className="row-thumb" aria-hidden="true">
-                        <FileTypeIcon ext={String(d.ext)} size={20} />
+                <Cells table={table}>
+                  <td>
+                    <span className="with-thumb">
+                      {["jpg", "jpeg", "png"].includes(String(d.ext)) ? (
+                        <RowThumb doc={{ id: String(d.id), sha256: String(d.sha256), ext: String(d.ext), mime: String(d.mime) }} />
+                      ) : (
+                        <span className="row-thumb" aria-hidden="true">
+                          <FileTypeIcon ext={String(d.ext)} size={20} />
+                        </span>
+                      )}
+                      <span className="text">
+                        {String(d.title ?? d.filename)} <GdprBadge level={nameOf(d)?.gdpr} />
+                        <div className="small muted archive-name" title={`Oprindeligt filnavn: ${String(d.filename)}`}>
+                          {nameOf(d)?.name ?? String(d.filename)}
+                        </div>
                       </span>
-                    )}
-                    <span className="text">
-                      {String(d.title ?? d.filename)} <GdprBadge level={nameOf(d)?.gdpr} />
-                      <div className="small muted archive-name" title={`Oprindeligt filnavn: ${String(d.filename)}`}>
-                        {nameOf(d)?.name ?? String(d.filename)}
-                      </div>
                     </span>
-                  </span>
-                </td>
-                <td className="num">{formatBytes(Number(d.size_bytes))}</td>
-                <td>{SOURCE_LABEL[String(d.source)] ?? String(d.source)}</td>
-                <td>{formatDateTime(String(d.created_at))}</td>
-                <td>
-                  <LinkChips links={links.data?.get(String(d.id)) ?? []} onOpen={(l) => navigate(routeFor(l.type, l.id))} />
-                </td>
+                  </td>
+                  <td className="num">{formatBytes(Number(d.size_bytes))}</td>
+                  <td>{SOURCE_LABEL[String(d.source)] ?? String(d.source)}</td>
+                  <td>{formatDateTime(String(d.created_at))}</td>
+                  <td>
+                    <LinkChips links={links.data?.get(String(d.id)) ?? []} onOpen={(l) => navigate(routeFor(l.type, l.id))} />
+                  </td>
+                </Cells>
               </tr>
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={5} className="muted">
+                <td colSpan={table.span} className="muted">
                   {filtering ? "Ingen dokumenter passer til filtrene." : "Ingen dokumenter."}
                 </td>
               </tr>

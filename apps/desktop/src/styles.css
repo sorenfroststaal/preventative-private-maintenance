@@ -2374,6 +2374,150 @@ body.tree-dragging * {
   margin-left: 0.3rem;
 }
 
+/* Table views (TableViews.tsx): move columns by dragging a header, resize at its right edge, and a
+   view button in the last header cell with saved views, as in SharePoint. */
+.col-th {
+  position: relative;
+}
+.col-th-last {
+  padding-right: 2rem;
+}
+.col-resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 1;
+  touch-action: none;
+}
+.col-resize:hover,
+.col-resize:focus-visible {
+  background: var(--accent);
+  opacity: 0.45;
+  outline: none;
+}
+.col-drop-before {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.col-drop-after {
+  box-shadow: inset -3px 0 0 var(--accent);
+}
+body.col-dragging,
+body.col-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+body.col-resizing,
+body.col-resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+.col-view-btn {
+  position: absolute;
+  right: 0.3rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.col-view-btn:hover,
+.col-view-btn:focus-visible,
+.col-view-btn[aria-expanded="true"] {
+  color: var(--accent);
+  border-color: var(--border);
+  background: var(--surface);
+}
+.col-view-btn.modified {
+  color: var(--accent);
+}
+.view-menu {
+  width: 320px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+.view-menu-title {
+  font-weight: 600;
+  font-size: 0.85em;
+  padding: 0.2rem 0.5rem;
+}
+.view-menu-views {
+  padding: 0 0.5rem;
+}
+.view-menu-cols {
+  list-style: none;
+  margin: 0;
+  padding: 0 0.3rem 0 0.5rem;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.view-menu-cols li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.view-menu-cols li .col-menu-check {
+  flex: 1;
+  min-width: 0;
+}
+.view-menu-move {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: inherit;
+  cursor: pointer;
+}
+.view-menu-move:hover:not(:disabled),
+.view-menu-move:focus-visible {
+  border-color: var(--border);
+  background: var(--selected);
+}
+.view-menu-move:disabled {
+  color: var(--muted);
+  opacity: 0.4;
+  cursor: default;
+}
+.view-menu-save {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+  padding: 0 0.5rem;
+}
+.view-menu-save label {
+  flex: 1;
+  margin: 0;
+}
+.view-menu-save input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.view-menu-actions {
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.4rem 0.5rem 0;
+}
+.view-menu-hint {
+  padding: 0 0.5rem;
+  margin: 0.4rem 0 0.2rem;
+}
+.view-menu .error {
+  padding: 0 0.5rem;
 /* ---------- Status bar (zoom, version, view, print) ---------- */
 .statusbar {
   grid-column: 1 / -1;
@@ -2636,5 +2780,16 @@ html[data-view="page"] .split > .detail {
     border: none;
     box-shadow: none;
     padding: 0;
+  }
+}
+
+/* Printing a table shows the chosen columns, without the view button and the resize handles. */
+@media print {
+  .col-view-btn,
+  .col-resize {
+    display: none;
+  }
+  .col-th-last {
+    padding-right: 0.7rem;
   }
 }

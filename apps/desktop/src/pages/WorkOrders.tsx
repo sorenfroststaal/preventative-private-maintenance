@@ -41,7 +41,7 @@ export function WorkOrders() {
   });
   const all = useMemo(() => list.data ?? [], [list.data]);
   const searched = useMemo(() => all.filter((w) => includesText(w, ["title", "description", "target_name", "contact_name"], q)), [all, q]);
-  const table = useColumnTable(searched, WO_COLUMNS, { sort: { key: "reported", dir: -1 } });
+  const table = useColumnTable(searched, WO_COLUMNS, { id: "work_orders", sort: { key: "reported", dir: -1 } });
   const rows = table.rows;
   const filtering = Boolean(q) || table.filtering;
   const selectedId = params.get("id");
@@ -78,24 +78,26 @@ export function WorkOrders() {
           <tbody>
             {rows.map((w) => (
               <tr key={String(w.id)} {...rowProps(w.id === selectedId, () => setParams({ id: String(w.id) }))}>
-                <td>{String(w.title)}</td>
-                <td>{w.kind ? optionLabel(WO_KIND, w.kind) : "–"}</td>
-                <td>{targetText(w) ?? "–"}</td>
-                <td>{optionLabel(WO_STATUS, w.status)}</td>
-                <td>{formatDate(w.reported_date as string)}</td>
-                <td className="num">{formatMoney(w.cost_minor as number)}</td>
+                {table.cells([
+                  <td>{String(w.title)}</td>,
+                  <td>{w.kind ? optionLabel(WO_KIND, w.kind) : "–"}</td>,
+                  <td>{targetText(w) ?? "–"}</td>,
+                  <td>{optionLabel(WO_STATUS, w.status)}</td>,
+                  <td>{formatDate(w.reported_date as string)}</td>,
+                  <td className="num">{formatMoney(w.cost_minor as number)}</td>,
+                ])}
               </tr>
             ))}
             {list.data && all.length > 0 && rows.length === 0 && (
               <tr>
-                <td colSpan={6} className="muted">
+                <td colSpan={table.span} className="muted">
                   Ingen arbejdsordrer passer til filtrene.
                 </td>
               </tr>
             )}
             {list.data && all.length === 0 && (
               <tr>
-                <td colSpan={6}>
+                <td colSpan={table.span}>
                   <EmptyState module="maintenance" text="Registrér reparationer, service og skader med tilbud, fakturaer og fotos." action="Opret din første arbejdsordre" onAction={() => setCreating(true)} disabled={archive.readOnly} />
                 </td>
               </tr>

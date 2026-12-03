@@ -8,7 +8,7 @@ import { useToast } from "../layout/Shell";
 import { EntityForm } from "./EntityForm";
 import { DocumentsTab } from "./DetailTabs";
 import { Modal } from "./ui";
-import { useColumnTable, type ColumnDef } from "./ColumnMenu";
+import { Cells, useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { StatusBadge, TextIconButton } from "./visual";
 import { DEFECT_SEVERITY, DEFECT_STATUS, optionLabel, WO_STATUS } from "../lib/entityFields";
 import { formatDate } from "../lib/format";
@@ -100,7 +100,7 @@ export function ItemDefects({ item }: { item: Row }) {
   const all = q.data ?? [];
   const closed = all.filter((d) => !isDefectOpen(d.status)).length;
   const rows = showClosed ? all : all.filter((d) => isDefectOpen(d.status));
-  const table = useColumnTable(rows, DEFECT_COLUMNS);
+  const table = useColumnTable(rows, DEFECT_COLUMNS, { id: "item_defects" });
   const makeWo = useMutation({
     mutationFn: (d: DefectRow) => createWorkOrderForDefect(session.ctx(), d.id),
     onSuccess: async (_wo, d) => {
@@ -136,43 +136,45 @@ export function ItemDefects({ item }: { item: Row }) {
           <tbody>
             {table.rows.map((d) => (
               <tr key={d.id} className={isDefectOpen(d.status) ? "" : "muted"}>
-                <td>{formatDate(d.found_date)}</td>
-                <td>
-                  <button className="link text" onClick={() => setOpen(d.id)}>
-                    {d.title}
-                  </button>
-                  {!d.own && <div className="small muted">på {d.item_path}</div>}
-                </td>
-                <td>{optionLabel(DEFECT_SEVERITY, d.severity)}</td>
-                <td>
-                  {optionLabel(DEFECT_STATUS, d.status)}
-                  {d.resolved_date && <div className="small muted">{formatDate(d.resolved_date)}</div>}
-                </td>
-                <td>
-                  {d.work_order_id ? (
-                    <>
-                      <Link to={`/arbejdsordrer?id=${d.work_order_id}`}>{d.work_order_title}</Link>
-                      <div className="small muted">{optionLabel(WO_STATUS, d.work_order_status)}</div>
-                    </>
-                  ) : isDefectOpen(d.status) ? (
-                    <button className="link" disabled={ro || makeWo.isPending} onClick={() => makeWo.mutate(d)} aria-label={`Opret arbejdsordre for ${d.title}`}>
-                      Opret arbejdsordre
+                <Cells table={table}>
+                  <td>{formatDate(d.found_date)}</td>
+                  <td>
+                    <button className="link text" onClick={() => setOpen(d.id)}>
+                      {d.title}
                     </button>
-                  ) : (
-                    "–"
-                  )}
-                </td>
-                <td>
-                  {d.complaint_date ? (
-                    `Reklameret ${formatDate(d.complaint_date)}`
-                  ) : d.within_complaint ? (
-                    <span className="small" title={`Reklamationsret til ${formatDate(d.complaint_until)}`}>
-                      Inden for reklamationsretten
-                    </span>
-                  ) : (
-                    "–"
-                  )}
-                </td>
+                    {!d.own && <div className="small muted">på {d.item_path}</div>}
+                  </td>
+                  <td>{optionLabel(DEFECT_SEVERITY, d.severity)}</td>
+                  <td>
+                    {optionLabel(DEFECT_STATUS, d.status)}
+                    {d.resolved_date && <div className="small muted">{formatDate(d.resolved_date)}</div>}
+                  </td>
+                  <td>
+                    {d.work_order_id ? (
+                      <>
+                        <Link to={`/arbejdsordrer?id=${d.work_order_id}`}>{d.work_order_title}</Link>
+                        <div className="small muted">{optionLabel(WO_STATUS, d.work_order_status)}</div>
+                      </>
+                    ) : isDefectOpen(d.status) ? (
+                      <button className="link" disabled={ro || makeWo.isPending} onClick={() => makeWo.mutate(d)} aria-label={`Opret arbejdsordre for ${d.title}`}>
+                        Opret arbejdsordre
+                      </button>
+                    ) : (
+                      "–"
+                    )}
+                  </td>
+                  <td>
+                    {d.complaint_date ? (
+                      `Reklameret ${formatDate(d.complaint_date)}`
+                    ) : d.within_complaint ? (
+                      <span className="small" title={`Reklamationsret til ${formatDate(d.complaint_until)}`}>
+                        Inden for reklamationsretten
+                      </span>
+                    ) : (
+                      "–"
+                    )}
+                  </td>
+                </Cells>
               </tr>
             ))}
           </tbody>
