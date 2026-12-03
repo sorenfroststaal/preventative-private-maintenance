@@ -857,6 +857,15 @@ describe("phase 2b.9 – rendered components", () => {
     const dialog = await screen.findByRole("dialog", { name: "Ny person" });
     fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Ikon Eksempel" } });
     fireEvent.click(within(dialog).getByLabelText("Ikon i listen"));
+    // The picker is grouped and searchable.
+    expect(within(dialog).getByRole("region", { name: "Økonomi" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Kat" })).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText("Søg efter ikon"), { target: { value: "hund" } });
+    expect(within(dialog).queryByRole("button", { name: "Kat" })).toBeNull();
+    expect(within(dialog).queryByRole("region", { name: "Økonomi" })).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText("Søg efter ikon"), { target: { value: "zzqq" } });
+    expect(within(dialog).getByText(/Ingen ikoner passer/)).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText("Søg efter ikon"), { target: { value: "hund" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Hund" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Rød" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
