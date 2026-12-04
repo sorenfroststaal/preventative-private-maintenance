@@ -47,10 +47,11 @@ try {
   await find("//table//th[normalize-space()='Prioritet']");
   const firstRow = await js("return document.querySelector('table.list tbody tr td')?.textContent");
   await click("//table[.//th[normalize-space()='Prioritet']]//tbody/tr[1]/td[1]");
-  const sel = await find("//div[@role='dialog']//select[option[normalize-space()='1 – Kan undværes']]");
+  // Existing fixed expenses open in the side panel, not a dialog.
+  const sel = await find("//aside//select[option[normalize-space()='1 – Kan undværes']]");
   await wd("POST", S(`/element/${sel}/click`), {});
-  await click("//div[@role='dialog']//option[normalize-space()='1 – Kan undværes']");
-  await click("//div[@role='dialog']//button[@type='submit']");
+  await click("//aside//option[normalize-space()='1 – Kan undværes']");
+  await click("//aside//button[@type='submit']");
   step("Prioritet sat", await waitText("Kan undværes"), String(firstRow));
   step("Arkivér-knap på rækken", Boolean(await js("return document.querySelector('button[aria-label^=\"Arkivér \"]')")));
   await shot("faste-udgifter");

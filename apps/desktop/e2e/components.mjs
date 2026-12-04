@@ -35,7 +35,10 @@ try {
   step("Træ efter kategori", (await has("Uden kategori")));
   await click("//button[normalize-space()='Liste']");
   await sleep(400);
-  await click("//td//span[normalize-space()='Emhætte']");
+  // Click the row itself; the name cell can be narrow when many columns are shown.
+  await find("//tbody/tr[td//span[normalize-space()='Emhætte']]");
+  await js("const t = [...document.querySelectorAll('tbody td span')].find((e) => e.textContent.trim() === 'Emhætte'); t.scrollIntoView({ block: 'center' }); t.closest('tr').click();");
+  await sleep(400);
   let shown = false;
   for (let attempt = 0; attempt < 3 && !shown; attempt++) {
     await click("//aside//button[@role='tab' and normalize-space()='Komponenter']");
