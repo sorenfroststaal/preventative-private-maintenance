@@ -21,6 +21,7 @@ import { errorText, useSession } from "../app/session";
 import { fieldsFor, type FieldDef } from "../lib/entityFields";
 import { Modal } from "./ui";
 import { IconPicker } from "./RecordIcon";
+import { emptyChoice, newOptionLabel } from "../lib/choices";
 
 type Values = Record<string, string>;
 
@@ -165,13 +166,13 @@ export function RefSelect(props: {
         required={props.required}
         onChange={(e) => (e.target.value === NEW ? setCreating(true) : props.onChange(e.target.value))}
       >
-        <option value="">{props.emptyLabel ?? "– vælg –"}</option>
+        <option value="">{props.emptyLabel ?? emptyChoice(props.required)}</option>
         {options.map((o) => (
           <option key={o.id} value={o.id}>
             {o.label}
           </option>
         ))}
-        {canCreate && <option value={NEW}>+ {newLabel(props.type)}…</option>}
+        {canCreate && <option value={NEW}>{newOptionLabel(newLabel(props.type))}</option>}
       </select>
       {creating && (
         <Modal title={newLabel(props.type)} onClose={() => setCreating(false)}>
@@ -192,7 +193,7 @@ export function RefSelect(props: {
   );
 }
 
-/** Dropdown for a free-text column backed by an editable value list, with "+ Tilføj ny…". */
+/** Dropdown for a free-text column backed by an editable value list, with "+ Ny værdi…". */
 export function ListSelect({ id, list, value, onChange, required }: { id?: string; list: string; value: string; onChange(v: string): void; required?: boolean }) {
   const session = useSession();
   const qc = useQueryClient();
@@ -236,14 +237,14 @@ export function ListSelect({ id, list, value, onChange, required }: { id?: strin
   }
   return (
     <select id={id} value={value} required={required} onChange={(e) => (e.target.value === NEW ? setAdding(true) : onChange(e.target.value))}>
-      <option value="">– vælg –</option>
+      <option value="">{emptyChoice(required)}</option>
       {!has && value && <option value={value}>{value}</option>}
       {values.map((v) => (
         <option key={v.value} value={v.value}>
           {v.value}
         </option>
       ))}
-      {!session.archive.readOnly && <option value={NEW}>+ Tilføj ny…</option>}
+      {!session.archive.readOnly && <option value={NEW}>{newOptionLabel("Ny værdi")}</option>}
     </select>
   );
 }
@@ -263,7 +264,7 @@ function Input({ id, f, value, onChange, values }: { id: string; f: FieldDef; va
     case "select":
       return (
         <select id={id} value={value} required={f.required} onChange={(e) => onChange(e.target.value)}>
-          <option value="">– vælg –</option>
+          <option value="">{emptyChoice(f.required)}</option>
           {f.options!.map(([k, l]) => (
             <option key={k} value={k}>
               {l}

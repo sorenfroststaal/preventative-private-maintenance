@@ -17,7 +17,8 @@ import { NewWorkOrder } from "./WorkOrders";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { attachPending, PendingAttachments, PhotoStrip, type PendingFile } from "../components/Attachments";
 import { useToast } from "../layout/Shell";
-import { EmptyState, PageTitle } from "../components/visual";
+import { EmptyState, PageTitle, NewButton } from "../components/visual";
+import { QueryRow } from "../components/QueryState";
 
 /** Columns with the shared sort and filter menu (Excel-style). */
 const VEHICLE_COLUMNS: ColumnDef<Row>[] = [
@@ -67,9 +68,9 @@ export function Vehicles() {
     <section>
       <div className="page-header">
         <PageTitle module="vehicle" />
-        <button className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
+        <NewButton onClick={() => setCreating(true)} disabled={archive.readOnly}>
           Ny bil
-        </button>
+        </NewButton>
       </div>
       {all.length > 0 && <TableToolbar search={q} onSearch={setQ} table={table} total={all.length} shown={table.rows.length} noun="biler" />}
       <div className="split">
@@ -80,6 +81,7 @@ export function Vehicles() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={list} what="Bilerne" span={table.span} />
             {table.rows.map((v) => (
               <tr key={String(v.id)} {...rowProps(v.id === selectedId, () => setParams({ id: String(v.id) }))}>
                 <Cells table={table}>

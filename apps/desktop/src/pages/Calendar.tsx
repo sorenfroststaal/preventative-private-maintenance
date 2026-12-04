@@ -80,8 +80,8 @@ export function Calendar() {
       <PageHeader module="calendar" />
       <KindChips kinds={kinds} toggle={toggle} />
       <Tabs
-        active={params.get("visning") ?? "month"}
-        onChange={(id) => setParams({ visning: id })}
+        active={params.get("tab") ?? "month"}
+        onChange={(id) => setParams({ tab: id })}
         tabs={[
           { id: "month", label: "Månedsvisning", content: () => <MonthView kinds={kinds} /> },
           { id: "timeline", label: "Tidslinje", content: () => <TimelineView kinds={kinds} /> },

@@ -288,7 +288,7 @@ function PersonsPanel() {
         ))}
       </ul>
       <p className="small">
-        Personer oprettes og rettes ét sted: <Link to="/lister?liste=person">Lister → Personer</Link>. Her vælger du kun, om en persons helbredsdata er private.
+        Personer oprettes og rettes ét sted: <Link to="/lister?tab=person">Lister → Personer</Link>. Her vælger du kun, om en persons helbredsdata er private.
       </p>
     </div>
   );
@@ -361,7 +361,7 @@ function CategoriesPanel() {
     <div className="panel">
       <h2>Regler for automatisk kategorisering</h2>
       <p className="small">
-        Kategorierne selv ({(cats.data ?? []).length}) oprettes og rettes under <Link to="/lister?liste=category">Lister → Økonomikategorier</Link>.
+        Kategorierne selv ({(cats.data ?? []).length}) oprettes og rettes under <Link to="/lister?tab=category">Lister → Økonomikategorier</Link>.
       </p>
       <ul className="plain">
         {(rules.data ?? []).map((r) => (

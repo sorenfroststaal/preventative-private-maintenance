@@ -22,6 +22,7 @@ import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu"
 import { comparator } from "../lib/columnFilter";
 import { IconButton, PageHeader, StatusBadge, TextIconButton } from "../components/visual";
 import { CONTACT_KINDS, optionLabel } from "../lib/entityFields";
+import { QueryRow } from "../components/QueryState";
 
 interface Column {
   key: string;
@@ -149,14 +150,14 @@ const cellText = (c: Column, r: Row, today: string) => (c.render ? c.render(r, t
 /** "Lister": see and edit the records and value lists that fill the dropdowns. */
 export function Lists() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get("liste") ?? ENTITY_LISTS[0]!.id;
+  const tab = params.get("tab") ?? ENTITY_LISTS[0]!.id;
   return (
     <section>
       <PageHeader module="lists" />
       <p className="small muted">Her ser og retter du de poster og værdier, som rullelisterne i formularerne henter fra. Nye kan også oprettes direkte i en rulleliste med "+ Ny …".</p>
       <Tabs
         active={tab}
-        onChange={(id) => setParams({ liste: id })}
+        onChange={(id) => setParams({ tab: id })}
         tabs={[
           ...ENTITY_LISTS.map((l) => ({ id: l.id, label: l.label, content: () => <EntityListTab key={l.id} list={l} /> })),
           ...TEXT_LISTS.map((l) => ({ id: l.key, label: l.label, content: () => <TextListTab key={l.key} listKey={l.key} /> })),
@@ -230,6 +231,7 @@ function EntityListTab({ list }: { list: EntityList }) {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={rows} what="Listen" span={table.span} />
             {shown.map((r) => (
               <tr key={String(r.id)} {...rowProps(r.id === selected, () => setSelected(String(r.id)))} className={[r.id === selected ? "selected" : "", r.match ? "" : "tree-context"].filter(Boolean).join(" ")}>
                 {list.thumb && (
@@ -417,6 +419,7 @@ function TextListTab({ listKey }: { listKey: string }) {
           </tr>
         </thead>
         <tbody>
+          <QueryRow query={values} what="Værdierne" span={table.span} />
           {table.rows.map((v) => (
             <tr key={v.value}>
               <Cells table={table}>

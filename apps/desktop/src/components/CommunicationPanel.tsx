@@ -27,7 +27,7 @@ export function CommunicationPanel() {
               {c.next_action && <span className="muted small"> · {c.next_action}</span>}
             </span>
             <span>{c.next_date! < today ? <StatusBadge kind="overdue">Frist {formatDate(c.next_date)}</StatusBadge> : c.next_date === today ? <StatusBadge kind="today">Frist i dag</StatusBadge> : `Frist ${formatDate(c.next_date)}`}</span>
-            <Link to={`/kommunikation?sag=${c.id}`}>Åbn</Link>
+            <Link to={`/kommunikation?id=${c.id}`}>Åbn</Link>
           </li>
         ))}
         {d.waiting.map((c) => (
@@ -37,7 +37,7 @@ export function CommunicationPanel() {
               {c.organization && <span className="muted small"> · {c.organization}</span>}
             </span>
             <span className="muted">Afventer svar{c.last_entry_date ? ` siden ${formatDate(c.last_entry_date)}` : ""}</span>
-            <Link to={`/kommunikation?sag=${c.id}`}>Åbn</Link>
+            <Link to={`/kommunikation?id=${c.id}`}>Åbn</Link>
           </li>
         ))}
       </ul>

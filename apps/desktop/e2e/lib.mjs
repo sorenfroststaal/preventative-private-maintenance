@@ -58,7 +58,26 @@ export async function startApp({ archive, shots }) {
       }
     }
   }
-  const click = async (xpath) => wd("POST", S(`/element/${await find(xpath)}/click`), {});
+  // Tables briefly show a loading row that is then replaced, and WebKit sometimes reports
+  // an element in a scrolled panel as not interactable: retry, then click through the DOM.
+  async function click(xpath) {
+    for (let attempt = 0; ; attempt++) {
+      const id = await find(xpath);
+      try {
+        return await wd("POST", S(`/element/${id}/click`), {});
+      } catch (err) {
+        const msg = String(err.message);
+        if (attempt >= 5 || !/stale element|not interactable/.test(msg)) throw err;
+        if (/not interactable/.test(msg) && attempt >= 2) {
+          return wd("POST", S("/execute/sync"), {
+            script: "arguments[0].scrollIntoView({ block: 'center' }); arguments[0].click();",
+            args: [{ "element-6066-11e4-a52e-4f735466cecf": id }],
+          });
+        }
+        await sleep(300);
+      }
+    }
+  }
   const type = async (xpath, text) => wd("POST", S(`/element/${await find(xpath)}/value`), { text });
   const js = (script, ...args) => wd("POST", S("/execute/sync"), { script, args });
   const bodyText = async () => js("return document.body.innerText");

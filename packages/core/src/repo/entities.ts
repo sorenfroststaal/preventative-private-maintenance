@@ -307,6 +307,22 @@ async function setArchived(ctx: Ctx, type: EntityType, id: string, archived: boo
 export const archiveEntity = (ctx: Ctx, type: EntityType, id: string) => setArchived(ctx, type, id, true);
 export const restoreEntity = (ctx: Ctx, type: EntityType, id: string) => setArchived(ctx, type, id, false);
 
+/** Archives several records of one type at once (all or none), e.g. the rows chosen in a table. Returns how many changed. */
+export async function archiveEntities(ctx: Ctx, type: EntityType, ids: string[]): Promise<number> {
+  if (!registry[type].archivable) throw new Error(`${type} kan ikke arkiveres`);
+  return ctx.db.transaction(async (tx) => {
+    const c = withDb(ctx, tx);
+    let changed = 0;
+    for (const id of new Set(ids)) {
+      const before = await mustGet(tx, type, id);
+      if (before.archived_at) continue;
+      await setArchived(c, type, id, true);
+      changed++;
+    }
+    return changed;
+  });
+}
+
 /** Deletes a `deletable` child row by id (see deleteLink). */
 export const deleteRow = (ctx: Ctx, type: EntityType, id: string) => deleteLink(ctx, type, { id });
 

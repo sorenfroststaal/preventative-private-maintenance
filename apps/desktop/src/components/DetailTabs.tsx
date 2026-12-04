@@ -187,7 +187,7 @@ export function TasksTab({ targetType, targetId, module }: { targetType: Templat
       <ul className="plain">
         {(tasks.data ?? []).map((t) => (
           <li key={String(t.id)} className="line">
-            <Link to={`/opgaver?task=${t.id}`}>{String(t.title)}</Link>
+            <Link to={`/opgaver?id=${t.id}`}>{String(t.title)}</Link>
             <span className="muted small">{describeRecurrence(parseRecurrence(t.recurrence_json))}</span>
             <span>{t.occurrence_id ? (t.due_date ? formatDate(String(t.due_date)) : "Dato mangler") : "Afsluttet"}</span>
           </li>

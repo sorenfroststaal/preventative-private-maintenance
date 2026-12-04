@@ -83,13 +83,17 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="muted">{children}</p>;
 }
 
-/** Clickable, keyboard-accessible table row. */
+/**
+ * Clickable, keyboard-accessible table row: click, Enter or Space opens it. Keys pressed in a button,
+ * field or link inside the row are left to that control.
+ */
 export function rowProps(selected: boolean, onSelect: () => void) {
   return {
     className: selected ? "selected" : "",
     tabIndex: 0,
     onClick: onSelect,
     onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.target !== e.currentTarget) return;
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         onSelect();

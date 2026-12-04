@@ -1,4 +1,4 @@
-import { Children, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Children, cloneElement, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDownAZ, ArrowUpAZ, Filter, FilterX } from "lucide-react";
 import {
@@ -94,6 +94,8 @@ export interface ColumnTable<T> {
   filtering: boolean;
   /** Clears every column filter (the sort stays). */
   clearFilters(): void;
+  /** Sets or (with null) clears one column's filter, e.g. from a click elsewhere on the page. */
+  setFilter(key: string, filter: ColumnFilter | null): void;
   /** For trees and other custom orders: does the row pass the column filters, and the sibling comparator. */
   keep(row: T): boolean;
   compare: ((a: T, b: T) => number) | undefined;
@@ -151,12 +153,25 @@ function compose(views: TableViews | undefined, local: Working | null, defaults:
  * table (columns, sort and filters) saved as a named view per user in the archive. Column changes that
  * are not saved are kept on this computer; an unsaved sort or filter lasts until the page is left.
  */
-export function useColumnTable<T>(rows: T[], columns: ColumnDef<T>[], opts: { sort?: SortState | null; id?: string } = {}): ColumnTable<T> {
+export function useColumnTable<T>(
+  rows: T[],
+  columns: ColumnDef<T>[],
+  opts: {
+    sort?: SortState | null;
+    id?: string;
+    /** Column filters of the standard view, e.g. closed cases left out; "Nulstil filtre" clears them too. */
+    filters?: Record<string, ColumnFilter>;
+  } = {},
+): ColumnTable<T> {
   const session = useContext(SessionContext);
   const keys = useMemo(() => columns.map((c) => c.key), [columns]);
   const defSortKey = opts.sort?.key;
   const defSortDir = opts.sort?.dir;
-  const defaults = useMemo<TableLayout>(() => ({ sort: defSortKey && defSortDir ? { key: defSortKey, dir: defSortDir } : null }), [defSortKey, defSortDir]);
+  const defFilters = opts.filters ? JSON.stringify(opts.filters) : "";
+  const defaults = useMemo<TableLayout>(
+    () => ({ sort: defSortKey && defSortDir ? { key: defSortKey, dir: defSortDir } : null, ...(defFilters ? { filters: JSON.parse(defFilters) as Record<string, ColumnFilter> } : {}) }),
+    [defSortKey, defSortDir, defFilters],
+  );
   const scope = session && opts.id ? `${session.archive.root}|${session.user.id}|${opts.id}` : null;
   const localKey = scope ? `ppm.tableView:${scope}` : null;
 
@@ -337,7 +352,7 @@ export function useColumnTable<T>(rows: T[], columns: ColumnDef<T>[], opts: { so
     ],
     cells: (cells) => {
       if (import.meta.env.DEV && cells.length !== keys.length) console.warn(`Table ${opts.id ?? "?"}: ${cells.length} cells for ${keys.length} columns`);
-      return visible.map((k) => <Fragment key={k}>{cells[byKey.get(k)!]}</Fragment>);
+      return visible.map((k) => <Fragment key={k}>{emptyCell(cells[byKey.get(k)!])}</Fragment>);
     },
     span: visible.length,
     foot: (label, values, o = {}) => {
@@ -371,6 +386,13 @@ export function useColumnTable<T>(rows: T[], columns: ColumnDef<T>[], opts: { so
     },
     filtering: anyActive(state),
     clearFilters: () => setState((s) => ({ ...s, filters: {} })),
+    setFilter: (key, filter) =>
+      setState((s) => {
+        const filters = { ...s.filters };
+        if (filter) filters[key] = filter;
+        else delete filters[key];
+        return { ...s, filters };
+      }),
     keep: (r) => passes(r, columns, state.filters),
     compare: sortCol && state.sort ? comparator(sortCol, state.sort.dir) : undefined,
     view,
@@ -378,6 +400,21 @@ export function useColumnTable<T>(rows: T[], columns: ColumnDef<T>[], opts: { so
 }
 
 /** A row's cells in the column definitions' order, shown in the table's chosen order without hidden columns. */
+const isEmptyContent = (c: unknown) => c === undefined || c === null || c === false || (typeof c === "string" && (c.trim() === "" || c.trim() === "–"));
+
+/** The mark of an empty cell, the same in every table: a grey "–" (review 12). */
+export const EMPTY_CELL = (
+  <span className="muted empty-cell" aria-label="tom">
+    –
+  </span>
+);
+
+/** A <td> without content (or only "–") gets the grey dash, so empty cells look the same everywhere. */
+export function emptyCell(node: ReactNode): ReactNode {
+  if (!isValidElement<{ children?: ReactNode }>(node) || node.type !== "td") return node;
+  return isEmptyContent(node.props.children) ? cloneElement(node, undefined, EMPTY_CELL) : node;
+}
+
 export function Cells({ table, children }: { table: { cells(cells: ReactNode[]): ReactNode[] }; children: ReactNode }) {
   return <>{table.cells(Children.toArray(children))}</>;
 }
@@ -568,7 +605,7 @@ function ColumnHeader<T>({
       >
         {col.label}
         <span aria-hidden="true">{sorted === 1 ? " ▲" : sorted === -1 ? " ▼" : ""}</span>
-        {filtered && <Filter className="col-head-filter" size={12} aria-label="filtreret" />}
+        {filtered && <Filter className="col-head-filter" size={12} role="img" aria-label="filtreret" />}
         <span className="col-head-caret" aria-hidden="true" />
       </button>
       {extra}

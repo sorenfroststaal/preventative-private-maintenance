@@ -11,9 +11,10 @@ import { Empty, includesText, Modal, rowProps, Tabs } from "../components/ui";
 import { DetailPanel } from "../components/DetailPanel";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
-import { StatusBadge } from "../components/visual";
+import { StatusBadge, NewButton } from "../components/visual";
 import { formatDate, formatMoney } from "../lib/format";
 import { optionLabel, PENSION_KINDS, TESTAMENT_FORMS, TESTAMENT_KINDS } from "../lib/entityFields";
+import { QueryRow } from "../components/QueryState";
 
 function Kpi({ n, label }: { n: string; label: string }) {
   return (
@@ -81,10 +82,10 @@ export function Pensions() {
     queryKey: ["pension", "summary", today],
     queryFn: () => pensionSummary(session.archive.db, { today }),
   });
-  const selectedId = params.get("pension");
+  const selectedId = params.get("id");
   const sel = q.data?.items.find((p) => p.id === selectedId) ?? null;
   const select = (id: string | null) =>
-    setParams(id ? { tab: "pension", pension: id } : { tab: "pension" });
+    setParams(id ? { tab: "pension", id } : { tab: "pension" });
   const t = q.data?.totals;
   const persons = q.data?.persons ?? [];
   const perPerson = useColumnTable(persons, PERSON_COLUMNS, { id: "pension_per_person" });
@@ -97,15 +98,6 @@ export function Pensions() {
   );
   return (
     <div>
-      <div className="row">
-        <button
-          className="primary"
-          onClick={() => setCreating(true)}
-          disabled={session.archive.readOnly}
-        >
-          Ny pensionsordning
-        </button>
-      </div>
       {t && q.data!.items.length > 0 && (
         <div className="kpis" role="region" aria-label="Pension i alt">
           <Kpi n={formatMoney(t.value_minor)} label="Samlet depotværdi" />
@@ -142,7 +134,19 @@ export function Pensions() {
           </tbody>
         </table>
       )}
-      {items.length > 0 && <TableToolbar search={search} onSearch={setSearch} table={table} total={items.length} shown={table.rows.length} noun="pensionsordninger" />}
+      <TableToolbar
+        search={search}
+        onSearch={setSearch}
+        table={table}
+        total={items.length}
+        shown={table.rows.length}
+        noun="pensionsordninger"
+        actions={
+          <NewButton onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
+            Ny pensionsordning
+          </NewButton>
+        }
+      />
       <div className="split">
         <table className="list" aria-label="Pensionsordninger">
           <thead>
@@ -151,6 +155,7 @@ export function Pensions() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={q} what="Pensionsordningerne" span={table.span} />
             {table.rows.map((p) => (
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => select(String(p.id)))}>
                 <Cells table={table}>
@@ -288,22 +293,25 @@ export function Testaments() {
     TESTAMENT_COLUMNS,
     { id: "testaments" },
   );
-  const selectedId = params.get("testamente");
+  const selectedId = params.get("id");
   const sel = q.data?.find((t) => t.id === selectedId) ?? null;
   const select = (id: string | null) =>
-    setParams(id ? { tab: "testament", testamente: id } : { tab: "testament" });
+    setParams(id ? { tab: "testament", id } : { tab: "testament" });
   return (
     <div>
-      <div className="row">
-        <button
-          className="primary"
-          onClick={() => setCreating(true)}
-          disabled={session.archive.readOnly}
-        >
-          Nyt testamente
-        </button>
-      </div>
-      {items.length > 0 && <TableToolbar search={search} onSearch={setSearch} table={table} total={items.length} shown={table.rows.length} noun="testamenter" />}
+      <TableToolbar
+        search={search}
+        onSearch={setSearch}
+        table={table}
+        total={items.length}
+        shown={table.rows.length}
+        noun="testamenter"
+        actions={
+          <NewButton onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
+            Nyt testamente
+          </NewButton>
+        }
+      />
       <div className="split">
         <table className="list" aria-label="Testamenter">
           <thead>
@@ -312,6 +320,7 @@ export function Testaments() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={q} what="Testamenterne" span={table.span} />
             {table.rows.map((t) => (
               <tr
                 key={String(t.id)}

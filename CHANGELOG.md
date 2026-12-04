@@ -2,6 +2,20 @@
 
 Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Programversionen står i appen under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer.
 
+## 0.5.0 – 04.12.2026
+
+- **Kolonnefiltre i stedet for rullelister:** *Kommunikation* har ikke længere rullelisterne *Status* og *Instans eller kontakt*. Standardvisningen filtrerer kolonnen *Status* til åbne og afventende sager (*Nulstil filtre* viser også de afsluttede), og den nye kolonne *Kontakter* viser instansen og alle kontakter på sagen og kan filtreres. *Genstande* har fået kolonnerne *Ejere* (personer og husstand) og *Bolig* i stedet for rullelisterne *Ejer* og *Bolig*. *Gaver* har kolonnerne *Givet / fået* og *Person* i stedet for rullelisterne, og året vælges i kolonnen *Dato*. Opsummeringen pr. person følger året, og et klik på en person filtrerer listen.
+- **Ens "Ny …"-knap:** knappen er altid blå med et plus. Den står øverst til højre på sider uden faner og yderst til højre i værktøjslinjen over tabellen på sider med faner (Genstande, Bygningsdele, Husdyr, Boliger, Opskrifter, Lån, Pension, Testamente, Faste udgifter, Helbred, Udlån og Gaver). *Registrér gave* hedder nu *Ny gave*, *Lån noget ud* hedder *Nyt udlån*, og *Tilføj* i Helbred hedder *Ny registrering*. *Ny opgave* åbner en dialog som alle andre sider i stedet for en formular over tabellen. Bygningsdele og husdyr har fået søgning og *Nulstil filtre*.
+- **Rækker åbner panelet til højre overalt:** en registrering i *Helbred* og en fast udgift åbnes nu i panelet ved siden af listen (med *Luk* og *Arkivér*) i stedet for en dialog. Alle rækker kan åbnes med klik, Enter og mellemrum. Taster i en knap eller et felt inde i rækken åbner den ikke. *Faste udgifter* har fået samme værktøjslinje som de andre tabeller.
+- **Overblik** viser sidehovedet med ikon, også mens siden indlæser.
+- **Arbejdsordrer** hedder også *Arbejdsordrer* i kolonnen *Modul* i Opgaver og i søgningen (før "Vedligehold").
+- **Ens rullelister:** et tomt valg står som *– vælg –* i felter, der skal udfyldes, og *– ingen –* i valgfri felter. Valget, der opretter nyt, hedder altid *+ Ny …* (fx *+ Nyt rum…*, *+ Ny værdi…*).
+- **Ens tomme celler:** en tom celle i en tabel viser altid en grå *–*.
+- **Indlæsning og fejl i tabellen:** mens en liste hentes, står der *Indlæser…* i tabellen. Kan den ikke hentes, står der fx "Arbejdsordrerne kunne ikke hentes: …" med *Prøv igen* i stedet for en tom liste.
+- **Ens adresser:** alle sider kalder fanen `?tab=` og den valgte post `?id=`. Gamle links og bogmærker (`?sag=`, `?task=`, `?liste=`, `?visning=` …) virker stadig. *Helbred* husker person og fane, når man går tilbage eller genindlæser.
+- **Massevalg:** i *Arbejdsordrer* og *Dokumenter* kan flere rækker vælges med afkrydsning (Shift-klik vælger et interval) og arkiveres på én gang. Ctrl+Z fortryder. Genstandslisten bruger samme linje med *n valgt* og *Ryd valg*.
+- **Ens udseende:** hjørner, skriftstørrelser og skygger bruger nu faste værdier fra et fælles sæt i stylesheetet (lyst og mørkt tema).
+
 ## 0.4.0 – 04.12.2026
 
 - **Ens detaljepanel:** panelet til højre har på alle sider titel, *Arkivér* (hvor posten kan arkiveres) og en luk-knap. Esc lukker også panelet, medmindre man står i et felt eller har en dialog eller menu åben.

@@ -9,7 +9,8 @@ import { daysBetween, formatDate, formatDateTime } from "../lib/format";
 import { Modal } from "../components/ui";
 import { CalendarClock, CircleHelp, Hourglass, TriangleAlert } from "lucide-react";
 import { HBar, LineChart } from "../components/charts";
-import { KpiCard, ModuleIcon, moduleStyle, StatusBadge } from "../components/visual";
+import { KpiCard, ModuleIcon, moduleStyle, PageHeader, StatusBadge } from "../components/visual";
+import { QueryStatus } from "../components/QueryState";
 import { uiModuleOf, type ModuleId } from "../lib/modules";
 import { useToast } from "../layout/Shell";
 import { TimelinePanel } from "../components/timeline/TimelinePanel";
@@ -19,7 +20,7 @@ const TARGET_ROUTE: Record<string, string> = {
   vehicle: "/bil?id=",
   policy: "/forsikring?id=",
   person: "/helbred?person=",
-  building_part: "/bolig?part=",
+  building_part: "/bolig?tab=parts&id=",
 };
 
 /** Dashboard in the fixed order of spec 04. */
@@ -28,7 +29,13 @@ export function Overview() {
   const today = session.env.clock.today();
   const q = useQuery({ queryKey: ["dashboard", today, session.user.id], queryFn: () => dashboard(session.archive.db, { today, userId: session.user.id }) });
   const d = q.data;
-  if (!d) return <section><h1>Overblik</h1><p className="muted">Indlæser…</p></section>;
+  if (!d)
+    return (
+      <section>
+        <PageHeader module="overview" />
+        <QueryStatus query={q} what="Overblikket" />
+      </section>
+    );
   const m = d.missing;
   const missingCount = m.itemsWithoutReceipt.length + m.tasksWithoutDate.length + m.vehiclesWithoutOdometer.length;
 
@@ -36,7 +43,7 @@ export function Overview() {
 
   return (
     <section>
-      <PageTitle />
+      <PageHeader module="overview" />
       <OnboardingOffer />
       <TimelinePanel />
       <div className="kpis">
@@ -98,7 +105,7 @@ export function Overview() {
             <li key={`t${t.occurrence_id}`} className="line">
               <span>{t.title}</span>
               <span className="muted">Dato mangler</span>
-              <Link to={`/opgaver?task=${t.task_id}`}>Angiv dato</Link>
+              <Link to={`/opgaver?id=${t.task_id}`}>Angiv dato</Link>
             </li>
           ))}
           {m.vehiclesWithoutOdometer.map((v) => (
@@ -155,17 +162,6 @@ export function Overview() {
   );
 }
 
-function PageTitle() {
-  return (
-    <div className="page-header">
-      <div className="title">
-        <ModuleIcon id="overview" large />
-        <h1>Overblik</h1>
-      </div>
-    </div>
-  );
-}
-
 const READ_ONLY_HINT = "Arkivet er åbnet skrivebeskyttet, fordi det er lavet med en nyere version af programmet. Installér den nyeste version.";
 
 function TaskSection({ id, title, rows, today, empty }: { id: string; title: string; rows: DashboardTask[]; today: string; empty: string }) {
@@ -201,7 +197,7 @@ function TaskSection({ id, title, rows, today, empty }: { id: string; title: str
         <ul className="plain">
           {rows.map((t) => {
             const days = t.due_date ? daysBetween(today, t.due_date) : null;
-            const target = t.target_type && TARGET_ROUTE[t.target_type] ? `${TARGET_ROUTE[t.target_type]}${t.target_id}` : `/opgaver?task=${t.task_id}`;
+            const target = t.target_type && TARGET_ROUTE[t.target_type] ? `${TARGET_ROUTE[t.target_type]}${t.target_id}` : `/opgaver?id=${t.task_id}`;
             return (
               <li key={t.occurrence_id} className="line actions">
                 <span className="with-icon">

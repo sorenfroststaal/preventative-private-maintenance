@@ -25,11 +25,13 @@ import { CLAIM_STATUS, optionLabel, POLICY_KIND } from "../lib/entityFields";
 import { formatDate, formatMoney } from "../lib/format";
 import { useToast } from "../layout/Shell";
 import { ArchiveButton } from "../components/ArchiveButton";
-import { Avatar, EmptyState, initials, PageTitle } from "../components/visual";
+import { Avatar, EmptyState, initials, PageTitle, NewButton } from "../components/visual";
 import { Car, House, Package, PawPrint, ShieldCheck } from "lucide-react";
 import { useRecordIcons } from "../components/RecordIcon";
 import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { askConfirm } from "../components/Confirm";
+import { QueryRow } from "../components/QueryState";
+import { ALL_LABEL } from "../lib/choices";
 
 const TARGET_ICON = { property: House, item: Package, vehicle: Car, pet: PawPrint } as const;
 
@@ -94,9 +96,9 @@ export function Insurance() {
         <PageTitle module="insurance" />
         <div className="row">
           <button onClick={() => setReport(true)}>Forsikringsrapport…</button>
-          <button className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
+          <NewButton onClick={() => setCreating(true)} disabled={archive.readOnly}>
             Ny police
-          </button>
+          </NewButton>
         </div>
       </div>
       {all.length > 0 && <TableToolbar search={q} onSearch={setQ} table={table} total={all.length} shown={table.rows.length} noun="policer" />}
@@ -108,6 +110,7 @@ export function Insurance() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={list} what="Policerne" span={table.span} />
             {table.rows.map((p) => (
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ id: String(p.id) }))}>
                 <Cells table={table}>
@@ -485,15 +488,15 @@ export function ReportDialog({ onClose, initialPolicy = "" }: { onClose(): void;
       <p className="small muted">Liste over genstande med fotos, købspris, dato og kvitteringer – fx til forsikringsselskabet efter indbrud eller brand.</p>
       <label>
         Bolig
-        <RefSelect type="property" labelCol="name" value={propertyId} onChange={setPropertyId} emptyLabel="Alle" />
+        <RefSelect type="property" labelCol="name" value={propertyId} onChange={setPropertyId} emptyLabel={ALL_LABEL} />
       </label>
       <label>
         Lokation
-        <RefSelect type="location" labelCol="name" value={locationId} onChange={setLocationId} emptyLabel="Alle" />
+        <RefSelect type="location" labelCol="name" value={locationId} onChange={setLocationId} emptyLabel={ALL_LABEL} />
       </label>
       <label>
         Police
-        <RefSelect type="policy" labelCol="title" value={policyId} onChange={setPolicyId} emptyLabel="Alle" />
+        <RefSelect type="policy" labelCol="title" value={policyId} onChange={setPolicyId} emptyLabel={ALL_LABEL} />
       </label>
       <label className="inline">
         <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Medtag arkiverede genstande

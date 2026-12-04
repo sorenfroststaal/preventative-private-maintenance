@@ -38,12 +38,14 @@ import { useToast } from "../layout/Shell";
 import { EntityForm } from "./EntityForm";
 import { Empty, Modal } from "./ui";
 import { Cells, useColumnTable, type ColumnDef } from "./ColumnMenu";
-import { StatusBadge, TextIconButton } from "./visual";
+import { StatusBadge, TextIconButton, NewButton } from "./visual";
 import { useRecordIcons } from "./RecordIcon";
 import { RowThumb, useThumbnails } from "./RowThumb";
 import { COMPONENT_FIELDS } from "../lib/entityFields";
 import { formatDate, formatMoney } from "../lib/format";
 import { optionLabel, WO_STATUS } from "../lib/entityFields";
+import { CHOOSE_LABEL, NONE_LABEL } from "../lib/choices";
+import { SelectionBar } from "./Selection";
 
 const roleLabel = (r: unknown) => COMPONENT_ROLES.find(([k]) => k === r)?.[1] ?? "";
 const stockLabel = (s: unknown) => STOCK_STATUSES.find(([k]) => k === s)?.[1] ?? "";
@@ -417,7 +419,7 @@ function UseComponentDialog({
         <label>
           Brugt i reparation (arbejdsordre)
           <select value={wo} onChange={(e) => setWo(e.target.value)}>
-            <option value="">– ingen –</option>
+            <option value="">{NONE_LABEL}</option>
             {relevant
               .sort(
                 (a, b) =>
@@ -498,7 +500,7 @@ export function WorkOrderParts({ wo }: { wo: Row }) {
           <label>
             Brug fra lager
             <select value={pick} onChange={(e) => setPick(e.target.value)} disabled={ro}>
-              <option value="">– vælg reservedel –</option>
+              <option value="">{CHOOSE_LABEL}</option>
               {(stock.data ?? []).map((c) => (
                 <option key={String(c.id)} value={String(c.id)}>
                   {String(c.name)}
@@ -1016,8 +1018,7 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
   const ro = session.archive.readOnly;
   const selected = new Set(ids);
   return (
-    <div className="bulk-bar" role="toolbar" aria-label="Handlinger for valgte genstande">
-      <strong>{n} valgt</strong>
+    <SelectionBar count={n} noun="genstande" onClear={onClear}>
       <select
         aria-label="Flyt til placering"
         value=""
@@ -1179,9 +1180,6 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
           onDone={onClear}
         />
       )}
-      <button className="link" onClick={onClear}>
-        Ryd valg
-      </button>
       {undo && (
         <span className="inline-field" role="status">
           <span>{undo.label}</span>
@@ -1197,7 +1195,7 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
           </button>
         </span>
       )}
-    </div>
+    </SelectionBar>
   );
 }
 
@@ -1222,9 +1220,9 @@ export function ItemWorkOrders({ item }: { item: Row }) {
   return (
     <div>
       <div className="row">
-        <button className="primary" onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
+        <NewButton onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
           Ny arbejdsordre…
-        </button>
+        </NewButton>
         {onComponents > 0 && <span className="small muted">Inkl. {onComponents === 1 ? "1 arbejdsordre" : `${onComponents} arbejdsordrer`} på komponenter</span>}
       </div>
       {q.isError && <p className="error">Arbejdsordrerne kunne ikke hentes: {errorText(q.error)}</p>}

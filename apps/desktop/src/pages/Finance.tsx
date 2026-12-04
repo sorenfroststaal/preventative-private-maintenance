@@ -79,13 +79,16 @@ import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu"
 import { formatDate, formatMoney, MONTH_NAMES } from "../lib/format";
 import { optionLabel, PERIODS } from "../lib/entityFields";
 import { useToast } from "../layout/Shell";
-import { IconButton, PageHeader, PriorityDots, StatusBadge } from "../components/visual";
+import { IconButton, PageHeader, PriorityDots, StatusBadge, NewButton } from "../components/visual";
 import { HBar, MultiLineChart, Sparkline, monthShort } from "../components/charts";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { DetailPanel } from "../components/DetailPanel";
+import { TableToolbar } from "../components/TableToolbar";
 import { Archive } from "lucide-react";
 import { Pensions, Testaments } from "./FinancePension";
 import { askConfirm } from "../components/Confirm";
+import { QueryRow } from "../components/QueryState";
+import { ALL_LABEL, CHOOSE_LABEL, NONE_LABEL } from "../lib/choices";
 
 export function Finance() {
   const [params, setParams] = useSearchParams();
@@ -262,7 +265,7 @@ function Transactions() {
           </button>
         )}
       </div>
-      <table className="list sortable" aria-label="Posteringer">
+      <table className="list" aria-label="Posteringer">
         <thead>
           <tr>
             {table.heads()}
@@ -270,6 +273,7 @@ function Transactions() {
           </tr>
         </thead>
         <tbody>
+          <QueryRow query={list} what="Posteringerne" span={table.span} />
           {rows.map((t) => (
             <tr key={String(t.id)}>
               <Cells table={table}>
@@ -294,7 +298,7 @@ function Transactions() {
                       else setCat.mutate({ id: String(t.id), categoryId: null });
                     }}
                   >
-                    <option value="">– ingen –</option>
+                    <option value="">{NONE_LABEL}</option>
                     <CategoryOptions options={catOptions} negative={Number(t.amount_minor) < 0} />
                   </select>
                   {t.category_source === "rule" && <span className="small muted"> (regel)</span>}
@@ -518,7 +522,7 @@ function CounterpartyDialog({ tx, role, onClose }: { tx: Row; role: Counterparty
           <label>
             {label}
             <select value={choice} onChange={(e) => setChoice(e.target.value)} size={Math.min(12, Math.max(5, shown.length + 3))}>
-              <option value="">– ingen –</option>
+              <option value="">{NONE_LABEL}</option>
               {companies.length > 0 && (
                 <optgroup label="Virksomheder">
                   {companies.map((o) => (
@@ -585,7 +589,7 @@ function TransactionItemDialog({ tx, current, onClose }: { tx: Row; current: str
           <label>
             Genstand eller komponent
             <select value={itemId} onChange={(e) => setItemId(e.target.value)} size={Math.min(10, Math.max(4, options.length + 1))}>
-              <option value="">– ingen –</option>
+              <option value="">{NONE_LABEL}</option>
               {options.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.label}
@@ -785,7 +789,7 @@ function ImportWizard() {
       <div className="row">
         <label>
           Konto
-          <RefSelect type="account" labelCol="name" value={accountId} onChange={setAccountId} emptyLabel="– vælg konto –" />
+          <RefSelect type="account" labelCol="name" value={accountId} onChange={setAccountId} emptyLabel={CHOOSE_LABEL} />
         </label>
         <button onClick={choose} disabled={session.archive.readOnly}>
           Vælg CSV-fil…
@@ -843,7 +847,7 @@ function ImportWizard() {
                     else toast(`Filens overskrifter passer ikke til ${b.label}. Vælg kolonnerne selv.`, "error");
                   }}
                 >
-                  <option value="">– vælg –</option>
+                  <option value="">{CHOOSE_LABEL}</option>
                   {BANK_PRESETS.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.label}
@@ -861,7 +865,7 @@ function ImportWizard() {
                     if (p) setGeneric(p);
                   }}
                 >
-                  <option value="">– vælg –</option>
+                  <option value="">{CHOOSE_LABEL}</option>
                   {(profiles.data ?? []).map((p) => (
                     <option key={p.name}>{p.name}</option>
                   ))}
@@ -920,7 +924,7 @@ function ImportWizard() {
                 <label key={k}>
                   {{ date: "Dato", text: "Tekst", amount: "Beløb", debit: "Ud (udbetaling)", credit: "Ind (indbetaling)", balance: "Saldo (valgfri)" }[k]}
                   <select value={generic.columns[k] ?? ""} onChange={(e) => setCol(k, e.target.value)}>
-                    {k === "balance" && <option value="">Ingen</option>}
+                    {k === "balance" && <option value="">{NONE_LABEL}</option>}
                     {colOptions.map((i) => (
                       <option key={i} value={i}>
                         Kolonne {i + 1}: {sampleRows[0]?.[i] ?? ""}
@@ -1281,31 +1285,28 @@ function Recurring() {
   const optional = (byP["1"] ?? 0) + (byP["2"] ?? 0);
   return (
     <div>
-      <div className="row">
-        <button className="primary" onClick={() => setEditing("new")} disabled={archive.readOnly}>
-          Ny fast udgift
-        </button>
+      <TableToolbar
+        search={text}
+        onSearch={setText}
+        placeholder="Søg i faste udgifter"
+        table={table}
+        total={all.length}
+        shown={items.length}
+        noun="faste udgifter"
+        onReset={() => setPersonFilter("")}
+        actions={
+          <NewButton onClick={() => setEditing("new")} disabled={archive.readOnly}>
+            Ny fast udgift
+          </NewButton>
+        }
+      >
         <label className="inline-label">
           Person
-          <RefSelect type="person" labelCol="name" where={{ household: "1" }} value={personFilter === "none" ? "" : personFilter} onChange={setPersonFilter} emptyLabel="Alle" allowCreate={false} />
+          <RefSelect type="person" labelCol="name" where={{ household: "1" }} value={personFilter === "none" ? "" : personFilter} onChange={setPersonFilter} emptyLabel={ALL_LABEL} allowCreate={false} />
         </label>
-      </div>
-      <div className="row filters">
-        <SearchBox value={text} onChange={setText} placeholder="Søg i faste udgifter" />
-        {filtering && (
-          <button
-            className="link"
-            onClick={() => {
-              setText("");
-              table.clearFilters();
-              setPersonFilter("");
-            }}
-          >
-            Nulstil filtre
-          </button>
-        )}
-      </div>
-      <table className="list sortable">
+      </TableToolbar>
+      <div className="split">
+      <table className="list" aria-label="Faste udgifter">
         <thead>
           <tr>
             {table.heads()}
@@ -1315,8 +1316,9 @@ function Recurring() {
           </tr>
         </thead>
         <tbody>
+          <QueryRow query={fixed} what="De faste udgifter" span={table.span} />
           {items.map((r) => (
-            <tr key={String(r.id)} tabIndex={0} onClick={() => setEditing(r)} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && setEditing(r)}>
+            <tr key={String(r.id)} {...rowProps(editing !== "new" && editing?.id === r.id, () => setEditing(r))}>
               <Cells table={table}>
                 <td>
                   {String(r.name)}
@@ -1361,7 +1363,7 @@ function Recurring() {
               <th colSpan={table.span + 1}>Lån (ydelser)</th>
             </tr>
             {loans.map((l) => (
-              <tr key={`loan-${String(l.id)}`} tabIndex={0} className="loan-row" onClick={() => setParams({ tab: "loans", loan: String(l.id) })} onKeyDown={(e) => e.key === "Enter" && setParams({ tab: "loans", loan: String(l.id) })}>
+              <tr key={`loan-${String(l.id)}`} {...rowProps(false, () => setParams({ tab: "loans", id: String(l.id) }))} className="loan-row">
                 <Cells table={table}>
                   <td>
                     {String(l.name)} <StatusBadge kind="today">Lån</StatusBadge>
@@ -1414,6 +1416,8 @@ function Recurring() {
           )}
         </tfoot>
       </table>
+      {editing && editing !== "new" && <RecurringPanel key={String(editing.id)} row={editing} onClose={() => setEditing(null)} />}
+      </div>
       {optional > 0 && (
         <p className="small">
           Udgifter med prioritet 1–2 (rart at have / kan undværes): <strong>{formatMoney(optional)}</strong> pr. måned, {formatMoney(optional * 12)} pr. år.
@@ -1422,9 +1426,7 @@ function Recurring() {
       <p className="small muted">Arkivér en udgift, du har opsagt. Den forsvinder fra listen og summerne, men historikken bevares.</p>
       {q.data?.items.length === 0 && loans.length === 0 && <Empty>Ingen faste udgifter registreret.</Empty>}
       {filtering && loans.length > 0 && <p className="small muted">Lån vises ikke, mens der er filtreret.</p>}
-      {editing && (
-        <RecurringDialog row={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
-      )}
+      {editing === "new" && <RecurringDialog onClose={() => setEditing(null)} />}
     </div>
   );
 }
@@ -1736,15 +1738,12 @@ function Loans() {
     { key: "end", label: "Sidste ydelse", type: "date", text: (l) => formatDate(l.end_date as string), value: (l) => (l.end_date as string) ?? null },
   ];
   const loanTable = useColumnTable(q.data?.items ?? [], loanColumns, { id: "loans" });
-  const selectedId = params.get("loan");
+  const selectedId = params.get("id");
   const sel = q.data?.items.find((l) => l.id === selectedId) ?? null;
-  const select = (id: string | null) => setParams(id ? { tab: "loans", loan: id } : { tab: "loans" });
+  const select = (id: string | null) => setParams(id ? { tab: "loans", id } : { tab: "loans" });
   return (
     <div>
-      <div className="row">
-        <button className="primary" onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
-          Nyt lån
-        </button>
+      <div className="row filters table-toolbar">
         <div className="segmented" role="group" aria-label="Renter før eller efter rentefradrag">
           <button aria-pressed={!afterTax} onClick={() => chooseAfterTax(false)}>
             Før fradrag
@@ -1773,6 +1772,11 @@ function Loans() {
             %
           </label>
         )}
+        <span className="table-toolbar-actions">
+          <NewButton onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
+            Nyt lån
+          </NewButton>
+        </span>
       </div>
       {(interest.data?.totals.yearly_now_minor ?? 0) > 0 && (
         <p className="interest-summary">
@@ -1789,6 +1793,7 @@ function Loans() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={q} what="Lånene" span={loanTable.span} />
             {loanTable.rows.map((l) => (
               <tr key={String(l.id)} {...rowProps(l.id === selectedId, () => select(String(l.id)))}>
                 <Cells table={loanTable}>
@@ -1952,32 +1957,48 @@ function CategorySuggestions() {
 }
 
 /** New or existing recurring expense, with several persons (migration 0010). */
-function RecurringDialog({ row, onClose }: { row: Row | null; onClose(): void }) {
+/** The form of a recurring expense with the persons it belongs to: in a dialog when new, in the detail panel when it exists. */
+function RecurringForm({ row, onClose }: { row: Row | null; onClose(): void }) {
   const session = useSession();
   const qc = useQueryClient();
   const links = useQuery({ queryKey: ["person_link", "recurring_expense"], queryFn: () => personLinks(session.archive.db, "recurring_expense") });
   const [people, setPeople] = useState<string[] | null>(null);
   const current = people ?? (row ? (links.data?.get(String(row.id)) ?? []).map((p) => p.id) : []);
   return (
-    <Modal title={row ? "Fast udgift" : "Ny fast udgift"} onClose={onClose} wide>
-      <EntityForm
-        type="recurring_expense"
-        row={row}
-        defaults={{ amount_variable: 0, period: "month" }}
-        renderAfter={(key) => (key === "end_date" ? <PersonPicker label="Personer, udgiften hører til" value={current} onChange={setPeople} /> : null)}
-        onSaved={async (saved) => {
-          if (people !== null) await setPersonLinks(session.ctx(), "recurring_expense", String(saved.id), people);
-          await qc.invalidateQueries({ queryKey: ["person_link"] });
-          await qc.invalidateQueries({ queryKey: ["recurring_expense"] });
-          onClose();
-        }}
-        onCancel={onClose}
-      />
-      {row && (
-        <div className="row" style={{ marginTop: "0.6rem" }}>
-          <ArchiveButton type="recurring_expense" id={String(row.id)} label="Den faste udgift" onDone={onClose} />
-        </div>
-      )}
+    <EntityForm
+      type="recurring_expense"
+      row={row}
+      defaults={{ amount_variable: 0, period: "month" }}
+      renderAfter={(key) => (key === "end_date" ? <PersonPicker label="Personer, udgiften hører til" value={current} onChange={setPeople} /> : null)}
+      onSaved={async (saved) => {
+        if (people !== null) await setPersonLinks(session.ctx(), "recurring_expense", String(saved.id), people);
+        await qc.invalidateQueries({ queryKey: ["person_link"] });
+        await qc.invalidateQueries({ queryKey: ["recurring_expense"] });
+        onClose();
+      }}
+      onCancel={onClose}
+    />
+  );
+}
+
+function RecurringDialog({ onClose }: { onClose(): void }) {
+  return (
+    <Modal title="Ny fast udgift" onClose={onClose} wide>
+      <RecurringForm row={null} onClose={onClose} />
     </Modal>
+  );
+}
+
+function RecurringPanel({ row, onClose }: { row: Row; onClose(): void }) {
+  return (
+    <DetailPanel
+      title={String(row.name)}
+      label="Fast udgift"
+      onClose={onClose}
+      wide
+      actions={<ArchiveButton type="recurring_expense" id={String(row.id)} label="Den faste udgift" onDone={onClose} />}
+    >
+      <RecurringForm row={row} onClose={onClose} />
+    </DetailPanel>
   );
 }

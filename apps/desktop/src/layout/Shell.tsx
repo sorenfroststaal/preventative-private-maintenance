@@ -3,7 +3,7 @@ import { onReportedError } from "../app/queryClient";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useMobileAutostart } from "../components/MobilePanel";
 import { mobileStatus } from "../platform/tauri";
-import { NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { listen } from "@tauri-apps/api/event";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getSetting, importDocument, ocrPendingDocuments, pendingDraftGroupCount, scanInbox, type InboxState } from "@ppm/core";
@@ -33,6 +33,7 @@ import { useApplyAppearance } from "../lib/theme";
 import { Search, Smartphone } from "lucide-react";
 import { StatusBar } from "../components/StatusBar";
 import { formatDate } from "../lib/format";
+import { modernSearch } from "../lib/routes";
 
 const NAV = MODULES;
 
@@ -203,6 +204,8 @@ export function Shell() {
 
   // The module name for the printed page header.
   const location = useLocation();
+  // Links with the old parameter names (?sag=, ?liste= …) are rewritten to ?id= and ?tab= before a page reads them.
+  const modern = modernSearch(location.search);
   const moduleLabel = [...NAV]
     .sort((a, b) => b.to.length - a.to.length)
     .find((n) => (n.to === "/" ? location.pathname === "/" : location.pathname.startsWith(n.to)))?.label;
@@ -273,6 +276,9 @@ export function Shell() {
                   Arkivet er lavet med en nyere version af programmet og er åbnet skrivebeskyttet.
                 </div>
               )}
+              {modern !== null ? (
+                <Navigate to={{ pathname: location.pathname, search: modern, hash: location.hash }} replace />
+              ) : (
               <Routes>
                 <Route path="/" element={<Overview />} />
                 <Route path="/opgaver" element={<Tasks />} />
@@ -291,6 +297,7 @@ export function Shell() {
                 <Route path="/indstillinger" element={<Settings />} />
                 <Route path="/ai" element={<AiInbox />} />
               </Routes>
+              )}
             </div>
           </main>
           <StatusBar version={session.info.appVersion} />

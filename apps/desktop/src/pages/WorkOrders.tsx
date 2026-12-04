@@ -14,7 +14,10 @@ import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { CLAIM_STATUS, fieldsFor, optionLabel, WO_KIND, WO_STATUS } from "../lib/entityFields";
 import { formatDate, formatDateTime, formatMoney } from "../lib/format";
 import { useToast } from "../layout/Shell";
-import { EmptyState, PageTitle } from "../components/visual";
+import { EmptyState, PageTitle, NewButton } from "../components/visual";
+import { QueryRow } from "../components/QueryState";
+import { CHOOSE_LABEL, NONE_LABEL } from "../lib/choices";
+import { ArchiveChosen, SelectionBar, useRowSelection } from "../components/Selection";
 
 const TARGET_LABEL: Record<string, string> = { property: "Bolig", building_part: "Bygningsdel", item: "Genstand", vehicle: "Bil" };
 const TARGET_LABEL_COL: Record<string, string> = { property: "name", building_part: "name", item: "name", vehicle: "name" };
@@ -49,24 +52,33 @@ export function WorkOrders() {
   const rows = table.rows;
   const selectedId = params.get("id");
   const selected = list.data?.find((w) => w.id === selectedId);
+  const choose = useRowSelection(rows.map((w) => ({ id: String(w.id), name: String(w.title) })));
 
   return (
     <section>
       <div className="page-header">
         <PageTitle module="maintenance" />
-        <button className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
+        <NewButton onClick={() => setCreating(true)} disabled={archive.readOnly}>
           Ny arbejdsordre
-        </button>
+        </NewButton>
       </div>
       <TableToolbar search={q} onSearch={setQ} table={table} total={all.length} shown={rows.length} noun="arbejdsordrer" />
+      <SelectionBar count={choose.ids.length} noun="arbejdsordrer" onClear={choose.clear}>
+        <ArchiveChosen type="work_order" ids={choose.ids} one="arbejdsordre" many="arbejdsordrer" onDone={choose.clear} />
+      </SelectionBar>
       <div className="split">
-        <table className="list sortable" aria-label="Arbejdsordrer">
+        <table className="list" aria-label="Arbejdsordrer">
           <thead>
-            <tr>{table.heads()}</tr>
+            <tr>
+              {choose.head()}
+              {table.heads()}
+            </tr>
           </thead>
           <tbody>
+            <QueryRow query={list} what="Arbejdsordrerne" span={table.span + 1} />
             {rows.map((w) => (
-              <tr key={String(w.id)} {...rowProps(w.id === selectedId, () => setParams({ id: String(w.id) }))}>
+              <tr key={String(w.id)} {...rowProps(w.id === selectedId, () => setParams({ id: String(w.id) }))} className={choose.rowClass(String(w.id), w.id === selectedId)}>
+                {choose.cell(String(w.id), String(w.title))}
                 {table.cells([
                   <td>{String(w.title)}</td>,
                   <td>{w.kind ? optionLabel(WO_KIND, w.kind) : "–"}</td>,
@@ -78,10 +90,10 @@ export function WorkOrders() {
                 ])}
               </tr>
             ))}
-            <NoMatchRow span={table.span} noun="arbejdsordrer" show={all.length > 0 && rows.length === 0} />
+            <NoMatchRow span={table.span + 1} noun="arbejdsordrer" show={all.length > 0 && rows.length === 0} />
             {list.data && all.length === 0 && (
               <tr>
-                <td colSpan={table.span}>
+                <td colSpan={table.span + 1}>
                   <EmptyState module="maintenance" text="Registrér reparationer, service og skader med tilbud, fakturaer og fotos." action="Opret din første arbejdsordre" onAction={() => setCreating(true)} disabled={archive.readOnly} />
                 </td>
               </tr>
@@ -235,7 +247,7 @@ function TargetFields({ type, id, onType, onId }: { type: string; id: string; on
       <label>
         Gælder
         <select value={type} onChange={(e) => (onType(e.target.value), onId(""))}>
-          <option value="">Intet bestemt</option>
+          <option value="">{NONE_LABEL}</option>
           {Object.entries(TARGET_LABEL).map(([k, l]) => (
             <option key={k} value={k}>
               {l}
@@ -343,7 +355,7 @@ function ItemPathSelect({ value, onChange }: { value: string; onChange(v: string
   const q = useQuery({ queryKey: ["item", "options-with-path"], queryFn: () => itemOptions(archive.db) });
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">– vælg –</option>
+      <option value="">{CHOOSE_LABEL}</option>
       {(q.data ?? []).map((o) => (
         <option key={o.id} value={o.id}>
           {o.label}

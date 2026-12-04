@@ -4,7 +4,7 @@ import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { Hammer, Package, PawPrint } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { addMonths, itemHouseholds, itemIdsInProperty, itemsWithReceipt, listEntities, listHouseholds, locationsWithProperty, personLinks, petsWithNames, policiesForItem, policiesForPet, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
+import { addMonths, itemHouseholds, itemPropertyNames, itemsWithReceipt, listEntities, locationsWithProperty, personLinks, petsWithNames, policiesForItem, policiesForPet, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
 import { PersonPicker } from "../components/PersonPicker";
 import { HouseholdPicker } from "../components/HouseholdPicker";
 import { errorText, useSession } from "../app/session";
@@ -18,7 +18,7 @@ import { annualAmount } from "@ppm/core";
 import { useToast } from "../layout/Shell";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { DetailPanel } from "../components/DetailPanel";
-import { Avatar, EmptyState, PageHeader } from "../components/visual";
+import { Avatar, EmptyState, PageHeader, NewButton } from "../components/visual";
 import { attachPending, PendingAttachments, PhotoStrip, type PendingFile } from "../components/Attachments";
 import { ReceiptSuggestionBanner } from "../components/ReceiptSuggest";
 import { ItemLending, LendingTab } from "../components/Lending";
@@ -27,10 +27,13 @@ import { GiftsTab } from "../components/Gifts";
 import { ArchiveTab, DisposeButton } from "../components/Disposal";
 import { BulkBar, ComponentPath, ComponentsTab, DeadlineBadges, DeadlinePanel, ItemTree, ItemWorkOrders } from "../components/Components";
 import { ItemDefects } from "../components/Defects";
+import { moduleDef } from "../lib/modules";
+import { QueryRow } from "../components/QueryState";
+import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 
 export function Home() {
   const [params, setParams] = useSearchParams();
-  const active = params.get("tab") ?? (params.get("part") ? "parts" : params.get("pet") ? "pets" : params.get("udlaan") ? "lending" : params.get("gave") ? "gifts" : "items");
+  const active = params.get("tab") ?? "items";
   return (
     <section>
       <PageHeader module="home" />
@@ -63,8 +66,6 @@ function Items() {
   const { archive } = useSession();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState("");
-  const [owner, setOwner] = useState("");
-  const [property, setProperty] = useState("");
   const [creating, setCreating] = useState(false);
   const [view, setView] = useState<"list" | "tree">(() => {
     try {
@@ -86,21 +87,16 @@ function Items() {
     }
   };
   const items = useQuery({ queryKey: ["item", "list"], queryFn: () => listEntities(archive.db, "item", { orderBy: "name" }) });
-  const persons = useQuery({ queryKey: ["person", "list"], queryFn: () => listEntities(archive.db, "person", { orderBy: "name" }) });
   const owners = useQuery({ queryKey: ["person_link", "item"], queryFn: () => personLinks(archive.db, "item") });
   const ownerHouseholds = useQuery({ queryKey: ["item", "households"], queryFn: () => itemHouseholds(archive.db) });
-  const households = useQuery({ queryKey: ["household", "list"], queryFn: () => listHouseholds(archive.db) });
-  // The owner filter holds a person id or "h:" + a household id.
-  const ownedBy = (i: Row) =>
-    owner.startsWith("h:") ? ownerHouseholds.data?.get(String(i.id))?.id === owner.slice(2) : (owners.data?.get(String(i.id)) ?? []).some((p) => p.id === owner);
+  // The owners of an item as checklist entries: "Husstand: <navn>" and each person (review 3: columns, not dropdowns).
+  const ownerNames = (i: Row) => {
+    const h = ownerHouseholds.data?.get(String(i.id));
+    return [...(h ? [`Husstand: ${h.name}`] : []), ...(owners.data?.get(String(i.id)) ?? []).map((p) => p.name)];
+  };
   const locations = useLocations();
   const locName = useMemo(() => new Map((locations.data ?? []).map((l) => [l.id, `${l.name}`])), [locations.data]);
-  const properties = useQuery({ queryKey: ["property", "list"], queryFn: () => listEntities(archive.db, "property", { orderBy: "name" }) });
-  const inProperty = useQuery({
-    queryKey: ["item", "inProperty", property],
-    queryFn: () => itemIdsInProperty(archive.db, property),
-    enabled: property !== "",
-  });
+  const propertyOf = useQuery({ queryKey: ["item", "propertyNames"], queryFn: () => itemPropertyNames(archive.db) });
   const receipts = useQuery({ queryKey: ["documents", "itemReceipts"], queryFn: () => itemsWithReceipt(archive.db) });
   const hasReceipt = receipts.data ?? new Set<string>();
   const thumbs = useThumbnails("item");
@@ -113,6 +109,8 @@ function Items() {
   // Sort and filter in every column header, as in all tables (Excel-style).
   const columns: ColumnDef<Row>[] = [
     { key: "name", label: "Navn", text: (i) => String(i.name ?? "") },
+    { key: "owners", label: "Ejere", text: (i) => ownerNames(i).join(", "), group: (i) => ownerNames(i) },
+    { key: "property", label: "Bolig", text: (i) => propertyOf.data?.get(String(i.id)) ?? "" },
     { key: "location", label: "Placering", text: (i) => locName.get(String(i.location_id)) ?? "" },
     { key: "purchased", label: "Købt", type: "date", text: (i) => formatDate(i.purchase_date as string), value: (i) => (i.purchase_date as string) ?? null },
     { key: "price", label: "Pris", type: "number", text: (i) => formatMoney(i.purchase_price_minor as number), value: (i) => (i.purchase_price_minor as number) ?? null },
@@ -120,7 +118,7 @@ function Items() {
   ];
   const table = useColumnTable(
     (items.data ?? []).filter(
-    (i) => (showComponents || q || !i.parent_item_id) && (!owner || ownedBy(i)) && (!property || (inProperty.data?.has(String(i.id)) ?? false)) && includesText(i, ["name", "brand", "model", "serial_number", "category"], q),
+    (i) => (showComponents || q || !i.parent_item_id) && includesText(i, ["name", "brand", "model", "serial_number", "category"], q),
     ),
     columns,
     { id: "items" },
@@ -163,39 +161,16 @@ function Items() {
             Træ
           </button>
         </div>
-        {view === "list" && ((persons.data ?? []).length > 0 || (households.data ?? []).length > 0) && (
-          <select aria-label="Ejer" value={owner} onChange={(e) => setOwner(e.target.value)}>
-            <option value="">Alle ejere</option>
-            {(households.data ?? []).map((h) => (
-              <option key={h.id} value={`h:${h.id}`}>
-                Husstand: {h.name}
-              </option>
-            ))}
-            {(persons.data ?? []).map((p) => (
-              <option key={String(p.id)} value={String(p.id)}>
-                {String(p.name)}
-              </option>
-            ))}
-          </select>
-        )}
-        {view === "list" && (properties.data ?? []).length > 0 && (
-          <select aria-label="Bolig" value={property} onChange={(e) => setProperty(e.target.value)}>
-            <option value="">Alle boliger</option>
-            {(properties.data ?? []).map((p) => (
-              <option key={String(p.id)} value={String(p.id)}>
-                {String(p.name)}
-              </option>
-            ))}
-          </select>
-        )}
         {view === "list" && componentCount.size > 0 && (
           <label className="inline small">
             <input type="checkbox" checked={showComponents} onChange={(e) => setShowComponents(e.target.checked)} /> Vis også komponenter
           </label>
         )}
-        <button className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
-          Ny genstand
-        </button>
+        <span className="table-toolbar-actions">
+          <NewButton onClick={() => setCreating(true)} disabled={archive.readOnly}>
+            Ny genstand
+          </NewButton>
+        </span>
       </div>
       {chosenIds.length > 0 && <BulkBar ids={chosenIds} onClear={() => setChosen(new Set())} />}
       <div className="split">
@@ -217,6 +192,7 @@ function Items() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={items} what="Genstandene" span={table.span} />
             {rows.map((i) => (
               <tr
                 key={String(i.id)}
@@ -241,16 +217,19 @@ function Items() {
                       <span className="text">{String(i.name)}</span>
                       {componentCount.get(String(i.id)) ? <span className="small muted">{componentCount.get(String(i.id)) === 1 ? "1 del" : `${componentCount.get(String(i.id))} dele`}</span> : null}
                       <DeadlineBadges item={i} />
-                      {ownerHouseholds.data?.get(String(i.id)) && <span className="tx-party household">{ownerHouseholds.data.get(String(i.id))!.name}</span>}
-                      {(owners.data?.get(String(i.id)) ?? []).length > 0 && (
-                        <span className="avatars">
-                          {(owners.data?.get(String(i.id)) ?? []).map((p) => (
-                            <Avatar key={p.id} name={p.name} />
-                          ))}
-                        </span>
-                      )}
                     </span>
                   </td>
+                  <td>
+                    {ownerHouseholds.data?.get(String(i.id)) && <span className="tx-party household">{ownerHouseholds.data.get(String(i.id))!.name}</span>}
+                    {(owners.data?.get(String(i.id)) ?? []).length > 0 && (
+                      <span className="avatars">
+                        {(owners.data?.get(String(i.id)) ?? []).map((p) => (
+                          <Avatar key={p.id} name={p.name} />
+                        ))}
+                      </span>
+                    )}
+                  </td>
+                  <td>{propertyOf.data?.get(String(i.id)) ?? "–"}</td>
                   <td>{locName.get(String(i.location_id)) ?? "–"}</td>
                   <td>{formatDate(i.purchase_date as string)}</td>
                   <td>{formatMoney(i.purchase_price_minor as number)}</td>
@@ -404,9 +383,13 @@ function Properties() {
   const locations = useLocations();
   return (
     <div>
-      <button className="primary" onClick={() => setEditing("new")} disabled={archive.readOnly}>
-        Ny bolig
-      </button>
+      <div className="row filters table-toolbar">
+        <span className="table-toolbar-actions">
+          <NewButton onClick={() => setEditing("new")} disabled={archive.readOnly}>
+            Ny bolig
+          </NewButton>
+        </span>
+      </div>
       {(props.data ?? []).map((p) => (
         <div key={String(p.id)} className="panel">
           <div className="header-row">
@@ -436,7 +419,7 @@ function Properties() {
             Tilføj rum/område
           </button>
           <h4>Opgaver og historik</h4>
-          <TasksTab targetType="property" targetId={String(p.id)} module="Vedligehold" />
+          <TasksTab targetType="property" targetId={String(p.id)} module={moduleDef("maintenance").label} />
           <HistoryTab targetType="property" targetId={String(p.id)} />
         </div>
       ))}
@@ -470,16 +453,32 @@ function BuildingParts() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
   const parts = useQuery({ queryKey: ["building_part", "list"], queryFn: () => listEntities(archive.db, "building_part", { orderBy: "name" }) });
-  const table = useColumnTable(parts.data ?? [], PART_COLUMNS, { id: "building_parts" });
-  const selectedId = params.get("part");
+  const [q, setQ] = useState("");
+  const table = useColumnTable(
+    useMemo(() => (parts.data ?? []).filter((p) => includesText(p, ["name", "kind", "notes"], q)), [parts.data, q]),
+    PART_COLUMNS,
+    { id: "building_parts" },
+  );
+  const selectedId = params.get("id");
   const selected = parts.data?.find((p) => p.id === selectedId);
   const thumbs = useThumbnails("building_part");
   const icons = useRecordIcons("building_part");
   return (
     <div>
-      <button className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
-        Ny bygningsdel
-      </button>
+      <TableToolbar
+        search={q}
+        onSearch={setQ}
+        placeholder="Søg i bygningsdele"
+        table={table}
+        total={parts.data?.length ?? 0}
+        shown={table.rows.length}
+        noun="bygningsdele"
+        actions={
+          <NewButton onClick={() => setCreating(true)} disabled={archive.readOnly}>
+            Ny bygningsdel
+          </NewButton>
+        }
+      />
       <div className="split">
         <table className="list">
           <thead>
@@ -488,8 +487,9 @@ function BuildingParts() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={parts} what="Bygningsdelene" span={table.span} />
             {table.rows.map((p) => (
-              <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ part: String(p.id) }))}>
+              <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ tab: "parts", id: String(p.id) }))}>
                 <Cells table={table}>
                   <td>
                     <span className="with-thumb">
@@ -502,6 +502,7 @@ function BuildingParts() {
                 </Cells>
               </tr>
             ))}
+            <NoMatchRow span={table.span} noun="bygningsdele" show={(parts.data?.length ?? 0) > 0 && table.rows.length === 0} />
           </tbody>
         </table>
         {selected && (
@@ -516,7 +517,7 @@ function BuildingParts() {
             <Tabs
               tabs={[
                 { id: "info", label: "Oplysninger", content: () => <EntityForm type="building_part" row={selected} /> },
-                { id: "tasks", label: "Opgaver", content: () => <TasksTab targetType="building_part" targetId={String(selected.id)} module="Vedligehold" /> },
+                { id: "tasks", label: "Opgaver", content: () => <TasksTab targetType="building_part" targetId={String(selected.id)} module={moduleDef("maintenance").label} /> },
                 { id: "hist", label: "Historik", content: () => <HistoryTab targetType="building_part" targetId={String(selected.id)} /> },
                 { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="building_part" targetId={String(selected.id)} /> },
               ]}
@@ -535,7 +536,7 @@ function BuildingParts() {
               await qc.invalidateQueries({ queryKey: ["documents"] });
               setPending([]);
               setCreating(false);
-              setParams({ part: String(r.id) });
+              setParams({ tab: "parts", id: String(r.id) });
             }}
             onCancel={() => setCreating(false)}
           />
@@ -568,16 +569,32 @@ function Pets() {
     queryKey: ["pet", "list"],
     queryFn: () => petsWithNames(archive.db),
   });
-  const table = useColumnTable(pets.data ?? [], PET_COLUMNS, { id: "pets" });
-  const selectedId = params.get("pet");
+  const [q, setQ] = useState("");
+  const table = useColumnTable(
+    useMemo(() => (pets.data ?? []).filter((p) => includesText(p, ["name", "species", "breed", "notes"], q)), [pets.data, q]),
+    PET_COLUMNS,
+    { id: "pets" },
+  );
+  const selectedId = params.get("id");
   const selected = pets.data?.find((p) => p.id === selectedId);
   const thumbs = useThumbnails("pet");
   const icons = useRecordIcons("pet");
   return (
     <div>
-      <button className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
-        Nyt husdyr
-      </button>
+      <TableToolbar
+        search={q}
+        onSearch={setQ}
+        placeholder="Søg i husdyr"
+        table={table}
+        total={pets.data?.length ?? 0}
+        shown={table.rows.length}
+        noun="husdyr"
+        actions={
+          <NewButton onClick={() => setCreating(true)} disabled={archive.readOnly}>
+            Nyt husdyr
+          </NewButton>
+        }
+      />
       <div className="split">
         <table className="list">
           <thead>
@@ -586,8 +603,9 @@ function Pets() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={pets} what="Husdyrene" span={table.span} />
             {table.rows.map((p) => (
-              <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ tab: "pets", pet: String(p.id) }))}>
+              <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ tab: "pets", id: String(p.id) }))}>
                 <Cells table={table}>
                   <td>
                     <span className="with-thumb">
@@ -604,6 +622,7 @@ function Pets() {
                 </Cells>
               </tr>
             ))}
+            <NoMatchRow span={table.span} noun="husdyr" show={(pets.data?.length ?? 0) > 0 && table.rows.length === 0} />
             {pets.data?.length === 0 && (
               <tr>
                 <td colSpan={table.span}>
@@ -644,7 +663,7 @@ function Pets() {
               await qc.invalidateQueries({ queryKey: ["documents"] });
               setPending([]);
               setCreating(false);
-              setParams({ tab: "pets", pet: String(r.id) });
+              setParams({ tab: "pets", id: String(r.id) });
             }}
             onCancel={() => setCreating(false)}
           />

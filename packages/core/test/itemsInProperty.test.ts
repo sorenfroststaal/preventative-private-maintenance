@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createEntity, itemIdsInProperty } from "../src";
+import { createEntity, itemIdsInProperty, itemPropertyNames } from "../src";
 import { ctxFor, newArchive } from "./helpers";
 
 describe("itemIdsInProperty", () => {
@@ -20,5 +20,14 @@ describe("itemIdsInProperty", () => {
 
     expect([...(await itemIdsInProperty(db, String(house.id)))].sort()).toEqual([washer.id, drill.id, bit.id].map(String).sort());
     expect([...(await itemIdsInProperty(db, String(cabin.id)))]).toEqual([String(grill.id)]);
+    // The Bolig column of the item list: the same placement rule, one property per item.
+    const names = await itemPropertyNames(db);
+    expect(Object.fromEntries([washer, drill, bit, grill].map((i) => [String(i.name), names.get(String(i.id))]))).toEqual({
+      Vaskemaskine: "Testhus",
+      Boremaskine: "Testhus",
+      Bor: "Testhus",
+      Grill: "Testsommerhus",
+    });
+    expect(names.size).toBe(4);
   });
 });

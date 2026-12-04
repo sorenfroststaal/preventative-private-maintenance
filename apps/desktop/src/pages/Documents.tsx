@@ -36,6 +36,8 @@ import { DOC_ROLES, optionLabel } from "../lib/entityFields";
 import { useInbox, useToast } from "../layout/Shell";
 import { FileTypeIcon, PageTitle, StatusBadge } from "../components/visual";
 import { askConfirm } from "../components/Confirm";
+import { QueryRow } from "../components/QueryState";
+import { ArchiveChosen, SelectionBar, useRowSelection } from "../components/Selection";
 
 const SOURCE_LABEL: Record<string, string> = { drop: "Træk og slip", inbox: "Indbakke", ai: "AI", bank_import: "Bankimport" };
 
@@ -129,6 +131,7 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
   const filtering = Boolean(q || unlinkedOnly || table.filtering);
   const selectedId = params.get("id");
   const selected = docs.data?.find((d) => d.id === selectedId);
+  const chosen = useRowSelection(rows.map((d) => ({ id: String(d.id), name: String(d.title ?? d.filename) })));
 
   const openInbox = () => {
     const dir = archive.path("indbakke");
@@ -178,16 +181,26 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
           <input type="checkbox" checked={unlinkedOnly} onChange={(e) => setUnlinkedOnly(e.target.checked)} /> Importkø (uden kobling)
         </label>
       </TableToolbar>
+      <SelectionBar count={chosen.ids.length} noun="dokumenter" onClear={chosen.clear}>
+        <ArchiveChosen type="document" ids={chosen.ids} one="dokument" many="dokumenter" onDone={chosen.clear} />
+      </SelectionBar>
       <div className="split">
-        <table className="list sortable" aria-label="Dokumenter">
+        <table className="list" aria-label="Dokumenter">
           <thead>
             <tr>
+              {chosen.head()}
               {table.heads()}
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={docs} what="Dokumenterne" span={table.span + 1} />
             {rows.map((d) => (
-              <tr key={String(d.id)} {...rowProps(d.id === selectedId, () => setParams({ id: String(d.id), ...(unlinkedOnly ? { queue: "1" } : {}) }))}>
+              <tr
+                key={String(d.id)}
+                {...rowProps(d.id === selectedId, () => setParams({ id: String(d.id), ...(unlinkedOnly ? { queue: "1" } : {}) }))}
+                className={chosen.rowClass(String(d.id), d.id === selectedId)}
+              >
+                {chosen.cell(String(d.id), String(d.title ?? d.filename))}
                 <Cells table={table}>
                   <td>
                     <span className="with-thumb">
@@ -219,10 +232,10 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
                 </Cells>
               </tr>
             ))}
-            <NoMatchRow span={table.span} noun="dokumenter" show={filtering && rows.length === 0} />
+            <NoMatchRow span={table.span + 1} noun="dokumenter" show={filtering && rows.length === 0} />
             {!filtering && rows.length === 0 && docs.data && (
               <tr className="no-match">
-                <td colSpan={table.span} className="muted">
+                <td colSpan={table.span + 1} className="muted">
                   Ingen dokumenter.
                 </td>
               </tr>

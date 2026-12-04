@@ -6,11 +6,13 @@ import { errorText, useSession } from "../app/session";
 import { EntityForm } from "../components/EntityForm";
 import { DocumentsTab } from "../components/DetailTabs";
 import { Empty, Modal, rowProps, Tabs } from "../components/ui";
+import { DetailPanel } from "../components/DetailPanel";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { fieldsFor, optionLabel } from "../lib/entityFields";
 import { formatDate, formatDateTime } from "../lib/format";
-import { PageHeader } from "../components/visual";
+import { PageHeader, NewButton } from "../components/visual";
+import { QueryRow } from "../components/QueryState";
 
 const TABS: { id: HealthTable; label: string; columns: string[] }[] = [
   { id: "health_visit", label: "Besøg", columns: ["visit_date", "kind", "reason", "notes"] },
@@ -25,8 +27,16 @@ const TABS: { id: HealthTable; label: string; columns: string[] }[] = [
 export function Health() {
   const session = useSession();
   const persons = useQuery({ queryKey: ["person", "health", session.user.id], queryFn: () => healthPersons(session.archive.db, session.user.id) });
-  const [params] = useSearchParams();
-  const [personId, setPersonId] = useState(params.get("person") ?? "");
+  // The person and the tab are in the address, so Tilbage and a reload keep them (review 14).
+  const [params, setParams] = useSearchParams();
+  const personId = params.get("person") ?? "";
+  const keep = (key: string, value: string) =>
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      next.set(key, value);
+      return next;
+    });
+  const setPersonId = (id: string) => keep("person", id);
   const current = persons.data?.find((p) => p.id === personId) ?? persons.data?.[0];
   return (
     <section>
@@ -53,6 +63,8 @@ export function Health() {
       {current && (
         <Tabs
           key={String(current.id)}
+          active={params.get("tab") ?? TABS[0]!.id}
+          onChange={(tab) => keep("tab", tab)}
           tabs={TABS.map((t) => ({ id: t.id, label: t.label, content: () => <HealthTab table={t.id} columns={t.columns} personId={String(current.id)} /> }))}
         />
       )}
@@ -110,12 +122,13 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
         shown={grid.rows.length}
         noun="registreringer"
         actions={
-          <button className="primary" onClick={() => setEditing("new")} disabled={session.archive.readOnly}>
-            Tilføj
-          </button>
+          <NewButton onClick={() => setEditing("new")} disabled={session.archive.readOnly}>
+            Ny registrering
+          </NewButton>
         }
       />
       {table === "health_measurement" && q.data && q.data.length > 0 && <MeasurementCharts rows={q.data} />}
+      <div className="split">
       <table className="list">
         <thead>
           <tr>
@@ -123,8 +136,9 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
           </tr>
         </thead>
         <tbody>
+          <QueryRow query={q} what="Oplysningerne" span={grid.span} />
           {grid.rows.map((r) => (
-            <tr key={String(r.id)} {...rowProps(false, () => setEditing(r))}>
+            <tr key={String(r.id)} {...rowProps(editing !== "new" && editing?.id === r.id, () => setEditing(r))}>
               <Cells table={grid}>
                 {columns.map((c) => (
                   <td key={c}>{cell(table, c, r[c])}</td>
@@ -142,22 +156,34 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
           )}
         </tbody>
       </table>
-      {editing && (
-        <Modal title={editing === "new" ? "Tilføj" : "Redigér"} onClose={() => setEditing(null)} wide>
+      {editing && editing !== "new" && (
+        <DetailPanel key={String(editing.id)} title={cell(table, columns[0]!, editing[columns[0]!]) || "Registrering"} onClose={() => setEditing(null)} wide>
           <EntityForm
             type={table}
-            row={editing === "new" ? null : editing}
+            row={editing}
             fixed={{ person_id: personId }}
-            defaults={table === "health_measurement" ? { measured_at: session.env.clock.nowIso() } : undefined}
             onSaved={() => setEditing(null)}
             onCancel={() => setEditing(null)}
           />
-          {editing !== "new" && (table === "health_visit" || table === "health_screening" || table === "health_vaccination" || table === "health_medication") && (
+          {(table === "health_visit" || table === "health_screening" || table === "health_vaccination" || table === "health_medication") && (
             <>
               <h3>Bilag</h3>
               <DocumentsTab targetType={table} targetId={String(editing.id)} roles={["letter", "report", "other"]} />
             </>
           )}
+        </DetailPanel>
+      )}
+      </div>
+      {editing === "new" && (
+        <Modal title="Ny registrering" onClose={() => setEditing(null)} wide>
+          <EntityForm
+            type={table}
+            row={null}
+            fixed={{ person_id: personId }}
+            defaults={table === "health_measurement" ? { measured_at: session.env.clock.nowIso() } : undefined}
+            onSaved={() => setEditing(null)}
+            onCancel={() => setEditing(null)}
+          />
         </Modal>
       )}
     </div>

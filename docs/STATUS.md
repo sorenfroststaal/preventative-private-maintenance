@@ -1,6 +1,25 @@
 # Status (branch `claude/app`)
 
-Opdateret: 04.12.2026, version 0.4.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 04.12.2026, version 0.5.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+
+## Ens UI, del 2 (gennemgang 04.12.2026, punkt 3, 5, 7, 8, 9 og 11–16)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| 3: Kolonnefiltre i stedet for rullelister i Kommunikation (status, kontakter), Genstande (ejere, bolig) og Gaver (givet/fået, person, år) | Opfyldt **[T]** | `useColumnTable` (`filters`, `setFilter`), `listCases` (`contact_paths`), `itemPropertyNames`; `rendered.test.tsx` (Kommunikation, items: Ejere/Bolig), `itemsInProperty.test.ts` |
+| 5: Én "Ny …"-knap i sidehovedet eller yderst i værktøjslinjen; *Ny opgave* i dialog | Opfyldt **[T]** | `NewButton` i `visual.tsx`; `uniformUi.test.tsx`, `rendered.test.tsx` (udlån, gaver, helbred) |
+| 7: Alle rækker bruger `rowProps` (klik, Enter, mellemrum); Helbred og Faste udgifter åbner sidepanelet | Opfyldt **[T]** | `ui.tsx`; `uniformUi.test.tsx`, `rendered.test.tsx` (Helbred: Diagnoser) |
+| 8: Overblik bruger `PageHeader`, også under indlæsning | Opfyldt | `Overview.tsx` |
+| 9: Modulet `maintenance` hedder *Arbejdsordrer* | Opfyldt **[T]** | `MODULE_LABELS`; `uniformUi.test.tsx` |
+| 11: *– vælg –* (påkrævet), *– ingen –* (valgfri), *Alle* (filter) og *+ Ny …* | Opfyldt **[T]** | `lib/choices.ts`; `uniformUi.test.tsx`, `rendered.test.tsx` (dropdowns, Nyt rum) |
+| 12: Tomme celler viser en grå *–* | Opfyldt **[T]** | `emptyCell` i `ColumnMenu.tsx`; `uniformUi.test.tsx` |
+| 13: *Indlæser…* og "… kunne ikke hentes" med *Prøv igen* i tabellerne | Opfyldt **[T]** | `QueryState.tsx`; `uniformUi.test.tsx`, `rendered.test.tsx` (D1) |
+| 14: `?tab=` og `?id=` overalt; gamle links omskrives; Helbred husker person og fane | Opfyldt **[T]** | `modernSearch` i `lib/routes.ts`, skallen; `uniformUi.test.tsx` |
+| 15: Fælles værdier for hjørner, skriftstørrelser og skygger; ingen farve-fallbacks; klassen `sortable` fjernet | Opfyldt **[T]** | `styles.css`, `timeline.css`; `stylesheet.test.ts` |
+| 16: Massevalg og *Arkivér…* i Arbejdsordrer og Dokumenter | Opfyldt **[T]** | `Selection.tsx`, `archiveEntities` (core); `archiveEntities.test.ts`, `rendered.test.tsx` |
+
+- Afvigelser og fortolkninger: AFVIGELSER F66.
+- Ikke kontrolleret i et rigtigt Tauri-vindue fra udviklingsmiljøet; dækket af de renderede tests.
 
 ## Ens UI og tabeller (ønsker og gennemgang 04.12.2026, migration 0028)
 

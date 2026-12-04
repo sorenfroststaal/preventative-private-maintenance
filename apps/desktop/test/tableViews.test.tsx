@@ -70,8 +70,8 @@ async function workOrders() {
   return table;
 }
 
-const headers = (table: HTMLElement) => [...table.querySelectorAll("thead th")].map((th) => th.getAttribute("data-col-key"));
-const firstRow = (table: HTMLElement) => [...table.querySelectorAll("tbody tr:first-child td")].map((td) => td.textContent);
+const headers = (table: HTMLElement) => [...table.querySelectorAll("thead th:not(.check-col)")].map((th) => th.getAttribute("data-col-key"));
+const firstRow = (table: HTMLElement) => [...table.querySelectorAll("tbody tr:first-child td:not(.check-col)")].map((td) => td.textContent);
 const titles = (table: HTMLElement) => [...table.querySelectorAll("tbody tr")].map((tr) => tr.textContent?.match(/Vis [AB]-(service|reparation)/)?.[0]);
 const openViews = (table: HTMLElement) => {
   fireEvent.click(within(table).getByRole("button", { name: "Visninger og kolonner" }));

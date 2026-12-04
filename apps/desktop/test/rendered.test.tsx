@@ -373,7 +373,7 @@ describe("phase 2b.9 – rendered components", () => {
     ).not.toBeNull();
   });
 
-  it("dropdowns: category from an editable list with '+ Tilføj ny…', and '+ Nyt rum…' creates a location and selects it", async () => {
+  it("dropdowns: category from an editable list with '+ Ny værdi…', and '+ Nyt rum…' creates a location and selects it", async () => {
     renderAt("/bolig");
     await settle("Bolig og inventar");
     fireEvent.click(screen.getAllByRole("button", { name: "Ny genstand" })[0]!);
@@ -382,7 +382,9 @@ describe("phase 2b.9 – rendered components", () => {
     await waitFor(() =>
       expect([...category.options].map((o) => o.textContent)).toContain("Hvidevarer"),
     );
-    expect([...category.options].at(-1)?.textContent).toBe("+ Tilføj ny…");
+    expect([...category.options].at(-1)?.textContent).toBe("+ Ny værdi…");
+    // An optional field offers "– ingen –" as its empty choice, a required one "– vælg –" (review 11).
+    expect(category.options[0]?.textContent).toBe("– ingen –");
     fireEvent.change(category, { target: { value: "__new__" } });
     fireEvent.change(within(dialog).getByPlaceholderText("Ny værdi"), {
       target: { value: "Smarthome" },
@@ -774,8 +776,8 @@ describe("phase 2b.9 – rendered components", () => {
   it("lending: lend a thing to a free name, see it in the list and on the calendar, mark it as returned", async () => {
     const { container } = renderAt("/bolig?tab=lending");
     await settle("Bolig og inventar");
-    fireEvent.click(await screen.findByRole("button", { name: "Lån noget ud" }));
-    const dialog = await screen.findByRole("dialog", { name: "Lån noget ud" });
+    fireEvent.click(await screen.findByRole("button", { name: "Nyt udlån" }));
+    const dialog = await screen.findByRole("dialog", { name: "Nyt udlån" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Registrér udlån" }));
     expect(await within(dialog).findByText(/Vælg en genstand/)).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText("Eller beskriv tingen"), {
@@ -987,8 +989,8 @@ describe("phase 2b.9 – rendered components", () => {
     renderAt("/helbred");
     await settle("Helbred");
     fireEvent.click(await screen.findByRole("tab", { name: "Diagnoser" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Tilføj" }));
-    const dialog = await screen.findByRole("dialog", { name: "Tilføj" });
+    fireEvent.click(await screen.findByRole("button", { name: "Ny registrering" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny registrering" });
     fireEvent.change(within(dialog).getByLabelText(/^Diagnose/), { target: { value: "Astma" } });
     fireEvent.change(within(dialog).getByLabelText(/^Kode/), { target: { value: "J45" } });
     fireEvent.change(within(dialog).getByLabelText(/^Stillet$/), { target: { value: "2024-03-01" } });
@@ -1002,7 +1004,8 @@ describe("phase 2b.9 – rendered components", () => {
     const row = (await screen.findByText("Astma")).closest("tr")!;
     expect(within(row).getByText("Aktiv")).toBeInTheDocument();
     fireEvent.click(row);
-    const edit = await screen.findByRole("dialog", { name: "Redigér" });
+    // An existing record opens in the detail panel to the right, as on every other page (review 7).
+    const edit = await screen.findByRole("complementary", { name: "Astma" });
     fireEvent.change(within(edit).getByLabelText(/^Ophørt/), { target: { value: "2026-11-01" } });
     fireEvent.click(within(edit).getByRole("button", { name: /Gem/ }));
     expect(await screen.findByText("Ophørt 01.11.2026")).toBeInTheDocument();
@@ -1028,7 +1031,7 @@ describe("phase 2b.9 – rendered components", () => {
     );
     const parent = within(dialog).getByLabelText(/^Del af/) as HTMLSelectElement;
     await waitFor(() =>
-      expect([...parent.options].map((o) => o.textContent)).toEqual(["– vælg –", "Rumtest-køkken"]),
+      expect([...parent.options].map((o) => o.textContent)).toEqual(["– ingen –", "Rumtest-køkken"]),
     );
     fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Rumtest-skab" } });
     fireEvent.change(parent, { target: { value: parent.options[1]!.value } });
@@ -1081,7 +1084,34 @@ describe("phase 2b.9 – rendered components", () => {
     await archive.db.execute("UPDATE property SET archived_at = 'x' WHERE id = ?", [String(house.id)]);
   });
 
-  it("items: several owners can be chosen; the list can be filtered by person and shows the owner's initials", async () => {
+  it("work orders and documents: several rows can be chosen and archived together (review 16)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    for (const t of ["Masse-A", "Masse-B", "Masse-C"]) await createEntity(ctx, "work_order", { title: t, kind: "repair", reported_date: "2026-11-01" });
+    renderAt("/arbejdsordrer");
+    await settle("Arbejdsordrer");
+    const table = await screen.findByRole("table", { name: "Arbejdsordrer" });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Masse-" } });
+    await waitFor(() => expect(within(table).getAllByRole("checkbox", { name: /^Vælg Masse-/ })).toHaveLength(3));
+    fireEvent.click(within(table).getByRole("checkbox", { name: "Vælg Masse-A" }));
+    fireEvent.click(within(table).getByRole("checkbox", { name: "Vælg Masse-B" }));
+    const bar = screen.getByRole("toolbar", { name: "Handlinger for valgte arbejdsordrer" });
+    expect(within(bar).getByText("2 valgt")).toBeInTheDocument();
+    fireEvent.click(within(bar).getByRole("button", { name: "Arkivér…" }));
+    const confirm = await screen.findByRole("dialog", { name: "Arkivér 2 arbejdsordrer?" });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Arkivér" }));
+    await waitFor(async () =>
+      expect((await archive.db.select<{ title: string }>("SELECT title FROM work_order WHERE archived_at IS NOT NULL AND title LIKE 'Masse-%' ORDER BY title")).map((r) => r.title)).toEqual(["Masse-A", "Masse-B"]),
+    );
+    await waitFor(() => expect(within(table).getAllByRole("checkbox", { name: /^Vælg Masse-/ })).toHaveLength(1));
+    expect(screen.queryByRole("toolbar", { name: "Handlinger for valgte arbejdsordrer" })).toBeNull();
+    cleanup();
+    renderAt("/dokumenter");
+    await settle("Dokumenter");
+    const docs = await screen.findByRole("table", { name: "Dokumenter" });
+    expect(within(docs).getByRole("checkbox", { name: "Vælg alle viste" })).toBeInTheDocument();
+  });
+
+  it("items: several owners can be chosen; the Ejere column filters by person and shows the owner's initials", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const owner = await createEntity(ctx, "person", { name: "Ejer Testesen" });
     const other = await createEntity(ctx, "person", { name: "Anden Ejer" });
@@ -1089,11 +1119,11 @@ describe("phase 2b.9 – rendered components", () => {
     await setPersonLinks(ctx, "item", String(bike.id), [String(owner.id)]);
     renderAt("/bolig");
     await settle("Bolig og inventar");
-    const filter = (await screen.findByLabelText("Ejer")) as HTMLSelectElement;
-    await waitFor(() =>
-      expect([...filter.options].map((o) => o.textContent)).toContain("Ejer Testesen"),
-    );
-    fireEvent.change(filter, { target: { value: String(owner.id) } });
+    // No dropdown filters next to the column filters (review 3).
+    expect(screen.queryByLabelText("Ejer")).toBeNull();
+    const list = await screen.findByRole("table");
+    await waitFor(() => expect(checklistOf(list, "Ejere")).toContain("Ejer Testesen"));
+    checkOnly(list, "Ejere", ["Ejer Testesen"]);
     const rows = screen.getAllByRole("row").slice(1);
     expect(rows).toHaveLength(1);
     expect(within(rows[0]!).getByRole("img", { name: "Ejer Testesen" }).textContent).toBe("ET");
@@ -1117,7 +1147,7 @@ describe("phase 2b.9 – rendered components", () => {
     );
   });
 
-  it("items: a whole household can own an item or component, shown in the list and usable as owner filter", async () => {
+  it("items: a whole household can own an item or component, shown in the list and usable in the Ejere filter", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const home = await createEntity(ctx, "household", { name: "Husstandstest-hjem", address: "Eksempelvej 1, 8000 Aarhus C" });
     const tv = await createEntity(ctx, "item", { name: "Husstandstest-TV" });
@@ -1129,11 +1159,11 @@ describe("phase 2b.9 – rendered components", () => {
     fireEvent.click(within(group).getByRole("button", { name: /Husstandstest-hjem/ }));
     await waitFor(async () => expect((await itemHouseholds(archive.db)).get(String(remote.id))?.id).toBe(String(home.id)));
     await waitFor(() => expect(within(group).getByRole("button", { name: /Husstandstest-hjem/ })).toHaveAttribute("aria-pressed", "true"));
-    // The owner filter offers the household; the component shows when components are included.
-    const filter = (await screen.findByLabelText("Ejer")) as HTMLSelectElement;
-    await waitFor(() => expect([...filter.options].map((o) => o.textContent)).toContain("Husstand: Husstandstest-hjem"));
-    fireEvent.change(filter, { target: { value: `h:${String(home.id)}` } });
+    // The Ejere column offers the household; the component shows when components are included.
     fireEvent.click(screen.getByLabelText(/Vis også komponenter/));
+    const list = screen.getAllByRole("table")[0]!;
+    await waitFor(() => expect(checklistOf(list, "Ejere")).toContain("Husstand: Husstandstest-hjem"));
+    checkOnly(list, "Ejere", ["Husstand: Husstandstest-hjem"]);
     const rows = screen.getAllByRole("row").slice(1);
     expect(rows).toHaveLength(1);
     expect(within(rows[0]!).getByText("Husstandstest-hjem")).toBeTruthy();
@@ -1143,7 +1173,7 @@ describe("phase 2b.9 – rendered components", () => {
     await archive.db.execute("UPDATE household SET archived_at = 'x' WHERE id = ?", [String(home.id)]);
   });
 
-  it("items: the list can be filtered by bolig, including rooms nested under its rooms", async () => {
+  it("items: the Bolig column filters by property, including rooms nested under its rooms", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const house = await createEntity(ctx, "property", { name: "Filterhus", kind: "house" });
     const cabin = await createEntity(ctx, "property", { name: "Filtersommerhus", kind: "summerhouse" });
@@ -1155,9 +1185,9 @@ describe("phase 2b.9 – rendered components", () => {
     await createEntity(ctx, "item", { name: "Filtertest-plæneklipper", location_id: String(shed.id) });
     renderAt("/bolig");
     await settle("Bolig og inventar");
-    const filter = (await screen.findByLabelText("Bolig")) as HTMLSelectElement;
-    await waitFor(() => expect([...filter.options].map((o) => o.textContent)).toContain("Filterhus"));
-    fireEvent.change(filter, { target: { value: String(house.id) } });
+    const list = await screen.findByRole("table");
+    await waitFor(() => expect(checklistOf(list, "Bolig")).toContain("Filterhus"));
+    checkOnly(list, "Bolig", ["Filterhus"]);
     await waitFor(() =>
       expect(screen.getAllByRole("row").slice(1).map((r) => within(r).queryByText(/^Filtertest-/)?.textContent).filter(Boolean).sort()).toEqual([
         "Filtertest-strygejern",
@@ -1165,7 +1195,7 @@ describe("phase 2b.9 – rendered components", () => {
       ]),
     );
     expect(screen.getAllByRole("row")).toHaveLength(3);
-    fireEvent.change(filter, { target: { value: String(cabin.id) } });
+    checkOnly(list, "Bolig", ["Filtersommerhus"]);
     await screen.findByText("Filtertest-plæneklipper");
     expect(screen.queryByText("Filtertest-støvsuger")).toBeNull();
     for (const p of [house, cabin]) await archive.db.execute("UPDATE property SET archived_at = 'x' WHERE id = ?", [String(p.id)]);
@@ -1274,12 +1304,12 @@ describe("phase 2b.9 – rendered components", () => {
     renderAt("/okonomi?tab=recurring");
     await settle("Økonomi");
     fireEvent.change(await screen.findByPlaceholderText("Søg i faste udgifter"), { target: { value: "Sort-" } });
-    const names = () => [...document.querySelectorAll("table.sortable tbody tr td:first-child")].map((td) => td.textContent?.match(/Sort-[ABC]/)?.[0]).filter(Boolean);
+    const names = () => [...document.querySelectorAll('table[aria-label="Faste udgifter"] tbody tr td:first-child')].map((td) => td.textContent?.match(/Sort-[ABC]/)?.[0]).filter(Boolean);
     await waitFor(() => expect(names()).toEqual(["Sort-A", "Sort-B", "Sort-C"]));
     const elRow = screen.getByText("Sort-A el").closest("tr")!;
     expect(elRow.textContent).toContain("PBS-test");
     expect(elRow.textContent).toContain("Kanalkonto");
-    const recTable = document.querySelector<HTMLElement>("table.sortable")!;
+    const recTable = document.querySelector<HTMLElement>('table[aria-label="Faste udgifter"]')!;
     sortColumn(recTable, "Pr. måned", -1);
     expect(names()).toEqual(["Sort-A", "Sort-C", "Sort-B"]);
     expect(within(recTable).getByRole("button", { name: /^Pr\. måned/ }).closest("th")).toHaveAttribute("aria-sort", "descending");
@@ -1494,7 +1524,7 @@ describe("phase 2b.9 – rendered components", () => {
     await settle("Arbejdsordrer");
     fireEvent.change(screen.getByPlaceholderText(/^Søg/), { target: { value: "Wosort" } });
     const table = await screen.findByRole("table", { name: "Arbejdsordrer" });
-    const titles = () => [...table.querySelectorAll("tbody tr td:first-child")].map((td) => td.textContent?.replace("Wosort ", ""));
+    const titles = () => [...table.querySelectorAll("tbody tr td:nth-child(2)")].map((td) => td.textContent?.replace("Wosort ", ""));
     // Newest first by default.
     await waitFor(() => expect(titles()).toEqual(["C-tilsyn", "B-service", "D-tagrende", "A-installation"]));
     sortColumn(table, "Titel", 1);
@@ -1911,8 +1941,8 @@ describe("phase 2b.9 – rendered components", () => {
     expect(within(row).getByText(/Gavetest Ven/)).toBeTruthy();
     expect(within(row).getByText("Jul")).toBeTruthy();
     expect(screen.getByRole("heading", { name: /Pr. person/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Registrér gave" }));
-    const dialog = await screen.findByRole("dialog", { name: "Registrér gave" });
+    fireEvent.click(screen.getByRole("button", { name: "Ny gave" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny gave" });
     const who = within(dialog).getByLabelText(/^Person/) as HTMLSelectElement;
     await waitFor(() =>
       expect([...who.options].map((o) => o.textContent)).toContain("Gavetest Ven"),
@@ -1947,8 +1977,10 @@ describe("phase 2b.9 – rendered components", () => {
     // A failed list on the page leaves a banner (not only a toast that disappears).
     const items = lastQueryClient.getQueryCache().find({ queryKey: ["item", "list"] })!;
     items.setState({ status: "error", error: new Error("x"), data: undefined });
-    expect(await screen.findByText(/Noget kunne ikke hentes/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Prøv igen" }));
+    const banner = (await screen.findByText(/Noget kunne ikke hentes/)).closest<HTMLElement>(".load-error")!;
+    // The table itself says what failed instead of showing an empty list (review 13).
+    expect(await screen.findByText(/Genstandene kunne ikke hentes/)).toBeTruthy();
+    fireEvent.click(within(banner).getByRole("button", { name: "Prøv igen" }));
     await waitFor(() => expect(screen.queryByText(/Noget kunne ikke hentes/)).toBeNull());
     const m = lastQueryClient
       .getMutationCache()
@@ -2254,11 +2286,11 @@ describe("phase 2b.9 – rendered components", () => {
     await settle("Indstillinger");
     expect(screen.queryByRole("button", { name: "Tilføj person" })).toBeNull();
     expect(screen.getByRole("link", { name: "Lister → Personer" }).getAttribute("href")).toContain(
-      "liste=person",
+      "tab=person",
     );
     expect(
       screen.getByRole("link", { name: "Lister → Økonomikategorier" }).getAttribute("href"),
-    ).toContain("liste=category");
+    ).toContain("tab=category");
     expect(screen.queryByText("Ny kategori")).toBeNull();
   });
   it("E2: mobile access does not start by itself on another network and the panel says why", async () => {
@@ -2718,10 +2750,24 @@ describe("Kommunikation (migration 0020)", () => {
     await addCaseContact(ctx, String(c.id), String(mette.id));
     await createEntry(ctx, { case_id: String(c.id), entry_date: "2026-11-02", direction: "out", channel: "digital_post", subject: "Ansøgning sendt" }, { waitForReply: true });
 
+    const done = await createCase(ctx, { title: "Afsluttet testsag", category: "other", opened_date: "2026-10-01" });
+    await archive.db.execute("UPDATE comm_case SET status = 'closed', closed_date = '2026-10-15' WHERE id = ?", [String(done.id)]);
+
     const { container } = renderAt("/kommunikation");
     await settle("Kommunikation");
     const row = (await screen.findByText("Sag om støtte", { selector: "td" })).closest("tr")!;
     expect(within(row).getByText("Kommune")).toBeInTheDocument();
+    // Status and contacts are column filters, not dropdowns (review 3): the standard view leaves closed cases out,
+    // and the Kontakter column lists the body and every contact on a case.
+    expect(screen.queryByRole("combobox", { name: "Status" })).toBeNull();
+    expect(screen.queryByText("Afsluttet testsag")).toBeNull();
+    const cases = row.closest("table")!;
+    expect(checklistOf(cases, "Kontakter")).toEqual(expect.arrayContaining(["Kommune Test", "Kommune Test › Sagsbehandler Test"]));
+    fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre" }));
+    expect(await screen.findByText("Afsluttet testsag")).toBeInTheDocument();
+    checkOnly(cases, "Kontakter", ["Kommune Test › Sagsbehandler Test"]);
+    expect(screen.queryByText("Afsluttet testsag")).toBeNull();
+    expect(screen.getByText("Sag om støtte", { selector: "td" })).toBeInTheDocument();
     expect(within(row).getByText("Afventer svar")).toBeInTheDocument();
     fireEvent.click(row);
     const detail = await screen.findByRole("complementary", { name: "Sag om støtte" });

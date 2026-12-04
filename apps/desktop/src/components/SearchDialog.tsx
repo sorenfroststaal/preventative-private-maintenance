@@ -7,21 +7,18 @@ import { Modal } from "./ui";
 import { ModuleIcon } from "./visual";
 import { uiModuleOf } from "../lib/modules";
 import { routeFor } from "../lib/routes";
+import { MODULE_LABELS } from "../lib/format";
 
+/** The module names of the menu (Arbejdsordrer, not "Vedligehold"), plus the search-only groups. */
 const MODULE_LABEL: Record<string, string> = {
-  home: "Bolig og inventar",
-  maintenance: "Vedligehold",
-  vehicle: "Bil",
-  finance: "Økonomi",
-  insurance: "Forsikring",
-  health: "Helbred",
+  ...MODULE_LABELS,
   documents: "Dokumenter",
   food: "Madplan",
   core: "Personer og virksomheder",
 };
 
 function route(hit: SearchHit): string {
-  if (hit.type === "person") return "/lister?liste=person";
+  if (hit.type === "person") return "/lister?tab=person";
   const r = routeFor(hit.type, hit.id);
   if (r !== "/") return r;
   return hit.module === "health" ? "/helbred" : "/indstillinger";
