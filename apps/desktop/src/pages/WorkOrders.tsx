@@ -15,6 +15,7 @@ import { CLAIM_STATUS, fieldsFor, optionLabel, WO_KIND, WO_STATUS } from "../lib
 import { formatDate, formatDateTime, formatMoney } from "../lib/format";
 import { useToast } from "../layout/Shell";
 import { EmptyState, PageTitle } from "../components/visual";
+import { QueryRow } from "../components/QueryState";
 
 const TARGET_LABEL: Record<string, string> = { property: "Bolig", building_part: "Bygningsdel", item: "Genstand", vehicle: "Bil" };
 const TARGET_LABEL_COL: Record<string, string> = { property: "name", building_part: "name", item: "name", vehicle: "name" };
@@ -65,6 +66,7 @@ export function WorkOrders() {
             <tr>{table.heads()}</tr>
           </thead>
           <tbody>
+            <QueryRow query={list} what="Arbejdsordrerne" span={table.span} />
             {rows.map((w) => (
               <tr key={String(w.id)} {...rowProps(w.id === selectedId, () => setParams({ id: String(w.id) }))}>
                 {table.cells([

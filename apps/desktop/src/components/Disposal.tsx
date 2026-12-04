@@ -21,6 +21,7 @@ import { Cells, useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { EmptyState, TextIconButton } from "./visual";
 import { RefSelect } from "./EntityForm";
 import { formatDate, formatDateTime, formatMoney } from "../lib/format";
+import { QueryRow } from "./QueryState";
 
 type Choice = DisposalKind | "archive" | "delete";
 
@@ -240,7 +241,6 @@ export function ArchiveTab() {
         <SearchBox value={q} onChange={setQ} placeholder="Søg i arkivet" />
         {totalSold > 0 && <span className="muted small">Solgt for i alt {formatMoney(totalSold)}</span>}
       </div>
-      {list.isError && <p className="error">Arkivet kunne ikke hentes: {errorText(list.error)}</p>}
       {list.data && rows.length === 0 && !q ? (
         <EmptyState module="home" text="Når du arkiverer ting, du har givet væk, solgt eller smidt ud, kan du finde dem her igen." />
       ) : (
@@ -253,6 +253,7 @@ export function ArchiveTab() {
                 </tr>
               </thead>
               <tbody>
+                <QueryRow query={list} what="Arkivet" span={table.span} />
                 {table.rows.map((r) => (
                   <tr key={r.id} {...rowProps(r.id === selected, () => setSelected(r.id))}>
                     <Cells table={table}>

@@ -18,6 +18,7 @@ import { ArchiveButton } from "../components/ArchiveButton";
 import { attachPending, PendingAttachments, PhotoStrip, type PendingFile } from "../components/Attachments";
 import { useToast } from "../layout/Shell";
 import { EmptyState, PageTitle } from "../components/visual";
+import { QueryRow } from "../components/QueryState";
 
 /** Columns with the shared sort and filter menu (Excel-style). */
 const VEHICLE_COLUMNS: ColumnDef<Row>[] = [
@@ -80,6 +81,7 @@ export function Vehicles() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={list} what="Bilerne" span={table.span} />
             {table.rows.map((v) => (
               <tr key={String(v.id)} {...rowProps(v.id === selectedId, () => setParams({ id: String(v.id) }))}>
                 <Cells table={table}>

@@ -21,6 +21,7 @@ import { includesText, rowProps } from "../components/ui";
 import { DetailPanel } from "../components/DetailPanel";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { askConfirm } from "../components/Confirm";
+import { QueryRow } from "../components/QueryState";
 
 /** Columns of the task list, with the shared sort and filter menu (Excel-style). */
 const TASK_COLUMNS: ColumnDef<TaskListRow>[] = [
@@ -70,6 +71,7 @@ export function Tasks() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={tasks} what="Opgaverne" span={table.span} />
             {rows.map((t) => (
               <tr key={t.task_id} {...rowProps(t.task_id === selectedId, () => setParams({ task: t.task_id }))}>
                 <Cells table={table}>

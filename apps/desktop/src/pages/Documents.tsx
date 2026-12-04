@@ -36,6 +36,7 @@ import { DOC_ROLES, optionLabel } from "../lib/entityFields";
 import { useInbox, useToast } from "../layout/Shell";
 import { FileTypeIcon, PageTitle, StatusBadge } from "../components/visual";
 import { askConfirm } from "../components/Confirm";
+import { QueryRow } from "../components/QueryState";
 
 const SOURCE_LABEL: Record<string, string> = { drop: "Træk og slip", inbox: "Indbakke", ai: "AI", bank_import: "Bankimport" };
 
@@ -186,6 +187,7 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={docs} what="Dokumenterne" span={table.span} />
             {rows.map((d) => (
               <tr key={String(d.id)} {...rowProps(d.id === selectedId, () => setParams({ id: String(d.id), ...(unlinkedOnly ? { queue: "1" } : {}) }))}>
                 <Cells table={table}>

@@ -28,6 +28,7 @@ import { DocumentsTab } from "../components/DetailTabs";
 import { COMM_CATEGORY_OPTIONS, COMM_CHANNEL_OPTIONS, COMM_STATUS_OPTIONS, optionLabel } from "../lib/entityFields";
 import { formatDate } from "../lib/format";
 import { askConfirm } from "../components/Confirm";
+import { QueryRow } from "../components/QueryState";
 
 const COMM_ROLES = ["letter", "report", "contract", "certificate", "invoice", "receipt", "photo", "other"];
 const INVALIDATE = [["comm"], ["calendar"], ["dashboard"]];
@@ -123,7 +124,6 @@ export function Communication() {
               <RefSelect type="contact" labelCol="name" value={contactId} onChange={setContactId} emptyLabel="Alle instanser og kontakter" allowCreate={false} />
             </span>
           </div>
-          {cases.isError && <p className="error">Sagerne kunne ikke hentes: {errorText(cases.error)}</p>}
           <div className="split">
             <table className="list">
               <thead>
@@ -132,6 +132,7 @@ export function Communication() {
                 </tr>
               </thead>
               <tbody>
+                <QueryRow query={cases} what="Sagerne" span={table.span} />
                 {shown.map((c) => (
                   <tr key={c.id} {...rowProps(c.id === selectedId, () => open(c.id))}>
                     <Cells table={table}>

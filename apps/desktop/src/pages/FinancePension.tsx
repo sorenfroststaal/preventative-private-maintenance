@@ -14,6 +14,7 @@ import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu"
 import { StatusBadge } from "../components/visual";
 import { formatDate, formatMoney } from "../lib/format";
 import { optionLabel, PENSION_KINDS, TESTAMENT_FORMS, TESTAMENT_KINDS } from "../lib/entityFields";
+import { QueryRow } from "../components/QueryState";
 
 function Kpi({ n, label }: { n: string; label: string }) {
   return (
@@ -151,6 +152,7 @@ export function Pensions() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={q} what="Pensionsordningerne" span={table.span} />
             {table.rows.map((p) => (
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => select(String(p.id)))}>
                 <Cells table={table}>
@@ -312,6 +314,7 @@ export function Testaments() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={q} what="Testamenterne" span={table.span} />
             {table.rows.map((t) => (
               <tr
                 key={String(t.id)}

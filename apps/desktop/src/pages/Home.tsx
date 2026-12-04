@@ -27,6 +27,8 @@ import { GiftsTab } from "../components/Gifts";
 import { ArchiveTab, DisposeButton } from "../components/Disposal";
 import { BulkBar, ComponentPath, ComponentsTab, DeadlineBadges, DeadlinePanel, ItemTree, ItemWorkOrders } from "../components/Components";
 import { ItemDefects } from "../components/Defects";
+import { moduleDef } from "../lib/modules";
+import { QueryRow } from "../components/QueryState";
 
 export function Home() {
   const [params, setParams] = useSearchParams();
@@ -217,6 +219,7 @@ function Items() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={items} what="Genstandene" span={table.span} />
             {rows.map((i) => (
               <tr
                 key={String(i.id)}
@@ -436,7 +439,7 @@ function Properties() {
             Tilføj rum/område
           </button>
           <h4>Opgaver og historik</h4>
-          <TasksTab targetType="property" targetId={String(p.id)} module="Vedligehold" />
+          <TasksTab targetType="property" targetId={String(p.id)} module={moduleDef("maintenance").label} />
           <HistoryTab targetType="property" targetId={String(p.id)} />
         </div>
       ))}
@@ -488,6 +491,7 @@ function BuildingParts() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={parts} what="Bygningsdelene" span={table.span} />
             {table.rows.map((p) => (
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ part: String(p.id) }))}>
                 <Cells table={table}>
@@ -516,7 +520,7 @@ function BuildingParts() {
             <Tabs
               tabs={[
                 { id: "info", label: "Oplysninger", content: () => <EntityForm type="building_part" row={selected} /> },
-                { id: "tasks", label: "Opgaver", content: () => <TasksTab targetType="building_part" targetId={String(selected.id)} module="Vedligehold" /> },
+                { id: "tasks", label: "Opgaver", content: () => <TasksTab targetType="building_part" targetId={String(selected.id)} module={moduleDef("maintenance").label} /> },
                 { id: "hist", label: "Historik", content: () => <HistoryTab targetType="building_part" targetId={String(selected.id)} /> },
                 { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="building_part" targetId={String(selected.id)} /> },
               ]}
@@ -586,6 +590,7 @@ function Pets() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={pets} what="Husdyrene" span={table.span} />
             {table.rows.map((p) => (
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ tab: "pets", pet: String(p.id) }))}>
                 <Cells table={table}>

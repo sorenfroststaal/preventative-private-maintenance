@@ -13,6 +13,7 @@ import { EmptyState, StatusBadge, TextIconButton } from "./visual";
 import { EntityForm, RefSelect } from "./EntityForm";
 import { formatDate, formatMoney } from "../lib/format";
 import type { GiftRow } from "@ppm/core";
+import { QueryRow } from "./QueryState";
 
 type GiftSummaryRow = Awaited<ReturnType<typeof giftSummary>>[number];
 
@@ -99,7 +100,6 @@ export function GiftsTab() {
           ))}
         </select>
       </TableToolbar>
-      {all.isError && <p className="error">Gaverne kunne ikke hentes: {errorText(all.error)}</p>}
       {all.data?.length === 0 ? (
         <EmptyState
           module="home"
@@ -118,6 +118,7 @@ export function GiftsTab() {
                 </tr>
               </thead>
               <tbody>
+                <QueryRow query={all} what="Gaverne" span={table.span} />
                 {shown.map((g) => (
                   <tr key={g.id} {...rowProps(g.id === selectedId, () => open(g.id))}>
                     <Cells table={table}>

@@ -32,6 +32,7 @@ import { DISPLAY_LABEL, SeriesDialog } from "./SeriesDialog";
 import { TimelineChart, TimelineTable } from "./TimelineChart";
 import { seriesColors } from "./chartMath";
 import "./timeline.css";
+import { Loading } from "../QueryState";
 
 const SOURCE_MIME = "application/x-ppm-timeline-source";
 const ROW_MIME = "application/x-ppm-timeline-row";
@@ -139,7 +140,7 @@ export function TimelinePanel() {
     return (
       <div className="panel module ot-panel" style={moduleStyle("overview")}>
         <h2>Tidslinje</h2>
-        <p className="muted">Indlæser…</p>
+        <Loading />
       </div>
     );
   }
@@ -361,7 +362,7 @@ export function TimelinePanel() {
               <TimelineChart key={JSON.stringify([work.series, work.range, work.granularity, work.filters, work.options, zoom])} data={dataQ.data} layout={work} colors={colors} today={today} title={`Tidslinje: ${work.name}`} onZoom={(from, to) => setZoom({ from, to })} onPick={hasFinance ? openPeriod : undefined} />
             )
           ) : (
-            <p className="muted">Indlæser…</p>
+            <Loading />
           )}
           {work.series.length > 0 && (
             <div className="ot-legend" role="group" aria-label="Serier">

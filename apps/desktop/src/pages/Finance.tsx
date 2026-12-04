@@ -86,6 +86,7 @@ import { DetailPanel } from "../components/DetailPanel";
 import { Archive } from "lucide-react";
 import { Pensions, Testaments } from "./FinancePension";
 import { askConfirm } from "../components/Confirm";
+import { QueryRow } from "../components/QueryState";
 
 export function Finance() {
   const [params, setParams] = useSearchParams();
@@ -270,6 +271,7 @@ function Transactions() {
           </tr>
         </thead>
         <tbody>
+          <QueryRow query={list} what="Posteringerne" span={table.span} />
           {rows.map((t) => (
             <tr key={String(t.id)}>
               <Cells table={table}>
@@ -1315,6 +1317,7 @@ function Recurring() {
           </tr>
         </thead>
         <tbody>
+          <QueryRow query={fixed} what="De faste udgifter" span={table.span} />
           {items.map((r) => (
             <tr key={String(r.id)} tabIndex={0} onClick={() => setEditing(r)} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && setEditing(r)}>
               <Cells table={table}>
@@ -1789,6 +1792,7 @@ function Loans() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={q} what="Lånene" span={loanTable.span} />
             {loanTable.rows.map((l) => (
               <tr key={String(l.id)} {...rowProps(l.id === selectedId, () => select(String(l.id)))}>
                 <Cells table={loanTable}>

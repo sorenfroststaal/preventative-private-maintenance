@@ -11,6 +11,7 @@ import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu"
 import { fieldsFor, optionLabel } from "../lib/entityFields";
 import { formatDate, formatDateTime } from "../lib/format";
 import { PageHeader } from "../components/visual";
+import { QueryRow } from "../components/QueryState";
 
 const TABS: { id: HealthTable; label: string; columns: string[] }[] = [
   { id: "health_visit", label: "Besøg", columns: ["visit_date", "kind", "reason", "notes"] },
@@ -123,6 +124,7 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
           </tr>
         </thead>
         <tbody>
+          <QueryRow query={q} what="Oplysningerne" span={grid.span} />
           {grid.rows.map((r) => (
             <tr key={String(r.id)} {...rowProps(false, () => setEditing(r))}>
               <Cells table={grid}>

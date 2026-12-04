@@ -22,6 +22,7 @@ import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu"
 import { comparator } from "../lib/columnFilter";
 import { IconButton, PageHeader, StatusBadge, TextIconButton } from "../components/visual";
 import { CONTACT_KINDS, optionLabel } from "../lib/entityFields";
+import { QueryRow } from "../components/QueryState";
 
 interface Column {
   key: string;
@@ -230,6 +231,7 @@ function EntityListTab({ list }: { list: EntityList }) {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={rows} what="Listen" span={table.span} />
             {shown.map((r) => (
               <tr key={String(r.id)} {...rowProps(r.id === selected, () => setSelected(String(r.id)))} className={[r.id === selected ? "selected" : "", r.match ? "" : "tree-context"].filter(Boolean).join(" ")}>
                 {list.thumb && (
@@ -417,6 +419,7 @@ function TextListTab({ listKey }: { listKey: string }) {
           </tr>
         </thead>
         <tbody>
+          <QueryRow query={values} what="Værdierne" span={table.span} />
           {table.rows.map((v) => (
             <tr key={v.value}>
               <Cells table={table}>

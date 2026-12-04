@@ -9,7 +9,8 @@ import { daysBetween, formatDate, formatDateTime } from "../lib/format";
 import { Modal } from "../components/ui";
 import { CalendarClock, CircleHelp, Hourglass, TriangleAlert } from "lucide-react";
 import { HBar, LineChart } from "../components/charts";
-import { KpiCard, ModuleIcon, moduleStyle, StatusBadge } from "../components/visual";
+import { KpiCard, ModuleIcon, moduleStyle, PageHeader, StatusBadge } from "../components/visual";
+import { QueryStatus } from "../components/QueryState";
 import { uiModuleOf, type ModuleId } from "../lib/modules";
 import { useToast } from "../layout/Shell";
 import { TimelinePanel } from "../components/timeline/TimelinePanel";
@@ -28,7 +29,13 @@ export function Overview() {
   const today = session.env.clock.today();
   const q = useQuery({ queryKey: ["dashboard", today, session.user.id], queryFn: () => dashboard(session.archive.db, { today, userId: session.user.id }) });
   const d = q.data;
-  if (!d) return <section><h1>Overblik</h1><p className="muted">Indlæser…</p></section>;
+  if (!d)
+    return (
+      <section>
+        <PageHeader module="overview" />
+        <QueryStatus query={q} what="Overblikket" />
+      </section>
+    );
   const m = d.missing;
   const missingCount = m.itemsWithoutReceipt.length + m.tasksWithoutDate.length + m.vehiclesWithoutOdometer.length;
 
@@ -36,7 +43,7 @@ export function Overview() {
 
   return (
     <section>
-      <PageTitle />
+      <PageHeader module="overview" />
       <OnboardingOffer />
       <TimelinePanel />
       <div className="kpis">
@@ -152,17 +159,6 @@ export function Overview() {
         </div>
       )}
     </section>
-  );
-}
-
-function PageTitle() {
-  return (
-    <div className="page-header">
-      <div className="title">
-        <ModuleIcon id="overview" large />
-        <h1>Overblik</h1>
-      </div>
-    </div>
   );
 }
 

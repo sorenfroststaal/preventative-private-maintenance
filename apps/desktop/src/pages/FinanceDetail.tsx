@@ -17,6 +17,7 @@ import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu"
 import { PageHeader } from "../components/visual";
 import { PartyFilter } from "../components/PartyFilter";
 import { formatDate, formatMoney, MONTH_NAMES } from "../lib/format";
+import { Loading } from "../components/QueryState";
 
 const KIND_LABEL: Record<FlowKind, string> = { expense: "Udgifter", income: "Indtægter" };
 const KIND_ONE: Record<FlowKind, string> = { expense: "Udgift", income: "Indtægt" };
@@ -378,7 +379,7 @@ export function FinanceDetail() {
           </div>
         </>
       )}
-      {!b && <p className="muted">Indlæser…</p>}
+      {!b && <Loading />}
     </section>
   );
 }

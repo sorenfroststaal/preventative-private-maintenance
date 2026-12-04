@@ -72,7 +72,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const MODULE_LABELS: Record<string, string> = {
   home: "Bolig og inventar",
-  maintenance: "Vedligehold",
+  maintenance: "Arbejdsordrer",
   vehicle: "Bil",
   finance: "Økonomi",
   insurance: "Forsikring",

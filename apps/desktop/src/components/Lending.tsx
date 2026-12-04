@@ -15,6 +15,7 @@ import { Cells, useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { EmptyState, StatusBadge, TextIconButton } from "./visual";
 import { formatDate } from "../lib/format";
 import { EntityForm, RefSelect } from "./EntityForm";
+import { QueryRow } from "./QueryState";
 
 /** Columns of the lending list, with the shared sort and filter menu (Excel-style). */
 const LENDING_COLUMNS: ColumnDef<LendingRow>[] = [
@@ -89,6 +90,7 @@ export function LendingTab() {
               </tr>
             </thead>
             <tbody>
+              <QueryRow query={active} what="Udlånene" span={table.span} />
               {table.rows.map((l) =>
                 l.returned_date ? (
                   <tr key={l.id} {...rowProps(l.id === selectedId, () => setParams({ tab: "lending", udlaan: l.id }))} className={`muted ${l.id === selectedId ? "selected" : ""}`}>

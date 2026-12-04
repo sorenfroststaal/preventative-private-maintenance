@@ -30,6 +30,7 @@ import { Car, House, Package, PawPrint, ShieldCheck } from "lucide-react";
 import { useRecordIcons } from "../components/RecordIcon";
 import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { askConfirm } from "../components/Confirm";
+import { QueryRow } from "../components/QueryState";
 
 const TARGET_ICON = { property: House, item: Package, vehicle: Car, pet: PawPrint } as const;
 
@@ -108,6 +109,7 @@ export function Insurance() {
             </tr>
           </thead>
           <tbody>
+            <QueryRow query={list} what="Policerne" span={table.span} />
             {table.rows.map((p) => (
               <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ id: String(p.id) }))}>
                 <Cells table={table}>

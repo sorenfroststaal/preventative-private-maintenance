@@ -15,6 +15,7 @@ import { EmptyState, IconButton, PageHeader, StatusBadge, TextIconButton } from 
 import { HBar } from "../components/charts";
 import { formatDate, formatMoney } from "../lib/format";
 import { pickFiles } from "../platform/tauri";
+import { QueryRow } from "../components/QueryState";
 
 const DAY_NAMES = ["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag", "Søndag"];
 const compactDate = (d: string) => `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.`;
@@ -394,6 +395,7 @@ function Recipes() {
               </tr>
             </thead>
             <tbody>
+              <QueryRow query={list} what="Opskrifterne" span={table.span} />
               {table.rows.map((r) => (
                 <tr key={r.id} {...rowProps(r.id === selectedId, () => select(r.id))}>
                   <td>
