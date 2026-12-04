@@ -88,6 +88,7 @@ import { Archive } from "lucide-react";
 import { Pensions, Testaments } from "./FinancePension";
 import { askConfirm } from "../components/Confirm";
 import { QueryRow } from "../components/QueryState";
+import { ALL_LABEL, CHOOSE_LABEL, NONE_LABEL } from "../lib/choices";
 
 export function Finance() {
   const [params, setParams] = useSearchParams();
@@ -297,7 +298,7 @@ function Transactions() {
                       else setCat.mutate({ id: String(t.id), categoryId: null });
                     }}
                   >
-                    <option value="">– ingen –</option>
+                    <option value="">{NONE_LABEL}</option>
                     <CategoryOptions options={catOptions} negative={Number(t.amount_minor) < 0} />
                   </select>
                   {t.category_source === "rule" && <span className="small muted"> (regel)</span>}
@@ -521,7 +522,7 @@ function CounterpartyDialog({ tx, role, onClose }: { tx: Row; role: Counterparty
           <label>
             {label}
             <select value={choice} onChange={(e) => setChoice(e.target.value)} size={Math.min(12, Math.max(5, shown.length + 3))}>
-              <option value="">– ingen –</option>
+              <option value="">{NONE_LABEL}</option>
               {companies.length > 0 && (
                 <optgroup label="Virksomheder">
                   {companies.map((o) => (
@@ -588,7 +589,7 @@ function TransactionItemDialog({ tx, current, onClose }: { tx: Row; current: str
           <label>
             Genstand eller komponent
             <select value={itemId} onChange={(e) => setItemId(e.target.value)} size={Math.min(10, Math.max(4, options.length + 1))}>
-              <option value="">– ingen –</option>
+              <option value="">{NONE_LABEL}</option>
               {options.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.label}
@@ -788,7 +789,7 @@ function ImportWizard() {
       <div className="row">
         <label>
           Konto
-          <RefSelect type="account" labelCol="name" value={accountId} onChange={setAccountId} emptyLabel="– vælg konto –" />
+          <RefSelect type="account" labelCol="name" value={accountId} onChange={setAccountId} emptyLabel={CHOOSE_LABEL} />
         </label>
         <button onClick={choose} disabled={session.archive.readOnly}>
           Vælg CSV-fil…
@@ -846,7 +847,7 @@ function ImportWizard() {
                     else toast(`Filens overskrifter passer ikke til ${b.label}. Vælg kolonnerne selv.`, "error");
                   }}
                 >
-                  <option value="">– vælg –</option>
+                  <option value="">{CHOOSE_LABEL}</option>
                   {BANK_PRESETS.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.label}
@@ -864,7 +865,7 @@ function ImportWizard() {
                     if (p) setGeneric(p);
                   }}
                 >
-                  <option value="">– vælg –</option>
+                  <option value="">{CHOOSE_LABEL}</option>
                   {(profiles.data ?? []).map((p) => (
                     <option key={p.name}>{p.name}</option>
                   ))}
@@ -923,7 +924,7 @@ function ImportWizard() {
                 <label key={k}>
                   {{ date: "Dato", text: "Tekst", amount: "Beløb", debit: "Ud (udbetaling)", credit: "Ind (indbetaling)", balance: "Saldo (valgfri)" }[k]}
                   <select value={generic.columns[k] ?? ""} onChange={(e) => setCol(k, e.target.value)}>
-                    {k === "balance" && <option value="">Ingen</option>}
+                    {k === "balance" && <option value="">{NONE_LABEL}</option>}
                     {colOptions.map((i) => (
                       <option key={i} value={i}>
                         Kolonne {i + 1}: {sampleRows[0]?.[i] ?? ""}
@@ -1301,7 +1302,7 @@ function Recurring() {
       >
         <label className="inline-label">
           Person
-          <RefSelect type="person" labelCol="name" where={{ household: "1" }} value={personFilter === "none" ? "" : personFilter} onChange={setPersonFilter} emptyLabel="Alle" allowCreate={false} />
+          <RefSelect type="person" labelCol="name" where={{ household: "1" }} value={personFilter === "none" ? "" : personFilter} onChange={setPersonFilter} emptyLabel={ALL_LABEL} allowCreate={false} />
         </label>
       </TableToolbar>
       <div className="split">

@@ -78,7 +78,7 @@ export function Tasks() {
                   <td>{t.title}</td>
                   <td>{t.task_type}</td>
                   <td>{MODULE_LABELS[t.module] ?? t.module}</td>
-                  <td>{t.category ?? <span className="muted">–</span>}</td>
+                  <td>{t.category}</td>
                   <td>{describeRecurrence(parseRecurrence(t.recurrence_json))}</td>
                   <td>{t.occurrence_id ? (t.due_date ? formatDate(t.due_date) : <span className="muted">Dato mangler</span>) : "Afsluttet"}</td>
                 </Cells>

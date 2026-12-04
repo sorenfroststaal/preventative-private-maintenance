@@ -1,4 +1,4 @@
-import { Children, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Children, cloneElement, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDownAZ, ArrowUpAZ, Filter, FilterX } from "lucide-react";
 import {
@@ -352,7 +352,7 @@ export function useColumnTable<T>(
     ],
     cells: (cells) => {
       if (import.meta.env.DEV && cells.length !== keys.length) console.warn(`Table ${opts.id ?? "?"}: ${cells.length} cells for ${keys.length} columns`);
-      return visible.map((k) => <Fragment key={k}>{cells[byKey.get(k)!]}</Fragment>);
+      return visible.map((k) => <Fragment key={k}>{emptyCell(cells[byKey.get(k)!])}</Fragment>);
     },
     span: visible.length,
     foot: (label, values, o = {}) => {
@@ -400,6 +400,21 @@ export function useColumnTable<T>(
 }
 
 /** A row's cells in the column definitions' order, shown in the table's chosen order without hidden columns. */
+const isEmptyContent = (c: unknown) => c === undefined || c === null || c === false || (typeof c === "string" && (c.trim() === "" || c.trim() === "–"));
+
+/** The mark of an empty cell, the same in every table: a grey "–" (review 12). */
+export const EMPTY_CELL = (
+  <span className="muted empty-cell" aria-label="tom">
+    –
+  </span>
+);
+
+/** A <td> without content (or only "–") gets the grey dash, so empty cells look the same everywhere. */
+export function emptyCell(node: ReactNode): ReactNode {
+  if (!isValidElement<{ children?: ReactNode }>(node) || node.type !== "td") return node;
+  return isEmptyContent(node.props.children) ? cloneElement(node, undefined, EMPTY_CELL) : node;
+}
+
 export function Cells({ table, children }: { table: { cells(cells: ReactNode[]): ReactNode[] }; children: ReactNode }) {
   return <>{table.cells(Children.toArray(children))}</>;
 }

@@ -16,6 +16,7 @@ import { formatDate, formatDateTime, formatMoney } from "../lib/format";
 import { useToast } from "../layout/Shell";
 import { EmptyState, PageTitle, NewButton } from "../components/visual";
 import { QueryRow } from "../components/QueryState";
+import { CHOOSE_LABEL, NONE_LABEL } from "../lib/choices";
 
 const TARGET_LABEL: Record<string, string> = { property: "Bolig", building_part: "Bygningsdel", item: "Genstand", vehicle: "Bil" };
 const TARGET_LABEL_COL: Record<string, string> = { property: "name", building_part: "name", item: "name", vehicle: "name" };
@@ -237,7 +238,7 @@ function TargetFields({ type, id, onType, onId }: { type: string; id: string; on
       <label>
         Gælder
         <select value={type} onChange={(e) => (onType(e.target.value), onId(""))}>
-          <option value="">Intet bestemt</option>
+          <option value="">{NONE_LABEL}</option>
           {Object.entries(TARGET_LABEL).map(([k, l]) => (
             <option key={k} value={k}>
               {l}
@@ -345,7 +346,7 @@ function ItemPathSelect({ value, onChange }: { value: string; onChange(v: string
   const q = useQuery({ queryKey: ["item", "options-with-path"], queryFn: () => itemOptions(archive.db) });
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">– vælg –</option>
+      <option value="">{CHOOSE_LABEL}</option>
       {(q.data ?? []).map((o) => (
         <option key={o.id} value={o.id}>
           {o.label}

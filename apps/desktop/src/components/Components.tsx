@@ -44,6 +44,7 @@ import { RowThumb, useThumbnails } from "./RowThumb";
 import { COMPONENT_FIELDS } from "../lib/entityFields";
 import { formatDate, formatMoney } from "../lib/format";
 import { optionLabel, WO_STATUS } from "../lib/entityFields";
+import { CHOOSE_LABEL, NONE_LABEL } from "../lib/choices";
 
 const roleLabel = (r: unknown) => COMPONENT_ROLES.find(([k]) => k === r)?.[1] ?? "";
 const stockLabel = (s: unknown) => STOCK_STATUSES.find(([k]) => k === s)?.[1] ?? "";
@@ -417,7 +418,7 @@ function UseComponentDialog({
         <label>
           Brugt i reparation (arbejdsordre)
           <select value={wo} onChange={(e) => setWo(e.target.value)}>
-            <option value="">– ingen –</option>
+            <option value="">{NONE_LABEL}</option>
             {relevant
               .sort(
                 (a, b) =>
@@ -498,7 +499,7 @@ export function WorkOrderParts({ wo }: { wo: Row }) {
           <label>
             Brug fra lager
             <select value={pick} onChange={(e) => setPick(e.target.value)} disabled={ro}>
-              <option value="">– vælg reservedel –</option>
+              <option value="">{CHOOSE_LABEL}</option>
               {(stock.data ?? []).map((c) => (
                 <option key={String(c.id)} value={String(c.id)}>
                   {String(c.name)}

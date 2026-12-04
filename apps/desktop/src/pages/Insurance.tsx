@@ -31,6 +31,7 @@ import { useRecordIcons } from "../components/RecordIcon";
 import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { askConfirm } from "../components/Confirm";
 import { QueryRow } from "../components/QueryState";
+import { ALL_LABEL } from "../lib/choices";
 
 const TARGET_ICON = { property: House, item: Package, vehicle: Car, pet: PawPrint } as const;
 
@@ -487,15 +488,15 @@ export function ReportDialog({ onClose, initialPolicy = "" }: { onClose(): void;
       <p className="small muted">Liste over genstande med fotos, købspris, dato og kvitteringer – fx til forsikringsselskabet efter indbrud eller brand.</p>
       <label>
         Bolig
-        <RefSelect type="property" labelCol="name" value={propertyId} onChange={setPropertyId} emptyLabel="Alle" />
+        <RefSelect type="property" labelCol="name" value={propertyId} onChange={setPropertyId} emptyLabel={ALL_LABEL} />
       </label>
       <label>
         Lokation
-        <RefSelect type="location" labelCol="name" value={locationId} onChange={setLocationId} emptyLabel="Alle" />
+        <RefSelect type="location" labelCol="name" value={locationId} onChange={setLocationId} emptyLabel={ALL_LABEL} />
       </label>
       <label>
         Police
-        <RefSelect type="policy" labelCol="title" value={policyId} onChange={setPolicyId} emptyLabel="Alle" />
+        <RefSelect type="policy" labelCol="title" value={policyId} onChange={setPolicyId} emptyLabel={ALL_LABEL} />
       </label>
       <label className="inline">
         <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Medtag arkiverede genstande

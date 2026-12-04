@@ -29,6 +29,7 @@ import { formatDate } from "../lib/format";
 import { askConfirm } from "../components/Confirm";
 import { QueryRow } from "../components/QueryState";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
+import { CHOOSE_LABEL } from "../lib/choices";
 
 const COMM_ROLES = ["letter", "report", "contract", "certificate", "invoice", "receipt", "photo", "other"];
 const INVALIDATE = [["comm"], ["calendar"], ["dashboard"]];
@@ -401,7 +402,7 @@ function CaseContacts({ c }: { c: CaseRow }) {
         }}
       >
         <span aria-label="Kontakt">
-          <RefSelect type="contact" labelCol="name" value={contactId} onChange={setContactId} emptyLabel="Vælg kontakt" />
+          <RefSelect type="contact" labelCol="name" value={contactId} onChange={setContactId} emptyLabel={CHOOSE_LABEL} />
         </span>
         <input aria-label="Rolle på sagen" placeholder="Rolle på sagen (valgfri)" value={role} onChange={(e) => setRole(e.target.value)} />
         <TextIconButton icon={UserPlus} type="submit" className="primary" disabled={ro || !contactId || add.isPending}>

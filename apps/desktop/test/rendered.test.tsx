@@ -373,7 +373,7 @@ describe("phase 2b.9 – rendered components", () => {
     ).not.toBeNull();
   });
 
-  it("dropdowns: category from an editable list with '+ Tilføj ny…', and '+ Nyt rum…' creates a location and selects it", async () => {
+  it("dropdowns: category from an editable list with '+ Ny værdi…', and '+ Nyt rum…' creates a location and selects it", async () => {
     renderAt("/bolig");
     await settle("Bolig og inventar");
     fireEvent.click(screen.getAllByRole("button", { name: "Ny genstand" })[0]!);
@@ -382,7 +382,9 @@ describe("phase 2b.9 – rendered components", () => {
     await waitFor(() =>
       expect([...category.options].map((o) => o.textContent)).toContain("Hvidevarer"),
     );
-    expect([...category.options].at(-1)?.textContent).toBe("+ Tilføj ny…");
+    expect([...category.options].at(-1)?.textContent).toBe("+ Ny værdi…");
+    // An optional field offers "– ingen –" as its empty choice, a required one "– vælg –" (review 11).
+    expect(category.options[0]?.textContent).toBe("– ingen –");
     fireEvent.change(category, { target: { value: "__new__" } });
     fireEvent.change(within(dialog).getByPlaceholderText("Ny værdi"), {
       target: { value: "Smarthome" },
@@ -1029,7 +1031,7 @@ describe("phase 2b.9 – rendered components", () => {
     );
     const parent = within(dialog).getByLabelText(/^Del af/) as HTMLSelectElement;
     await waitFor(() =>
-      expect([...parent.options].map((o) => o.textContent)).toEqual(["– vælg –", "Rumtest-køkken"]),
+      expect([...parent.options].map((o) => o.textContent)).toEqual(["– ingen –", "Rumtest-køkken"]),
     );
     fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Rumtest-skab" } });
     fireEvent.change(parent, { target: { value: parent.options[1]!.value } });
