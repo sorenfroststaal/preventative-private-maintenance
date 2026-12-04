@@ -336,7 +336,8 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
   ],
   contact: [
     t("name", "Navn", { required: true }),
-    s("kind", "Type", CONTACT_KINDS, { required: true }),
+    // The user's own types from Lister › Virksomhedstyper (migration 0028); core sets kind from it.
+    { key: "company_type", label: "Type", type: "list", list: "company_type" },
     r("parent_id", "Under (valgfrit)", "contact", "name", {
       help: "Fx en afdeling under en virksomhed eller en sagsbehandler under kommunen. Lad stå tom for en virksomhed, myndighed eller institution.",
     }),

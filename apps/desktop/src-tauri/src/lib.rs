@@ -192,6 +192,28 @@ fn reveal_file(scope: State<'_, Scope>, path: String) -> R<()> {
     reveal_in_file_manager(&files::revealable(&scope, &path)?)
 }
 
+/// "Åbn indbakken i Stifinder": a folder in the archive, opened in the file manager.
+#[tauri::command]
+fn open_folder(scope: State<'_, Scope>, path: String) -> R<()> {
+    let dir = files::openable_dir(&scope, &path)?;
+    #[cfg(windows)]
+    std::process::Command::new("explorer.exe")
+        .arg(&dir)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    std::process::Command::new("open")
+        .arg(&dir)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    #[cfg(all(unix, not(target_os = "macos")))]
+    std::process::Command::new("xdg-open")
+        .arg(&dir)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 fn mcp_binary(app: &AppHandle) -> R<PathBuf> {
     let exe = if cfg!(windows) {
         "ppm-mcp.exe"
@@ -526,6 +548,7 @@ pub fn run() {
             open_mcp_bundle,
             open_file,
             reveal_file,
+            open_folder,
             claude_desktop_add,
             mcp_selftest,
             config_read,

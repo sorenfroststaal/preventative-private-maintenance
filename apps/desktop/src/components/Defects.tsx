@@ -7,7 +7,8 @@ import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { EntityForm } from "./EntityForm";
 import { DocumentsTab } from "./DetailTabs";
-import { Modal } from "./ui";
+import { includesText, Modal } from "./ui";
+import { NoMatchRow, TableToolbar } from "./TableToolbar";
 import { Cells, useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { StatusBadge, TextIconButton } from "./visual";
 import { DEFECT_SEVERITY, DEFECT_STATUS, optionLabel, WO_STATUS } from "../lib/entityFields";
@@ -96,11 +97,16 @@ export function ItemDefects({ item }: { item: Row }) {
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [showClosed, setShowClosed] = useState(false);
+  const [search, setSearch] = useState("");
   const q = useQuery({ queryKey: ["defect", "for-item", id], queryFn: () => defectsForItem(session.archive.db, id) });
   const all = q.data ?? [];
   const closed = all.filter((d) => !isDefectOpen(d.status)).length;
   const rows = showClosed ? all : all.filter((d) => isDefectOpen(d.status));
-  const table = useColumnTable(rows, DEFECT_COLUMNS, { id: "item_defects" });
+  const table = useColumnTable(
+    rows.filter((d) => includesText(d as unknown as Record<string, unknown>, ["title", "item_path", "work_order_title", "description", "notes"], search)),
+    DEFECT_COLUMNS,
+    { id: "item_defects" },
+  );
   const makeWo = useMutation({
     mutationFn: (d: DefectRow) => createWorkOrderForDefect(session.ctx(), d.id),
     onSuccess: async (_wo, d) => {
@@ -111,16 +117,25 @@ export function ItemDefects({ item }: { item: Row }) {
   });
   return (
     <div>
-      <div className="row">
-        <TextIconButton icon={Plus} onClick={() => setCreating(true)} disabled={ro}>
-          Ny fejl eller mangel
-        </TextIconButton>
+      <TableToolbar
+        search={search}
+        onSearch={setSearch}
+        table={table}
+        total={rows.length}
+        shown={table.rows.length}
+        noun="fejl og mangler"
+        actions={
+          <TextIconButton icon={Plus} onClick={() => setCreating(true)} disabled={ro}>
+            Ny fejl eller mangel
+          </TextIconButton>
+        }
+      >
         {closed > 0 && (
           <label className="small">
             <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> Vis lukkede ({closed})
           </label>
         )}
-      </div>
+      </TableToolbar>
       {q.isError && <p className="error">Fejl og mangler kunne ikke hentes: {errorText(q.error)}</p>}
       {q.data && rows.length === 0 ? (
         <p className="muted">
@@ -177,6 +192,7 @@ export function ItemDefects({ item }: { item: Row }) {
                 </Cells>
               </tr>
             ))}
+            <NoMatchRow span={table.span} noun="fejl eller mangler" show={rows.length > 0 && table.rows.length === 0} />
           </tbody>
         </table>
       )}

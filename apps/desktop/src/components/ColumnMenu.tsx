@@ -782,25 +782,11 @@ function ColumnMenu<T>({
             OK
           </button>
           <button type="button" onClick={onClose}>
-            Annuller
+            Annullér
           </button>
         </div>
       </form>
     </div>,
     document.body,
-  );
-}
-
-/** The "x af y" line and a button that clears every column filter; shown above a filtered table. */
-export function FilterStatus({ table, noun }: { table: ColumnTable<unknown> | ColumnTable<never>; noun: string }) {
-  const t = table as ColumnTable<unknown>;
-  if (!t.filtering) return null;
-  return (
-    <span className="small muted col-filter-status">
-      {t.rows.length} af {t.total} {noun}{" "}
-      <button type="button" className="link" onClick={t.clearFilters}>
-        Ryd alle filtre
-      </button>
-    </span>
   );
 }

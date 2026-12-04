@@ -23,6 +23,7 @@ import { Insurance } from "../pages/Insurance";
 import { Health } from "../pages/Health";
 import { SearchDialog } from "../components/SearchDialog";
 import { UndoToast } from "../components/UndoToast";
+import { ConfirmHost } from "../components/Confirm";
 import { Food } from "../pages/Food";
 import { Lists } from "../pages/Lists";
 import { Communication } from "../pages/Communication";
@@ -302,6 +303,7 @@ export function Shell() {
             ))}
           </div>
           {searching && <SearchDialog onClose={() => setSearching(false)} />}
+          <ConfirmHost />
         </div>
       </InboxContext.Provider>
     </ToastContext.Provider>

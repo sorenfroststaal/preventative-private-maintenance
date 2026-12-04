@@ -149,7 +149,7 @@ export const fields = {
   },
   contact: {
     name: zText,
-    kind: z.enum(["craftsman", "shop", "insurer", "doctor", "dentist", "workshop", "bank", "other"]),
+    kind: z.enum(["craftsman", "shop", "insurer", "doctor", "dentist", "workshop", "bank", "other"]).default("other"),
     phone: opt(z.string()),
     email: opt(z.string()),
     website: opt(z.string()),
@@ -160,6 +160,8 @@ export const fields = {
     // Shown as "Virksomheder" (schemaVersion 26): address and CVR number
     address: opt(z.string()),
     cvr: zCvr,
+    // The user's own company types (schemaVersion 28); kind follows from it in core (companyKindOf).
+    company_type: opt(z.string()),
   },
   // A person can belong to one or more companies (schemaVersion 26)
   person_company: {

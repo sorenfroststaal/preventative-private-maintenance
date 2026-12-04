@@ -7,7 +7,10 @@ import { HandHelping } from "lucide-react";
 import { activeLendingForItem, lendItem, listLendings, returnLending, ValidationError, type LendingRow } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
-import { Modal, rowProps } from "./ui";
+import { includesText, Modal, rowProps } from "./ui";
+import { DetailPanel } from "./DetailPanel";
+import { NoMatchRow, TableToolbar } from "./TableToolbar";
+import { ArchiveButton } from "./ArchiveButton";
 import { Cells, useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { EmptyState, StatusBadge, TextIconButton } from "./visual";
 import { formatDate } from "../lib/format";
@@ -30,6 +33,7 @@ export function LendingTab() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
   const [showReturned, setShowReturned] = useState(false);
+  const [q, setQ] = useState("");
   const today = session.env.clock.today();
   const active = useQuery({ queryKey: ["lending", "active", today], queryFn: () => listLendings(session.archive.db, today, { active: true }) });
   const returned = useQuery({ queryKey: ["lending", "returned", today], queryFn: () => listLendings(session.archive.db, today, { active: false }), enabled: showReturned });
@@ -49,17 +53,31 @@ export function LendingTab() {
   const selected = all.find((l) => l.id === selectedId) ?? null;
   const ro = session.archive.readOnly;
   const shown = showReturned ? all : (active.data ?? []);
-  const table = useColumnTable(shown, LENDING_COLUMNS, { id: "lending" });
+  const table = useColumnTable(
+    shown.filter((l) => includesText(l as unknown as Record<string, unknown>, ["thing", "borrower", "notes"], q)),
+    LENDING_COLUMNS,
+    { id: "lending" },
+  );
+  const close = () => setParams({ tab: "lending" });
   return (
     <div>
-      <div className="row">
-        <TextIconButton icon={HandHelping} className="primary" onClick={() => setCreating(true)} disabled={ro}>
-          Lån noget ud
-        </TextIconButton>
+      <TableToolbar
+        search={q}
+        onSearch={setQ}
+        table={table}
+        total={shown.length}
+        shown={table.rows.length}
+        noun="udlån"
+        actions={
+          <TextIconButton icon={HandHelping} className="primary" onClick={() => setCreating(true)} disabled={ro}>
+            Lån noget ud
+          </TextIconButton>
+        }
+      >
         <label className="inline">
           <input type="checkbox" checked={showReturned} onChange={(e) => setShowReturned(e.target.checked)} /> Vis også afleverede
         </label>
-      </div>
+      </TableToolbar>
       {active.data?.length === 0 && !showReturned ? (
         <EmptyState module="home" text="Hold styr på værktøj, spil og bøger, du har lånt ud: hvem har det, og hvornår kommer det tilbage." action="Registrér dit første udlån" onAction={() => setCreating(true)} disabled={ro} />
       ) : (
@@ -106,13 +124,13 @@ export function LendingTab() {
                   </tr>
                 ),
               )}
+              <NoMatchRow span={table.span} noun="udlån" show={shown.length > 0 && table.rows.length === 0} />
             </tbody>
           </table>
           {selected && (
-            <aside className="detail" aria-label="Udlån" key={selected.id}>
-              <h2>{selected.thing}</h2>
+            <DetailPanel key={selected.id} title={selected.thing} label="Udlån" onClose={close} actions={<ArchiveButton type="lending" id={selected.id} label="Udlånet" onDone={close} />}>
               <EntityForm type="lending" row={selected} invalidate={[["lending"], ["calendar"]]} />
-            </aside>
+            </DetailPanel>
           )}
         </div>
       )}

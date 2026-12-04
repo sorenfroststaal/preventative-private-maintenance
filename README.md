@@ -4,7 +4,7 @@ Et open source-desktopprogram, der samler hjemmets dokumentation, tilbagevendend
 
 Projektet er inspireret af vedligeholdelsessystemer som Sertica, men henvender sig til privatpersoner og familier i Danmark. Det har ingen tilknytning til Sertica.
 
-**Status (branch `claude/app`, version 0.2.2): Fase 1–4 er bygget (skabeloner med officielle kilder, 4.5, venter på kontrol af kilderne), og telefonen kan bruges på det lokale netværk. Se [docs/STATUS.md](docs/STATUS.md) og [CHANGELOG.md](CHANGELOG.md).**
+**Status (branch `claude/app`, version 0.4.0): Fase 1–4 er bygget (skabeloner med officielle kilder, 4.5, venter på kontrol af kilderne), og telefonen kan bruges på det lokale netværk. Se [docs/STATUS.md](docs/STATUS.md) og [CHANGELOG.md](CHANGELOG.md).**
 
 ## Vision
 

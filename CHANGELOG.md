@@ -2,6 +2,20 @@
 
 Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Programversionen står i appen under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer.
 
+## 0.4.0 – 04.12.2026
+
+- **Ens detaljepanel:** panelet til højre har på alle sider titel, *Arkivér* (hvor posten kan arkiveres) og en luk-knap. Esc lukker også panelet, medmindre man står i et felt eller har en dialog eller menu åben.
+- **Ens værktøjslinje over tabellerne:** søgefelt, "x af y …" og *Nulstil filtre* findes nu også i Opgaver, Forsikring, Bil, Pension, Testamente, Helbred, Udlån, Gaver, Fejl og mangler og Lister. Skjuler søgningen og filtrene alle rækker, står der "Ingen … passer til filtrene" i stedet for en tom tabel.
+- **Arkivér i stedet for at slette:** arbejdsordrer, opgaver, dokumenter, udlån og gaver kan arkiveres fra panelet. Gaver slettes ikke længere. Arkiverede poster forsvinder fra listerne, men bevares i arkivet og eksporten (migration 0028).
+- **Én bekræftelsesdialog:** alle spørgsmål som "Arkivér …?", "Fjern bilaget …?" og "Gendan fra backup?" vises i appens egen dialog i stedet for browserens grå boks.
+- **Ens faner:** fanen med dokumenter hedder *Bilag* overalt (også på policer), *Oplysninger* er første fane på policer, biler og bygningsdele, og *Bilag* er sidste fane.
+- **Ens ordvalg:** *Annullér* med accent, *Nulstil filtre* overalt, tidslinjen på Overblik har *visninger* som tabellerne (ikke "layout"), og ellipsen står uden mellemrum (*Arkivér…*, *Brug…*).
+- **Virksomhedstyper:** ny liste under *Lister › Virksomhedstyper*, hvor typerne (Butik, Håndværker, Forsikringsselskab, Andet …) kan rettes, omdøbes og udvides. Feltet *Type* på en virksomhed bruger listen (migration 0028).
+- **Statuslinjen** står fast nederst i vinduet, 50 px høj som i Office, med version, visning, papirretning, udskrift og zoom. Linjen "PPM · … Udskrevet … af …" vises kun på papir og i *Sidelayout*.
+- **Dokumenter:** rullelisterne (kategori, filtype, importperiode og GDPR) er erstattet af kolonnerne *Kategori*, *Filtype*, *Importeret* og *GDPR* med samme kolonnefilter som resten af appen, og der er en ny kolonne *Komponent*. *Importkø (uden kobling)* er bevaret. Alt, der lægges i arkivets mappe `indbakke`, kommer i importkøen, og knappen *Åbn indbakken i Stifinder* åbner mappen.
+- **Arbejdsordrer:** ny kolonne *Komponent* (komponenten, arbejdsordren gælder).
+- **Opgaver:** ny kolonne *Opgavetype* (fx *Udløb af reklamationsret*, *Garanti udløber*, *Forsikring fornyes*, *Fra skabelon*, *Egen opgave*), søgning og samme filtre og gemte visninger som de andre tabeller. En opgave kan arkiveres fra panelet.
+
 ## Ikke udgivet
 
 - **Visninger i tabellerne, som i SharePoint:** knappen med kolonneikonet i tabellens øverste højre hjørne viser, skjuler og flytter kolonner. Træk i en kolonneoverskrift for at flytte den, og i dens højre kant for at ændre bredden (dobbeltklik giver automatisk bredde). *Gem som ny visning* gemmer kolonnerne, bredderne, sorteringen og filtrene under et navn, og visningen kan vælges igen fra samme knap. Visningerne gemmes pr. bruger og pr. tabel i arkivet, og den sidst valgte åbner næste gang. Ændringer i kolonnerne, der ikke er gemt, huskes på denne computer.

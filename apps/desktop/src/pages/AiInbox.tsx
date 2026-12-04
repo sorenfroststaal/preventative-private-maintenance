@@ -19,6 +19,7 @@ import { useToast } from "../layout/Shell";
 import { Modal } from "../components/ui";
 import { EmptyState, IconButton, PageHeader, StatusBadge, TextIconButton } from "../components/visual";
 import { formatDateTime } from "../lib/format";
+import { askConfirm } from "../components/Confirm";
 
 const STATUS_LABEL: Record<string, string> = {
   pending: "Venter",
@@ -164,7 +165,7 @@ function GroupCard({ group }: { group: DraftGroup }) {
           <button onClick={() => approve.mutate({ only: selected })} disabled={ro || approve.isPending || selected.length === 0 || selected.length === pending.length}>
             Godkend valgte ({selected.length})
           </button>
-          <TextIconButton icon={X} onClick={() => window.confirm("Afvis alle ventende operationer i forslaget?") && reject.mutate()} disabled={ro || reject.isPending}>
+          <TextIconButton icon={X} onClick={async () => (await askConfirm({ title: "Afvis alle ventende operationer i forslaget?", confirmLabel: "Afvis alle" })) && reject.mutate()} disabled={ro || reject.isPending}>
             Afvis alle
           </TextIconButton>
         </div>

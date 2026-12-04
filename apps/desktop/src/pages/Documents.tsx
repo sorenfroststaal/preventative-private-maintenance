@@ -4,7 +4,6 @@ import { RowThumb } from "../components/RowThumb";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  datePeriods,
   documentLinkSummaries,
   documentNames,
   documentRoles,
@@ -21,16 +20,22 @@ import {
   type Row,
 } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
-import { pickFiles } from "../platform/tauri";
+import { openFolder, pickFiles } from "../platform/tauri";
 import { formatBytes, formatDateTime } from "../lib/format";
 import { DocumentFileActions } from "../components/DocumentFileActions";
 import { DocumentPreview } from "../components/DocumentPreview";
 import { RefSelect } from "../components/EntityForm";
-import { includesText, rowProps, SearchBox } from "../components/ui";
+import { includesText, rowProps } from "../components/ui";
+import { DetailPanel } from "../components/DetailPanel";
+import { ArchiveButton } from "../components/ArchiveButton";
+import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
+import { TextIconButton } from "../components/visual";
+import { FolderOpen } from "lucide-react";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { DOC_ROLES, optionLabel } from "../lib/entityFields";
 import { useInbox, useToast } from "../layout/Shell";
 import { FileTypeIcon, PageTitle, StatusBadge } from "../components/visual";
+import { askConfirm } from "../components/Confirm";
 
 const SOURCE_LABEL: Record<string, string> = { drop: "Træk og slip", inbox: "Indbakke", ai: "AI", bank_import: "Bankimport" };
 
@@ -70,16 +75,12 @@ function fileKindOf(ext: string): string {
 }
 
 export function Documents({ onImport }: { onImport(paths: string[]): Promise<void> }) {
-  const { archive, env } = useSession();
+  const { archive } = useSession();
   const inbox = useInbox();
   const [params, setParams] = useSearchParams();
+  const toast = useToast();
   const [unlinkedOnly, setUnlinkedOnly] = useState(params.get("queue") === "1");
-  const [role, setRole] = useState("");
   const [q, setQ] = useState("");
-  const [fileKind, setFileKind] = useState("");
-  const periods = datePeriods(env.clock.today());
-  const [period, setPeriod] = useState("all");
-  const [gdpr, setGdpr] = useState("");
   const docs = useQuery({ queryKey: ["documents", "list", unlinkedOnly], queryFn: () => listDocuments(archive.db, { unlinkedOnly }) });
   const links = useQuery({ queryKey: ["documents", "link-summaries"], queryFn: () => documentLinkSummaries(archive.db) });
   // Archive names (YYYYMMDD_D00042_Area-Type_Description.ext) are computed from the data, see docname.ts.
@@ -93,25 +94,25 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
   const rolesByDoc = new Map<string, Set<string>>();
   for (const r of roles.data ?? []) rolesByDoc.set(r.document_id, new Set([...(rolesByDoc.get(r.document_id) ?? []), r.role]));
   const linksOf = (d: Row) => links.data?.get(String(d.id)) ?? [];
-  const p = periods.find((x) => x.id === period);
-  const filtered = (docs.data ?? []).filter((d) => {
-    const day = String(d.created_at).slice(0, 10);
-    return (
-      (!role || rolesByDoc.get(String(d.id))?.has(role)) &&
-      (!fileKind || fileKindOf(String(d.ext)) === fileKind) &&
-      (!p?.from || day >= p.from) &&
-      (!p?.to || day <= p.to) &&
-      (!gdpr || nameOf(d)?.gdpr === gdpr) &&
-      (includesText(d, ["title", "filename", "extracted_text"], q) || includesText({ name: nameOf(d)?.name ?? "" }, ["name"], q))
-    );
-  });
-  // Sort and filter in each column header (Excel-style); links are filtered by kind (Genstand, Police …).
+  const all = docs.data ?? [];
+  const filtered = all.filter((d) => includesText(d, ["title", "filename", "extracted_text"], q) || includesText({ name: nameOf(d)?.name ?? "" }, ["name"], q));
+  // Sort and filter in each column header (Excel-style), as in every other table; links are filtered by kind (Genstand, Police …).
   const linkKind = (l: LinkSummary) => (l.type.startsWith("health_") ? "Helbred" : l.type === "recipe" ? "Opskrift" : (LINK_LABEL[l.type] ?? l.type));
+  const rolesOf = (d: Row) => [...(rolesByDoc.get(String(d.id)) ?? [])].map((r) => optionLabel(DOC_ROLES, r));
+  const componentsOf = (d: Row) => [...new Set(linksOf(d).filter((l) => l.parent).map((l) => l.name))];
+  const gdprOf = (d: Row) => {
+    const g = nameOf(d)?.gdpr;
+    return g ? GDPR_LABEL[g] : "";
+  };
   const columns: ColumnDef<Row>[] = [
     { key: "title", label: "Titel", text: (d) => String(d.title ?? d.filename) },
+    { key: "category", label: "Kategori", text: (d) => rolesOf(d).join(", "), group: (d) => rolesOf(d) },
+    { key: "filetype", label: "Filtype", text: (d) => optionLabel(FILE_KINDS, fileKindOf(String(d.ext))) },
     { key: "size", label: "Størrelse", type: "number", num: true, text: (d) => formatBytes(Number(d.size_bytes)), value: (d) => Number(d.size_bytes) },
     { key: "source", label: "Kilde", text: (d) => SOURCE_LABEL[String(d.source)] ?? String(d.source) },
     { key: "created", label: "Importeret", type: "date", text: (d) => formatDateTime(String(d.created_at)), value: (d) => String(d.created_at) },
+    { key: "gdpr", label: "GDPR", text: gdprOf },
+    { key: "component", label: "Komponent", text: (d) => componentsOf(d).join(", "), group: (d) => componentsOf(d) },
     {
       key: "links",
       label: "Koblinger",
@@ -125,9 +126,14 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
   ];
   const table = useColumnTable(filtered, columns, { id: "documents", sort: { key: "created", dir: -1 } });
   const rows = table.rows;
-  const filtering = Boolean(q || role || gdpr || fileKind || period !== "all" || unlinkedOnly || table.filtering);
+  const filtering = Boolean(q || unlinkedOnly || table.filtering);
   const selectedId = params.get("id");
   const selected = docs.data?.find((d) => d.id === selectedId);
+
+  const openInbox = () => {
+    const dir = archive.path("indbakke");
+    openFolder(dir).catch((e: unknown) => toast(errorText(e), "error"));
+  };
 
   async function choose() {
     const files = await pickFiles("Vælg filer der skal importeres", { filterName: "Bilag", extensions: Object.keys(MIME_BY_EXT), multiple: true });
@@ -145,71 +151,33 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
           </button>
         </div>
       </div>
-      <div className="dropzone" aria-hidden="true">
-        Træk PDF-filer, billeder eller mails ind hvor som helst i vinduet – eller læg dem i arkivets mappe <code>indbakke</code>.
+      <div className="dropzone">
+        <span aria-hidden="true">
+          Træk PDF-filer, billeder eller mails ind hvor som helst i vinduet – eller læg dem i arkivets mappe <code>indbakke</code>. Alt, der lægges i indbakken, kommer i importkøen.
+        </span>
+        <TextIconButton icon={FolderOpen} onClick={openInbox}>
+          Åbn indbakken i Stifinder
+        </TextIconButton>
       </div>
       {inbox.unsupported.length > 0 && (
         <div className="warning" role="alert">
           Filer i indbakken, der ikke understøttes og bliver liggende: {inbox.unsupported.join(", ")}
         </div>
       )}
-      <div className="row filters">
-        <SearchBox value={q} onChange={setQ} placeholder="Søg i titel og tekst" />
-        <select aria-label="Kategori" value={role} onChange={(e) => setRole(e.target.value)}>
-          <option value="">Alle kategorier</option>
-          {DOC_ROLES.map(([k, l]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Filtype" value={fileKind} onChange={(e) => setFileKind(e.target.value)}>
-          <option value="">Alle filtyper</option>
-          {FILE_KINDS.map(([k, l]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Importeret" value={period} onChange={(e) => setPeriod(e.target.value)}>
-          <option value="all">Importeret når som helst</option>
-          {periods
-            .filter((x) => x.id !== "all")
-            .map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.label}
-              </option>
-            ))}
-        </select>
-        <select aria-label="GDPR" value={gdpr} onChange={(e) => setGdpr(e.target.value)}>
-          <option value="">Alle GDPR-markeringer</option>
-          {(Object.keys(GDPR_LABEL) as GdprLevel[]).map((k) => (
-            <option key={k} value={k}>
-              {GDPR_LABEL[k]}
-            </option>
-          ))}
-        </select>
+      <TableToolbar
+        search={q}
+        onSearch={setQ}
+        table={table}
+        total={all.length}
+        shown={rows.length}
+        noun="dokumenter"
+        placeholder="Søg i titel og tekst"
+        onReset={() => setUnlinkedOnly(false)}
+      >
         <label className="inline">
           <input type="checkbox" checked={unlinkedOnly} onChange={(e) => setUnlinkedOnly(e.target.checked)} /> Importkø (uden kobling)
         </label>
-        {filtering && (
-          <button
-            className="link"
-            onClick={() => {
-              setQ("");
-              setRole("");
-              setFileKind("");
-              setPeriod("all");
-              setGdpr("");
-              setUnlinkedOnly(false);
-              table.clearFilters();
-            }}
-          >
-            Nulstil filtre
-          </button>
-        )}
-        <span className="small muted">{rows.length === (docs.data ?? []).length ? `${rows.length} dokumenter` : `${rows.length} af ${(docs.data ?? []).length} dokumenter`}</span>
-      </div>
+      </TableToolbar>
       <div className="split">
         <table className="list sortable" aria-label="Dokumenter">
           <thead>
@@ -238,32 +206,40 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
                       </span>
                     </span>
                   </td>
+                  <td>{rolesOf(d).join(", ") || "–"}</td>
+                  <td>{optionLabel(FILE_KINDS, fileKindOf(String(d.ext)))}</td>
                   <td className="num">{formatBytes(Number(d.size_bytes))}</td>
                   <td>{SOURCE_LABEL[String(d.source)] ?? String(d.source)}</td>
                   <td>{formatDateTime(String(d.created_at))}</td>
+                  <td>{gdprOf(d) || "–"}</td>
+                  <td>{componentsOf(d).join(", ") || "–"}</td>
                   <td>
                     <LinkChips links={links.data?.get(String(d.id)) ?? []} onOpen={(l) => navigate(routeFor(l.type, l.id))} />
                   </td>
                 </Cells>
               </tr>
             ))}
-            {rows.length === 0 && (
-              <tr>
+            <NoMatchRow span={table.span} noun="dokumenter" show={filtering && rows.length === 0} />
+            {!filtering && rows.length === 0 && docs.data && (
+              <tr className="no-match">
                 <td colSpan={table.span} className="muted">
-                  {filtering ? "Ingen dokumenter passer til filtrene." : "Ingen dokumenter."}
+                  Ingen dokumenter.
                 </td>
               </tr>
             )}
           </tbody>
         </table>
         {selected && (
-          <aside className="detail wide-detail" key={String(selected.id)} aria-label="Dokument">
-            <h2>{String(selected.title ?? selected.filename)}</h2>
+          <DetailPanel key={String(selected.id)} title={String(selected.title ?? selected.filename)} label="Dokument"
+            wide
+            onClose={() => setParams(unlinkedOnly ? { queue: "1" } : {})}
+            actions={<ArchiveButton type="document" id={String(selected.id)} label="Dokumentet" onDone={() => setParams(unlinkedOnly ? { queue: "1" } : {})} />}
+          >
             <DocumentFileActions doc={selected} />
             <NamePanel doc={selected} name={nameOf(selected)} />
             <LinkPanel doc={selected} roles={[...(rolesByDoc.get(String(selected.id)) ?? [])]} />
             <DocumentPreview doc={selected} />
-          </aside>
+          </DetailPanel>
         )}
       </div>
     </section>
@@ -431,7 +407,12 @@ function ExportDocumentsButton({ names }: { names: Map<string, DocumentName> | u
       onClick={async () => {
         const includeSensitive =
           sensitive > 0 &&
-          window.confirm(`${sensitive} dokument(er) er markeret -F (følsomme oplysninger, fx helbred). Skal de også kopieres til eksport-mappen?`);
+          (await askConfirm({
+            title: "Kopiér også følsomme dokumenter?",
+            message: `${sensitive} dokument(er) er markeret -F (følsomme oplysninger, fx helbred). Skal de også kopieres til eksport-mappen?`,
+            confirmLabel: "Kopiér også dem",
+            cancelLabel: "Udelad dem",
+          }));
         setBusy(true);
         try {
           const r = await exportDocuments(session.env, session.archive, { includeSensitive });

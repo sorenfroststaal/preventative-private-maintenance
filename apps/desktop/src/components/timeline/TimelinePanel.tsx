@@ -107,7 +107,7 @@ export function TimelinePanel() {
       return stored;
     },
     onSuccess: async (l) => {
-      toast(`Layoutet "${l.name}" er gemt`);
+      toast(`Visningen "${l.name}" er gemt`);
       setSaveAs(null);
       await refreshLayouts();
     },
@@ -129,7 +129,7 @@ export function TimelinePanel() {
     },
     onSuccess: async () => {
       setConfirmDelete(false);
-      toast("Layoutet er slettet");
+      toast("Visningen er slettet");
       await refreshLayouts();
     },
     onError: (e) => toast(errorText(e), "error"),
@@ -163,7 +163,7 @@ export function TimelinePanel() {
 
   const startAdd = (src: TimelineSource) => {
     if (work.series.length >= 24) {
-      toast("Højst 24 serier i et layout", "error");
+      toast("Højst 24 serier i en visning", "error");
       return;
     }
     const firstParam = src.params.find((p) => p.required);
@@ -213,8 +213,8 @@ export function TimelinePanel() {
           <BarChart3 size={18} aria-hidden="true" /> Tidslinje
         </h2>
         <label className="inline ot-layout-pick">
-          <span className="sr-only">Layout</span>
-          <select value={work.id} onChange={(e) => choose.mutate(e.target.value)} aria-label="Layout">
+          <span className="sr-only">Visning</span>
+          <select value={work.id} onChange={(e) => choose.mutate(e.target.value)} aria-label="Visning">
             {(layoutsQ.data ?? []).map((l) => (
               <option key={l.id} value={l.id}>
                 {l.name}
@@ -230,10 +230,10 @@ export function TimelinePanel() {
             </button>
           )}
           <button type="button" className={dirty ? "primary" : undefined} onClick={() => save.mutate(work)} disabled={readOnly || !dirty || save.isPending} title={readOnly ? READ_ONLY_HINT : undefined}>
-            Gem layout
+            Gem visning
           </button>
           <button type="button" onClick={() => setSaveAs(`${work.name} (kopi)`)} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>
-            Gem som nyt…
+            Gem som ny…
           </button>
           <button type="button" className="ot-icon" aria-pressed={table} onClick={() => setTable(!table)} aria-label="Vis som tabel" title="Vis som tabel">
             <Table2 size={16} aria-hidden="true" />
@@ -439,7 +439,7 @@ export function TimelinePanel() {
             </ol>
           </div>
           <div className="ot-options">
-            <h3>Layout</h3>
+            <h3>Visning</h3>
             <label>
               Navn
               <input value={work.name} maxLength={60} onChange={(e) => update({ name: e.target.value })} />
@@ -465,7 +465,7 @@ export function TimelinePanel() {
               </label>
             ))}
             <button type="button" className="ot-delete" onClick={() => setConfirmDelete(true)} disabled={readOnly || !saved || (layoutsQ.data?.length ?? 0) < 2} title={readOnly ? READ_ONLY_HINT : undefined}>
-              <Trash2 size={14} aria-hidden="true" /> Slet layout
+              <Trash2 size={14} aria-hidden="true" /> Slet visning
             </button>
           </div>
         </div>
@@ -485,7 +485,7 @@ export function TimelinePanel() {
         />
       )}
       {saveAs !== null && (
-        <Modal title="Gem som nyt layout" onClose={() => setSaveAs(null)}>
+        <Modal title="Gem som ny visning" onClose={() => setSaveAs(null)}>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -503,11 +503,11 @@ export function TimelinePanel() {
         </Modal>
       )}
       {confirmDelete && (
-        <Modal title={`Slet layoutet "${work.name}"?`} onClose={() => setConfirmDelete(false)}>
-          <p>Layoutet slettes for alle brugere. Data i arkivet ændres ikke.</p>
+        <Modal title={`Slet visningen "${work.name}"?`} onClose={() => setConfirmDelete(false)}>
+          <p>Visningen slettes for alle brugere. Data i arkivet ændres ikke.</p>
           <div className="row">
             <button className="primary" type="button" onClick={() => remove.mutate(work.id)}>
-              Slet layout
+              Slet visning
             </button>
             <button type="button" onClick={() => setConfirmDelete(false)}>
               Annullér

@@ -61,7 +61,7 @@ export const layoutSchema = z.object({
   name: z.string().trim().min(1, "Layoutet skal have et navn").max(60),
   range: rangeSchema.default({ kind: "relative", back: 12, ahead: 0 }),
   granularity: z.enum(GRANULARITIES).default("month"),
-  series: z.array(seriesSchema).max(24, "Højst 24 serier i et layout").default([]),
+  series: z.array(seriesSchema).max(24, "Højst 24 serier i en visning").default([]),
   filters: z
     .object({
       /** Only transactions on these accounts (empty = all). */
@@ -154,9 +154,9 @@ export async function saveTimelineLayout(ctx: Ctx, input: unknown): Promise<Time
   const i = all.findIndex((l) => l.id === layout.id);
   if (i >= 0) all[i] = layout;
   else {
-    if (all.length >= 30) throw new ValidationError([{ path: "", message: "Højst 30 layouts" }], "timeline_layout");
+    if (all.length >= 30) throw new ValidationError([{ path: "", message: "Højst 30 visninger" }], "timeline_layout");
     if (all.some((l) => l.name.toLowerCase() === layout.name.toLowerCase()))
-      throw new ValidationError([{ path: "name", message: `Der findes allerede et layout med navnet "${layout.name}"` }], "timeline_layout");
+      throw new ValidationError([{ path: "name", message: `Der findes allerede en visning med navnet "${layout.name}"` }], "timeline_layout");
     all.push(layout);
   }
   await writeLayouts(ctx, all);
@@ -168,7 +168,7 @@ export async function deleteTimelineLayout(ctx: Ctx, id: string): Promise<void> 
   const all = await listTimelineLayouts(ctx.db);
   const rest = all.filter((l) => l.id !== id);
   if (rest.length === all.length) return;
-  if (rest.length === 0) throw new ValidationError([{ path: "", message: "Det sidste layout kan ikke slettes" }], "timeline_layout");
+  if (rest.length === 0) throw new ValidationError([{ path: "", message: "Den sidste visning kan ikke slettes" }], "timeline_layout");
   await writeLayouts(ctx, rest);
   recordUndo(ctx.db, { kind: "mark", label: `Layoutet "${all.find((l) => l.id === id)!.name}" er slettet` });
 }

@@ -7,6 +7,7 @@ import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { EntityForm } from "../components/EntityForm";
 import { ArchiveButton } from "../components/ArchiveButton";
+import { DetailPanel } from "../components/DetailPanel";
 import { DocumentPreview } from "../components/DocumentPreview";
 import { Modal, rowProps, SearchBox, Tabs } from "../components/ui";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
@@ -520,16 +521,20 @@ function RecipeDetail({ id }: { id: string }) {
   const r = recipe.data;
   if (!r) return null;
   return (
-    <aside className="detail wide-detail" aria-label="Opskrift">
-      <div className="header-row">
-        <h2>{String(r.name)}</h2>
-        <div className="row">
+    <DetailPanel
+      title={String(r.name)}
+      label="Opskrift"
+      wide
+      onClose={() => setParams({ tab: "recipes" })}
+      actions={
+        <>
           <TextIconButton icon={CalendarDays} onClick={() => setPlanning(true)} disabled={session.archive.readOnly}>
             Planlæg
           </TextIconButton>
           <ArchiveButton type="recipe" id={id} label="Opskriften" onDone={() => setParams({ tab: "recipes" })} />
-        </div>
-      </div>
+        </>
+      }
+    >
       <Tabs
         tabs={[
           { id: "ing", label: "Ingredienser", content: () => <IngredientEditor recipeId={id} /> },
@@ -548,7 +553,7 @@ function RecipeDetail({ id }: { id: string }) {
         ]}
       />
       {planning && <PlanDialog date={session.env.clock.today()} meal="dinner" recipeId={id} onClose={() => setPlanning(false)} />}
-    </aside>
+    </DetailPanel>
   );
 }
 

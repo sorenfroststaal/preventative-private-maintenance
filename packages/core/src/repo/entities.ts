@@ -174,13 +174,43 @@ export async function listEntities<T extends Row = Row>(
 }
 
 /** Creates an entity: validate, insert, audit, reindex, derived rules (spec 03). */
+/** The fixed company kinds and their Danish names, the defaults of the list "Virksomhedstyper" (schemaVersion 28). */
+export const COMPANY_KIND_NAMES: [string, string][] = [
+  ["shop", "Butik"],
+  ["craftsman", "Håndværker"],
+  ["insurer", "Forsikringsselskab"],
+  ["doctor", "Læge"],
+  ["dentist", "Tandlæge"],
+  ["workshop", "Værksted"],
+  ["bank", "Bank"],
+  ["other", "Andet"],
+];
+
+/** contact.kind for a company type: the fixed kind with that name, else 'other'. */
+export function companyKindOf(companyType: string | null | undefined): string {
+  const t = (companyType ?? "").trim().toLocaleLowerCase("da");
+  return COMPANY_KIND_NAMES.find(([, n]) => n.toLocaleLowerCase("da") === t)?.[0] ?? "other";
+}
+
+/** Keeps contact.kind and contact.company_type in step: the type decides the kind; a new company with only a kind gets its name as type. */
+function withCompanyKind(type: EntityType, parsed: Row, creating: boolean): Row {
+  if (type !== "contact") return parsed;
+  const companyType = typeof parsed.company_type === "string" ? parsed.company_type.trim() : parsed.company_type;
+  if (typeof companyType === "string" && companyType) return { ...parsed, company_type: companyType, kind: companyKindOf(companyType) };
+  if (creating) {
+    const kind = typeof parsed.kind === "string" ? parsed.kind : "other";
+    return { ...parsed, kind, company_type: COMPANY_KIND_NAMES.find(([k]) => k === kind)?.[1] ?? "Andet" };
+  }
+  return parsed;
+}
+
 export async function createEntity<T extends EntityType>(
   ctx: Ctx,
   type: T,
   input: EntityInput<T>,
   opts: { id?: string } = {},
 ): Promise<Row> {
-  const parsed = parseOrThrow(createSchema(type), input, type) as Row;
+  const parsed = withCompanyKind(type, parseOrThrow(createSchema(type), input, type) as Row, true);
   const meta = registry[type];
   return ctx.db.transaction(async (tx) => {
     const c = withDb(ctx, tx);
@@ -216,7 +246,7 @@ export async function updateEntity<T extends EntityType>(
   id: string,
   changes: Partial<EntityInput<T>>,
 ): Promise<Row> {
-  const parsed = parseOrThrow(updateSchema(type), changes, type) as Row;
+  const parsed = withCompanyKind(type, parseOrThrow(updateSchema(type), changes, type) as Row, false);
   const meta = registry[type];
   return ctx.db.transaction(async (tx) => {
     const c = withDb(ctx, tx);

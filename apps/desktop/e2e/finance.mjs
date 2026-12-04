@@ -71,6 +71,8 @@ try {
   step("Bilag på virksomheder", Boolean(await find("//aside//button[@role='tab' and normalize-space()='Bilag']")));
   await click("//nav//a[contains(., 'Forsikring')]");
   await click("//table//tbody/tr[1]/td[1]");
+  // "Oplysninger" is the first tab in every detail panel; coverage is the next one.
+  await click("//aside//button[@role='tab' and normalize-space()='Dækning']");
   await find("//div[@role='group' and @aria-label='Dækkede personer']");
   await click("//div[@role='group' and @aria-label='Dækkede personer']//button[1]");
   await sleep(800);
@@ -79,9 +81,10 @@ try {
   await shot("forsikring-personer");
 
   await click("//nav//a[contains(., 'Dokumenter')]");
-  await find("//select[@aria-label='Kategori']");
-  const first = await js("return document.querySelector('select[aria-label=Kategori] option')?.textContent");
-  step("Filter: Alle kategorier", first === "Alle kategorier", String(first));
+  // Kategori, Filtype, Importeret and GDPR are columns with the shared column filter (no dropdowns).
+  await find("//table[@aria-label='Dokumenter']//th[@data-col-key='category']");
+  const heads = await js("return [...document.querySelectorAll('table[aria-label=Dokumenter] th[data-col-key]')].map((t) => t.dataset.colKey)");
+  step("Kolonner i stedet for rullelister", ["category", "filetype", "created", "gdpr", "component"].every((k) => heads.includes(k)) && !(await js("return Boolean(document.querySelector('select[aria-label=Kategori]'))")), String(heads));
 } catch (e) {
   step("Uventet fejl", false, e.message);
   await shot("fejl").catch(() => undefined);

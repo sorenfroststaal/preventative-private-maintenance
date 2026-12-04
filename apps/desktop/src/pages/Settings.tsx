@@ -14,6 +14,7 @@ import { EntityForm } from "../components/EntityForm";
 import { PageHeader } from "../components/visual";
 import { AppearancePanel } from "../components/AppearancePanel";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+import { askConfirm } from "../components/Confirm";
 
 type AccessLogRow = Awaited<ReturnType<typeof aiAccessLog>>[number];
 const refCount = (l: AccessLogRow) => (JSON.parse(l.returned_refs) as unknown[]).length;
@@ -125,9 +126,11 @@ function BackupPanel() {
   async function restore() {
     const [zip] = await pickFiles("Vælg backupfil", { filterName: "PPM-backup", extensions: ["zip"] });
     if (!zip) return;
-    const ok = window.confirm(
-      "Arkivet erstattes af indholdet i backuppen. Det nuværende arkiv flyttes til en mappe ved siden af (…old-…). Fortsæt?",
-    );
+    const ok = await askConfirm({
+      title: "Gendan fra backup?",
+      message: "Arkivet erstattes af indholdet i backuppen. Det nuværende arkiv flyttes til en mappe ved siden af (…old-…).",
+      confirmLabel: "Gendan",
+    });
     if (!ok) return;
     setBusy(true);
     await session.restoreFrom(zip);
