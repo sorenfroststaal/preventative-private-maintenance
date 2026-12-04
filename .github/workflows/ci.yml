@@ -9,6 +9,20 @@ permissions:
   contents: read
 
 jobs:
+  version-bump:
+    # Every pull request that changes the app must bump the version and add a CHANGELOG section (AGENTS.md).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/version.mjs
+      - run: node scripts/version-bump-check.mjs origin/${{ github.base_ref }}
+
   lint-test:
     runs-on: ubuntu-latest
     steps:

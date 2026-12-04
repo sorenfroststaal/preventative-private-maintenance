@@ -1,6 +1,6 @@
 # Ændringer
 
-Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Programversionen står i appen under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer.
+Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
 ## 0.5.0 – 04.12.2026
 
@@ -30,7 +30,9 @@ Versionen hæves ved hver installer, der leveres (`pnpm version:set 0.2.1`). Pro
 - **Arbejdsordrer:** ny kolonne *Komponent* (komponenten, arbejdsordren gælder).
 - **Opgaver:** ny kolonne *Opgavetype* (fx *Udløb af reklamationsret*, *Garanti udløber*, *Forsikring fornyes*, *Fra skabelon*, *Egen opgave*), søgning og samme filtre og gemte visninger som de andre tabeller. En opgave kan arkiveres fra panelet.
 
-## Ikke udgivet
+## 0.3.0 – 03.12.2026
+
+Ændringerne fra 03.12.2026. Installere bygget den dag viste stadig 0.2.2.
 
 - **Visninger i tabellerne, som i SharePoint:** knappen med kolonneikonet i tabellens øverste højre hjørne viser, skjuler og flytter kolonner. Træk i en kolonneoverskrift for at flytte den, og i dens højre kant for at ændre bredden (dobbeltklik giver automatisk bredde). *Gem som ny visning* gemmer kolonnerne, bredderne, sorteringen og filtrene under et navn, og visningen kan vælges igen fra samme knap. Visningerne gemmes pr. bruger og pr. tabel i arkivet, og den sidst valgte åbner næste gang. Ændringer i kolonnerne, der ikke er gemt, huskes på denne computer.
 - **Husstand som ejer og adresse på husstande:** under *Ejere* på en genstand eller komponent kan en hel husstand vælges i stedet for eller sammen med personer. Husstanden vises i genstandslisten, og filteret *Ejer* kan vælge den. Husstande har fået feltet *Adresse* under *Lister › Husstande* (migration 0027).
