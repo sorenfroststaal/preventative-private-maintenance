@@ -265,7 +265,7 @@ function Transactions() {
           </button>
         )}
       </div>
-      <table className="list sortable" aria-label="Posteringer">
+      <table className="list" aria-label="Posteringer">
         <thead>
           <tr>
             {table.heads()}

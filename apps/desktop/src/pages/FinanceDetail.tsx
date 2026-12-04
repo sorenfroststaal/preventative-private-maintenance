@@ -336,7 +336,7 @@ export function FinanceDetail() {
                 </span>
               )}
             </div>
-            <table className="list sortable" aria-label="Posteringer i perioden">
+            <table className="list" aria-label="Posteringer i perioden">
               <thead>
                 <tr>
                   {table.heads()}

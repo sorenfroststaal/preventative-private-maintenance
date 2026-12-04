@@ -69,7 +69,7 @@ button.ot-icon[aria-pressed="true"] {
   cursor: pointer;
   padding: 0.35rem 0.8rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface);
   list-style: none;
 }
@@ -81,7 +81,7 @@ button.ot-icon[aria-pressed="true"] {
   min-width: 220px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 0.6rem 0.8rem;
   box-shadow: 0 10px 30px rgb(0 0 0 / 18%);
 }
@@ -92,7 +92,7 @@ button.ot-icon[aria-pressed="true"] {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 0.3rem 0.8rem;
   animation: ot-pop 0.25s ease-out;
 }
@@ -105,7 +105,7 @@ button.ot-icon[aria-pressed="true"] {
   position: relative;
   flex: 1;
   min-width: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   transition:
     box-shadow 0.2s,
     background 0.2s;
@@ -149,7 +149,7 @@ button.ot-icon[aria-pressed="true"] {
 }
 .ot-group h4 {
   margin: 0.7rem 0 0.3rem;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
@@ -161,7 +161,7 @@ button.ot-icon[aria-pressed="true"] {
   padding: 0.3rem 0.35rem 0.3rem 0.4rem;
   margin-bottom: 0.3rem;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--surface);
   cursor: grab;
   transition:
@@ -186,7 +186,7 @@ button.ot-icon[aria-pressed="true"] {
 }
 .ot-chip-label {
   flex: 1;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 .ot-grip {
   color: var(--muted);
@@ -197,7 +197,7 @@ button.ot-icon[aria-pressed="true"] {
 .ot-chart {
   position: relative;
   outline: none;
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 .ot-chart:focus-visible {
   box-shadow: 0 0 0 2px var(--focus);
@@ -218,7 +218,7 @@ button.ot-icon[aria-pressed="true"] {
 .ot-tick,
 .ot-unit {
   fill: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-xxs);
 }
 .ot-unit {
   font-weight: 600;
@@ -264,7 +264,7 @@ button.ot-icon[aria-pressed="true"] {
 }
 .ot-today text {
   fill: var(--danger);
-  font-size: 11px;
+  font-size: var(--fs-xxs);
   font-weight: 600;
 }
 .ot-marker-track {
@@ -296,7 +296,7 @@ button.ot-icon[aria-pressed="true"] {
 }
 .ot-tip-hint {
   display: block;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 .ot-tip {
@@ -307,12 +307,12 @@ button.ot-icon[aria-pressed="true"] {
   min-width: 200px;
   max-width: 320px;
   padding: 0.55rem 0.75rem;
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   backdrop-filter: blur(8px);
   box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   pointer-events: none;
   animation: ot-fade 0.15s ease-out;
 }
@@ -364,8 +364,8 @@ button.ot-icon[aria-pressed="true"] {
   align-items: center;
   gap: 0.45rem;
   padding: 0.2rem 0.7rem;
-  border-radius: 999px;
-  font-size: 0.87rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-sm);
   transition:
     opacity 0.2s,
     background 0.2s;
@@ -428,7 +428,7 @@ button.ot-icon[aria-pressed="true"] {
   gap: 0.5rem;
   padding: 0.3rem 0.4rem;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   margin-bottom: 0.3rem;
   background: var(--surface);
   cursor: grab;
@@ -499,7 +499,7 @@ button.ot-color.auto span {
 .ot-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: var(--fs-sm);
 }
 .ot-table th,
 .ot-table td {
