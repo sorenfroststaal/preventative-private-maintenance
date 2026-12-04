@@ -7,6 +7,7 @@ import {
   Image as ImageIcon,
   Lock,
   Mail,
+  Plus,
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
@@ -99,6 +100,18 @@ export function TextIconButton({
       <Icon size={16} aria-hidden="true" />
       {children}
     </button>
+  );
+}
+
+/**
+ * The "Ny …" button that creates a record, the same everywhere: primary, with a plus, in the page
+ * header on pages without tabs and at the right end of the table toolbar on pages with tabs.
+ */
+export function NewButton({ children, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <TextIconButton icon={Plus} className={`primary new-button ${className ?? ""}`.trim()} {...rest}>
+      {children}
+    </TextIconButton>
   );
 }
 

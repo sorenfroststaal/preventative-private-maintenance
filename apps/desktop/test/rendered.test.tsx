@@ -774,8 +774,8 @@ describe("phase 2b.9 – rendered components", () => {
   it("lending: lend a thing to a free name, see it in the list and on the calendar, mark it as returned", async () => {
     const { container } = renderAt("/bolig?tab=lending");
     await settle("Bolig og inventar");
-    fireEvent.click(await screen.findByRole("button", { name: "Lån noget ud" }));
-    const dialog = await screen.findByRole("dialog", { name: "Lån noget ud" });
+    fireEvent.click(await screen.findByRole("button", { name: "Nyt udlån" }));
+    const dialog = await screen.findByRole("dialog", { name: "Nyt udlån" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Registrér udlån" }));
     expect(await within(dialog).findByText(/Vælg en genstand/)).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText("Eller beskriv tingen"), {
@@ -1912,8 +1912,8 @@ describe("phase 2b.9 – rendered components", () => {
     expect(within(row).getByText(/Gavetest Ven/)).toBeTruthy();
     expect(within(row).getByText("Jul")).toBeTruthy();
     expect(screen.getByRole("heading", { name: /Pr. person/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Registrér gave" }));
-    const dialog = await screen.findByRole("dialog", { name: "Registrér gave" });
+    fireEvent.click(screen.getByRole("button", { name: "Ny gave" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny gave" });
     const who = within(dialog).getByLabelText(/^Person/) as HTMLSelectElement;
     await waitFor(() =>
       expect([...who.options].map((o) => o.textContent)).toContain("Gavetest Ven"),

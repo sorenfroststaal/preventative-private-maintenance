@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { ArrowDownLeft, ArrowUpRight, MessageSquarePlus, NotebookPen, Paperclip, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, MessageSquarePlus, NotebookPen, Paperclip, Pencil, Trash2, UserPlus, X } from "lucide-react";
 import {
   addCaseContact,
   caseContacts,
@@ -20,7 +20,7 @@ import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { Modal, rowProps, SearchBox, Tabs, includesText } from "../components/ui";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
-import { EmptyState, IconButton, PageHeader, StatusBadge, TextIconButton } from "../components/visual";
+import { EmptyState, IconButton, PageHeader, StatusBadge, TextIconButton, NewButton } from "../components/visual";
 import { EntityForm, RefSelect } from "../components/EntityForm";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { DetailPanel } from "../components/DetailPanel";
@@ -95,9 +95,9 @@ export function Communication() {
   return (
     <section>
       <PageHeader module="communication">
-        <TextIconButton icon={Plus} className="primary" onClick={() => setCreating(true)} disabled={ro}>
+        <NewButton onClick={() => setCreating(true)} disabled={ro}>
           Ny sag
-        </TextIconButton>
+        </NewButton>
       </PageHeader>
       {any.data === false ? (
         <EmptyState

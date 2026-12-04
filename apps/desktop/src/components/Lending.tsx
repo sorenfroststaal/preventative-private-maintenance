@@ -12,7 +12,7 @@ import { DetailPanel } from "./DetailPanel";
 import { NoMatchRow, TableToolbar } from "./TableToolbar";
 import { ArchiveButton } from "./ArchiveButton";
 import { Cells, useColumnTable, type ColumnDef } from "./ColumnMenu";
-import { EmptyState, StatusBadge, TextIconButton } from "./visual";
+import { EmptyState, NewButton, StatusBadge } from "./visual";
 import { formatDate } from "../lib/format";
 import { EntityForm, RefSelect } from "./EntityForm";
 import { QueryRow } from "./QueryState";
@@ -70,9 +70,9 @@ export function LendingTab() {
         shown={table.rows.length}
         noun="udlån"
         actions={
-          <TextIconButton icon={HandHelping} className="primary" onClick={() => setCreating(true)} disabled={ro}>
-            Lån noget ud
-          </TextIconButton>
+          <NewButton onClick={() => setCreating(true)} disabled={ro}>
+            Nyt udlån
+          </NewButton>
         }
       >
         <label className="inline">
@@ -180,7 +180,7 @@ export function LendDialog({ itemId, onClose }: { itemId?: string; onClose(): vo
       </span>
     ) : null;
   return (
-    <Modal title="Lån noget ud" onClose={onClose} wide>
+    <Modal title="Nyt udlån" onClose={onClose} wide>
       <form
         className="entity-form"
         onSubmit={(e) => {

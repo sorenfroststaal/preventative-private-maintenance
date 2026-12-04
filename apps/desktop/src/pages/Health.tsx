@@ -11,7 +11,7 @@ import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { fieldsFor, optionLabel } from "../lib/entityFields";
 import { formatDate, formatDateTime } from "../lib/format";
-import { PageHeader } from "../components/visual";
+import { PageHeader, NewButton } from "../components/visual";
 import { QueryRow } from "../components/QueryState";
 
 const TABS: { id: HealthTable; label: string; columns: string[] }[] = [
@@ -112,9 +112,9 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
         shown={grid.rows.length}
         noun="registreringer"
         actions={
-          <button className="primary" onClick={() => setEditing("new")} disabled={session.archive.readOnly}>
+          <NewButton onClick={() => setEditing("new")} disabled={session.archive.readOnly}>
             Ny registrering
-          </button>
+          </NewButton>
         }
       />
       {table === "health_measurement" && q.data && q.data.length > 0 && <MeasurementCharts rows={q.data} />}

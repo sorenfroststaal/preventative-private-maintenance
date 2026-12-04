@@ -38,7 +38,7 @@ import { useToast } from "../layout/Shell";
 import { EntityForm } from "./EntityForm";
 import { Empty, Modal } from "./ui";
 import { Cells, useColumnTable, type ColumnDef } from "./ColumnMenu";
-import { StatusBadge, TextIconButton } from "./visual";
+import { StatusBadge, TextIconButton, NewButton } from "./visual";
 import { useRecordIcons } from "./RecordIcon";
 import { RowThumb, useThumbnails } from "./RowThumb";
 import { COMPONENT_FIELDS } from "../lib/entityFields";
@@ -1222,9 +1222,9 @@ export function ItemWorkOrders({ item }: { item: Row }) {
   return (
     <div>
       <div className="row">
-        <button className="primary" onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
+        <NewButton onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
           Ny arbejdsordre…
-        </button>
+        </NewButton>
         {onComponents > 0 && <span className="small muted">Inkl. {onComponents === 1 ? "1 arbejdsordre" : `${onComponents} arbejdsordrer`} på komponenter</span>}
       </div>
       {q.isError && <p className="error">Arbejdsordrerne kunne ikke hentes: {errorText(q.error)}</p>}

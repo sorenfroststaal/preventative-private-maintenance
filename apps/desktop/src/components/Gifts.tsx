@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { Gift } from "lucide-react";
 import { giftSummary, listGifts } from "@ppm/core";
 import { useSession } from "../app/session";
 import { includesText, Modal, rowProps } from "./ui";
@@ -9,7 +8,7 @@ import { DetailPanel } from "./DetailPanel";
 import { NoMatchRow, TableToolbar } from "./TableToolbar";
 import { ArchiveButton } from "./ArchiveButton";
 import { Cells, useColumnTable, type ColumnDef } from "./ColumnMenu";
-import { EmptyState, StatusBadge, TextIconButton } from "./visual";
+import { EmptyState, NewButton, StatusBadge } from "./visual";
 import { EntityForm, RefSelect } from "./EntityForm";
 import { formatDate, formatMoney } from "../lib/format";
 import type { GiftRow } from "@ppm/core";
@@ -80,9 +79,9 @@ export function GiftsTab() {
           setYear("");
         }}
         actions={
-          <TextIconButton icon={Gift} className="primary" onClick={() => setCreating(true)} disabled={ro}>
-            Registrér gave
-          </TextIconButton>
+          <NewButton onClick={() => setCreating(true)} disabled={ro}>
+            Ny gave
+          </NewButton>
         }
       >
         <select value={direction} onChange={(e) => setDirection(e.target.value as typeof direction)} aria-label="Givet eller fået">
@@ -169,7 +168,7 @@ export function GiftsTab() {
         </div>
       )}
       {creating && (
-        <Modal title="Registrér gave" onClose={() => setCreating(false)} wide>
+        <Modal title="Ny gave" onClose={() => setCreating(false)} wide>
           <EntityForm
             type="gift"
             defaults={{ direction: "given", gift_date: session.env.clock.today() }}

@@ -79,7 +79,7 @@ import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu"
 import { formatDate, formatMoney, MONTH_NAMES } from "../lib/format";
 import { optionLabel, PERIODS } from "../lib/entityFields";
 import { useToast } from "../layout/Shell";
-import { IconButton, PageHeader, PriorityDots, StatusBadge } from "../components/visual";
+import { IconButton, PageHeader, PriorityDots, StatusBadge, NewButton } from "../components/visual";
 import { HBar, MultiLineChart, Sparkline, monthShort } from "../components/charts";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { DetailPanel } from "../components/DetailPanel";
@@ -1294,9 +1294,9 @@ function Recurring() {
         noun="faste udgifter"
         onReset={() => setPersonFilter("")}
         actions={
-          <button className="primary" onClick={() => setEditing("new")} disabled={archive.readOnly}>
+          <NewButton onClick={() => setEditing("new")} disabled={archive.readOnly}>
             Ny fast udgift
-          </button>
+          </NewButton>
         }
       >
         <label className="inline-label">
@@ -1742,10 +1742,7 @@ function Loans() {
   const select = (id: string | null) => setParams(id ? { tab: "loans", loan: id } : { tab: "loans" });
   return (
     <div>
-      <div className="row">
-        <button className="primary" onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
-          Nyt lån
-        </button>
+      <div className="row filters table-toolbar">
         <div className="segmented" role="group" aria-label="Renter før eller efter rentefradrag">
           <button aria-pressed={!afterTax} onClick={() => chooseAfterTax(false)}>
             Før fradrag
@@ -1774,6 +1771,11 @@ function Loans() {
             %
           </label>
         )}
+        <span className="table-toolbar-actions">
+          <NewButton onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
+            Nyt lån
+          </NewButton>
+        </span>
       </div>
       {(interest.data?.totals.yearly_now_minor ?? 0) > 0 && (
         <p className="interest-summary">

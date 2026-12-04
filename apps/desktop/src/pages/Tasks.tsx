@@ -15,9 +15,9 @@ import { errorText, useSession } from "../app/session";
 import { describeRecurrence, formatDate, MODULE_LABELS, MONTH_NAMES } from "../lib/format";
 import { emptyRecurrenceForm, toRecurrence, type RecurrenceFormState } from "../lib/recurrenceForm";
 import { useToast } from "../layout/Shell";
-import { EmptyState, PageTitle } from "../components/visual";
+import { EmptyState, PageTitle, NewButton } from "../components/visual";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
-import { includesText, rowProps } from "../components/ui";
+import { includesText, Modal, rowProps } from "../components/ui";
 import { DetailPanel } from "../components/DetailPanel";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { askConfirm } from "../components/Confirm";
@@ -57,9 +57,9 @@ export function Tasks() {
     <section>
       <div className="page-header">
         <PageTitle module="tasks" />
-        <button className="primary" onClick={() => setShowNew(true)} disabled={archive.readOnly}>
+        <NewButton onClick={() => setShowNew(true)} disabled={archive.readOnly}>
           Ny opgave
-        </button>
+        </NewButton>
       </div>
       {showNew && <NewTaskForm onClose={() => setShowNew(false)} />}
       <TableToolbar search={q} onSearch={setQ} table={table} total={all.length} shown={rows.length} noun="opgaver" />
@@ -247,12 +247,12 @@ function NewTaskForm({ onClose }: { onClose(): void }) {
   const set = (patch: Partial<RecurrenceFormState>) => setRec((r) => ({ ...r, ...patch }));
 
   return (
-    <form className="panel" onSubmit={submit} aria-label="Ny opgave">
-      <h2>Ny opgave</h2>
+    <Modal title="Ny opgave" onClose={onClose} wide>
+    <form onSubmit={submit} aria-label="Ny opgave">
       <div className="grid2">
         <label>
           Titel
-          <input required autoFocus value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input required value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <label>
           Modul
@@ -329,5 +329,6 @@ function NewTaskForm({ onClose }: { onClose(): void }) {
         </button>
       </div>
     </form>
+    </Modal>
   );
 }

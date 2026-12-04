@@ -18,7 +18,7 @@ import { annualAmount } from "@ppm/core";
 import { useToast } from "../layout/Shell";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { DetailPanel } from "../components/DetailPanel";
-import { Avatar, EmptyState, PageHeader } from "../components/visual";
+import { Avatar, EmptyState, PageHeader, NewButton } from "../components/visual";
 import { attachPending, PendingAttachments, PhotoStrip, type PendingFile } from "../components/Attachments";
 import { ReceiptSuggestionBanner } from "../components/ReceiptSuggest";
 import { ItemLending, LendingTab } from "../components/Lending";
@@ -29,6 +29,7 @@ import { BulkBar, ComponentPath, ComponentsTab, DeadlineBadges, DeadlinePanel, I
 import { ItemDefects } from "../components/Defects";
 import { moduleDef } from "../lib/modules";
 import { QueryRow } from "../components/QueryState";
+import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 
 export function Home() {
   const [params, setParams] = useSearchParams();
@@ -195,9 +196,11 @@ function Items() {
             <input type="checkbox" checked={showComponents} onChange={(e) => setShowComponents(e.target.checked)} /> Vis også komponenter
           </label>
         )}
-        <button className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
-          Ny genstand
-        </button>
+        <span className="table-toolbar-actions">
+          <NewButton onClick={() => setCreating(true)} disabled={archive.readOnly}>
+            Ny genstand
+          </NewButton>
+        </span>
       </div>
       {chosenIds.length > 0 && <BulkBar ids={chosenIds} onClear={() => setChosen(new Set())} />}
       <div className="split">
@@ -407,9 +410,13 @@ function Properties() {
   const locations = useLocations();
   return (
     <div>
-      <button className="primary" onClick={() => setEditing("new")} disabled={archive.readOnly}>
-        Ny bolig
-      </button>
+      <div className="row filters table-toolbar">
+        <span className="table-toolbar-actions">
+          <NewButton onClick={() => setEditing("new")} disabled={archive.readOnly}>
+            Ny bolig
+          </NewButton>
+        </span>
+      </div>
       {(props.data ?? []).map((p) => (
         <div key={String(p.id)} className="panel">
           <div className="header-row">
@@ -473,16 +480,32 @@ function BuildingParts() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
   const parts = useQuery({ queryKey: ["building_part", "list"], queryFn: () => listEntities(archive.db, "building_part", { orderBy: "name" }) });
-  const table = useColumnTable(parts.data ?? [], PART_COLUMNS, { id: "building_parts" });
+  const [q, setQ] = useState("");
+  const table = useColumnTable(
+    useMemo(() => (parts.data ?? []).filter((p) => includesText(p, ["name", "kind", "notes"], q)), [parts.data, q]),
+    PART_COLUMNS,
+    { id: "building_parts" },
+  );
   const selectedId = params.get("part");
   const selected = parts.data?.find((p) => p.id === selectedId);
   const thumbs = useThumbnails("building_part");
   const icons = useRecordIcons("building_part");
   return (
     <div>
-      <button className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
-        Ny bygningsdel
-      </button>
+      <TableToolbar
+        search={q}
+        onSearch={setQ}
+        placeholder="Søg i bygningsdele"
+        table={table}
+        total={parts.data?.length ?? 0}
+        shown={table.rows.length}
+        noun="bygningsdele"
+        actions={
+          <NewButton onClick={() => setCreating(true)} disabled={archive.readOnly}>
+            Ny bygningsdel
+          </NewButton>
+        }
+      />
       <div className="split">
         <table className="list">
           <thead>
@@ -506,6 +529,7 @@ function BuildingParts() {
                 </Cells>
               </tr>
             ))}
+            <NoMatchRow span={table.span} noun="bygningsdele" show={(parts.data?.length ?? 0) > 0 && table.rows.length === 0} />
           </tbody>
         </table>
         {selected && (
@@ -572,16 +596,32 @@ function Pets() {
     queryKey: ["pet", "list"],
     queryFn: () => petsWithNames(archive.db),
   });
-  const table = useColumnTable(pets.data ?? [], PET_COLUMNS, { id: "pets" });
+  const [q, setQ] = useState("");
+  const table = useColumnTable(
+    useMemo(() => (pets.data ?? []).filter((p) => includesText(p, ["name", "species", "breed", "notes"], q)), [pets.data, q]),
+    PET_COLUMNS,
+    { id: "pets" },
+  );
   const selectedId = params.get("pet");
   const selected = pets.data?.find((p) => p.id === selectedId);
   const thumbs = useThumbnails("pet");
   const icons = useRecordIcons("pet");
   return (
     <div>
-      <button className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
-        Nyt husdyr
-      </button>
+      <TableToolbar
+        search={q}
+        onSearch={setQ}
+        placeholder="Søg i husdyr"
+        table={table}
+        total={pets.data?.length ?? 0}
+        shown={table.rows.length}
+        noun="husdyr"
+        actions={
+          <NewButton onClick={() => setCreating(true)} disabled={archive.readOnly}>
+            Nyt husdyr
+          </NewButton>
+        }
+      />
       <div className="split">
         <table className="list">
           <thead>
@@ -609,6 +649,7 @@ function Pets() {
                 </Cells>
               </tr>
             ))}
+            <NoMatchRow span={table.span} noun="husdyr" show={(pets.data?.length ?? 0) > 0 && table.rows.length === 0} />
             {pets.data?.length === 0 && (
               <tr>
                 <td colSpan={table.span}>

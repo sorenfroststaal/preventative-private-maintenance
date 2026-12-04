@@ -11,7 +11,7 @@ import { DetailPanel } from "../components/DetailPanel";
 import { DocumentPreview } from "../components/DocumentPreview";
 import { Modal, rowProps, SearchBox, Tabs } from "../components/ui";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
-import { EmptyState, IconButton, PageHeader, StatusBadge, TextIconButton } from "../components/visual";
+import { EmptyState, IconButton, PageHeader, StatusBadge, TextIconButton, NewButton } from "../components/visual";
 import { HBar } from "../components/charts";
 import { formatDate, formatMoney } from "../lib/format";
 import { pickFiles } from "../platform/tauri";
@@ -377,11 +377,13 @@ function Recipes() {
   const empty = list.data?.length === 0 && !q;
   return (
     <div>
-      <div className="row filters">
+      <div className="row filters table-toolbar">
         <SearchBox value={q} onChange={setQ} placeholder="Søg i opskrifter og ingredienser" />
-        <TextIconButton icon={Plus} className="primary" onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
-          Ny opskrift
-        </TextIconButton>
+        <span className="table-toolbar-actions">
+          <NewButton onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
+            Ny opskrift
+          </NewButton>
+        </span>
       </div>
       {empty ? (
         <EmptyState module="food" text="Saml familiens retter med ingredienser, priser og allergener." action="Opret din første opskrift" onAction={() => setCreating(true)} disabled={session.archive.readOnly} />
@@ -426,7 +428,7 @@ function Recipes() {
               {list.data?.length === 0 && (
                 <tr>
                   <td colSpan={table.span + 1} className="muted">
-                    Ingen opskrifter matcher.
+                    Ingen opskrifter passer til filtrene.
                   </td>
                 </tr>
               )}

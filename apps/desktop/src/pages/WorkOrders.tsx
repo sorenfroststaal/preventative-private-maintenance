@@ -14,7 +14,7 @@ import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { CLAIM_STATUS, fieldsFor, optionLabel, WO_KIND, WO_STATUS } from "../lib/entityFields";
 import { formatDate, formatDateTime, formatMoney } from "../lib/format";
 import { useToast } from "../layout/Shell";
-import { EmptyState, PageTitle } from "../components/visual";
+import { EmptyState, PageTitle, NewButton } from "../components/visual";
 import { QueryRow } from "../components/QueryState";
 
 const TARGET_LABEL: Record<string, string> = { property: "Bolig", building_part: "Bygningsdel", item: "Genstand", vehicle: "Bil" };
@@ -55,9 +55,9 @@ export function WorkOrders() {
     <section>
       <div className="page-header">
         <PageTitle module="maintenance" />
-        <button className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
+        <NewButton onClick={() => setCreating(true)} disabled={archive.readOnly}>
           Ny arbejdsordre
-        </button>
+        </NewButton>
       </div>
       <TableToolbar search={q} onSearch={setQ} table={table} total={all.length} shown={rows.length} noun="arbejdsordrer" />
       <div className="split">

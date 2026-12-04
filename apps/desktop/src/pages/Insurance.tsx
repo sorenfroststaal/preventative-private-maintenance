@@ -25,7 +25,7 @@ import { CLAIM_STATUS, optionLabel, POLICY_KIND } from "../lib/entityFields";
 import { formatDate, formatMoney } from "../lib/format";
 import { useToast } from "../layout/Shell";
 import { ArchiveButton } from "../components/ArchiveButton";
-import { Avatar, EmptyState, initials, PageTitle } from "../components/visual";
+import { Avatar, EmptyState, initials, PageTitle, NewButton } from "../components/visual";
 import { Car, House, Package, PawPrint, ShieldCheck } from "lucide-react";
 import { useRecordIcons } from "../components/RecordIcon";
 import { RowThumb, useThumbnails } from "../components/RowThumb";
@@ -95,9 +95,9 @@ export function Insurance() {
         <PageTitle module="insurance" />
         <div className="row">
           <button onClick={() => setReport(true)}>Forsikringsrapport…</button>
-          <button className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
+          <NewButton onClick={() => setCreating(true)} disabled={archive.readOnly}>
             Ny police
-          </button>
+          </NewButton>
         </div>
       </div>
       {all.length > 0 && <TableToolbar search={q} onSearch={setQ} table={table} total={all.length} shown={table.rows.length} noun="policer" />}
