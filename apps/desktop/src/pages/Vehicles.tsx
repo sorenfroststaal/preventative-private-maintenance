@@ -8,7 +8,9 @@ import { latestOdometer, listEntities, loanSummary, recurringLoanOverlaps, recur
 import { useSession } from "../app/session";
 import { EntityForm } from "../components/EntityForm";
 import { DocumentsTab, HistoryTab, TasksTab } from "../components/DetailTabs";
-import { Empty, Modal, rowProps, Tabs } from "../components/ui";
+import { Empty, includesText, Modal, rowProps, Tabs } from "../components/ui";
+import { DetailPanel } from "../components/DetailPanel";
+import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { formatDate, formatMoney } from "../lib/format";
 import { NewWorkOrder } from "./WorkOrders";
@@ -46,11 +48,17 @@ export function Vehicles() {
   const [pending, setPending] = useState<PendingFile[]>([]);
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
+  const [q, setQ] = useState("");
   const list = useQuery({
     queryKey: ["vehicle", "list"],
     queryFn: () => vehiclesWithKm(archive.db),
   });
-  const table = useColumnTable(list.data ?? [], VEHICLE_COLUMNS, { id: "vehicles" });
+  const all = list.data ?? [];
+  const table = useColumnTable(
+    all.filter((v) => includesText(v, ["name", "registration", "brand", "model", "notes"], q)),
+    VEHICLE_COLUMNS,
+    { id: "vehicles" },
+  );
   const selectedId = params.get("id");
   const selected = list.data?.find((v) => v.id === selectedId);
   const thumbs = useThumbnails("vehicle");
@@ -63,6 +71,7 @@ export function Vehicles() {
           Ny bil
         </button>
       </div>
+      {all.length > 0 && <TableToolbar search={q} onSearch={setQ} table={table} total={all.length} shown={table.rows.length} noun="biler" />}
       <div className="split">
         <table className="list">
           <thead>
@@ -85,6 +94,7 @@ export function Vehicles() {
                 </Cells>
               </tr>
             ))}
+            <NoMatchRow span={table.span} noun="biler" show={all.length > 0 && table.rows.length === 0} />
             {list.data?.length === 0 && (
               <tr>
                 <td colSpan={table.span}>
@@ -94,7 +104,7 @@ export function Vehicles() {
             )}
           </tbody>
         </table>
-        {selected && <VehicleDetail key={String(selected.id)} vehicle={selected} />}
+        {selected && <VehicleDetail key={String(selected.id)} vehicle={selected} onClose={() => setParams({})} />}
       </div>
       {creating && (
         <Modal title="Ny bil" onClose={() => setCreating(false)} wide>
@@ -118,28 +128,24 @@ export function Vehicles() {
   );
 }
 
-function VehicleDetail({ vehicle }: { vehicle: Row }) {
+function VehicleDetail({ vehicle, onClose }: { vehicle: Row; onClose(): void }) {
   const [params] = useSearchParams();
   const id = String(vehicle.id);
   return (
-    <aside className="detail wide-detail" aria-label="Bil">
-      <div className="header-row">
-        <h2>{String(vehicle.name)}</h2>
-        <ArchiveButton type="vehicle" id={id} label="Bilen" />
-      </div>
+    <DetailPanel title={String(vehicle.name)} label="Bil" wide onClose={onClose} actions={<ArchiveButton type="vehicle" id={id} label="Bilen" onDone={onClose} />}>
       <PhotoStrip targetType="vehicle" targetId={id} />
       <Tabs
         initial={params.get("tab") ?? undefined}
         tabs={[
+          { id: "info", label: "Oplysninger", content: () => <EntityForm type="vehicle" row={vehicle} /> },
           { id: "service", label: "Servicebog", content: () => <ServiceBook vehicleId={id} /> },
           { id: "km", label: "Km-stand", content: () => <Odometer vehicleId={id} /> },
           { id: "cost", label: "Driftsomkostninger", content: () => <Costs vehicleId={id} /> },
           { id: "tasks", label: "Opgaver", content: () => <TasksTab targetType="vehicle" targetId={id} module="Bil" /> },
           { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="vehicle" targetId={id} /> },
-          { id: "info", label: "Oplysninger", content: () => <EntityForm type="vehicle" row={vehicle} /> },
         ]}
       />
-    </aside>
+    </DetailPanel>
   );
 }
 

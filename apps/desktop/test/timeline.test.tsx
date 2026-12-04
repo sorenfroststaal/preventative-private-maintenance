@@ -248,8 +248,8 @@ describe("timeline on Overblik", () => {
     await waitFor(async () => expect((await chart()).getAttribute("aria-label")).toMatch(/Forsikringer: 0 begivenheder/));
 
     // Save as a new layout: stored in the archive and chosen for this user.
-    fireEvent.click(screen.getByRole("button", { name: "Gem som nyt…" }));
-    const saveDialog = await screen.findByRole("dialog", { name: "Gem som nyt layout" });
+    fireEvent.click(screen.getByRole("button", { name: "Gem som ny…" }));
+    const saveDialog = await screen.findByRole("dialog", { name: "Gem som ny visning" });
     fireEvent.change(within(saveDialog).getByLabelText("Navn"), { target: { value: "Fritid og forsikring" } });
     fireEvent.click(within(saveDialog).getByRole("button", { name: "Gem" }));
     await waitFor(async () => expect((await listTimelineLayouts(archive.db)).map((l) => l.name)).toContain("Fritid og forsikring"));
@@ -257,13 +257,13 @@ describe("timeline on Overblik", () => {
     expect(stored.series.find((s) => s.source === "finance.category")).toMatchObject({ display: "area", color: "module:health", cumulative: true });
     expect(stored.series.find((s) => s.source === "events.policy")).toMatchObject({ display: "markers" });
     await waitFor(async () => expect((await activeTimelineLayout(archive.db, user.id)).id).toBe(stored.id));
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Layout" })).toHaveValue(stored.id));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Visning" })).toHaveValue(stored.id));
     expect(screen.queryByText("Ikke gemt")).not.toBeInTheDocument();
 
     // Remove a series in the editor and switch back to the first layout.
     fireEvent.click(screen.getByRole("button", { name: "Fjern Forsikringer" }));
     expect(screen.getByText("Ikke gemt")).toBeInTheDocument();
-    fireEvent.change(screen.getByRole("combobox", { name: "Layout" }), { target: { value: "default-finance" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Visning" }), { target: { value: "default-finance" } });
     await waitFor(async () => expect((await chart()).getAttribute("aria-label")).toMatch(/^Tidslinje: Økonomi/));
   });
 });

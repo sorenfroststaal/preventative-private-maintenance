@@ -81,7 +81,7 @@ export async function timelineEvents(db: DbAdapter, o: Opts): Promise<TimelineEv
   }
   if (kinds.has("work_order")) {
     const rows = await sel(
-      `SELECT id, title, status, reported_date, completed_date FROM work_order WHERE status != 'cancelled' AND reported_date <= ? AND COALESCE(completed_date, ?) >= ?`,
+      `SELECT id, title, status, reported_date, completed_date FROM work_order WHERE archived_at IS NULL AND status != 'cancelled' AND reported_date <= ? AND COALESCE(completed_date, ?) >= ?`,
       [o.to, o.today > o.to ? o.to : o.today, o.from],
     );
     for (const r of rows) {
@@ -110,7 +110,7 @@ export async function timelineEvents(db: DbAdapter, o: Opts): Promise<TimelineEv
     const rows = await sel(
       `SELECT l.id, l.lent_date, l.due_date, l.returned_date, COALESCE(i.name, l.title) AS thing, COALESCE(p.name, c.name, l.borrower_name) AS borrower
          FROM lending l LEFT JOIN item i ON i.id = l.item_id LEFT JOIN person p ON p.id = l.borrower_person_id LEFT JOIN contact c ON c.id = l.borrower_contact_id
-        WHERE l.lent_date <= ?`,
+        WHERE l.archived_at IS NULL AND l.lent_date <= ?`,
       [o.to],
     );
     for (const r of rows) {
@@ -123,7 +123,7 @@ export async function timelineEvents(db: DbAdapter, o: Opts): Promise<TimelineEv
   }
   if (kinds.has("gift")) {
     const rows = await sel(
-      `SELECT g.id, g.direction, g.title, g.occasion, g.gift_date, p.name AS person FROM gift g JOIN person p ON p.id = g.person_id WHERE g.gift_date BETWEEN ? AND ?`,
+      `SELECT g.id, g.direction, g.title, g.occasion, g.gift_date, p.name AS person FROM gift g JOIN person p ON p.id = g.person_id WHERE g.archived_at IS NULL AND g.gift_date BETWEEN ? AND ?`,
       [o.from, o.to],
     );
     for (const r of rows)
@@ -171,7 +171,7 @@ export async function timelineEvents(db: DbAdapter, o: Opts): Promise<TimelineEv
       push({ id: `health:vacc:${r.id}`, kind: "health", start: String(r.next_due_date), end: null, title: `Vaccination (${r.vaccine}): ${r.name}`, detail: null, status: null, ref: { type: "person", id: String(r.pid) } });
   }
   if (kinds.has("document")) {
-    for (const r of await sel("SELECT id, COALESCE(title, filename) AS title, doc_date FROM document WHERE doc_date BETWEEN ? AND ?", [o.from, o.to]))
+    for (const r of await sel("SELECT id, COALESCE(title, filename) AS title, doc_date FROM document WHERE archived_at IS NULL AND doc_date BETWEEN ? AND ?", [o.from, o.to]))
       push({ id: `document:${r.id}`, kind: "document", start: String(r.doc_date), end: null, title: String(r.title), detail: null, status: null, ref: { type: "document", id: String(r.id) } });
   }
   if (kinds.has("communication")) {

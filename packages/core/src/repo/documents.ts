@@ -175,14 +175,15 @@ const LINK_COUNT = `((SELECT count(*) FROM document_link l WHERE l.document_id =
   + (SELECT count(*) FROM recipe r WHERE r.photo_document_id = d.id))`;
 
 export async function listDocuments(db: DbAdapter, opts: { unlinkedOnly?: boolean } = {}): Promise<Row[]> {
-  const where = opts.unlinkedOnly ? `WHERE ${LINK_COUNT} = 0` : "";
+  // Archived documents (migration 0028) are left out of the list and the import queue.
+  const where = opts.unlinkedOnly ? `WHERE d.archived_at IS NULL AND ${LINK_COUNT} = 0` : "WHERE d.archived_at IS NULL";
   return db.select<Row>(`SELECT d.*, ${LINK_COUNT} AS link_count FROM document d ${where} ORDER BY d.created_at DESC`);
 }
 
 export async function documentsFor(db: DbAdapter, targetType: string, targetId: string): Promise<Row[]> {
   return db.select<Row>(
     `SELECT d.*, l.role FROM document_link l JOIN document d ON d.id = l.document_id
-      WHERE l.target_type = ? AND l.target_id = ? ORDER BY d.created_at`,
+      WHERE l.target_type = ? AND l.target_id = ? AND d.archived_at IS NULL ORDER BY d.created_at`,
     [targetType, targetId],
   );
 }
@@ -262,15 +263,19 @@ export interface LinkSummary {
   /** Display name of the record; health records only say "Helbred" (no details in lists). */
   name: string;
   role: string;
+  /** For an item that is a component: the item it sits in (the Komponent column in Dokumenter). */
+  parent?: string;
 }
 
 export const LINK_NAME_SQL = `SELECT l.document_id, l.target_type AS type, l.target_id AS id, l.role,
   COALESCE(pr.name, lo.name, it.name, ip.name, bp.name, ve.name, pe.name, wo.title, cl.description, po.title,
-           ps.name, co.name, ac.name, ln.name, pn.name, tm.title, re.name, bt.text, tk.title, df.title) AS name
+           ps.name, co.name, ac.name, ln.name, pn.name, tm.title, re.name, bt.text, tk.title, df.title) AS name,
+  itp.name AS parent_name
   FROM document_link l
   LEFT JOIN property pr ON l.target_type = 'property' AND pr.id = l.target_id
   LEFT JOIN location lo ON l.target_type = 'location' AND lo.id = l.target_id
   LEFT JOIN item it ON l.target_type = 'item' AND it.id = l.target_id
+  LEFT JOIN item itp ON itp.id = it.parent_item_id
   LEFT JOIN item_part ip ON l.target_type = 'item_part' AND ip.id = l.target_id
   LEFT JOIN building_part bp ON l.target_type = 'building_part' AND bp.id = l.target_id
   LEFT JOIN vehicle ve ON l.target_type = 'vehicle' AND ve.id = l.target_id
@@ -293,7 +298,7 @@ export const LINK_NAME_SQL = `SELECT l.document_id, l.target_type AS type, l.tar
 
 /** What every document is linked to, by document id (for the Koblinger column). Recipe photos count too. */
 export async function documentLinkSummaries(db: DbAdapter): Promise<Map<string, LinkSummary[]>> {
-  const rows = await db.select<LinkSummary & { document_id: string }>(LINK_NAME_SQL);
+  const rows = await db.select<LinkSummary & { document_id: string; parent_name: string | null }>(LINK_NAME_SQL);
   const recipes = await db.select<{ document_id: string; id: string; name: string }>(
     "SELECT photo_document_id AS document_id, id, name FROM recipe WHERE photo_document_id IS NOT NULL",
   );
@@ -301,7 +306,7 @@ export async function documentLinkSummaries(db: DbAdapter): Promise<Map<string, 
   const add = (docId: string, s: LinkSummary) => out.set(docId, [...(out.get(docId) ?? []), s]);
   for (const r of rows) {
     const health = r.type.startsWith("health_");
-    add(r.document_id, { type: r.type, id: r.id, role: r.role, name: health ? "Helbred" : (r.name ?? "(slettet)") });
+    add(r.document_id, { type: r.type, id: r.id, role: r.role, name: health ? "Helbred" : (r.name ?? "(slettet)"), ...(r.parent_name ? { parent: r.parent_name } : {}) });
   }
   for (const r of recipes) add(r.document_id, { type: "recipe", id: r.id, role: "photo", name: r.name });
   return out;

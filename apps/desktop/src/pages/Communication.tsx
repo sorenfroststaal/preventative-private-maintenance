@@ -23,9 +23,11 @@ import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu"
 import { EmptyState, IconButton, PageHeader, StatusBadge, TextIconButton } from "../components/visual";
 import { EntityForm, RefSelect } from "../components/EntityForm";
 import { ArchiveButton } from "../components/ArchiveButton";
+import { DetailPanel } from "../components/DetailPanel";
 import { DocumentsTab } from "../components/DetailTabs";
 import { COMM_CATEGORY_OPTIONS, COMM_CHANNEL_OPTIONS, COMM_STATUS_OPTIONS, optionLabel } from "../lib/entityFields";
 import { formatDate } from "../lib/format";
+import { askConfirm } from "../components/Confirm";
 
 const COMM_ROLES = ["letter", "report", "contract", "certificate", "invoice", "receipt", "photo", "other"];
 const INVALIDATE = [["comm"], ["calendar"], ["dashboard"]];
@@ -200,8 +202,18 @@ function CaseDetail({ id, onClosed }: { id: string; onClosed(): void }) {
   const userId = session.user.id;
   const c = useQuery({ queryKey: ["comm", "case", id, userId], queryFn: async () => (await listCases(session.archive.db, { userId, includeArchived: true })).find((x) => x.id === id) ?? null });
   const row = c.data;
-  if (c.isLoading) return <aside className="detail">Indlæser…</aside>;
-  if (!row) return <aside className="detail"><p className="muted">Sagen findes ikke, eller den er privat for en anden bruger.</p></aside>;
+  if (c.isLoading)
+    return (
+      <DetailPanel title="Indlæser…" label="Sag" onClose={onClosed}>
+        {null}
+      </DetailPanel>
+    );
+  if (!row)
+    return (
+      <DetailPanel title="Sag" onClose={onClosed}>
+        <p className="muted">Sagen findes ikke, eller den er privat for en anden bruger.</p>
+      </DetailPanel>
+    );
   const ro = session.archive.readOnly;
   const togglePrivate = async () => {
     try {
@@ -213,11 +225,7 @@ function CaseDetail({ id, onClosed }: { id: string; onClosed(): void }) {
     }
   };
   return (
-    <aside className="detail" aria-label={row.title}>
-      <div className="header-row">
-        <h2>{row.title}</h2>
-        <ArchiveButton type="comm_case" id={id} label="Sagen" onDone={onClosed} />
-      </div>
+    <DetailPanel title={row.title} onClose={onClosed} actions={<ArchiveButton type="comm_case" id={id} label="Sagen" onDone={onClosed} />}>
       <p className="small muted">
         {optionLabel(COMM_CATEGORY_OPTIONS, row.category)}
         {row.organization ? ` · ${row.organization}` : ""}
@@ -245,7 +253,7 @@ function CaseDetail({ id, onClosed }: { id: string; onClosed(): void }) {
           { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="comm_case" targetId={id} roles={COMM_ROLES} /> },
         ]}
       />
-    </aside>
+    </DetailPanel>
   );
 }
 
@@ -300,7 +308,7 @@ function CaseLog({ c }: { c: CaseRow }) {
                 <span className="row tight comm-entry-actions">
                   <IconButton icon={Paperclip} label={e.documents ? `Bilag (${e.documents})` : "Bilag"} onClick={() => setDocsFor(e)} />
                   <IconButton icon={Pencil} label={`Redigér ${e.subject}`} onClick={() => setEditing(e)} disabled={ro} />
-                  <IconButton icon={Trash2} label={`Slet ${e.subject}`} onClick={() => window.confirm(`Slet henvendelsen "${e.subject}"? Bilagene bevares under Dokumenter.`) && remove.mutate(e)} disabled={ro} />
+                  <IconButton icon={Trash2} label={`Slet ${e.subject}`} onClick={async () => (await askConfirm({ title: `Slet henvendelsen "${e.subject}"?`, message: "Bilagene bevares under Dokumenter.", confirmLabel: "Slet" })) && remove.mutate(e)} disabled={ro} />
                 </span>
               </div>
               <div>

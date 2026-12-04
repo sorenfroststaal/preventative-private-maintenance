@@ -140,7 +140,7 @@ export function DeadlinePanel({ item }: { item: Row }) {
       )}
       {active && (
         <button className="link" onClick={() => setReporting(true)}>
-          Meld fejl …
+          Meld fejl…
         </button>
       )}
       {reporting && (
@@ -282,14 +282,14 @@ export function ComponentsTab({ item }: { item: Row }) {
                     <span>
                       {usable(c) && (
                         <button className="link" onClick={() => setUsing(c)} disabled={ro}>
-                          Brug …
+                          Brug…
                         </button>
                       )}{" "}
                       <button className="link" onClick={() => setWoFor(c)} disabled={ro} aria-label={`Ny arbejdsordre på ${c.name}`}>
-                        Arbejdsordre …
+                        Arbejdsordre…
                       </button>{" "}
                       <button className="link" onClick={() => setDefectFor(c)} disabled={ro} aria-label={`Ny fejl eller mangel på ${c.name}`}>
-                        Fejl …
+                        Fejl…
                       </button>
                       {c.stock_status === "used" && c.used_work_order_title && (
                         <span className="small muted">{String(c.used_work_order_title)}</span>
@@ -512,7 +512,7 @@ export function WorkOrderParts({ wo }: { wo: Row }) {
             disabled={!pick || ro}
             onClick={() => setUsing((stock.data ?? []).find((c) => c.id === pick) ?? null)}
           >
-            Brug …
+            Brug…
           </button>
         </div>
       )}
@@ -1032,7 +1032,7 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
           );
         }}
       >
-        <option value="">Placering …</option>
+        <option value="">Placering…</option>
         {(locations.data ?? []).map((l) => (
           <option key={l.id} value={l.id}>
             {l.property_name} › {l.name}
@@ -1044,7 +1044,7 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
         <input
           aria-label="Kategori"
           list="bulk-categories"
-          placeholder="Kategori …"
+          placeholder="Kategori…"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
           disabled={ro}
@@ -1081,7 +1081,7 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
             );
         }}
       >
-        <option value="">Del af …</option>
+        <option value="">Del af…</option>
         <option value="__root">Ingen (hovedgenstand)</option>
         {(items.data ?? [])
           .filter((i) => !selected.has(String(i.id)))
@@ -1112,7 +1112,7 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
           );
         }}
       >
-        <option value="">Ejer …</option>
+        <option value="">Ejer…</option>
         <optgroup label="Tilføj ejer">
           {(persons.data ?? []).map((p) => (
             <option key={`a${p.id}`} value={`add:${p.id}`}>
@@ -1140,7 +1140,7 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
           );
         }}
       >
-        <option value="">Rolle …</option>
+        <option value="">Rolle…</option>
         {COMPONENT_ROLES.map(([k, l]) => (
           <option key={k} value={k}>
             {l}
@@ -1160,7 +1160,7 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
           );
         }}
       >
-        <option value="">Lager …</option>
+        <option value="">Lager…</option>
         {STOCK_STATUSES.map(([k, l]) => (
           <option key={k} value={k}>
             {l}
@@ -1169,7 +1169,7 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
         <option value="__none">Ingen</option>
       </select>
       <button onClick={() => setConfirmArchive(true)} disabled={ro}>
-        Arkivér …
+        Arkivér…
       </button>
       {confirmArchive && (
         <DisposeDialog
@@ -1223,7 +1223,7 @@ export function ItemWorkOrders({ item }: { item: Row }) {
     <div>
       <div className="row">
         <button className="primary" onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
-          Ny arbejdsordre …
+          Ny arbejdsordre…
         </button>
         {onComponents > 0 && <span className="small muted">Inkl. {onComponents === 1 ? "1 arbejdsordre" : `${onComponents} arbejdsordrer`} på komponenter</span>}
       </div>

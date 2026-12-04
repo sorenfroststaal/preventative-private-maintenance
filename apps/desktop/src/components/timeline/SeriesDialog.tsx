@@ -44,7 +44,7 @@ export function SeriesDialog({
           <label key={p.key}>
             {p.label}
             <select value={s.params[p.key] ?? ""} onChange={(e) => set({ params: { ...s.params, [p.key]: e.target.value } })}>
-              <option value="">{p.required ? "Vælg …" : "Alle"}</option>
+              <option value="">{p.required ? "Vælg…" : "Alle"}</option>
               {p.options.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}

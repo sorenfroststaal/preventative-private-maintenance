@@ -196,3 +196,8 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 
 - [schema-0027.sql](schema-0027.sql) tilføjer `household.address` (valgfri fri tekst, vist og søgbar under *Lister › Husstande*) og `item.household_id` (en genstand eller komponent ejes af en hel husstand, i stedet for eller ud over personerne i `person_link`).
 - Husstanden vælges under *Ejere* på genstanden eller komponenten. Arkiverede husstande kan ikke vælges. Genstandslisten viser husstanden, og filteret *Ejer* tilbyder husstande. Der er ingen arv mellem husstand og personer.
+
+## Arkivering af flere poster og egne virksomhedstyper (schemaVersion 28)
+
+- [schema-0028.sql](schema-0028.sql) tilføjer `archived_at` på `work_order`, `lending`, `gift` og `document`. Posterne arkiveres fra detaljepanelet som alle andre poster og slettes aldrig; arkiverede poster vises ikke i lister, importkø, bilag, kalender og tidslinje, men bevares i arkivet og eksporten.
+- `contact.company_type` er virksomhedens type som fri tekst fra listen *Lister › Virksomhedstyper*, som brugeren selv retter og udvider (standard: Butik, Håndværker, Forsikringsselskab, Læge, Tandlæge, Værksted, Bank, Andet). `contact.kind` beholdes og sættes af core ud fra typen: den faste type med samme navn, ellers `other`. Eksisterende virksomheder får typen, der svarer til deres `kind`.

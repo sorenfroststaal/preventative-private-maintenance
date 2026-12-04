@@ -123,6 +123,7 @@ export const registry: Record<EntityType, EntityMeta> = {
   lending: plain("home", {
     createdAt: true,
     deletable: true,
+    archivable: true,
     search: {
       title: (r) => s(r.title) || "Udlån",
       body: async (r, db) => join(await nameOf(db, "item", r.item_id), r.borrower_name, await nameOf(db, "person", r.borrower_person_id), await nameOf(db, "contact", r.borrower_contact_id), r.notes),
@@ -131,6 +132,7 @@ export const registry: Record<EntityType, EntityMeta> = {
   gift: plain("home", {
     createdAt: true,
     deletable: true,
+    archivable: true,
     search: {
       title: (r) => s(r.title),
       body: async (r, db) => join(await nameOf(db, "person", r.person_id), r.occasion, r.notes),
@@ -168,6 +170,7 @@ export const registry: Record<EntityType, EntityMeta> = {
   work_order: plain("maintenance", {
     createdAt: true,
     updatedAt: true,
+    archivable: true,
     search: {
       title: (r) => s(r.title),
       body: async (r, db) => {
@@ -256,6 +259,7 @@ export const registry: Record<EntityType, EntityMeta> = {
   health_measurement: plain("health"),
   document: plain("documents", {
     createdAt: true,
+    archivable: true,
     search: {
       title: (r) => s(r.title) || s(r.filename),
       // The document number (D00042) is searchable everywhere (schemaVersion 24).

@@ -35,7 +35,7 @@ export function StatusBar({ version }: { version: string }) {
             title="Normal visning"
             onClick={() => setPage({ view: "normal" })}
           >
-            <Monitor size={14} aria-hidden="true" />
+            <Monitor size={16} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -44,9 +44,10 @@ export function StatusBar({ version }: { version: string }) {
             title="Sidelayout: vis siden, som den bliver udskrevet"
             onClick={() => setPage({ view: "page" })}
           >
-            <FileText size={14} aria-hidden="true" />
+            <FileText size={16} aria-hidden="true" />
           </button>
         </div>
+        <span className="statusbar-sep" aria-hidden="true" />
         <select
           aria-label="Papirretning"
           title="Papirretning ved udskrift"
@@ -62,8 +63,9 @@ export function StatusBar({ version }: { version: string }) {
           title="Udskriv det, der vises (Ctrl+P)"
           onClick={printPage}
         >
-          <Printer size={14} aria-hidden="true" /> Udskriv
+          <Printer size={16} aria-hidden="true" /> Udskriv
         </button>
+        <span className="statusbar-sep" aria-hidden="true" />
         <div className="statusbar-group statusbar-zoom" role="group" aria-label="Zoom">
           <button
             type="button"
@@ -72,7 +74,7 @@ export function StatusBar({ version }: { version: string }) {
             disabled={zoom <= ZOOM_MIN}
             onClick={zoomOut}
           >
-            <Minus size={14} aria-hidden="true" />
+            <Minus size={16} aria-hidden="true" />
           </button>
           <input
             type="range"
@@ -93,7 +95,7 @@ export function StatusBar({ version }: { version: string }) {
             disabled={zoom >= ZOOM_MAX}
             onClick={zoomIn}
           >
-            <Plus size={14} aria-hidden="true" />
+            <Plus size={16} aria-hidden="true" />
           </button>
           <select
             aria-label="Zoom i procent"

@@ -55,7 +55,8 @@ export async function createGift(ctx: Ctx, input: GiftInput): Promise<Row> {
 }
 
 export async function listGifts(db: DbAdapter, opts: { personId?: string; direction?: "given" | "received"; year?: number } = {}): Promise<GiftRow[]> {
-  const where: string[] = [];
+  // Archived gifts (migration 0028) are left out.
+  const where: string[] = ["g.archived_at IS NULL"];
   const args: (string | number)[] = [];
   const add = (sql: string, v: string) => {
     where.push(sql);
@@ -66,7 +67,7 @@ export async function listGifts(db: DbAdapter, opts: { personId?: string; direct
   if (opts.year) add("substr(g.gift_date, 1, 4) = ?", String(opts.year));
   return db.select<GiftRow>(
     `SELECT g.*, p.name AS person, p.household, i.name AS item FROM gift g JOIN person p ON p.id = g.person_id LEFT JOIN item i ON i.id = g.item_id
-      ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY g.gift_date DESC, g.created_at DESC`,
+      WHERE ${where.join(" AND ")} ORDER BY g.gift_date DESC, g.created_at DESC`,
     args,
   );
 }

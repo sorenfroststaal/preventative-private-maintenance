@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DetailPanel } from "./DetailPanel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, RotateCcw } from "lucide-react";
 import {
@@ -193,7 +194,7 @@ export function DisposeButton({ id, onDone }: { id: string; onDone?(): void }) {
   return (
     <>
       <button className="link" disabled={session.archive.readOnly} onClick={() => setOpen(true)}>
-        Arkivér …
+        Arkivér…
       </button>
       {open && <DisposeDialog ids={[id]} what="genstanden" onClose={() => setOpen(false)} onDone={onDone} />}
     </>
@@ -277,8 +278,7 @@ export function ArchiveTab() {
             </table>
           </div>
           {sel && (
-            <aside className="detail" aria-label="Arkiveret genstand">
-              <h2>{sel.name}</h2>
+            <DetailPanel title={sel.name} label="Arkiveret genstand" onClose={() => setSelected(null)}>
               <dl className="facts">
                 <dt>Årsag</dt>
                 <dd>{disposalLabel(sel.disposal_kind)}</dd>
@@ -332,11 +332,11 @@ export function ArchiveTab() {
                   Gendan
                 </TextIconButton>
                 <TextIconButton icon={Archive} className="danger" disabled={ro} onClick={() => setDeleting(sel.id)}>
-                  Slet helt …
+                  Slet helt…
                 </TextIconButton>
               </div>
               {deleting === sel.id && <DisposeDialog ids={[sel.id]} what={`"${sel.name}"`} initial="delete" onClose={() => setDeleting(null)} onDone={() => setSelected(null)} />}
-            </aside>
+            </DetailPanel>
           )}
         </div>
       )}

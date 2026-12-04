@@ -6,6 +6,7 @@ import { errorText, useSession } from "../app/session";
 import { pickFiles } from "../platform/tauri";
 import { useToast } from "../layout/Shell";
 import { useThumbnails } from "./RowThumb";
+import { askConfirm } from "./Confirm";
 
 /** A person's picture with "Vælg billede", "Skift billede" and "Fjern billede" (migration 0016). */
 export function PersonPhoto({ personId, name }: { personId: string; name: string }) {
@@ -64,7 +65,7 @@ export function PersonPhoto({ personId, name }: { personId: string; name: string
           {doc ? "Skift billede" : "Vælg billede"}
         </button>
         {doc && (
-          <button type="button" onClick={() => window.confirm(`Fjern billedet af ${name}? Selve billedet bevares under Dokumenter.`) && remove.mutate()} disabled={ro || remove.isPending}>
+          <button type="button" onClick={async () => (await askConfirm({ title: `Fjern billedet af ${name}?`, message: "Selve billedet bevares under Dokumenter.", confirmLabel: "Fjern billede" })) && remove.mutate()} disabled={ro || remove.isPending}>
             Fjern billede
           </button>
         )}

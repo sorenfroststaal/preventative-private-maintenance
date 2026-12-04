@@ -82,8 +82,10 @@ import { useToast } from "../layout/Shell";
 import { IconButton, PageHeader, PriorityDots, StatusBadge } from "../components/visual";
 import { HBar, MultiLineChart, Sparkline, monthShort } from "../components/charts";
 import { ArchiveButton } from "../components/ArchiveButton";
+import { DetailPanel } from "../components/DetailPanel";
 import { Archive } from "lucide-react";
 import { Pensions, Testaments } from "./FinancePension";
+import { askConfirm } from "../components/Confirm";
 
 export function Finance() {
   const [params, setParams] = useSearchParams();
@@ -460,7 +462,7 @@ function TransactionPartiesDialog({ tx, current, onClose }: { tx: Row; current: 
             Fjern alle
           </button>
         )}
-        <button onClick={onClose}>Annuller</button>
+        <button onClick={onClose}>Annullér</button>
       </div>
     </Modal>
   );
@@ -543,7 +545,7 @@ function CounterpartyDialog({ tx, role, onClose }: { tx: Row; role: Counterparty
         <button className="primary" disabled={save.isPending || choice === currentKey} onClick={() => save.mutate(choice)}>
           Gem
         </button>
-        <button onClick={onClose}>Annuller</button>
+        <button onClick={onClose}>Annullér</button>
       </div>
     </Modal>
   );
@@ -597,7 +599,7 @@ function TransactionItemDialog({ tx, current, onClose }: { tx: Row; current: str
         <button className="primary" disabled={save.isPending || (itemId || null) === current} onClick={() => save.mutate(itemId || null)}>
           Gem
         </button>
-        <button onClick={onClose}>Annuller</button>
+        <button onClick={onClose}>Annullér</button>
       </div>
     </Modal>
   );
@@ -635,7 +637,7 @@ function TransactionNote({ tx, onClose }: { tx: Row; onClose(): void }) {
             Fjern note
           </button>
         ) : null}
-        <button onClick={onClose}>Annuller</button>
+        <button onClick={onClose}>Annullér</button>
       </div>
     </Modal>
   );
@@ -1347,7 +1349,7 @@ function Recurring() {
                   icon={Archive}
                   label={`Arkivér ${String(r.name)}`}
                   disabled={archive.readOnly || archiveRow.isPending}
-                  onClick={() => window.confirm(`Arkivér "${String(r.name)}"? Den forsvinder fra listen, men data bevares og kan findes i eksporten.`) && archiveRow.mutate(r)}
+                  onClick={async () => (await askConfirm({ title: `Arkivér "${String(r.name)}"?`, message: "Den forsvinder fra listen, men data bevares og kan findes i eksporten.", confirmLabel: "Arkivér" })) && archiveRow.mutate(r)}
                 />
               </td>
             </tr>
@@ -1826,18 +1828,21 @@ function Loans() {
           </tfoot>
         </table>
         {sel && (
-          <aside className="detail wide-detail" aria-label="Lån" key={String(sel.id)}>
-            <div className="header-row">
-              <h2>{String(sel.name)}</h2>
-              <ArchiveButton type="loan" id={String(sel.id)} label="Lånet" onDone={() => select(null)} />
-            </div>
+          <DetailPanel
+            key={String(sel.id)}
+            title={String(sel.name)}
+            label="Lån"
+            wide
+            onClose={() => select(null)}
+            actions={<ArchiveButton type="loan" id={String(sel.id)} label="Lånet" onDone={() => select(null)} />}
+          >
             <Tabs
               tabs={[
                 { id: "info", label: "Oplysninger", content: () => <EntityForm type="loan" row={sel} /> },
                 { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="loan" targetId={String(sel.id)} roles={["contract", "letter", "invoice", "other"]} /> },
               ]}
             />
-          </aside>
+          </DetailPanel>
         )}
       </div>
       {q.data?.items.length === 0 && <Empty>Ingen lån registreret. Opret fx boliglån, billån eller SU-lån med restgæld, rente og ydelse.</Empty>}

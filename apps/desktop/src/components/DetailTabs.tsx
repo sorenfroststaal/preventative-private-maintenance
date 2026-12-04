@@ -12,6 +12,7 @@ import { DocumentPreview } from "./DocumentPreview";
 import { DocumentFileActions } from "./DocumentFileActions";
 import { useToast } from "../layout/Shell";
 import { TEMPLATES, type Template } from "../lib/templates";
+import { askConfirm } from "./Confirm";
 
 type DocTarget = Parameters<typeof linkDocument>[1]["target_type"];
 
@@ -74,7 +75,7 @@ export function DocumentsTab({ targetType, targetId, roles }: { targetType: DocT
             </button>
             <span className="muted">{optionLabel(DOC_ROLES, d.role)}</span>
             <DocumentFileActions doc={d} compact />
-            <button className="link" onClick={() => window.confirm(`Fjern bilaget "${d.title ?? d.filename}" fra posten? Selve dokumentet bevares under Dokumenter.`) && unlink.mutate(d)} aria-label={`Fjern ${d.title ?? d.filename}`}>
+            <button className="link" onClick={async () => (await askConfirm({ title: `Fjern bilaget "${d.title ?? d.filename}" fra posten?`, message: "Selve dokumentet bevares under Dokumenter.", confirmLabel: "Fjern" })) && unlink.mutate(d)} aria-label={`Fjern ${d.title ?? d.filename}`}>
               Fjern
             </button>
           </li>

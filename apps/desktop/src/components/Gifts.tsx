@@ -1,15 +1,18 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { Gift } from "lucide-react";
-import { deleteRow, giftSummary, listGifts, type GiftRow } from "@ppm/core";
+import { giftSummary, listGifts } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
-import { useToast } from "../layout/Shell";
-import { Modal, rowProps } from "./ui";
+import { includesText, Modal, rowProps } from "./ui";
+import { DetailPanel } from "./DetailPanel";
+import { NoMatchRow, TableToolbar } from "./TableToolbar";
+import { ArchiveButton } from "./ArchiveButton";
 import { Cells, useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { EmptyState, StatusBadge, TextIconButton } from "./visual";
 import { EntityForm, RefSelect } from "./EntityForm";
 import { formatDate, formatMoney } from "../lib/format";
+import type { GiftRow } from "@ppm/core";
 
 type GiftSummaryRow = Awaited<ReturnType<typeof giftSummary>>[number];
 
@@ -32,11 +35,9 @@ const SUMMARY_COLUMNS: ColumnDef<GiftSummaryRow>[] = [
 /** Bolig og inventar → Gaver: gifts given to and received from people, also outside the household (migration 0011). */
 export function GiftsTab() {
   const session = useSession();
-  const qc = useQueryClient();
-  const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [q, setQ] = useState("");
   const [direction, setDirection] = useState<"" | "given" | "received">("");
   const [personId, setPersonId] = useState("");
   const [year, setYear] = useState("");
@@ -44,8 +45,15 @@ export function GiftsTab() {
   const all = useQuery({ queryKey: ["gift", "list"], queryFn: () => listGifts(db) });
   const summary = useQuery({ queryKey: ["gift", "summary", year], queryFn: () => giftSummary(db, { year: year ? Number(year) : undefined }) });
   const years = [...new Set((all.data ?? []).map((g) => g.gift_date.slice(0, 4)))].sort().reverse();
+  const gifts = all.data ?? [];
   const table = useColumnTable(
-    (all.data ?? []).filter((g) => (!direction || g.direction === direction) && (!personId || g.person_id === personId) && (!year || g.gift_date.startsWith(year))),
+    gifts.filter(
+      (g) =>
+        (!direction || g.direction === direction) &&
+        (!personId || g.person_id === personId) &&
+        (!year || g.gift_date.startsWith(year)) &&
+        includesText(g as unknown as Record<string, unknown>, ["title", "person", "occasion", "notes", "item"], q),
+    ),
     GIFT_COLUMNS,
     { id: "gifts" },
   );
@@ -54,27 +62,28 @@ export function GiftsTab() {
   const selectedId = params.get("gave");
   const selected = (all.data ?? []).find((g) => g.id === selectedId) ?? null;
   const ro = session.archive.readOnly;
-  const remove = useMutation({
-    mutationFn: (g: GiftRow) => deleteRow(session.ctx(), "gift", g.id),
-    onSuccess: async (_, g) => {
-      toast(`Gaven "${g.title}" er slettet`);
-      setConfirmDelete(false);
-      setParams({ tab: "gifts" });
-      await qc.invalidateQueries({ queryKey: ["gift"] });
-      await qc.invalidateQueries({ queryKey: ["calendar"] });
-    },
-    onError: (e) => toast(errorText(e), "error"),
-  });
-  const open = (id: string) => {
-    setConfirmDelete(false);
-    setParams({ tab: "gifts", gave: id });
-  };
+  const open = (id: string) => setParams({ tab: "gifts", gave: id });
+  const close = () => setParams({ tab: "gifts" });
   return (
     <div>
-      <div className="row filters">
-        <TextIconButton icon={Gift} className="primary" onClick={() => setCreating(true)} disabled={ro}>
-          Registrér gave
-        </TextIconButton>
+      <TableToolbar
+        search={q}
+        onSearch={setQ}
+        table={table}
+        total={gifts.length}
+        shown={shown.length}
+        noun="gaver"
+        onReset={() => {
+          setDirection("");
+          setPersonId("");
+          setYear("");
+        }}
+        actions={
+          <TextIconButton icon={Gift} className="primary" onClick={() => setCreating(true)} disabled={ro}>
+            Registrér gave
+          </TextIconButton>
+        }
+      >
         <select value={direction} onChange={(e) => setDirection(e.target.value as typeof direction)} aria-label="Givet eller fået">
           <option value="">Givet og fået</option>
           <option value="given">Givet</option>
@@ -89,7 +98,7 @@ export function GiftsTab() {
             </option>
           ))}
         </select>
-      </div>
+      </TableToolbar>
       {all.isError && <p className="error">Gaverne kunne ikke hentes: {errorText(all.error)}</p>}
       {all.data?.length === 0 ? (
         <EmptyState
@@ -122,13 +131,7 @@ export function GiftsTab() {
                     </Cells>
                   </tr>
                 ))}
-                {shown.length === 0 && (
-                  <tr>
-                    <td colSpan={table.span} className="muted">
-                      Ingen gaver passer til filtrene.
-                    </td>
-                  </tr>
-                )}
+                <NoMatchRow span={table.span} noun="gaver" show={shown.length === 0} />
               </tbody>
             </table>
             {(summary.data ?? []).length > 0 && (
@@ -158,24 +161,9 @@ export function GiftsTab() {
             )}
           </div>
           {selected && (
-            <aside className="detail" aria-label="Gave" key={selected.id}>
-              <h2>{selected.title}</h2>
+            <DetailPanel key={selected.id} title={selected.title} label="Gave" onClose={close} actions={<ArchiveButton type="gift" id={selected.id} label="Gaven" onDone={close} />}>
               <EntityForm type="gift" row={selected} invalidate={[["gift"], ["calendar"]]} />
-              {!ro &&
-                (confirmDelete ? (
-                  <p className="row">
-                    <span>Slet gaven for altid?</span>
-                    <button className="danger" onClick={() => remove.mutate(selected)} disabled={remove.isPending}>
-                      Ja, slet
-                    </button>
-                    <button onClick={() => setConfirmDelete(false)}>Fortryd</button>
-                  </p>
-                ) : (
-                  <button className="link danger" onClick={() => setConfirmDelete(true)}>
-                    Slet gave
-                  </button>
-                ))}
-            </aside>
+            </DetailPanel>
           )}
         </div>
       )}

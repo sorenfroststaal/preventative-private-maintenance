@@ -81,37 +81,37 @@ const openViews = (table: HTMLElement) => {
 describe("table views", () => {
   it("hides, shows and moves columns from the view button; the cells follow the headers", async () => {
     const table = await workOrders();
-    expect(headers(table)).toEqual(["title", "kind", "target", "status", "reported", "cost"]);
+    expect(headers(table)).toEqual(["title", "kind", "target", "component", "status", "reported", "cost"]);
     // The view button sits in the last header cell.
     expect(within(table).getByRole("button", { name: "Visninger og kolonner" }).closest("th")).toHaveAttribute("data-col-key", "cost");
 
     let menu = openViews(table);
     fireEvent.click(within(menu).getByRole("checkbox", { name: "Vis Mål" }));
-    expect(headers(table)).toEqual(["title", "kind", "status", "reported", "cost"]);
-    expect(firstRow(table)).toHaveLength(5);
+    expect(headers(table)).toEqual(["title", "kind", "component", "status", "reported", "cost"]);
+    expect(firstRow(table)).toHaveLength(6);
     // The price moves to the front, and its cell with it.
-    // The hidden column keeps its place in the list, so the price passes five columns.
-    for (let i = 0; i < 5; i++) fireEvent.click(within(menu).getByRole("button", { name: "Flyt Pris til venstre" }));
-    expect(headers(table)).toEqual(["cost", "title", "kind", "status", "reported"]);
+    // The hidden column keeps its place in the list, so the price passes six columns.
+    for (let i = 0; i < 6; i++) fireEvent.click(within(menu).getByRole("button", { name: "Flyt Pris til venstre" }));
+    expect(headers(table)).toEqual(["cost", "title", "kind", "component", "status", "reported"]);
     expect(firstRow(table)[0]).toMatch(/1\.200,00/);
     expect(firstRow(table)[1]).toBe("Vis B-reparation");
     fireEvent.click(within(menu).getByRole("button", { name: "Flyt Titel til højre" }));
-    expect(headers(table)).toEqual(["cost", "kind", "title", "status", "reported"]);
+    expect(headers(table)).toEqual(["cost", "kind", "title", "component", "status", "reported"]);
     fireEvent.click(within(menu).getByRole("checkbox", { name: "Vis Mål" }));
     expect(headers(table)).toContain("target");
     // The standard view is now changed and can be put back.
     expect(within(menu).getByText("(ændret)")).toBeInTheDocument();
     fireEvent.click(within(menu).getByRole("button", { name: "Fortryd ændringer" }));
-    expect(headers(table)).toEqual(["title", "kind", "target", "status", "reported", "cost"]);
+    expect(headers(table)).toEqual(["title", "kind", "target", "component", "status", "reported", "cost"]);
     // The last visible column cannot be hidden.
-    for (const name of ["Titel", "Type", "Mål", "Status", "Registreret"]) fireEvent.click(within(menu).getByRole("checkbox", { name: `Vis ${name}` }));
+    for (const name of ["Titel", "Type", "Mål", "Komponent", "Status", "Registreret"]) fireEvent.click(within(menu).getByRole("checkbox", { name: `Vis ${name}` }));
     expect(headers(table)).toEqual(["cost"]);
     expect(within(menu).getByRole("checkbox", { name: "Vis Pris" })).toBeDisabled();
     fireEvent.keyDown(menu, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Visninger og kolonner" })).toBeNull();
     menu = openViews(table);
     fireEvent.click(within(menu).getByRole("button", { name: "Fortryd ændringer" }));
-    expect(headers(table)).toHaveLength(6);
+    expect(headers(table)).toHaveLength(7);
   });
 
   it("drags a header to a new place and resizes a column; the columns are kept on this computer", async () => {
@@ -122,8 +122,8 @@ describe("table views", () => {
     fireEvent.pointerMove(window, { clientX: 60 });
     expect(table.querySelector(".col-drop-after")).not.toBeNull();
     fireEvent.pointerUp(window, { clientX: 60 });
-    expect(headers(table)).toEqual(["kind", "target", "status", "reported", "cost", "title"]);
-    expect(firstRow(table)[5]).toBe("Vis B-reparation");
+    expect(headers(table)).toEqual(["kind", "target", "component", "status", "reported", "cost", "title"]);
+    expect(firstRow(table)[6]).toBe("Vis B-reparation");
     // The click that ends a drag is swallowed until the next tick.
     await new Promise((r) => setTimeout(r, 0));
     // A click without movement still opens the column menu.
@@ -131,7 +131,7 @@ describe("table views", () => {
     fireEvent.pointerUp(window, { clientX: 10 });
     fireEvent.click(within(table).getByRole("button", { name: /^Status/ }));
     expect(screen.getByRole("dialog", { name: /^Sortér og filtrér Status/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Annuller" }));
+    fireEvent.click(screen.getByRole("button", { name: "Annullér" }));
 
     const handle = within(table).getByRole("separator", { name: "Bredde på Type" });
     fireEvent.keyDown(handle, { key: "ArrowRight" });
@@ -145,7 +145,7 @@ describe("table views", () => {
     expect(titles(table)).toEqual(["Vis A-service"]);
     cleanup();
     table = await workOrders();
-    expect(headers(table)).toEqual(["kind", "target", "status", "reported", "cost", "title"]);
+    expect(headers(table)).toEqual(["kind", "target", "component", "status", "reported", "cost", "title"]);
     expect(table.querySelector<HTMLElement>('th[data-col-key="kind"]')!.style.width).toBe("152px");
     fireEvent.doubleClick(within(table).getByRole("separator", { name: "Bredde på Type" }));
     expect(table.querySelector<HTMLElement>('th[data-col-key="kind"]')!.style.width).toBe("");
@@ -188,7 +188,7 @@ describe("table views", () => {
     localStorage.clear();
     table = await workOrders().catch(async () => screen.findByRole("table", { name: "Arbejdsordrer" }));
     await waitFor(() => expect(titles(table)).toEqual(["Vis B-reparation"]));
-    expect(headers(table)).toEqual(["title", "status", "reported", "cost"]);
+    expect(headers(table)).toEqual(["title", "component", "status", "reported", "cost"]);
 
     menu = openViews(table);
     fireEvent.click(within(menu).getByRole("button", { name: "Slet “Fakturerede”" }));

@@ -34,7 +34,8 @@
   line-height: 1.45;
   /* UI zoom outside the desktop app (lib/zoom.ts); the app itself uses the webview's zoom. */
   zoom: var(--ui-zoom, 1);
-  --statusbar-h: 1.9rem;
+  /* The status bar along the bottom of the window, fixed at 50 px as in Office. */
+  --statusbar-h: 50px;
 }
 
 /* Dark theme: follows Windows unless the user has chosen a theme (data-theme on <html>, see lib/theme.ts). */
@@ -291,10 +292,9 @@ legend {
 .shell {
   display: grid;
   grid-template-columns: 220px 1fr;
-  /* The status bar (zoom, version, print) runs along the bottom, as in Office. */
-  grid-template-rows: minmax(0, 1fr) auto;
-  /* Fixed to the window: the menu stays put and the content area scrolls by itself. */
-  height: 100vh;
+  grid-template-rows: minmax(0, 1fr);
+  /* Fixed to the window above the status bar: the menu stays put and the content area scrolls by itself. */
+  height: calc(100vh - var(--statusbar-h));
   overflow: hidden;
 }
 .sidebar {
@@ -398,6 +398,11 @@ table.list tbody tr:hover {
   margin-bottom: 0.6rem;
 }
 .dropzone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem 1rem;
   border: 2px dashed var(--border);
   border-radius: 10px;
   padding: 1rem;
@@ -442,7 +447,9 @@ table.list tbody tr:hover {
 .toasts {
   position: fixed;
   right: 1rem;
-  bottom: 1rem;
+  /* Above the status bar. */
+  bottom: calc(var(--statusbar-h) + 0.6rem);
+  z-index: 60;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -1868,7 +1875,7 @@ fieldset.yesno legend {
 .tree-root-drop {
   position: fixed;
   left: 50%;
-  bottom: 1.2rem;
+  bottom: calc(var(--statusbar-h) + 1.2rem);
   transform: translateX(-50%);
   z-index: 40;
   border: 1px dashed var(--accent);
@@ -2522,23 +2529,42 @@ body.col-resizing * {
 
 /* ---------- Status bar (zoom, version, view, print) ---------- */
 .statusbar {
-  grid-column: 1 / -1;
+  /* Always at the bottom of the window, whatever the page and the zoom (Office-style). */
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* Under dialogs (z-index 10) and menus, above the page. */
+  z-index: 5;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0 0.8rem;
+  padding: 0 1rem;
   height: var(--statusbar-h);
   background: var(--surface);
   border-top: 1px solid var(--border);
-  font-size: 0.8rem;
+  box-shadow: 0 -1px 4px rgb(0 0 0 / 6%);
+  font-size: 0.85rem;
   color: var(--muted);
   white-space: nowrap;
+  overflow: hidden;
+}
+.statusbar-version {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .statusbar-tools {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
+  gap: 1rem;
+  flex-shrink: 0;
+}
+.statusbar-sep {
+  width: 1px;
+  height: 24px;
+  background: var(--border);
 }
 .statusbar-group {
   display: inline-flex;
@@ -2547,19 +2573,23 @@ body.col-resizing * {
 }
 .statusbar button,
 .statusbar select {
+  width: auto;
   font: inherit;
   color: var(--text);
   background: transparent;
   border: 1px solid transparent;
   border-radius: 4px;
   padding: 0.1rem 0.35rem;
-  min-height: 1.5rem;
+  min-height: 30px;
+  min-width: 30px;
+  justify-content: center;
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
   cursor: pointer;
 }
 .statusbar select {
+  width: auto;
   border-color: var(--border);
   background: var(--surface);
 }
@@ -2576,12 +2606,12 @@ body.col-resizing * {
   cursor: default;
 }
 .statusbar input[type="range"] {
-  width: 110px;
+  width: 120px;
   accent-color: var(--accent);
   margin: 0 0.15rem;
 }
 
-/* Page header: only on paper and in the page layout view. */
+/* Page header ("PPM · <side>  Udskrevet <dato> af <bruger>"): never in the normal view, only on paper and in the page layout view. */
 .print-header {
   display: none;
   justify-content: space-between;
@@ -2794,4 +2824,38 @@ html[data-view="page"] .split > .detail {
   .col-th-last {
     padding-right: 0.7rem;
   }
+}
+
+/* ---------- Detail panel: title, the page's actions and Luk (DetailPanel.tsx) ---------- */
+.detail-header {
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+.detail-header h2 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.detail-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+/* ---------- The bar above every table (TableToolbar.tsx) ---------- */
+.table-toolbar {
+  align-items: center;
+}
+.table-toolbar-actions {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 0.5rem;
+}
+table.list tbody tr.no-match {
+  cursor: default;
+}
+table.list tbody tr.no-match:hover {
+  background: none;
 }

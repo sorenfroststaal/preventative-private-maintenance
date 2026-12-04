@@ -54,13 +54,14 @@ export async function returnLending(ctx: Ctx, id: string, date?: string): Promis
 }
 
 export async function listLendings(db: DbAdapter, today: string, opts: { active?: boolean } = {}): Promise<LendingRow[]> {
-  const where = opts.active === undefined ? "" : opts.active ? "WHERE l.returned_date IS NULL" : "WHERE l.returned_date IS NOT NULL";
+  // Archived lendings (migration 0028) are left out.
+  const where = opts.active === undefined ? "WHERE l.archived_at IS NULL" : opts.active ? "WHERE l.archived_at IS NULL AND l.returned_date IS NULL" : "WHERE l.archived_at IS NULL AND l.returned_date IS NOT NULL";
   const order = opts.active === false ? "l.returned_date DESC" : "l.due_date IS NULL, l.due_date, l.lent_date";
   const rows = await db.select<LendingRow>(`${LIST_SQL} ${where} ORDER BY ${order}`);
   return rows.map((r) => ({ ...r, overdue: !r.returned_date && Boolean(r.due_date) && r.due_date! < today }));
 }
 
 export async function activeLendingForItem(db: DbAdapter, itemId: string): Promise<LendingRow | null> {
-  const [r] = await db.select<LendingRow>(`${LIST_SQL} WHERE l.item_id = ? AND l.returned_date IS NULL`, [itemId]);
+  const [r] = await db.select<LendingRow>(`${LIST_SQL} WHERE l.item_id = ? AND l.returned_date IS NULL AND l.archived_at IS NULL`, [itemId]);
   return r ? { ...r, overdue: false } : null;
 }

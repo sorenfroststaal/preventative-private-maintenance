@@ -1,6 +1,27 @@
 # Status (branch `claude/app`)
 
-Opdateret: 03.12.2026, version 0.2.2. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 04.12.2026, version 0.4.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+
+## Ens UI og tabeller (ønsker og gennemgang 04.12.2026, migration 0028)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Ét fælles detaljepanel med titel, Luk og Arkivér; Esc lukker (ikke i felter eller med åben dialog/menu) | Opfyldt **[T]** | `DetailPanel.tsx` på alle sider; `rendered.test.tsx` ("uniform UI … Luk and Escape") |
+| Ens værktøjslinje: søgning, "x af y", *Nulstil filtre*, og "Ingen … passer til filtrene" i Opgaver, Forsikring, Bil, Pension, Testamente, Helbred, Udlån, Gaver, Fejl og mangler og Lister | Opfyldt **[T]** | `TableToolbar.tsx` (`NoMatchRow`); `rendered.test.tsx` (opgaver, forsikring, bil, udlån) |
+| Arkivér i panelet på arbejdsordrer, opgaver, dokumenter, udlån og gaver; gaver slettes ikke længere | Opfyldt **[T]** | `archiveAndCompanyTypes.test.ts` (core), `rendered.test.tsx` (arbejdsordre, opgave, gave) |
+| Én fælles bekræftelsesdialog i stedet for `window.confirm` (10 steder) | Opfyldt **[T]** | `Confirm.tsx` (`askConfirm`, `ConfirmHost` i skallen); `rendered.test.tsx` (C5: bilag og dækning, uden `window.confirm`) |
+| Fanen hedder *Bilag* overalt; *Oplysninger* først og *Bilag* sidst | Opfyldt **[T]** | `rendered.test.tsx` (policens faner); undtagelser i AFVIGELSER F65 |
+| Ens ordvalg: *Annullér*, *Nulstil filtre*, *visning* på tidslinjen, ellipse uden mellemrum | Opfyldt **[T]** | `timeline.test.tsx`, `columnMenu.ts`, `rendered.test.tsx` |
+| *Lister › Virksomhedstyper* kan rettes; *Type* på virksomheder bruger listen | Opfyldt **[T]** | `contact.company_type`, `companyKindOf`; `archiveAndCompanyTypes.test.ts`, `rendered.test.tsx` |
+| Statuslinjen fast nederst, 50 px; sidehovedet "PPM · … Udskrevet …" kun på papir og i *Sidelayout* | Opfyldt **[T]** | `stylesheet.test.ts`, `statusBar.test.tsx` |
+| Dokumenter: kolonnerne *Kategori*, *Filtype*, *Importeret*, *GDPR* og *Komponent* med kolonnefilter i stedet for rullelister; *Importkø* bevaret; *Åbn indbakken i Stifinder* | Opfyldt **[T]** | `open_folder` (Rust, `files::openable_dir` med test), `rendered.test.tsx` |
+| Arbejdsordrer: kolonnen *Komponent* | Opfyldt **[T]** | `workOrdersWithNames` (`component_name`), `rendered.test.tsx`, `tableViews.test.tsx` |
+| Opgaver: kolonnen *Opgavetype*, søgning, filtre og gemte visninger | Opfyldt **[T]** | `taskTypeOf`, `rendered.test.tsx` |
+
+- **Migration 0028** (`docs/spec/schema-0028.sql`, godkendt af brugeren 04.12.2026). Se AFVIGELSER F65.
+- Indbakken var allerede importkøen: filer i `indbakke` importeres hvert 2. sekund og står i importkøen, indtil de kobles. Knappen åbner mappen.
+- Sidelayout-knappen virkede ikke i 0.2.2-builds, hvor en manglende `}` i `styles.css` fjernede alle regler efter sig (rettet i #41); visningen er kontrolleret i en browser med det nye stylesheet.
+- Ikke kontrolleret i et rigtigt Tauri-vindue fra udviklingsmiljøet.
 
 ## Visninger og kolonner i alle tabeller, som i SharePoint (ønske 03.12.2026)
 

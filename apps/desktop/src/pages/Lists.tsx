@@ -15,7 +15,9 @@ import { useRecordIcons } from "../components/RecordIcon";
 
 /** Types that can have documents (spec 03, migration 0006): contacts, persons, accounts, properties, rooms. */
 const ATTACHABLE = new Set<string>(fields.document_link.target_type.options);
-import { Modal, rowProps, SearchBox, Tabs, includesText } from "../components/ui";
+import { Modal, rowProps, Tabs, includesText } from "../components/ui";
+import { DetailPanel } from "../components/DetailPanel";
+import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { comparator } from "../lib/columnFilter";
 import { IconButton, PageHeader, StatusBadge, TextIconButton } from "../components/visual";
@@ -79,7 +81,7 @@ const ENTITY_LISTS: EntityList[] = [
     columns: [
       { key: "name", label: "Navn" },
       { key: "role", label: "Rolle" },
-      { key: "kind", label: "Type", render: (r) => optionLabel(CONTACT_KINDS, r.kind) },
+      { key: "company_type", label: "Type", render: (r) => String(r.company_type ?? "") || optionLabel(CONTACT_KINDS, r.kind) },
       { key: "cvr", label: "CVR" },
       { key: "address", label: "Adresse" },
       { key: "phone", label: "Telefon" },
@@ -198,30 +200,27 @@ function EntityListTab({ list }: { list: EntityList }) {
   const icons = useRecordIcons(list.type);
   return (
     <div>
-      <div className="row filters">
-        <SearchBox value={q} onChange={setQ} placeholder={`Søg i ${list.label.toLowerCase()}`} />
+      <TableToolbar
+        search={q}
+        onSearch={setQ}
+        table={table}
+        total={data.length}
+        shown={shown.filter((r) => r.match).length}
+        noun={list.label.toLowerCase()}
+        placeholder={`Søg i ${list.label.toLowerCase()}`}
+        actions={
+          <TextIconButton icon={Plus} className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
+            {newLabel(list.type)}
+          </TextIconButton>
+        }
+      >
         {list.tree && (
           <label className="row tight" style={{ marginBottom: 0 }}>
             <input type="checkbox" checked={asTree} onChange={(e) => setAsTree(e.target.checked)} />
             Vis som træ
           </label>
         )}
-        {filtering && (
-          <button
-            type="button"
-            className="link"
-            onClick={() => {
-              setQ("");
-              table.clearFilters();
-            }}
-          >
-            Nulstil filtre
-          </button>
-        )}
-        <TextIconButton icon={Plus} className="primary" onClick={() => setCreating(true)} disabled={archive.readOnly}>
-          {newLabel(list.type)}
-        </TextIconButton>
-      </div>
+      </TableToolbar>
       <div className="split">
         <table className="list">
           <thead>
@@ -261,8 +260,9 @@ function EntityListTab({ list }: { list: EntityList }) {
                 </Cells>
               </tr>
             ))}
-            {shown.length === 0 && (
-              <tr>
+            <NoMatchRow span={table.span + (list.thumb ? 1 : 0)} noun={list.label.toLowerCase()} show={filtering && shown.length === 0} />
+            {!filtering && shown.length === 0 && (
+              <tr className="no-match">
                 <td colSpan={table.span + (list.thumb ? 1 : 0)} className="muted">
                   Ingen {list.label.toLowerCase()}.
                 </td>
@@ -271,11 +271,12 @@ function EntityListTab({ list }: { list: EntityList }) {
           </tbody>
         </table>
         {sel && (
-          <aside className="detail" aria-label={String(sel.name)} key={String(sel.id)}>
-            <div className="header-row">
-              <h2>{String(sel.name)}</h2>
-              <ArchiveButton type={list.type} id={String(sel.id)} label={singular.charAt(0).toUpperCase() + singular.slice(1)} onDone={() => setSelected(null)} />
-            </div>
+          <DetailPanel
+            key={String(sel.id)}
+            title={String(sel.name)}
+            onClose={() => setSelected(null)}
+            actions={<ArchiveButton type={list.type} id={String(sel.id)} label={singular.charAt(0).toUpperCase() + singular.slice(1)} onDone={() => setSelected(null)} />}
+          >
             {list.type === "person" && <PersonPhoto personId={String(sel.id)} name={String(sel.name)} />}
             {list.type === "contact" && (
               <p className="small">
@@ -294,7 +295,7 @@ function EntityListTab({ list }: { list: EntityList }) {
             ) : (
               <RecordForm type={list.type} row={sel} />
             )}
-          </aside>
+          </DetailPanel>
         )}
       </div>
       {under && (
