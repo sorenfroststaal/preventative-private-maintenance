@@ -32,6 +32,14 @@ export const TEXT_LISTS: TextListDef[] = [
     defaults: ["Tag", "Facade", "Vinduer og døre", "Varme", "Ventilation", "VVS", "El", "Kloak og afløb", "Have og udearealer", "Andet"],
   },
   {
+    // The user's own company types (Virksomheder › Type, migration 0028).
+    key: "company_type",
+    label: "Virksomhedstyper",
+    entity: "contact",
+    column: "company_type",
+    defaults: ["Butik", "Håndværker", "Forsikringsselskab", "Læge", "Tandlæge", "Værksted", "Bank", "Andet"],
+  },
+  {
     key: "gift_occasion",
     label: "Anledninger til gaver",
     entity: "gift",
@@ -64,7 +72,7 @@ export interface TextListValue {
 /** The list's values: stored values plus values in use, sorted Danish, case-insensitively unique. */
 export async function textListValues(db: DbAdapter, key: string): Promise<TextListValue[]> {
   const d = def(key);
-  const archived = d.entity === "item" || d.entity === "building_part" ? "AND archived_at IS NULL" : "";
+  const archived = ["item", "building_part", "contact", "gift"].includes(d.entity) ? "AND archived_at IS NULL" : "";
   const usedRows = await db.select<{ v: string; n: number }>(
     `SELECT ${d.column} AS v, count(*) AS n FROM ${d.entity} WHERE ${d.column} IS NOT NULL AND trim(${d.column}) != '' ${archived} GROUP BY ${d.column}`,
   );

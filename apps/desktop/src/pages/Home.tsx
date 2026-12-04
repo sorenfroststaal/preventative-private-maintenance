@@ -17,6 +17,7 @@ import { COMPONENT_FIELDS, fieldsFor } from "../lib/entityFields";
 import { annualAmount } from "@ppm/core";
 import { useToast } from "../layout/Shell";
 import { ArchiveButton } from "../components/ArchiveButton";
+import { DetailPanel } from "../components/DetailPanel";
 import { Avatar, EmptyState, PageHeader } from "../components/visual";
 import { attachPending, PendingAttachments, PhotoStrip, type PendingFile } from "../components/Attachments";
 import { ReceiptSuggestionBanner } from "../components/ReceiptSuggest";
@@ -354,11 +355,7 @@ function ItemDetail({ item, onArchived }: { item: Row; onArchived(): void }) {
   const [params] = useSearchParams();
   const id = String(item.id);
   return (
-    <aside className="detail wide-detail" aria-label="Genstand">
-      <div className="header-row">
-        <h2>{String(item.name)}</h2>
-        <DisposeButton id={id} onDone={onArchived} />
-      </div>
+    <DetailPanel title={String(item.name)} label="Genstand" wide onClose={onArchived} actions={<DisposeButton id={id} onDone={onArchived} />}>
       <ComponentPath itemId={id} />
       <DeadlinePanel item={item} />
       <PhotoStrip targetType="item" targetId={id} />
@@ -369,16 +366,16 @@ function ItemDetail({ item, onArchived }: { item: Row; onArchived(): void }) {
         initial={params.get("tab") === "components" ? "components" : undefined}
         tabs={[
           { id: "info", label: "Oplysninger", content: () => <EntityForm key={String(item.updated_at ?? "")} type="item" row={item} fields={item.parent_item_id ? [...fieldsFor("item").filter((f) => !["parent_item_id", "component_role"].includes(f.key)), ...COMPONENT_FIELDS.filter((f) => ["component_role", "part_number", "quantity", "stock_status"].includes(f.key)), ...fieldsFor("item").filter((f) => f.key === "parent_item_id")] : undefined} renderAfter={complaintSuggestion} /> },
-          { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="item" targetId={id} /> },
           { id: "components", label: "Komponenter", content: () => <ComponentsTab item={item} /> },
           { id: "wo", label: "Arbejdsordrer", content: () => <ItemWorkOrders item={item} /> },
           { id: "defects", label: "Fejl og mangler", content: () => <ItemDefects item={item} /> },
           { id: "ins", label: "Forsikring", content: () => <ItemPolicies itemId={id} /> },
           { id: "hist", label: "Historik", content: () => <HistoryTab targetType="item" targetId={id} /> },
           { id: "tasks", label: "Opgaver", content: () => <TasksTab targetType="item" targetId={id} module="Bolig og inventar" /> },
+          { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="item" targetId={id} /> },
         ]}
       />
-    </aside>
+    </DetailPanel>
   );
 }
 
@@ -508,21 +505,23 @@ function BuildingParts() {
           </tbody>
         </table>
         {selected && (
-          <aside className="detail" key={String(selected.id)}>
-            <div className="header-row">
-              <h2>{String(selected.name)}</h2>
-              <ArchiveButton type="building_part" id={String(selected.id)} label="Bygningsdelen" onDone={() => setParams({})} />
-            </div>
+          <DetailPanel
+            key={String(selected.id)}
+            title={String(selected.name)}
+            label="Bygningsdel"
+            onClose={() => setParams({ tab: "parts" })}
+            actions={<ArchiveButton type="building_part" id={String(selected.id)} label="Bygningsdelen" onDone={() => setParams({ tab: "parts" })} />}
+          >
             <PhotoStrip targetType="building_part" targetId={String(selected.id)} />
             <Tabs
               tabs={[
+                { id: "info", label: "Oplysninger", content: () => <EntityForm type="building_part" row={selected} /> },
                 { id: "tasks", label: "Opgaver", content: () => <TasksTab targetType="building_part" targetId={String(selected.id)} module="Vedligehold" /> },
                 { id: "hist", label: "Historik", content: () => <HistoryTab targetType="building_part" targetId={String(selected.id)} /> },
                 { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="building_part" targetId={String(selected.id)} /> },
-                { id: "info", label: "Oplysninger", content: () => <EntityForm type="building_part" row={selected} /> },
               ]}
             />
-          </aside>
+          </DetailPanel>
         )}
       </div>
       {creating && (
@@ -615,20 +614,23 @@ function Pets() {
           </tbody>
         </table>
         {selected && (
-          <aside className="detail wide-detail" key={String(selected.id)} aria-label="Husdyr">
-            <div className="header-row">
-              <h2>{String(selected.name)}</h2>
-              <ArchiveButton type="pet" id={String(selected.id)} label="Husdyret" onDone={() => setParams({ tab: "pets" })} />
-            </div>
+          <DetailPanel
+            key={String(selected.id)}
+            title={String(selected.name)}
+            label="Husdyr"
+            wide
+            onClose={() => setParams({ tab: "pets" })}
+            actions={<ArchiveButton type="pet" id={String(selected.id)} label="Husdyret" onDone={() => setParams({ tab: "pets" })} />}
+          >
             <PhotoStrip targetType="pet" targetId={String(selected.id)} />
             <Tabs
               tabs={[
                 { id: "info", label: "Oplysninger", content: () => <EntityForm type="pet" row={selected} /> },
-                { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="pet" targetId={String(selected.id)} /> },
                 { id: "ins", label: "Forsikring", content: () => <PetPolicies petId={String(selected.id)} /> },
+                { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="pet" targetId={String(selected.id)} /> },
               ]}
             />
-          </aside>
+          </DetailPanel>
         )}
       </div>
       {creating && (

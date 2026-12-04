@@ -260,6 +260,15 @@ pub fn revealable(scope: &Scope, p: &str) -> Result<PathBuf, String> {
     existing_file(scope, p)
 }
 
+/// A folder to open in the file manager (e.g. the archive's indbakke), if it is in scope.
+pub fn openable_dir(scope: &Scope, p: &str) -> Result<PathBuf, String> {
+    let path = scope.check(p, Access::Read)?;
+    if !path.is_dir() {
+        return Err(format!("Mappen findes ikke: {p}"));
+    }
+    Ok(path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -368,6 +377,12 @@ mod tests {
         assert!(openable(&scope, &s(&root.join("bilag"))).is_err());
         assert_eq!(revealable(&scope, &s(&exe)).unwrap(), exe);
         assert!(revealable(&scope, &s(&outside)).is_err());
+        assert_eq!(
+            openable_dir(&scope, &s(&root.join("bilag"))).unwrap(),
+            root.join("bilag")
+        );
+        assert!(openable_dir(&scope, &s(&pdf)).is_err());
+        assert!(openable_dir(&scope, &s(dir.path())).is_err());
         let traversal = format!("{}/../x.pdf", root.display());
         assert!(revealable(&scope, &traversal).is_err());
     }

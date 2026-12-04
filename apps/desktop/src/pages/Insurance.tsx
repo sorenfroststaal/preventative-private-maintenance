@@ -17,7 +17,9 @@ import {
 import { errorText, useSession } from "../app/session";
 import { EntityForm, RefSelect } from "../components/EntityForm";
 import { DocumentsTab } from "../components/DetailTabs";
-import { Empty, Modal, rowProps, Tabs } from "../components/ui";
+import { Empty, includesText, Modal, rowProps, Tabs } from "../components/ui";
+import { DetailPanel } from "../components/DetailPanel";
+import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { CLAIM_STATUS, optionLabel, POLICY_KIND } from "../lib/entityFields";
 import { formatDate, formatMoney } from "../lib/format";
@@ -27,6 +29,7 @@ import { Avatar, EmptyState, initials, PageTitle } from "../components/visual";
 import { Car, House, Package, PawPrint, ShieldCheck } from "lucide-react";
 import { useRecordIcons } from "../components/RecordIcon";
 import { RowThumb, useThumbnails } from "../components/RowThumb";
+import { askConfirm } from "../components/Confirm";
 
 const TARGET_ICON = { property: House, item: Package, vehicle: Car, pet: PawPrint } as const;
 
@@ -53,6 +56,7 @@ export function Insurance() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
   const [report, setReport] = useState(false);
+  const [q, setQ] = useState("");
   const list = useQuery({ queryKey: ["policy", "list"], queryFn: () => listEntities(archive.db, "policy", { orderBy: "title" }) });
   const coverages = useQuery({ queryKey: ["policy_coverage", "all"], queryFn: () => policyCoverages(archive.db) });
   const thumbs = useThumbnails("policy");
@@ -77,7 +81,10 @@ export function Insurance() {
     { key: "renewal", label: "Fornyelse", type: "date", text: (p) => formatDate(p.renewal_date as string), value: (p) => (p.renewal_date as string) ?? null },
     { key: "deductible", label: "Selvrisiko", type: "number", num: true, text: (p) => formatMoney(p.deductible_minor as number), value: (p) => (p.deductible_minor as number) ?? null },
   ];
-  const table = useColumnTable(list.data ?? [], columns, { id: "policies" });
+  const all = list.data ?? [];
+  const searched = all.filter((p) => includesText(p, ["title", "policy_number", "notes"], q) || coverText(p).some((t) => includesText({ t }, ["t"], q)));
+  const table = useColumnTable(searched, columns, { id: "policies" });
+  const filtering = Boolean(q) || table.filtering;
   const total = table.rows.reduce((a, p) => a + (annualAmount(p.premium_minor as number, p.premium_period as string) ?? 0), 0);
   const selectedId = params.get("id");
   const selected = list.data?.find((p) => p.id === selectedId);
@@ -92,6 +99,7 @@ export function Insurance() {
           </button>
         </div>
       </div>
+      {all.length > 0 && <TableToolbar search={q} onSearch={setQ} table={table} total={all.length} shown={table.rows.length} noun="policer" />}
       <div className="split">
         <table className="list">
           <thead>
@@ -122,14 +130,15 @@ export function Insurance() {
                 </Cells>
               </tr>
             ))}
+            <NoMatchRow span={table.span} noun="policer" show={all.length > 0 && table.rows.length === 0} />
           </tbody>
           <tfoot>
             <tr>
-              {table.foot(table.filtering ? `Samlet præmie pr. år for de viste (${table.rows.length})` : "Samlet præmie pr. år", { premium: <strong>{formatMoney(total)}</strong> })}
+              {table.foot(filtering ? `Samlet præmie pr. år for de viste (${table.rows.length})` : "Samlet præmie pr. år", { premium: <strong>{formatMoney(total)}</strong> })}
             </tr>
           </tfoot>
         </table>
-        {selected && <PolicyDetail key={String(selected.id)} policy={selected} />}
+        {selected && <PolicyDetail key={String(selected.id)} policy={selected} onClose={() => setParams({})} />}
       </div>
       {list.data?.length === 0 && <EmptyState module="insurance" text="Saml policer med præmie, dækning og fornyelse, så du kan se, om noget er underforsikret." action="Opret din første police" onAction={() => setCreating(true)} disabled={archive.readOnly} />}
       {creating && (
@@ -149,24 +158,20 @@ export function Insurance() {
   );
 }
 
-function PolicyDetail({ policy }: { policy: Row }) {
+function PolicyDetail({ policy, onClose }: { policy: Row; onClose(): void }) {
   const id = String(policy.id);
   return (
-    <aside className="detail wide-detail" aria-label="Police">
-      <div className="header-row">
-        <h2>{String(policy.title)}</h2>
-        <ArchiveButton type="policy" id={id} label="Policen" />
-      </div>
+    <DetailPanel title={String(policy.title)} label="Police" wide onClose={onClose} actions={<ArchiveButton type="policy" id={id} label="Policen" onDone={onClose} />}>
       <Tabs
         tabs={[
+          { id: "info", label: "Oplysninger", content: () => <EntityForm type="policy" row={policy} /> },
           { id: "cov", label: "Dækning", content: () => <Coverage policyId={id} /> },
           { id: "deductible", label: "Selvrisiko og dækning", content: () => <DeductiblePanel policyId={id} /> },
           { id: "claims", label: "Skadesager", content: () => <Claims policyId={id} /> },
-          { id: "docs", label: "Dokumenter", content: () => <DocumentsTab targetType="policy" targetId={id} roles={["policy_terms", "contract", "letter", "invoice", "certificate", "other"]} /> },
-          { id: "info", label: "Oplysninger", content: () => <EntityForm type="policy" row={policy} /> },
+          { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="policy" targetId={id} roles={["policy_terms", "contract", "letter", "invoice", "certificate", "other"]} /> },
         ]}
       />
-    </aside>
+    </DetailPanel>
   );
 }
 
@@ -282,7 +287,7 @@ function Coverage({ policyId }: { policyId: string }) {
           <li key={`${c.target_type}:${c.target_id}`} className="line">
             <span>{String(c.name ?? "?")}</span>
             <span className="muted">{COVER_TYPES.find(([k]) => k === c.target_type)?.[1]}</span>
-            <button className="link" onClick={() => window.confirm(`Fjern "${String(c.name ?? "?")}" fra policen?`) && remove.mutate(c)} aria-label={`Fjern ${String(c.name ?? "?")} fra policen`}>
+            <button className="link" onClick={async () => (await askConfirm({ title: `Fjern "${String(c.name ?? "?")}" fra policen?`, confirmLabel: "Fjern" })) && remove.mutate(c)} aria-label={`Fjern ${String(c.name ?? "?")} fra policen`}>
               Fjern
             </button>
           </li>

@@ -106,12 +106,36 @@ export interface TaskListRow {
   assignee_person_id: string | null;
   /** Category of the task's target: the item's category or the building part's kind; NULL otherwise. */
   category: string | null;
+  system_ref: string | null;
+  source: string;
+  /** What kind of task it is, e.g. "Udløb af reklamationsret" or "Egen opgave" (the Opgavetype column). */
+  task_type: string;
+}
+
+/** Task types of the automatic tasks, by the prefix of their system_ref (see domain/derived.ts). */
+const SYSTEM_TASK_TYPES: [string, string][] = [
+  ["item.complaint_until:", "Udløb af reklamationsret"],
+  ["item.warranty_until:", "Garanti udløber"],
+  ["policy.renewal:", "Forsikring fornyes"],
+  ["recurring_expense.binding:", "Binding udløber"],
+  ["health_screening.next:", "Screening"],
+  ["health_vaccination.next:", "Vaccination"],
+  ["health_medication.renewal:", "Fornyelse af recept"],
+];
+
+/** The task's type for lists: an automatic deadline, a task from a template or from AI, or the user's own. */
+export function taskTypeOf(t: { system_ref?: string | null; source?: string | null }): string {
+  if (t.system_ref) return SYSTEM_TASK_TYPES.find(([p]) => t.system_ref!.startsWith(p))?.[1] ?? "Automatisk opgave";
+  if (t.source === "template") return "Fra skabelon";
+  if (t.source === "ai") return "Fra AI";
+  if (t.source === "system") return "Automatisk opgave";
+  return "Egen opgave";
 }
 
 /** Active tasks with their open occurrence, overdue first, missing dates last. */
 export async function listTasksWithOpen(db: DbAdapter): Promise<TaskListRow[]> {
-  return db.select<TaskListRow>(
-    `SELECT t.id AS task_id, t.title, t.module, t.status, t.recurrence_json, t.assignee_person_id,
+  const rows = await db.select<Omit<TaskListRow, "task_type">>(
+    `SELECT t.id AS task_id, t.title, t.module, t.status, t.recurrence_json, t.assignee_person_id, t.system_ref, t.source,
             o.id AS occurrence_id, o.due_date,
             NULLIF(TRIM(COALESCE(i.category, b.kind)), '') AS category
        FROM task t
@@ -121,6 +145,7 @@ export async function listTasksWithOpen(db: DbAdapter): Promise<TaskListRow[]> {
       WHERE t.status != 'archived'
       ORDER BY o.due_date IS NULL, o.due_date, t.title`,
   );
+  return rows.map((r) => ({ ...r, task_type: taskTypeOf(r) }));
 }
 
 export async function listOccurrenceHistory(db: DbAdapter, taskId: string): Promise<Row[]> {

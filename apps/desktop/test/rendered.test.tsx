@@ -445,7 +445,7 @@ describe("phase 2b.9 – rendered components", () => {
     textFilter(table, "Navn", "dæk");
     expect(names()).toEqual(["Abil", "└ Zeta-Max", "└ Dæk"]);
     textFilter(table, "Type", "indtægt");
-    expect(screen.getByText("Ingen økonomikategorier.")).toBeInTheDocument();
+    expect(screen.getByText("Ingen økonomikategorier passer til filtrene.")).toBeInTheDocument();
     // A flat list sorts across levels.
     fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Vis som træ" }));
@@ -491,6 +491,8 @@ describe("phase 2b.9 – rendered components", () => {
       "tr",
     )!;
     expect(within(row).getByRole("img", { name: "Bo Testesen" }).textContent).toBe("BT");
+    // "Oplysninger" is the first tab in every detail panel; coverage is the next one.
+    fireEvent.click(await within(await screen.findByRole("complementary", { name: "Police" })).findByRole("tab", { name: "Dækning" }));
     const group = await screen.findByRole("group", { name: "Dækkede personer" });
     expect(within(group).getByRole("button", { name: /Bo Testesen/ })).toHaveAttribute(
       "aria-pressed",
@@ -541,8 +543,8 @@ describe("phase 2b.9 – rendered components", () => {
     const row = (await screen.findByText("Streamingtjeneste", { selector: "td" })).closest("tr")!;
     expect(within(row).getByText("Kan undværes")).toBeInTheDocument();
     expect(screen.getByText(/Udgifter med prioritet 1–2/)).toBeInTheDocument();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(within(row).getByRole("button", { name: "Arkivér Streamingtjeneste" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: 'Arkivér "Streamingtjeneste"?' })).getByRole("button", { name: "Arkivér" }));
     await waitFor(() =>
       expect(screen.queryByText("Streamingtjeneste", { selector: "td" })).toBeNull(),
     );
@@ -1296,6 +1298,7 @@ describe("phase 2b.9 – rendered components", () => {
     const pol = await createEntity(ctx, "policy", { kind: "pet", title: "Hundeforsikring-test" });
     renderAt(`/forsikring?id=${String(pol.id)}`);
     await settle("Forsikring");
+    fireEvent.click(await within(await screen.findByRole("complementary", { name: "Police" })).findByRole("tab", { name: "Dækning" }));
     const group = await screen.findByRole("group", { name: "Dækkede husdyr" });
     fireEvent.click(within(group).getByRole("button", { name: /Fido-test/ }));
     await waitFor(async () => expect(await archive.db.select("SELECT target_type, target_id FROM policy_coverage WHERE policy_id = ?", [String(pol.id)])).toEqual([{ target_type: "pet", target_id: String(dog.id) }]));
@@ -1529,7 +1532,7 @@ describe("phase 2b.9 – rendered components", () => {
     checkOnly(table, "Status", []);
     expect(screen.getByText("Ingen arbejdsordrer passer til filtrene.")).toBeInTheDocument();
   });
-  it("documents: sort by clicking the column headers and filter by link, file type and import date", async () => {
+  it("documents: sort by clicking the column headers and filter every column (category, file type, GDPR, component, links) from its menu", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const dir = mkdtempSync(join(tmpdir(), "ppm-docsort-"));
     const mk = async (name: string, content: string | Buffer, source: "drop" | "ai") => {
@@ -1541,7 +1544,8 @@ describe("phase 2b.9 – rendered components", () => {
     await mk("Sortdok-b-stor.pdf", "%PDF-1.4 " + "x".repeat(5000), "ai");
     await mk("Sortdok-c-mellem.png", Buffer.concat([Buffer.from(photoPngBase64, "base64"), Buffer.from("y".repeat(1500))]), "drop");
     const item = await createEntity(ctx, "item", { name: "Sortdok-genstand" });
-    await linkDocument(ctx, { document_id: String(small.id), target_type: "item", target_id: String(item.id), role: "receipt" });
+    const part = await createEntity(ctx, "item", { name: "Sortdok-hotend", parent_item_id: String(item.id) });
+    await linkDocument(ctx, { document_id: String(small.id), target_type: "item", target_id: String(part.id), role: "receipt" });
     renderAt("/dokumenter");
     await settle("Dokumenter");
     fireEvent.change(screen.getByPlaceholderText("Søg i titel og tekst"), { target: { value: "Sortdok" } });
@@ -1564,12 +1568,23 @@ describe("phase 2b.9 – rendered components", () => {
     checkOnly(table, "Kilde", ["AI"]);
     expect(titles()).toEqual(["Sortdok-b"]);
     clearColumn(table, "Kilde");
-    fireEvent.change(screen.getByLabelText("Filtype"), { target: { value: "image" } });
+    // The former dropdowns are columns with the same menu as every other table.
+    expect(screen.queryByRole("combobox", { name: "Filtype" })).toBeNull();
+    clearColumn(table, "Koblinger");
+    checkOnly(table, "Filtype", ["Billeder"]);
     expect(titles()).toEqual(["Sortdok-c"]);
+    expect(screen.getByText(/^1 af \d+ dokumenter$/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre" }));
     fireEvent.change(screen.getByPlaceholderText("Søg i titel og tekst"), { target: { value: "Sortdok" } });
     await waitFor(() => expect(titles()).toHaveLength(3));
-    fireEvent.change(screen.getByRole("combobox", { name: "Importeret" }), { target: { value: "last_year" } });
+    checkOnly(table, "Kategori", ["Kvittering"]);
+    expect(titles()).toEqual(["Sortdok-a"]);
+    clearColumn(table, "Kategori");
+    // A document on a component shows the component in its own column.
+    expect(checklistOf(table, "Komponent")).toEqual(["Sortdok-hotend", "(Tomme)"]);
+    checkOnly(table, "Komponent", ["Sortdok-hotend"]);
+    expect(titles()).toEqual(["Sortdok-a"]);
+    textFilter(table, "Titel", "ingen-titel-som-denne");
     expect(titles()).toEqual([]);
     expect(screen.getByText("Ingen dokumenter passer til filtrene.")).toBeInTheDocument();
   });
@@ -1596,7 +1611,7 @@ describe("phase 2b.9 – rendered components", () => {
     fireEvent.change(screen.getByPlaceholderText("Søg i titel og tekst"), { target: { value: "Navnedok" } });
     await waitFor(() => expect(within(table).getByText(/-F_Helbred-Brev\.pdf$/)).toBeInTheDocument());
     expect(within(table).getByText("GDPR -F")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("GDPR"), { target: { value: "sensitive" } });
+    checkOnly(table, "GDPR", ["Følsomme oplysninger (-F)"]);
     expect(within(table).queryByText(/Navnedok-sofa/)).toBeNull();
     expect(within(table).getByText(/-F_Helbred-Brev\.pdf$/)).toBeInTheDocument();
   });
@@ -1871,12 +1886,12 @@ describe("phase 2b.9 – rendered components", () => {
     expect(await screen.findByText("Annas iPhone")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Mobiladgang er slået til/ })).toBeInTheDocument();
     checkButtons(container, "Mobil");
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(
       within(screen.getByText("Annas iPhone").closest("li")!).getByRole("button", {
         name: "Fjern",
       }),
     );
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Fjern Annas iPhone?" })).getByRole("button", { name: "Fjern" }));
     await waitFor(() => expect(screen.queryByText("Annas iPhone")).toBeNull());
     picked.mobile = null;
   });
@@ -1995,8 +2010,8 @@ describe("phase 2b.9 – rendered components", () => {
     renderAt(`/bolig?id=${String(item.id)}`);
     await settle("Bolig og inventar");
     const detail = await screen.findByRole("complementary", { name: "Genstand" });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    fireEvent.click(within(detail).getByRole("button", { name: "Arkivér …" }));
+    const confirm = vi.spyOn(window, "confirm");
+    fireEvent.click(within(detail).getByRole("button", { name: "Arkivér…" }));
     let dialog = await screen.findByRole("dialog", { name: "Arkivér genstanden" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Annullér" }));
     expect(
@@ -2004,7 +2019,11 @@ describe("phase 2b.9 – rendered components", () => {
     ).toEqual([{ archived_at: null }]);
     fireEvent.click(within(detail).getByRole("tab", { name: "Bilag" }));
     fireEvent.click(await within(detail).findByRole("button", { name: /^Fjern kvittering/ }));
-    expect(confirm).toHaveBeenLastCalledWith(expect.stringMatching(/Fjern bilaget/));
+    // The app's own confirmation dialog, never the browser's window.confirm.
+    const ask = await screen.findByRole("dialog", { name: /^Fjern bilaget/ });
+    expect(ask.textContent).toContain("Selve dokumentet bevares under Dokumenter.");
+    fireEvent.click(within(ask).getByRole("button", { name: "Annullér" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Fjern bilaget/ })).toBeNull());
     expect(
       (
         await archive.db.select("SELECT count(*) AS n FROM document_link WHERE target_id = ?", [
@@ -2012,7 +2031,7 @@ describe("phase 2b.9 – rendered components", () => {
         ])
       )[0],
     ).toEqual({ n: 1 });
-    fireEvent.click(within(detail).getByRole("button", { name: "Arkivér …" }));
+    fireEvent.click(within(detail).getByRole("button", { name: "Arkivér…" }));
     dialog = await screen.findByRole("dialog", { name: "Arkivér genstanden" });
     fireEvent.click(within(dialog).getByRole("radio", { name: /Smidt ud/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Arkivér" }));
@@ -2041,9 +2060,9 @@ describe("phase 2b.9 – rendered components", () => {
     });
     renderAt(`/forsikring?id=${String(policy.id)}`);
     await settle("Forsikring");
-    confirm.mockReturnValue(false);
+    fireEvent.click(await within(await screen.findByRole("complementary", { name: "Police" })).findByRole("tab", { name: "Dækning" }));
     fireEvent.click(await screen.findByRole("button", { name: "Fjern C5-cykel fra policen" }));
-    expect(confirm).toHaveBeenLastCalledWith('Fjern "C5-cykel" fra policen?');
+    fireEvent.click(within(await screen.findByRole("dialog", { name: 'Fjern "C5-cykel" fra policen?' })).getByRole("button", { name: "Annullér" }));
     expect(
       (
         await archive.db.select("SELECT count(*) AS n FROM policy_coverage WHERE policy_id = ?", [
@@ -2051,7 +2070,120 @@ describe("phase 2b.9 – rendered components", () => {
         ])
       )[0],
     ).toEqual({ n: 1 });
+    expect(confirm).not.toHaveBeenCalled();
     confirm.mockRestore();
+  });
+  it("uniform UI (04.12.2026): every detail panel closes with Luk and Escape, and work orders are archived from it with the shared dialog", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const pump = await createEntity(ctx, "item", { name: "Ens-pumpe" });
+    const valve = await createEntity(ctx, "item", { name: "Ens-ventil", parent_item_id: String(pump.id) });
+    const wo = await createEntity(ctx, "work_order", { title: "Ens-service", kind: "service", reported_date: "2026-11-01", target_type: "item", target_id: String(valve.id) });
+    renderAt(`/arbejdsordrer?id=${String(wo.id)}`);
+    await settle("Arbejdsordrer");
+    let panel = await screen.findByRole("complementary", { name: "Arbejdsordre" });
+    // The component the work order is on has its own column.
+    const table = screen.getByRole("table", { name: "Arbejdsordrer" });
+    expect(within(table).getByText("Ens-service").closest("tr")!.textContent).toContain("Ens-ventil");
+    expect(checklistOf(table, "Komponent")).toContain("Ens-ventil");
+    // Luk closes the panel.
+    fireEvent.click(within(panel).getByRole("button", { name: "Luk panelet" }));
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Arbejdsordre" })).toBeNull());
+    // Escape closes it too, but not while a field has focus.
+    fireEvent.click(within(table).getByText("Ens-service"));
+    panel = await screen.findByRole("complementary", { name: "Arbejdsordre" });
+    fireEvent.keyDown(within(panel).getByLabelText("Note"), { key: "Escape" });
+    expect(screen.getByRole("complementary", { name: "Arbejdsordre" })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Arbejdsordre" })).toBeNull());
+    // Arkivér in the panel asks in the app's own dialog and keeps the data (migration 0028).
+    fireEvent.click(within(table).getByText("Ens-service"));
+    panel = await screen.findByRole("complementary", { name: "Arbejdsordre" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Arkivér" }));
+    const ask = await screen.findByRole("dialog", { name: "Arkivér arbejdsordren?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Arkivér" }));
+    await waitFor(() => expect(within(table).queryByText("Ens-service")).toBeNull());
+    expect((await archive.db.select<{ archived_at: string | null }>("SELECT archived_at FROM work_order WHERE id = ?", [String(wo.id)]))[0]!.archived_at).not.toBeNull();
+  });
+  it("uniform UI (04.12.2026): tasks have search, an Opgavetype column, x af y and an empty-filter row; a task is archived from its panel", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    await createEntity(ctx, "item", { name: "Enstask-tv", purchase_date: "2026-01-10", complaint_until: "2028-01-10" });
+    await createTask(ctx, { title: "Enstask rens filter", module: "home", firstDueDate: "2027-02-01" });
+    renderAt("/opgaver");
+    await settle("Opgaver");
+    const table = await screen.findByRole("table", { name: "Opgaver" });
+    fireEvent.change(screen.getByPlaceholderText(/^Søg/), { target: { value: "Enstask" } });
+    await waitFor(() => expect(within(table).getByText("Reklamationsret udløber: Enstask-tv")).toBeInTheDocument());
+    const typeOf = (title: string) => within(table).getByText(title).closest("tr")!.textContent;
+    expect(typeOf("Reklamationsret udløber: Enstask-tv")).toContain("Udløb af reklamationsret");
+    expect(typeOf("Enstask rens filter")).toContain("Egen opgave");
+    expect(screen.getByText(/^2 af \d+ opgaver$/)).toBeInTheDocument();
+    checkOnly(table, "Opgavetype", ["Udløb af reklamationsret"]);
+    expect(within(table).queryByText("Enstask rens filter")).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText(/^Søg/), { target: { value: "Enstask rens" } });
+    expect(screen.getByText("Ingen opgaver passer til filtrene.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Nulstil filtre" }));
+    fireEvent.change(screen.getByPlaceholderText(/^Søg/), { target: { value: "Enstask rens" } });
+    fireEvent.click(await within(table).findByText("Enstask rens filter"));
+    const panel = await screen.findByRole("complementary", { name: "Opgavedetaljer" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Arkivér" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Arkivér opgaven?" })).getByRole("button", { name: "Arkivér" }));
+    await waitFor(() => expect(within(table).queryByText("Enstask rens filter")).toBeNull());
+  });
+  it("uniform UI (04.12.2026): Forsikring, Bil, Udlån and Gaver have search and the empty-filter row; Oplysninger is the first tab and Bilag the last", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const pol = await createEntity(ctx, "policy", { title: "Enspol indbo", kind: "home_contents", premium_period: "year" });
+    renderAt(`/forsikring?id=${String(pol.id)}`);
+    await settle("Forsikring");
+    const panel = await screen.findByRole("complementary", { name: "Police" });
+    const tabs = within(panel).getAllByRole("tab").map((t) => t.textContent);
+    expect(tabs[0]).toBe("Oplysninger");
+    expect(tabs.at(-1)).toBe("Bilag");
+    expect(tabs).not.toContain("Dokumenter");
+    fireEvent.change(screen.getByPlaceholderText(/^Søg/), { target: { value: "Ingen-police-hedder-sådan" } });
+    expect(screen.getByText("Ingen policer passer til filtrene.")).toBeInTheDocument();
+    cleanup();
+    await createEntity(ctx, "vehicle", { name: "Ensbil" });
+    renderAt("/bil");
+    await settle("Bil");
+    fireEvent.change(await screen.findByPlaceholderText(/^Søg/), { target: { value: "Ingen-bil-hedder-sådan" } });
+    expect(screen.getByText("Ingen biler passer til filtrene.")).toBeInTheDocument();
+    cleanup();
+    const friend = await createOutsidePerson(ctx, "Ensgave Ven", "ven");
+    const gift = await createEntity(ctx, "gift", { direction: "given", person_id: String(friend.id), title: "Ensgave bog", gift_date: "2026-05-01" });
+    renderAt(`/bolig?tab=gifts&gave=${String(gift.id)}`);
+    await settle("Bolig og inventar");
+    const giftPanel = await screen.findByRole("complementary", { name: "Gave" });
+    // A gift is archived like everything else, never deleted.
+    expect(within(giftPanel).queryByRole("button", { name: /Slet/ })).toBeNull();
+    fireEvent.click(within(giftPanel).getByRole("button", { name: "Arkivér" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Arkivér gaven?" })).getByRole("button", { name: "Arkivér" }));
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Gave" })).toBeNull());
+    expect(await archive.db.select("SELECT count(*) AS n FROM gift WHERE id = ? AND archived_at IS NOT NULL", [String(gift.id)])).toEqual([{ n: 1 }]);
+    cleanup();
+    await createEntity(ctx, "lending", { title: "Enslån stige", borrower_name: "Nabo", lent_date: "2026-11-01" });
+    renderAt("/bolig?tab=lending");
+    await settle("Bolig og inventar");
+    fireEvent.change(await screen.findByPlaceholderText(/^Søg/), { target: { value: "Ingen-ting-hedder-sådan" } });
+    expect(screen.getByText("Ingen udlån passer til filtrene.")).toBeInTheDocument();
+  });
+  it("uniform UI (04.12.2026): Lister has Virksomhedstyper; a company's Type comes from it, and the inbox opens in Stifinder from Dokumenter", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    await createEntity(ctx, "contact", { name: "Enstype Tømrer", kind: "craftsman" });
+    renderAt("/lister?liste=company_type");
+    await settle("Lister");
+    expect(await screen.findByRole("tab", { name: "Virksomhedstyper", selected: true })).toBeInTheDocument();
+    expect(await screen.findByText("Håndværker")).toBeInTheDocument();
+    cleanup();
+    renderAt("/lister?liste=contact");
+    await settle("Lister");
+    const row = (await screen.findByText("Enstype Tømrer")).closest("tr")!;
+    expect(row.textContent).toContain("Håndværker");
+    cleanup();
+    picked.args.length = 0;
+    renderAt("/dokumenter");
+    await settle("Dokumenter");
+    fireEvent.click(await screen.findByRole("button", { name: "Åbn indbakken i Stifinder" }));
+    await waitFor(() => expect(picked.args.find((a) => a.cmd === "open_folder")?.args).toEqual({ path: archive.path("indbakke") }));
   });
   it("archive reasons: an item is sold with a price, found in Arkiv, restored, and only Slet helt removes it", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
@@ -2060,7 +2192,7 @@ describe("phase 2b.9 – rendered components", () => {
     renderAt(`/bolig?id=${id}`);
     await settle("Bolig og inventar");
     const detail = await screen.findByRole("complementary", { name: "Genstand" });
-    fireEvent.click(within(detail).getByRole("button", { name: "Arkivér …" }));
+    fireEvent.click(within(detail).getByRole("button", { name: "Arkivér…" }));
     const dialog = await screen.findByRole("dialog", { name: "Arkivér genstanden" });
     fireEvent.click(within(dialog).getByRole("radio", { name: /Solgt/ }));
     fireEvent.change(within(dialog).getByLabelText("Pris"), { target: { value: "1.250" } });
@@ -2104,7 +2236,7 @@ describe("phase 2b.9 – rendered components", () => {
       ),
     );
     aside = await screen.findByRole("complementary", { name: "Arkiveret genstand" });
-    fireEvent.click(within(aside).getByRole("button", { name: "Slet helt …" }));
+    fireEvent.click(within(aside).getByRole("button", { name: "Slet helt…" }));
     const del = await screen.findByRole("dialog", { name: 'Arkivér "Arkiv-cykel"' });
     const go = within(del).getByRole("button", { name: "Slet helt" }) as HTMLButtonElement;
     expect(go.disabled).toBe(true);
@@ -2231,7 +2363,7 @@ describe("phase 2b.9 – rendered components", () => {
       ]),
     );
     const line = (await within(detail).findByText("Komptest-termistor")).closest("li")!;
-    fireEvent.click(within(line).getByRole("button", { name: "Brug …" }));
+    fireEvent.click(within(line).getByRole("button", { name: "Brug…" }));
     const use = await screen.findByRole("dialog", { name: "Brug Komptest-termistor" });
     fireEvent.change(within(use).getByLabelText(/^Antal/), { target: { value: "1" } });
     const woSelect = within(use).getByLabelText(/arbejdsordre/) as HTMLSelectElement;
@@ -2313,7 +2445,7 @@ describe("phase 2b.9 – rendered components", () => {
     const detail = await screen.findByRole("complementary", { name: "Genstand" });
     await within(detail).findByLabelText(/^Reklamationsret til/);
     expect(within(detail).queryByText(/Reklamationsret til .*udløbet|udløbet/)).toBeNull();
-    expect(within(detail).queryByRole("button", { name: "Meld fejl …" })).toBeNull();
+    expect(within(detail).queryByRole("button", { name: "Meld fejl…" })).toBeNull();
   });
   it("warranty: 5 years from the purchase date in one click; the item shows time left and 'Meld fejl' creates a work order", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
@@ -2344,7 +2476,7 @@ describe("phase 2b.9 – rendered components", () => {
     );
     expect(await within(detail).findByText(/30 dage tilbage/)).toBeInTheDocument();
     expect(within(detail).getByText(/ca\. 5 år tilbage|ca\. 4 år tilbage/)).toBeInTheDocument();
-    fireEvent.click(within(detail).getByRole("button", { name: "Meld fejl …" }));
+    fireEvent.click(within(detail).getByRole("button", { name: "Meld fejl…" }));
     const dialog = await screen.findByRole("dialog", {
       name: "Meld fejl på Garantitest-ismaskine",
     });

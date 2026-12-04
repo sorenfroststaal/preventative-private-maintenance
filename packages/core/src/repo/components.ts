@@ -130,7 +130,7 @@ export async function workOrdersForItem(db: DbAdapter, itemId: string): Promise<
     `WITH RECURSIVE tree(id) AS (SELECT ? UNION SELECT i.id FROM item i JOIN tree t ON i.parent_item_id = t.id)
      SELECT w.id, w.title, w.status, w.kind, w.reported_date, w.completed_date, w.cost_minor, i.id AS item_id, i.name AS item_name, (i.id = ?) AS own
        FROM work_order w JOIN item i ON w.target_type = 'item' AND i.id = w.target_id
-      WHERE w.target_id IN (SELECT id FROM tree)
+      WHERE w.target_id IN (SELECT id FROM tree) AND w.archived_at IS NULL
       ORDER BY COALESCE(w.completed_date, w.reported_date) DESC, w.created_at DESC`,
     [itemId, itemId],
   );

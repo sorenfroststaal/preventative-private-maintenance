@@ -6,7 +6,10 @@ import { addWorkOrderNote, changeWorkOrderStatus, createEntity, itemOptions, lis
 import { errorText, useSession } from "../app/session";
 import { EntityForm, RefSelect } from "../components/EntityForm";
 import { DocumentsTab } from "../components/DetailTabs";
-import { Empty, includesText, Modal, rowProps, SearchBox, Tabs } from "../components/ui";
+import { Empty, includesText, Modal, rowProps, Tabs } from "../components/ui";
+import { DetailPanel } from "../components/DetailPanel";
+import { ArchiveButton } from "../components/ArchiveButton";
+import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { CLAIM_STATUS, fieldsFor, optionLabel, WO_KIND, WO_STATUS } from "../lib/entityFields";
 import { formatDate, formatDateTime, formatMoney } from "../lib/format";
@@ -24,6 +27,7 @@ const WO_COLUMNS: ColumnDef<Row>[] = [
   { key: "title", label: "Titel", text: (w) => String(w.title ?? "") },
   { key: "kind", label: "Type", text: (w) => (w.kind ? optionLabel(WO_KIND, w.kind) : "") },
   { key: "target", label: "Mål", text: (w) => targetText(w) ?? "" },
+  { key: "component", label: "Komponent", text: (w) => String(w.component_name ?? "") },
   { key: "status", label: "Status", text: (w) => optionLabel(WO_STATUS, w.status), value: (w) => statusOrder(w.status) },
   { key: "reported", label: "Registreret", type: "date", text: (w) => formatDate(w.reported_date as string), value: (w) => String(w.reported_date ?? "") },
   { key: "cost", label: "Pris", type: "number", num: true, text: (w) => (w.cost_minor == null ? "" : formatMoney(w.cost_minor as number)), value: (w) => (w.cost_minor == null ? null : Number(w.cost_minor)) },
@@ -43,7 +47,6 @@ export function WorkOrders() {
   const searched = useMemo(() => all.filter((w) => includesText(w, ["title", "description", "target_name", "contact_name"], q)), [all, q]);
   const table = useColumnTable(searched, WO_COLUMNS, { id: "work_orders", sort: { key: "reported", dir: -1 } });
   const rows = table.rows;
-  const filtering = Boolean(q) || table.filtering;
   const selectedId = params.get("id");
   const selected = list.data?.find((w) => w.id === selectedId);
 
@@ -55,21 +58,7 @@ export function WorkOrders() {
           Ny arbejdsordre
         </button>
       </div>
-      <div className="row filters">
-        <SearchBox value={q} onChange={setQ} />
-        {filtering && (
-          <button
-            className="link"
-            onClick={() => {
-              setQ("");
-              table.clearFilters();
-            }}
-          >
-            Nulstil filtre
-          </button>
-        )}
-        {all.length > 0 && <span className="small muted">{rows.length === all.length ? `${rows.length} arbejdsordrer` : `${rows.length} af ${all.length} arbejdsordrer`}</span>}
-      </div>
+      <TableToolbar search={q} onSearch={setQ} table={table} total={all.length} shown={rows.length} noun="arbejdsordrer" />
       <div className="split">
         <table className="list sortable" aria-label="Arbejdsordrer">
           <thead>
@@ -82,19 +71,14 @@ export function WorkOrders() {
                   <td>{String(w.title)}</td>,
                   <td>{w.kind ? optionLabel(WO_KIND, w.kind) : "–"}</td>,
                   <td>{targetText(w) ?? "–"}</td>,
+                  <td>{w.component_name ? String(w.component_name) : "–"}</td>,
                   <td>{optionLabel(WO_STATUS, w.status)}</td>,
                   <td>{formatDate(w.reported_date as string)}</td>,
                   <td className="num">{formatMoney(w.cost_minor as number)}</td>,
                 ])}
               </tr>
             ))}
-            {list.data && all.length > 0 && rows.length === 0 && (
-              <tr>
-                <td colSpan={table.span} className="muted">
-                  Ingen arbejdsordrer passer til filtrene.
-                </td>
-              </tr>
-            )}
+            <NoMatchRow span={table.span} noun="arbejdsordrer" show={all.length > 0 && rows.length === 0} />
             {list.data && all.length === 0 && (
               <tr>
                 <td colSpan={table.span}>
@@ -104,7 +88,7 @@ export function WorkOrders() {
             )}
           </tbody>
         </table>
-        {selected && <WorkOrderDetail key={String(selected.id)} wo={selected} />}
+        {selected && <WorkOrderDetail key={String(selected.id)} wo={selected} onClose={() => setParams({})} />}
       </div>
       {creating && <NewWorkOrder onClose={() => setCreating(false)} onCreated={(id) => setParams({ id })} />}
     </section>
@@ -151,7 +135,7 @@ export function NewWorkOrder({
   );
 }
 
-function WorkOrderDetail({ wo }: { wo: Row }) {
+function WorkOrderDetail({ wo, onClose }: { wo: Row; onClose(): void }) {
   const session = useSession();
   const qc = useQueryClient();
   const toast = useToast();
@@ -180,8 +164,7 @@ function WorkOrderDetail({ wo }: { wo: Row }) {
   const next = WO_STATUS.filter(([k]) => k !== wo.status);
 
   return (
-    <aside className="detail wide-detail" aria-label="Arbejdsordre">
-      <h2>{String(wo.title)}</h2>
+    <DetailPanel title={String(wo.title)} label="Arbejdsordre" wide onClose={onClose} actions={<ArchiveButton type="work_order" id={id} label="Arbejdsordren" onDone={onClose} />}>
       <p>
         <strong>{optionLabel(WO_STATUS, wo.status)}</strong> · {optionLabel(WO_KIND, wo.kind)}
         {wo.target_name ? ` · ${TARGET_LABEL[String(wo.target_type)]}: ${wo.target_name}` : ""}
@@ -241,7 +224,7 @@ function WorkOrderDetail({ wo }: { wo: Row }) {
           ...(wo.kind === "damage" ? [{ id: "claim", label: "Skadesag", content: () => <ClaimPanel wo={wo} /> }] : []),
         ]}
       />
-    </aside>
+    </DetailPanel>
   );
 }
 

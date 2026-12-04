@@ -169,6 +169,9 @@ export const openFile = (path: string) => invoke<void>("open_file", { path });
 /** Shows a file from the archive selected in Stifinder (Finder on macOS). */
 export const revealFile = (path: string) => invoke<void>("reveal_file", { path });
 
+/** Opens a folder in the archive (e.g. indbakke) in Stifinder / Finder. */
+export const openFolder = (path: string) => invoke<void>("open_folder", { path });
+
 export interface ClaudeConfigResult {
   written: string[];
   backups: string[];

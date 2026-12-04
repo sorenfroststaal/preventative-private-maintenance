@@ -619,7 +619,7 @@ async function documentTool(c: Call, a: { ref: string; content?: "text" | "file"
 async function inboxTool(c: Call) {
   assertModule(c.access, "documents");
   const docs = await c.db.select<Row>(
-    `SELECT d.* FROM document d WHERE NOT EXISTS (SELECT 1 FROM document_link l WHERE l.document_id = d.id)
+    `SELECT d.* FROM document d WHERE d.archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM document_link l WHERE l.document_id = d.id)
        AND NOT EXISTS (SELECT 1 FROM recipe r WHERE r.photo_document_id = d.id) ORDER BY d.created_at DESC`,
   );
   for (const d of docs) seen(c, "document", d.id);

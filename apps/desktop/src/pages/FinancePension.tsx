@@ -7,7 +7,9 @@ import { useSession } from "../app/session";
 import { EntityForm } from "../components/EntityForm";
 import { DocumentsTab } from "../components/DetailTabs";
 import { ArchiveButton } from "../components/ArchiveButton";
-import { Empty, Modal, rowProps, Tabs } from "../components/ui";
+import { Empty, includesText, Modal, rowProps, Tabs } from "../components/ui";
+import { DetailPanel } from "../components/DetailPanel";
+import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { StatusBadge } from "../components/visual";
 import { formatDate, formatMoney } from "../lib/format";
@@ -86,7 +88,13 @@ export function Pensions() {
   const t = q.data?.totals;
   const persons = q.data?.persons ?? [];
   const perPerson = useColumnTable(persons, PERSON_COLUMNS, { id: "pension_per_person" });
-  const table = useColumnTable(q.data?.items ?? [], PENSION_COLUMNS, { id: "pensions" });
+  const [search, setSearch] = useState("");
+  const items = q.data?.items ?? [];
+  const table = useColumnTable(
+    items.filter((p) => includesText(p as unknown as Record<string, unknown>, ["name", "provider_name", "person_name", "policy_number", "notes"], search)),
+    PENSION_COLUMNS,
+    { id: "pensions" },
+  );
   return (
     <div>
       <div className="row">
@@ -134,6 +142,7 @@ export function Pensions() {
           </tbody>
         </table>
       )}
+      {items.length > 0 && <TableToolbar search={search} onSearch={setSearch} table={table} total={items.length} shown={table.rows.length} noun="pensionsordninger" />}
       <div className="split">
         <table className="list" aria-label="Pensionsordninger">
           <thead>
@@ -180,19 +189,18 @@ export function Pensions() {
                 </Cells>
               </tr>
             ))}
+            <NoMatchRow span={table.span} noun="pensionsordninger" show={items.length > 0 && table.rows.length === 0} />
           </tbody>
         </table>
         {sel && (
-          <aside className="detail wide-detail" aria-label="Pensionsordning" key={String(sel.id)}>
-            <div className="header-row">
-              <h2>{String(sel.name)}</h2>
-              <ArchiveButton
-                type="pension"
-                id={String(sel.id)}
-                label="Pensionsordningen"
-                onDone={() => select(null)}
-              />
-            </div>
+          <DetailPanel
+            key={String(sel.id)}
+            title={String(sel.name)}
+            label="Pensionsordning"
+            wide
+            onClose={() => select(null)}
+            actions={<ArchiveButton type="pension" id={String(sel.id)} label="Pensionsordningen" onDone={() => select(null)} />}
+          >
             <Tabs
               tabs={[
                 {
@@ -213,7 +221,7 @@ export function Pensions() {
                 },
               ]}
             />
-          </aside>
+          </DetailPanel>
         )}
       </div>
       {q.data?.items.length === 0 && (
@@ -273,7 +281,13 @@ export function Testaments() {
     queryKey: ["testament", "list", today],
     queryFn: () => testamentList(session.archive.db, { today }),
   });
-  const table = useColumnTable(q.data ?? [], TESTAMENT_COLUMNS, { id: "testaments" });
+  const [search, setSearch] = useState("");
+  const items = q.data ?? [];
+  const table = useColumnTable(
+    items.filter((t) => includesText(t as unknown as Record<string, unknown>, ["title", "person_name", "co_person_name", "storage_location", "notes"], search)),
+    TESTAMENT_COLUMNS,
+    { id: "testaments" },
+  );
   const selectedId = params.get("testamente");
   const sel = q.data?.find((t) => t.id === selectedId) ?? null;
   const select = (id: string | null) =>
@@ -289,6 +303,7 @@ export function Testaments() {
           Nyt testamente
         </button>
       </div>
+      {items.length > 0 && <TableToolbar search={search} onSearch={setSearch} table={table} total={items.length} shown={table.rows.length} noun="testamenter" />}
       <div className="split">
         <table className="list" aria-label="Testamenter">
           <thead>
@@ -334,19 +349,18 @@ export function Testaments() {
                 </Cells>
               </tr>
             ))}
+            <NoMatchRow span={table.span} noun="testamenter" show={items.length > 0 && table.rows.length === 0} />
           </tbody>
         </table>
         {sel && (
-          <aside className="detail wide-detail" aria-label="Testamente" key={String(sel.id)}>
-            <div className="header-row">
-              <h2>{String(sel.title)}</h2>
-              <ArchiveButton
-                type="testament"
-                id={String(sel.id)}
-                label="Testamentet"
-                onDone={() => select(null)}
-              />
-            </div>
+          <DetailPanel
+            key={String(sel.id)}
+            title={String(sel.title)}
+            label="Testamente"
+            wide
+            onClose={() => select(null)}
+            actions={<ArchiveButton type="testament" id={String(sel.id)} label="Testamentet" onDone={() => select(null)} />}
+          >
             <Tabs
               tabs={[
                 {
@@ -367,7 +381,7 @@ export function Testaments() {
                 },
               ]}
             />
-          </aside>
+          </DetailPanel>
         )}
       </div>
       {q.data?.length === 0 && (

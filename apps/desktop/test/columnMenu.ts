@@ -33,7 +33,7 @@ export function checklistOf(scope: HTMLElement, label: string | RegExp): string[
     .getAllByRole("checkbox")
     .slice(1)
     .map((c) => c.closest("label")?.textContent ?? "");
-  fireEvent.click(within(menu).getByRole("button", { name: "Annuller" }));
+  fireEvent.click(within(menu).getByRole("button", { name: "Annullér" }));
   return names;
 }
 

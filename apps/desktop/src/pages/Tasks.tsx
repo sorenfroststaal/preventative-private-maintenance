@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -8,6 +8,7 @@ import {
   listTasksWithOpen,
   parseRecurrence,
   setOccurrenceDueDate,
+  updateEntity,
   type TaskListRow,
 } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
@@ -16,10 +17,15 @@ import { emptyRecurrenceForm, toRecurrence, type RecurrenceFormState } from "../
 import { useToast } from "../layout/Shell";
 import { EmptyState, PageTitle } from "../components/visual";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
+import { includesText, rowProps } from "../components/ui";
+import { DetailPanel } from "../components/DetailPanel";
+import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
+import { askConfirm } from "../components/Confirm";
 
 /** Columns of the task list, with the shared sort and filter menu (Excel-style). */
 const TASK_COLUMNS: ColumnDef<TaskListRow>[] = [
   { key: "title", label: "Opgave", text: (t) => t.title },
+  { key: "type", label: "Opgavetype", text: (t) => t.task_type },
   { key: "module", label: "Modul", text: (t) => MODULE_LABELS[t.module] ?? t.module },
   { key: "category", label: "Kategori", text: (t) => t.category ?? "" },
   { key: "recurrence", label: "Gentagelse", text: (t) => describeRecurrence(parseRecurrence(t.recurrence_json)) },
@@ -37,9 +43,12 @@ export function Tasks() {
   const { archive } = useSession();
   const [params, setParams] = useSearchParams();
   const [showNew, setShowNew] = useState(false);
+  const [q, setQ] = useState("");
   const tasks = useQuery({ queryKey: ["tasks"], queryFn: () => listTasksWithOpen(archive.db) });
   const selectedId = params.get("task");
-  const table = useColumnTable(tasks.data ?? [], TASK_COLUMNS, { id: "tasks" });
+  const all = useMemo(() => tasks.data ?? [], [tasks.data]);
+  const searched = useMemo(() => all.filter((t) => includesText(t as unknown as Record<string, unknown>, ["title", "task_type", "category"], q)), [all, q]);
+  const table = useColumnTable(searched, TASK_COLUMNS, { id: "tasks" });
   const rows = table.rows;
   const selected = tasks.data?.find((t) => t.task_id === selectedId) ?? null;
 
@@ -52,6 +61,7 @@ export function Tasks() {
         </button>
       </div>
       {showNew && <NewTaskForm onClose={() => setShowNew(false)} />}
+      <TableToolbar search={q} onSearch={setQ} table={table} total={all.length} shown={rows.length} noun="opgaver" />
       <div className="split">
         <table className="list" aria-label="Opgaver">
           <thead>
@@ -61,15 +71,10 @@ export function Tasks() {
           </thead>
           <tbody>
             {rows.map((t) => (
-              <tr
-                key={t.task_id}
-                className={t.task_id === selectedId ? "selected" : ""}
-                tabIndex={0}
-                onClick={() => setParams({ task: t.task_id })}
-                onKeyDown={(e) => e.key === "Enter" && setParams({ task: t.task_id })}
-              >
+              <tr key={t.task_id} {...rowProps(t.task_id === selectedId, () => setParams({ task: t.task_id }))}>
                 <Cells table={table}>
                   <td>{t.title}</td>
+                  <td>{t.task_type}</td>
                   <td>{MODULE_LABELS[t.module] ?? t.module}</td>
                   <td>{t.category ?? <span className="muted">–</span>}</td>
                   <td>{describeRecurrence(parseRecurrence(t.recurrence_json))}</td>
@@ -77,14 +82,8 @@ export function Tasks() {
                 </Cells>
               </tr>
             ))}
-            {rows.length === 0 && table.filtering && (
-              <tr>
-                <td colSpan={table.span} className="muted">
-                  Ingen opgaver passer til filtrene.
-                </td>
-              </tr>
-            )}
-            {rows.length === 0 && !table.filtering && (
+            <NoMatchRow span={table.span} noun="opgaver" show={all.length > 0 && rows.length === 0} />
+            {tasks.data && all.length === 0 && (
               <tr>
                 <td colSpan={table.span}>
                   <EmptyState module="tasks" text="Saml tilbagevendende opgaver med påmindelser ét sted." action="Opret din første opgave" onAction={() => setShowNew(true)} disabled={archive.readOnly} />
@@ -93,13 +92,13 @@ export function Tasks() {
             )}
           </tbody>
         </table>
-        {selected && <TaskDetail key={`${selected.task_id}:${selected.occurrence_id ?? ""}`} task={selected} />}
+        {selected && <TaskDetail key={`${selected.task_id}:${selected.occurrence_id ?? ""}`} task={selected} onClose={() => setParams({})} />}
       </div>
     </section>
   );
 }
 
-function TaskDetail({ task }: { task: TaskListRow }) {
+function TaskDetail({ task, onClose }: { task: TaskListRow; onClose(): void }) {
   const session = useSession();
   const qc = useQueryClient();
   const toast = useToast();
@@ -124,6 +123,17 @@ function TaskDetail({ task }: { task: TaskListRow }) {
     },
     onError: (e) => toast(errorText(e), "error"),
   });
+  const archiveTask = useMutation({
+    mutationFn: () => updateEntity(session.ctx(), "task", task.task_id, { status: "archived" }),
+    onSuccess: async () => {
+      toast("Opgaven er arkiveret");
+      onClose();
+      await qc.invalidateQueries({ queryKey: ["tasks"] });
+      await qc.invalidateQueries({ queryKey: ["dashboard"] });
+      await qc.invalidateQueries({ queryKey: ["calendar"] });
+    },
+    onError: (e) => toast(errorText(e), "error"),
+  });
   const move = useMutation({
     mutationFn: () => setOccurrenceDueDate(session.ctx(), task.occurrence_id!, postpone || null),
     onSuccess: refresh,
@@ -131,9 +141,24 @@ function TaskDetail({ task }: { task: TaskListRow }) {
   });
 
   return (
-    <aside className="detail" aria-label="Opgavedetaljer">
-      <h2>{task.title}</h2>
-      <p className="muted">{describeRecurrence(parseRecurrence(task.recurrence_json))}</p>
+    <DetailPanel
+      title={task.title}
+      label="Opgavedetaljer"
+      onClose={onClose}
+      actions={
+        <button
+          type="button"
+          className="link"
+          disabled={session.archive.readOnly || archiveTask.isPending}
+          onClick={async () => (await askConfirm({ title: "Arkivér opgaven?", message: "Den forsvinder fra listen og kalenderen, men historikken bevares og kan findes i eksporten.", confirmLabel: "Arkivér" })) && archiveTask.mutate()}
+        >
+          Arkivér
+        </button>
+      }
+    >
+      <p className="muted">
+        {task.task_type} · {describeRecurrence(parseRecurrence(task.recurrence_json))}
+      </p>
       {task.occurrence_id ? (
         <>
           <p>
@@ -182,7 +207,7 @@ function TaskDetail({ task }: { task: TaskListRow }) {
         ))}
         {history.data?.length === 0 && <li className="muted">Ingen historik endnu.</li>}
       </ul>
-    </aside>
+    </DetailPanel>
   );
 }
 

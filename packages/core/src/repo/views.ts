@@ -75,7 +75,8 @@ export const policiesForPet = (db: DbAdapter, petId: string) =>
 /** Work orders, newest first, with the target's and the contact's name. */
 export const workOrdersWithNames = (db: DbAdapter) =>
   db.select<Row>(
-    `SELECT w.*, COALESCE(p.name, b.name, CASE WHEN ip.name IS NOT NULL THEN ip.name || ' › ' || i.name ELSE i.name END, v.name) AS target_name, c.name AS contact_name
+    `SELECT w.*, COALESCE(p.name, b.name, CASE WHEN ip.name IS NOT NULL THEN ip.name || ' › ' || i.name ELSE i.name END, v.name) AS target_name, c.name AS contact_name,
+            CASE WHEN ip.name IS NOT NULL THEN i.name END AS component_name
        FROM work_order w
        LEFT JOIN property p ON w.target_type = 'property' AND p.id = w.target_id
        LEFT JOIN building_part b ON w.target_type = 'building_part' AND b.id = w.target_id
@@ -83,6 +84,7 @@ export const workOrdersWithNames = (db: DbAdapter) =>
        LEFT JOIN item ip ON ip.id = i.parent_item_id
        LEFT JOIN vehicle v ON w.target_type = 'vehicle' AND v.id = w.target_id
        LEFT JOIN contact c ON c.id = w.contact_id
+      WHERE w.archived_at IS NULL
       ORDER BY w.reported_date DESC`,
   );
 

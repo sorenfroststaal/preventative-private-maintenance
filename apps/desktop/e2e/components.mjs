@@ -43,7 +43,7 @@ try {
   }
   step("Komponenter på genstanden", shown);
   await shot("komponenter");
-  await click("//aside//button[normalize-space()='Brug …']");
+  await click("//aside//button[normalize-space()='Brug…']");
   await sleep(400);
   await click("//button[normalize-space()='Registrér som brugt']");
   step("Reservedel brugt", await waitText("er registreret som brugt"));

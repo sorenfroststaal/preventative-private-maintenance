@@ -5,7 +5,8 @@ import { healthPersons, healthRecords, type HealthTable, type Row } from "@ppm/c
 import { errorText, useSession } from "../app/session";
 import { EntityForm } from "../components/EntityForm";
 import { DocumentsTab } from "../components/DetailTabs";
-import { Empty, Modal, Tabs } from "../components/ui";
+import { Empty, Modal, rowProps, Tabs } from "../components/ui";
+import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { fieldsFor, optionLabel } from "../lib/entityFields";
 import { formatDate, formatDateTime } from "../lib/format";
@@ -74,6 +75,7 @@ function cell(table: HealthTable, key: string, v: unknown): string {
 function HealthTab({ table, columns, personId }: { table: HealthTable; columns: string[]; personId: string }) {
   const session = useSession();
   const [editing, setEditing] = useState<Row | "new" | null>(null);
+  const [search, setSearch] = useState("");
   const q = useQuery({ queryKey: [table, personId, session.user.id], queryFn: () => healthRecords(session.archive.db, table, personId, session.user.id) });
   const labels = Object.fromEntries(fieldsFor(table).map((f) => [f.key, f.label]));
   // Sort and filter in every column header, as in all tables (Excel-style).
@@ -93,13 +95,26 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [table, columns],
   );
-  const grid = useColumnTable(q.data ?? [], defs, { id: `health_${table}` });
+  const all = q.data ?? [];
+  const needle = search.trim().toLowerCase();
+  const searched = needle ? all.filter((r) => [...columns, "notes"].some((c) => cell(table, c, r[c]).toLowerCase().includes(needle))) : all;
+  const grid = useColumnTable(searched, defs, { id: `health_${table}` });
   if (q.error) return <p className="error">{errorText(q.error)}</p>;
   return (
     <div>
-      <button className="primary" onClick={() => setEditing("new")} disabled={session.archive.readOnly}>
-        Tilføj
-      </button>
+      <TableToolbar
+        search={search}
+        onSearch={setSearch}
+        table={grid}
+        total={all.length}
+        shown={grid.rows.length}
+        noun="registreringer"
+        actions={
+          <button className="primary" onClick={() => setEditing("new")} disabled={session.archive.readOnly}>
+            Tilføj
+          </button>
+        }
+      />
       {table === "health_measurement" && q.data && q.data.length > 0 && <MeasurementCharts rows={q.data} />}
       <table className="list">
         <thead>
@@ -109,7 +124,7 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
         </thead>
         <tbody>
           {grid.rows.map((r) => (
-            <tr key={String(r.id)} tabIndex={0} onClick={() => setEditing(r)} onKeyDown={(e) => e.key === "Enter" && setEditing(r)}>
+            <tr key={String(r.id)} {...rowProps(false, () => setEditing(r))}>
               <Cells table={grid}>
                 {columns.map((c) => (
                   <td key={c}>{cell(table, c, r[c])}</td>
@@ -117,6 +132,7 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
               </Cells>
             </tr>
           ))}
+          <NoMatchRow span={grid.span} noun="registreringer" show={all.length > 0 && grid.rows.length === 0} />
           {q.data?.length === 0 && (
             <tr>
               <td colSpan={grid.span} className="muted">
@@ -138,7 +154,7 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
           />
           {editing !== "new" && (table === "health_visit" || table === "health_screening" || table === "health_vaccination" || table === "health_medication") && (
             <>
-              <h3>Dokumenter</h3>
+              <h3>Bilag</h3>
               <DocumentsTab targetType={table} targetId={String(editing.id)} roles={["letter", "report", "other"]} />
             </>
           )}

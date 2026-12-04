@@ -183,7 +183,7 @@ describe("timeline layouts", () => {
     expect(mine.series[0]).toMatchObject({ axis: "auto", visible: true, cumulative: false });
     expect((await listTimelineLayouts(archive.db)).map((l) => l.name)).toEqual(["Økonomi", "Aktivitet", "Min bil"]);
 
-    await expect(saveTimelineLayout(uctx, { id: "other", name: "min bil" })).rejects.toThrow(/allerede et layout/);
+    await expect(saveTimelineLayout(uctx, { id: "other", name: "min bil" })).rejects.toThrow(/allerede en visning/);
     await expect(saveTimelineLayout(uctx, { id: "bad", name: "X", series: [{ id: "a", source: "finance.expense", color: "red; background:url(x)" }] })).rejects.toBeInstanceOf(ValidationError);
 
     await saveTimelineLayout(uctx, { ...mine, name: "Bilen" });
@@ -195,7 +195,7 @@ describe("timeline layouts", () => {
     await deleteTimelineLayout(uctx, "mine");
     expect((await activeTimelineLayout(archive.db, uctx.userId)).id).toBe("default-finance");
     await deleteTimelineLayout(uctx, "default-activity");
-    await expect(deleteTimelineLayout(uctx, "default-finance")).rejects.toThrow(/sidste layout/);
+    await expect(deleteTimelineLayout(uctx, "default-finance")).rejects.toThrow(/sidste visning/);
 
     const audit = await archive.db.select<{ entity_id: string }>("SELECT entity_id FROM audit_log WHERE entity_type = 'setting' AND entity_id = 'timeline.layouts'");
     expect(audit.length).toBeGreaterThanOrEqual(3);

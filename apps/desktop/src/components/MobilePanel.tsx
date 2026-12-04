@@ -7,6 +7,7 @@ import { useToast } from "../layout/Shell";
 import { mobileNetwork, mobileStart, mobileStatus, mobileStop } from "../platform/tauri";
 import { QrCode } from "./QrCode";
 import { formatDateTime } from "../lib/format";
+import { askConfirm } from "./Confirm";
 
 /** Indstillinger → Mobil (iPhone): local network access for the iPhone web app. */
 export function MobilePanel() {
@@ -72,7 +73,7 @@ export function MobilePanel() {
       )}
       {!s ? (
         <button className="primary" onClick={() => start.mutate()} disabled={ro || start.isPending}>
-          {start.isPending ? "Starter …" : "Slå mobiladgang til"}
+          {start.isPending ? "Starter…" : "Slå mobiladgang til"}
         </button>
       ) : (
         <>
@@ -154,7 +155,7 @@ export function MobilePanel() {
             <li key={d.id} className="line">
               <span>{d.name}</span>
               <span className="small muted">{d.lastSeenAt ? `sidst set ${formatDateTime(d.lastSeenAt)}` : `parret ${formatDateTime(d.createdAt)}`}</span>
-              <button className="link" onClick={() => window.confirm(`Fjern ${d.name}? Telefonen skal parres igen for at få adgang.`) && revoke.mutate(d.id)} disabled={ro}>
+              <button className="link" onClick={async () => (await askConfirm({ title: `Fjern ${d.name}?`, message: "Telefonen skal parres igen for at få adgang.", confirmLabel: "Fjern" })) && revoke.mutate(d.id)} disabled={ro}>
                 Fjern
               </button>
             </li>
