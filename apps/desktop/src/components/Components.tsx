@@ -45,6 +45,7 @@ import { COMPONENT_FIELDS } from "../lib/entityFields";
 import { formatDate, formatMoney } from "../lib/format";
 import { optionLabel, WO_STATUS } from "../lib/entityFields";
 import { CHOOSE_LABEL, NONE_LABEL } from "../lib/choices";
+import { SelectionBar } from "./Selection";
 
 const roleLabel = (r: unknown) => COMPONENT_ROLES.find(([k]) => k === r)?.[1] ?? "";
 const stockLabel = (s: unknown) => STOCK_STATUSES.find(([k]) => k === s)?.[1] ?? "";
@@ -1017,8 +1018,7 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
   const ro = session.archive.readOnly;
   const selected = new Set(ids);
   return (
-    <div className="bulk-bar" role="toolbar" aria-label="Handlinger for valgte genstande">
-      <strong>{n} valgt</strong>
+    <SelectionBar count={n} noun="genstande" onClear={onClear}>
       <select
         aria-label="Flyt til placering"
         value=""
@@ -1180,9 +1180,6 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
           onDone={onClear}
         />
       )}
-      <button className="link" onClick={onClear}>
-        Ryd valg
-      </button>
       {undo && (
         <span className="inline-field" role="status">
           <span>{undo.label}</span>
@@ -1198,7 +1195,7 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
           </button>
         </span>
       )}
-    </div>
+    </SelectionBar>
   );
 }
 

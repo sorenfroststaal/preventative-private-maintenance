@@ -1084,6 +1084,33 @@ describe("phase 2b.9 – rendered components", () => {
     await archive.db.execute("UPDATE property SET archived_at = 'x' WHERE id = ?", [String(house.id)]);
   });
 
+  it("work orders and documents: several rows can be chosen and archived together (review 16)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    for (const t of ["Masse-A", "Masse-B", "Masse-C"]) await createEntity(ctx, "work_order", { title: t, kind: "repair", reported_date: "2026-11-01" });
+    renderAt("/arbejdsordrer");
+    await settle("Arbejdsordrer");
+    const table = await screen.findByRole("table", { name: "Arbejdsordrer" });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Masse-" } });
+    await waitFor(() => expect(within(table).getAllByRole("checkbox", { name: /^Vælg Masse-/ })).toHaveLength(3));
+    fireEvent.click(within(table).getByRole("checkbox", { name: "Vælg Masse-A" }));
+    fireEvent.click(within(table).getByRole("checkbox", { name: "Vælg Masse-B" }));
+    const bar = screen.getByRole("toolbar", { name: "Handlinger for valgte arbejdsordrer" });
+    expect(within(bar).getByText("2 valgt")).toBeInTheDocument();
+    fireEvent.click(within(bar).getByRole("button", { name: "Arkivér…" }));
+    const confirm = await screen.findByRole("dialog", { name: "Arkivér 2 arbejdsordrer?" });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Arkivér" }));
+    await waitFor(async () =>
+      expect((await archive.db.select<{ title: string }>("SELECT title FROM work_order WHERE archived_at IS NOT NULL AND title LIKE 'Masse-%' ORDER BY title")).map((r) => r.title)).toEqual(["Masse-A", "Masse-B"]),
+    );
+    await waitFor(() => expect(within(table).getAllByRole("checkbox", { name: /^Vælg Masse-/ })).toHaveLength(1));
+    expect(screen.queryByRole("toolbar", { name: "Handlinger for valgte arbejdsordrer" })).toBeNull();
+    cleanup();
+    renderAt("/dokumenter");
+    await settle("Dokumenter");
+    const docs = await screen.findByRole("table", { name: "Dokumenter" });
+    expect(within(docs).getByRole("checkbox", { name: "Vælg alle viste" })).toBeInTheDocument();
+  });
+
   it("items: several owners can be chosen; the Ejere column filters by person and shows the owner's initials", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const owner = await createEntity(ctx, "person", { name: "Ejer Testesen" });
@@ -1497,7 +1524,7 @@ describe("phase 2b.9 – rendered components", () => {
     await settle("Arbejdsordrer");
     fireEvent.change(screen.getByPlaceholderText(/^Søg/), { target: { value: "Wosort" } });
     const table = await screen.findByRole("table", { name: "Arbejdsordrer" });
-    const titles = () => [...table.querySelectorAll("tbody tr td:first-child")].map((td) => td.textContent?.replace("Wosort ", ""));
+    const titles = () => [...table.querySelectorAll("tbody tr td:nth-child(2)")].map((td) => td.textContent?.replace("Wosort ", ""));
     // Newest first by default.
     await waitFor(() => expect(titles()).toEqual(["C-tilsyn", "B-service", "D-tagrende", "A-installation"]));
     sortColumn(table, "Titel", 1);
