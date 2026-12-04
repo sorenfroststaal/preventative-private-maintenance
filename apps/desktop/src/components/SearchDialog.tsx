@@ -18,7 +18,7 @@ const MODULE_LABEL: Record<string, string> = {
 };
 
 function route(hit: SearchHit): string {
-  if (hit.type === "person") return "/lister?liste=person";
+  if (hit.type === "person") return "/lister?tab=person";
   const r = routeFor(hit.type, hit.id);
   if (r !== "/") return r;
   return hit.module === "health" ? "/helbred" : "/indstillinger";

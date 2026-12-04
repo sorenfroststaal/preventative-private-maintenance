@@ -78,10 +78,10 @@ export function Communication() {
   const entryParam = params.get("post");
   useEffect(() => {
     if (!entryParam) return;
-    void getEntity(db, "comm_entry", entryParam).then((e) => e && setParams({ sag: String(e.case_id) }, { replace: true }));
+    void getEntity(db, "comm_entry", entryParam).then((e) => e && setParams({ id: String(e.case_id) }, { replace: true }));
   }, [db, entryParam, setParams]);
 
-  const selectedId = params.get("sag");
+  const selectedId = params.get("id");
   const searched = useMemo(() => (cases.data ?? []).filter((c) => includesText(c, ["title", "organization", "reference", "person", "notes"], q)), [cases.data, q]);
   // Sort and filter in every column header, as in all tables (Excel-style).
   const columns: ColumnDef<CaseRow>[] = [
@@ -98,7 +98,7 @@ export function Communication() {
   const table = useColumnTable(searched, columns, { id: "communication_cases", sort: { key: "next_date", dir: 1 }, filters: { status: { values: OPEN_STATUSES } } });
   const shown = table.rows;
   const ro = session.archive.readOnly;
-  const open = (id: string) => setParams({ sag: id });
+  const open = (id: string) => setParams({ id });
 
   return (
     <section>
@@ -222,8 +222,8 @@ function CaseDetail({ id, onClosed }: { id: string; onClosed(): void }) {
         {row.reference ? ` · Sagsnr. ${row.reference}` : ""}
       </p>
       <Tabs
-        active={params.get("fane") ?? "log"}
-        onChange={(t) => setParams({ sag: id, fane: t })}
+        active={params.get("tab") ?? "log"}
+        onChange={(t) => setParams({ id, tab: t })}
         tabs={[
           { id: "log", label: "Log", content: () => <CaseLog c={row} /> },
           { id: "contacts", label: "Kontakter", content: () => <CaseContacts c={row} /> },

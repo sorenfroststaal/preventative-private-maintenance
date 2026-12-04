@@ -27,8 +27,16 @@ const TABS: { id: HealthTable; label: string; columns: string[] }[] = [
 export function Health() {
   const session = useSession();
   const persons = useQuery({ queryKey: ["person", "health", session.user.id], queryFn: () => healthPersons(session.archive.db, session.user.id) });
-  const [params] = useSearchParams();
-  const [personId, setPersonId] = useState(params.get("person") ?? "");
+  // The person and the tab are in the address, so Tilbage and a reload keep them (review 14).
+  const [params, setParams] = useSearchParams();
+  const personId = params.get("person") ?? "";
+  const keep = (key: string, value: string) =>
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      next.set(key, value);
+      return next;
+    });
+  const setPersonId = (id: string) => keep("person", id);
   const current = persons.data?.find((p) => p.id === personId) ?? persons.data?.[0];
   return (
     <section>
@@ -55,6 +63,8 @@ export function Health() {
       {current && (
         <Tabs
           key={String(current.id)}
+          active={params.get("tab") ?? TABS[0]!.id}
+          onChange={(tab) => keep("tab", tab)}
           tabs={TABS.map((t) => ({ id: t.id, label: t.label, content: () => <HealthTab table={t.id} columns={t.columns} personId={String(current.id)} /> }))}
         />
       )}

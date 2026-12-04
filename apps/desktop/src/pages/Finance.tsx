@@ -1363,7 +1363,7 @@ function Recurring() {
               <th colSpan={table.span + 1}>Lån (ydelser)</th>
             </tr>
             {loans.map((l) => (
-              <tr key={`loan-${String(l.id)}`} {...rowProps(false, () => setParams({ tab: "loans", loan: String(l.id) }))} className="loan-row">
+              <tr key={`loan-${String(l.id)}`} {...rowProps(false, () => setParams({ tab: "loans", id: String(l.id) }))} className="loan-row">
                 <Cells table={table}>
                   <td>
                     {String(l.name)} <StatusBadge kind="today">Lån</StatusBadge>
@@ -1738,9 +1738,9 @@ function Loans() {
     { key: "end", label: "Sidste ydelse", type: "date", text: (l) => formatDate(l.end_date as string), value: (l) => (l.end_date as string) ?? null },
   ];
   const loanTable = useColumnTable(q.data?.items ?? [], loanColumns, { id: "loans" });
-  const selectedId = params.get("loan");
+  const selectedId = params.get("id");
   const sel = q.data?.items.find((l) => l.id === selectedId) ?? null;
-  const select = (id: string | null) => setParams(id ? { tab: "loans", loan: id } : { tab: "loans" });
+  const select = (id: string | null) => setParams(id ? { tab: "loans", id } : { tab: "loans" });
   return (
     <div>
       <div className="row filters table-toolbar">

@@ -47,7 +47,7 @@ export function LendingTab() {
     },
     onError: (e) => toast(errorText(e), "error"),
   });
-  const selectedId = params.get("udlaan");
+  const selectedId = params.get("id");
   const thumbs = useThumbnails("item");
   const icons = useRecordIcons("item");
   const all = [...(active.data ?? []), ...(returned.data ?? [])];
@@ -93,7 +93,7 @@ export function LendingTab() {
               <QueryRow query={active} what="Udlånene" span={table.span} />
               {table.rows.map((l) =>
                 l.returned_date ? (
-                  <tr key={l.id} {...rowProps(l.id === selectedId, () => setParams({ tab: "lending", udlaan: l.id }))} className={`muted ${l.id === selectedId ? "selected" : ""}`}>
+                  <tr key={l.id} {...rowProps(l.id === selectedId, () => setParams({ tab: "lending", id: l.id }))} className={`muted ${l.id === selectedId ? "selected" : ""}`}>
                     <Cells table={table}>
                       <td>{l.thing}</td>
                       <td>{l.borrower}</td>
@@ -105,7 +105,7 @@ export function LendingTab() {
                     </Cells>
                   </tr>
                 ) : (
-                  <tr key={l.id} {...rowProps(l.id === selectedId, () => setParams({ tab: "lending", udlaan: l.id }))}>
+                  <tr key={l.id} {...rowProps(l.id === selectedId, () => setParams({ tab: "lending", id: l.id }))}>
                     <Cells table={table}>
                       <td>
                         <span className="with-thumb">

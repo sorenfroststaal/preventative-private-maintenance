@@ -46,7 +46,7 @@ export function Tasks() {
   const [showNew, setShowNew] = useState(false);
   const [q, setQ] = useState("");
   const tasks = useQuery({ queryKey: ["tasks"], queryFn: () => listTasksWithOpen(archive.db) });
-  const selectedId = params.get("task");
+  const selectedId = params.get("id");
   const all = useMemo(() => tasks.data ?? [], [tasks.data]);
   const searched = useMemo(() => all.filter((t) => includesText(t as unknown as Record<string, unknown>, ["title", "task_type", "category"], q)), [all, q]);
   const table = useColumnTable(searched, TASK_COLUMNS, { id: "tasks" });
@@ -73,7 +73,7 @@ export function Tasks() {
           <tbody>
             <QueryRow query={tasks} what="Opgaverne" span={table.span} />
             {rows.map((t) => (
-              <tr key={t.task_id} {...rowProps(t.task_id === selectedId, () => setParams({ task: t.task_id }))}>
+              <tr key={t.task_id} {...rowProps(t.task_id === selectedId, () => setParams({ id: t.task_id }))}>
                 <Cells table={table}>
                   <td>{t.title}</td>
                   <td>{t.task_type}</td>

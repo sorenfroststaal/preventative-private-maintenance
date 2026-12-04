@@ -2259,11 +2259,11 @@ describe("phase 2b.9 – rendered components", () => {
     await settle("Indstillinger");
     expect(screen.queryByRole("button", { name: "Tilføj person" })).toBeNull();
     expect(screen.getByRole("link", { name: "Lister → Personer" }).getAttribute("href")).toContain(
-      "liste=person",
+      "tab=person",
     );
     expect(
       screen.getByRole("link", { name: "Lister → Økonomikategorier" }).getAttribute("href"),
-    ).toContain("liste=category");
+    ).toContain("tab=category");
     expect(screen.queryByText("Ny kategori")).toBeNull();
   });
   it("E2: mobile access does not start by itself on another network and the panel says why", async () => {

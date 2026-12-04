@@ -245,7 +245,7 @@ function Dish({ dish, days }: { dish: PlannedDish; days: string[] }) {
   return (
     <div className="dish">
       {dish.recipe_id ? (
-        <button className="link" style={{ textAlign: "left" }} onClick={() => setParams({ tab: "recipes", opskrift: String(dish.recipe_id) })}>
+        <button className="link" style={{ textAlign: "left" }} onClick={() => setParams({ tab: "recipes", id: String(dish.recipe_id) })}>
           {dish.label}
         </button>
       ) : (
@@ -372,8 +372,8 @@ function Recipes() {
   const [creating, setCreating] = useState(false);
   const list = useQuery({ queryKey: ["recipe", "list", q], queryFn: () => listRecipes(session.archive.db, { q }) });
   const table = useColumnTable(list.data ?? [], RECIPE_COLUMNS, { id: "recipes" });
-  const selectedId = params.get("opskrift");
-  const select = (id: string) => setParams({ tab: "recipes", opskrift: id });
+  const selectedId = params.get("id");
+  const select = (id: string) => setParams({ tab: "recipes", id });
   const empty = list.data?.length === 0 && !q;
   return (
     <div>

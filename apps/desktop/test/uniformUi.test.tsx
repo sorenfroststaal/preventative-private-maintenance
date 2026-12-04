@@ -6,6 +6,7 @@ import { NewButton } from "../src/components/visual";
 import { LoadError, QueryRow } from "../src/components/QueryState";
 import { ALL_LABEL, CHOOSE_LABEL, emptyChoice, NONE_LABEL, newOptionLabel } from "../src/lib/choices";
 import { MODULE_LABELS } from "../src/lib/format";
+import { modernSearch, routeFor } from "../src/lib/routes";
 
 /** The shared pieces of the second UI review (v0.5.0): each test fails if its piece is removed. */
 describe("uniform UI (review 2)", () => {
@@ -93,5 +94,19 @@ describe("uniform UI (review 2)", () => {
 
   it("9: the task module 'maintenance' has the menu's name", () => {
     expect(MODULE_LABELS.maintenance).toBe("Arbejdsordrer");
+  });
+
+  it("14: every page names its tab ?tab= and the chosen row ?id=; old links are rewritten", () => {
+    expect(routeFor("task", "t1")).toBe("/opgaver?id=t1");
+    expect(routeFor("gift", "g1")).toBe("/bolig?tab=gifts&id=g1");
+    expect(routeFor("loan", "l1")).toBe("/okonomi?tab=loans&id=l1");
+    expect(routeFor("comm_case", "c1")).toBe("/kommunikation?id=c1");
+    expect(modernSearch("?task=t1")).toBe("?id=t1");
+    expect(modernSearch("?part=p1")).toBe("?id=p1&tab=parts");
+    expect(modernSearch("?tab=pets&pet=p2")).toBe("?tab=pets&id=p2");
+    expect(modernSearch("?liste=person")).toBe("?tab=person");
+    expect(modernSearch("?sag=c1&fane=contacts")).toBe("?tab=contacts&id=c1");
+    expect(modernSearch("?tab=loans&id=l1")).toBeNull();
+    expect(modernSearch("")).toBeNull();
   });
 });

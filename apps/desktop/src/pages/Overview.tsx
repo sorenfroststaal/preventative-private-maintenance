@@ -20,7 +20,7 @@ const TARGET_ROUTE: Record<string, string> = {
   vehicle: "/bil?id=",
   policy: "/forsikring?id=",
   person: "/helbred?person=",
-  building_part: "/bolig?part=",
+  building_part: "/bolig?tab=parts&id=",
 };
 
 /** Dashboard in the fixed order of spec 04. */
@@ -105,7 +105,7 @@ export function Overview() {
             <li key={`t${t.occurrence_id}`} className="line">
               <span>{t.title}</span>
               <span className="muted">Dato mangler</span>
-              <Link to={`/opgaver?task=${t.task_id}`}>Angiv dato</Link>
+              <Link to={`/opgaver?id=${t.task_id}`}>Angiv dato</Link>
             </li>
           ))}
           {m.vehiclesWithoutOdometer.map((v) => (
@@ -197,7 +197,7 @@ function TaskSection({ id, title, rows, today, empty }: { id: string; title: str
         <ul className="plain">
           {rows.map((t) => {
             const days = t.due_date ? daysBetween(today, t.due_date) : null;
-            const target = t.target_type && TARGET_ROUTE[t.target_type] ? `${TARGET_ROUTE[t.target_type]}${t.target_id}` : `/opgaver?task=${t.task_id}`;
+            const target = t.target_type && TARGET_ROUTE[t.target_type] ? `${TARGET_ROUTE[t.target_type]}${t.target_id}` : `/opgaver?id=${t.task_id}`;
             return (
               <li key={t.occurrence_id} className="line actions">
                 <span className="with-icon">

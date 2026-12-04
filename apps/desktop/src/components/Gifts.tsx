@@ -56,10 +56,10 @@ export function GiftsTab() {
   const summary = useQuery({ queryKey: ["gift", "summary", year], queryFn: () => giftSummary(db, { year: year ? Number(year) : undefined }) });
   const shown = table.rows;
   const perPerson = useColumnTable(summary.data ?? [], SUMMARY_COLUMNS, { id: "gifts_per_person" });
-  const selectedId = params.get("gave");
+  const selectedId = params.get("id");
   const selected = (all.data ?? []).find((g) => g.id === selectedId) ?? null;
   const ro = session.archive.readOnly;
-  const open = (id: string) => setParams({ tab: "gifts", gave: id });
+  const open = (id: string) => setParams({ tab: "gifts", id });
   const close = () => setParams({ tab: "gifts" });
   return (
     <div>

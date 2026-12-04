@@ -82,10 +82,10 @@ export function Pensions() {
     queryKey: ["pension", "summary", today],
     queryFn: () => pensionSummary(session.archive.db, { today }),
   });
-  const selectedId = params.get("pension");
+  const selectedId = params.get("id");
   const sel = q.data?.items.find((p) => p.id === selectedId) ?? null;
   const select = (id: string | null) =>
-    setParams(id ? { tab: "pension", pension: id } : { tab: "pension" });
+    setParams(id ? { tab: "pension", id } : { tab: "pension" });
   const t = q.data?.totals;
   const persons = q.data?.persons ?? [];
   const perPerson = useColumnTable(persons, PERSON_COLUMNS, { id: "pension_per_person" });
@@ -293,10 +293,10 @@ export function Testaments() {
     TESTAMENT_COLUMNS,
     { id: "testaments" },
   );
-  const selectedId = params.get("testamente");
+  const selectedId = params.get("id");
   const sel = q.data?.find((t) => t.id === selectedId) ?? null;
   const select = (id: string | null) =>
-    setParams(id ? { tab: "testament", testamente: id } : { tab: "testament" });
+    setParams(id ? { tab: "testament", id } : { tab: "testament" });
   return (
     <div>
       <TableToolbar

@@ -150,14 +150,14 @@ const cellText = (c: Column, r: Row, today: string) => (c.render ? c.render(r, t
 /** "Lister": see and edit the records and value lists that fill the dropdowns. */
 export function Lists() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get("liste") ?? ENTITY_LISTS[0]!.id;
+  const tab = params.get("tab") ?? ENTITY_LISTS[0]!.id;
   return (
     <section>
       <PageHeader module="lists" />
       <p className="small muted">Her ser og retter du de poster og værdier, som rullelisterne i formularerne henter fra. Nye kan også oprettes direkte i en rulleliste med "+ Ny …".</p>
       <Tabs
         active={tab}
-        onChange={(id) => setParams({ liste: id })}
+        onChange={(id) => setParams({ tab: id })}
         tabs={[
           ...ENTITY_LISTS.map((l) => ({ id: l.id, label: l.label, content: () => <EntityListTab key={l.id} list={l} /> })),
           ...TEXT_LISTS.map((l) => ({ id: l.key, label: l.label, content: () => <TextListTab key={l.key} listKey={l.key} /> })),

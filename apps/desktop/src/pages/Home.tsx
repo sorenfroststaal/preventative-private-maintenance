@@ -33,7 +33,7 @@ import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 
 export function Home() {
   const [params, setParams] = useSearchParams();
-  const active = params.get("tab") ?? (params.get("part") ? "parts" : params.get("pet") ? "pets" : params.get("udlaan") ? "lending" : params.get("gave") ? "gifts" : "items");
+  const active = params.get("tab") ?? "items";
   return (
     <section>
       <PageHeader module="home" />
@@ -459,7 +459,7 @@ function BuildingParts() {
     PART_COLUMNS,
     { id: "building_parts" },
   );
-  const selectedId = params.get("part");
+  const selectedId = params.get("id");
   const selected = parts.data?.find((p) => p.id === selectedId);
   const thumbs = useThumbnails("building_part");
   const icons = useRecordIcons("building_part");
@@ -489,7 +489,7 @@ function BuildingParts() {
           <tbody>
             <QueryRow query={parts} what="Bygningsdelene" span={table.span} />
             {table.rows.map((p) => (
-              <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ part: String(p.id) }))}>
+              <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ tab: "parts", id: String(p.id) }))}>
                 <Cells table={table}>
                   <td>
                     <span className="with-thumb">
@@ -536,7 +536,7 @@ function BuildingParts() {
               await qc.invalidateQueries({ queryKey: ["documents"] });
               setPending([]);
               setCreating(false);
-              setParams({ part: String(r.id) });
+              setParams({ tab: "parts", id: String(r.id) });
             }}
             onCancel={() => setCreating(false)}
           />
@@ -575,7 +575,7 @@ function Pets() {
     PET_COLUMNS,
     { id: "pets" },
   );
-  const selectedId = params.get("pet");
+  const selectedId = params.get("id");
   const selected = pets.data?.find((p) => p.id === selectedId);
   const thumbs = useThumbnails("pet");
   const icons = useRecordIcons("pet");
@@ -605,7 +605,7 @@ function Pets() {
           <tbody>
             <QueryRow query={pets} what="Husdyrene" span={table.span} />
             {table.rows.map((p) => (
-              <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ tab: "pets", pet: String(p.id) }))}>
+              <tr key={String(p.id)} {...rowProps(p.id === selectedId, () => setParams({ tab: "pets", id: String(p.id) }))}>
                 <Cells table={table}>
                   <td>
                     <span className="with-thumb">
@@ -663,7 +663,7 @@ function Pets() {
               await qc.invalidateQueries({ queryKey: ["documents"] });
               setPending([]);
               setCreating(false);
-              setParams({ tab: "pets", pet: String(r.id) });
+              setParams({ tab: "pets", id: String(r.id) });
             }}
             onCancel={() => setCreating(false)}
           />
