@@ -2,6 +2,7 @@ import { useState } from "react";
 import { detectCloudFolder, isTempFolder, type Env } from "@ppm/core";
 import { pickDirectory, type AppInfo } from "../platform/tauri";
 import { errorText } from "../app/session";
+import { isMac } from "../platform/os";
 
 interface Props {
   env: Env;
@@ -80,7 +81,7 @@ export function Welcome({ env, info, error, onCreate, onOpen }: Props) {
           </div>
         )}
         <p className="small muted">
-          Arkivet krypteres ikke i denne version. Brug diskkryptering (BitLocker) for at beskytte dine data.
+          Arkivet krypteres ikke i denne version. Brug diskkryptering ({isMac() ? "FileVault" : "BitLocker"}) for at beskytte dine data.
         </p>
       </div>
     </div>

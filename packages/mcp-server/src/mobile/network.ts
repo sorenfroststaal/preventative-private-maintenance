@@ -55,6 +55,21 @@ export function parseWindowsGateway(json: string): Gateway | null {
   }
 }
 
+/**
+ * macOS: `route -n get default` gives the gateway and its interface, `arp -n <gateway>` its MAC.
+ * macOS prints MAC bytes without leading zeros (`a4:2b:b0:1:2:3`), so they are padded.
+ */
+export function parseMacGateway(route: string, arp: string): Gateway | null {
+  const field = (name: string) => route.match(new RegExp(`^\\s*${name}:\\s*(\\S+)`, "m"))?.[1] ?? null;
+  const ip = field("gateway");
+  const iface = field("interface");
+  if (!ip || !/^\d{1,3}(\.\d{1,3}){3}$/.test(ip) || ip === "0.0.0.0") return null;
+  if (iface && isVirtualAdapter(iface)) return null;
+  const raw = arp.match(/ at ([0-9a-f]{1,2}(?::[0-9a-f]{1,2}){5}) /i)?.[1];
+  const mac = raw ? raw.split(":").map((b) => b.padStart(2, "0").toLowerCase()).join(":") : null;
+  return { ip, mac: mac && mac !== "00:00:00:00:00:00" ? mac : null, iface };
+}
+
 const GATEWAY_PS =
   "$r = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Where-Object { $_.NextHop -ne '0.0.0.0' -and $_.InterfaceAlias -notmatch 'vEthernet|VirtualBox|VMware|WSL|Hyper-V|Tailscale|ZeroTier|WireGuard|Bluetooth' } | Sort-Object { $_.RouteMetric + $_.InterfaceMetric } | Select-Object -First 1; " +
   "if ($r) { $n = Get-NetNeighbor -IPAddress $r.NextHop -ErrorAction SilentlyContinue | Select-Object -First 1; @{ ip = $r.NextHop; iface = $r.InterfaceAlias; mac = $n.LinkLayerAddress } | ConvertTo-Json -Compress } else { '{}' }";
@@ -62,6 +77,11 @@ const GATEWAY_PS =
 export function defaultGateway(): Gateway | null {
   try {
     if (process.platform === "linux" && existsSync("/proc/net/route")) return parseLinuxGateway(readFileSync("/proc/net/route", "utf8"), existsSync("/proc/net/arp") ? readFileSync("/proc/net/arp", "utf8") : "");
+    if (process.platform === "darwin") {
+      const route = execFileSync("/sbin/route", ["-n", "get", "default"], { encoding: "utf8", timeout: 5_000 });
+      const ip = parseMacGateway(route, "")?.ip;
+      return ip ? parseMacGateway(route, execFileSync("/usr/sbin/arp", ["-n", ip], { encoding: "utf8", timeout: 5_000 })) : null;
+    }
     if (process.platform === "win32") return parseWindowsGateway(execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", GATEWAY_PS], { encoding: "utf8", windowsHide: true, timeout: 15_000 }));
   } catch {
     // Unknown network: autostart stays off.

@@ -5,6 +5,7 @@ import { createPairingCode, getSetting, listMobileDevices, mayAutostartMobile, r
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { mobileNetwork, mobileStart, mobileStatus, mobileStop } from "../platform/tauri";
+import { isMac } from "../platform/os";
 import { QrCode } from "./QrCode";
 import { formatDateTime } from "../lib/format";
 import { askConfirm } from "./Confirm";
@@ -98,7 +99,15 @@ export function MobilePanel() {
             </p>
           )}
           <p className="small muted">
-            Første gang spørger Windows måske, om <b>ppm-mcp</b> må modtage forbindelser. Vælg <b>Private netværk</b> (ikke offentlige), så telefonen kan nå computeren.
+            {isMac() ? (
+              <>
+                Første gang spørger macOS måske, om <b>ppm-mcp</b> må modtage indgående forbindelser. Vælg <b>Tillad</b>, så telefonen kan nå computeren.
+              </>
+            ) : (
+              <>
+                Første gang spørger Windows måske, om <b>ppm-mcp</b> må modtage forbindelser. Vælg <b>Private netværk</b> (ikke offentlige), så telefonen kan nå computeren.
+              </>
+            )}
           </p>
           {ip && (
             <div className="mobile-steps">

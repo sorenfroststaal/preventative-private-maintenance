@@ -144,6 +144,16 @@ Opdateret: 04.12.2026, version 0.5.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skab
 | Navnet bruges overalt | Opfyldt **[T]** | Indbakkens `importeret/` (`documents2.test.ts`), eksport med kollisioner og bekræftelse af `-F`, dokumentliste med filter og søgning (`rendered.test.tsx`), telefon-download, forsikringsrapport, AI (nummer og markering) |
 | `bilag/` uændret | Opfyldt | Brugerens valg 03.12.2026; se AFVIGELSER F63 |
 
+## Ønske 01.12.2026: Mac-udgave (fase 7 punkt 7, macOS-delen)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| CI bygger en `.dmg` til macOS med `ppm-mcp` til platformen | Opfyldt | CI-jobbet `build-macos` (arm64 på `macos-latest`, x64 på `macos-15-intel`), artefakterne `ppm-macos-arm64-dmg` og `ppm-macos-x64-dmg` (F65) |
+| `ppm-mcp` røgtestes på macOS | Opfyldt | `smoke.mjs` mod den byggede binær og mod den, der ligger i `PPM.app` |
+| Mobiladgang genkender routeren på macOS | Opfyldt **[T]** | `parseMacGateway` i `network.test.ts` |
+| Pakkestørrelse og opstartstid | Delvist | Størrelsen skrives i CI-loggen (`ls -l` på `.dmg`); opstartstid er ikke målt, fordi der ikke er E2E på macOS |
+| Linux `.deb`/AppImage med `ppm-mcp` i `PATH` | Ikke påbegyndt | Uden for dette ønske |
+
 ## Fortryd sletning (ønske 03.12.2026)
 
 | Krav | Status | Bevis |

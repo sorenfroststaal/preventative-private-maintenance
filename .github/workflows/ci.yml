@@ -103,6 +103,57 @@ jobs:
           path: local-data/e2e-ci/**/*.png
           if-no-files-found: ignore
 
+  build-macos:
+    # Unsigned .dmg per architecture (code signing is outside v1, spec 07 phase 7 item 7). The app
+    # bundle is ad-hoc signed ("-"), so Gatekeeper asks once; README explains how to open it.
+    # ppm-mcp is a Node SEA for the runner's architecture, so each architecture builds on its own runner.
+    needs: lint-test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+          key: macos-${{ matrix.arch }}
+      - run: pnpm install --frozen-lockfile
+      - name: Self-contained ppm-mcp (Node SEA) and MCP smoke test
+        run: |
+          pnpm build:mcp
+          file apps/desktop/src-tauri/resources/mcp/ppm-mcp
+          pnpm seed -- --archive ./local-data/ci-mac
+          node packages/mcp-server/scripts/smoke.mjs apps/desktop/src-tauri/resources/mcp/ppm-mcp ./local-data/ci-mac
+      - name: Build the app and the .dmg
+        run: pnpm --filter @ppm/desktop tauri build --bundles app,dmg
+      - name: ppm-mcp inside PPM.app, package size
+        run: |
+          app=apps/desktop/src-tauri/target/release/bundle/macos/PPM.app
+          bin="$app/Contents/Resources/resources/mcp/ppm-mcp"
+          test -x "$bin" || { echo "ppm-mcp mangler i $app"; exit 1; }
+          test -f "$app/Contents/Resources/resources/mcp/better_sqlite3.node"
+          "$bin" --version
+          node packages/mcp-server/scripts/smoke.mjs "$bin" ./local-data/ci-mac
+          codesign -dv --verbose=2 "$app"
+          ls -l apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ppm-macos-${{ matrix.arch }}-dmg
+          path: apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
   build-windows:
     runs-on: windows-latest
     needs: lint-test

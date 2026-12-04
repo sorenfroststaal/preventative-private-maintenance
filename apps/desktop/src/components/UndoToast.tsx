@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorText, useSession } from "../app/session";
 import { journalFor } from "../app/undo";
 import { useToast } from "../layout/Shell";
+import { isMac } from "../platform/os";
 
 const SHOW_MS = 10_000;
 const NOT_TEXT = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image"]);
@@ -81,7 +82,7 @@ export function UndoToast() {
       <button className="link" onClick={() => void undo()}>
         Fortryd
       </button>
-      <kbd>Ctrl+Z</kbd>
+      <kbd>{isMac() ? "⌘Z" : "Ctrl+Z"}</kbd>
     </div>
   );
 }

@@ -61,6 +61,7 @@ pnpm dev                                    # start desktop-appen
 pnpm test                                   # alle TypeScript-tests
 pnpm lint                                   # ESLint, typecheck, kontrol af migrationer
 pnpm build                                  # release-build og installer (NSIS på Windows)
+pnpm build:mcp && pnpm --filter @ppm/desktop tauri build --bundles app,dmg   # .dmg på macOS
 pnpm seed -- --archive ./local-data/demo    # demoarkiv med syntetiske data
 ```
 
@@ -85,6 +86,22 @@ Scripts skriver appens `config.json`, så arkivet åbnes ved start, og gemmer sk
 | `packages/mcp-server` | MCP-server over stdio, telefonens server på det lokale netværk (`src/mobile`), byggescript til selvstændig binær og `.mcpb` |
 | `scripts` | Generering og kontrol af migrationer, fælles versionsnummer |
 | `plugins/ppm`, `.claude-plugin` | Claude Code-plugin og marketplace |
+
+## Mac
+
+CI bygger en `.dmg` til Apple Silicon (`ppm-macos-arm64-dmg`) og en til Intel-Mac (`ppm-macos-x64-dmg`), hver med `ppm-mcp` til arkitekturen. Kræver macOS 11 eller nyere.
+
+Appen er ikke signeret med et Apple-certifikat, så macOS advarer første gang:
+
+1. Åbn `.dmg`-filen, og træk **PPM** over i **Programmer**.
+2. Højreklik på PPM i Programmer, og vælg **Åbn** og derefter **Åbn** igen. På macOS 15 (Sequoia) og nyere: prøv at åbne appen, gå til *Systemindstillinger › Anonymitet og sikkerhed*, og klik **Åbn alligevel**.
+3. Siger macOS, at appen "er beskadiget", eller vil AI-forbindelsen ikke starte, så fjern karantænemærket i Terminal og åbn appen igen:
+
+   ```
+   xattr -cr /Applications/PPM.app
+   ```
+
+`ppm-mcp` ligger i `/Applications/PPM.app/Contents/Resources/resources/mcp/ppm-mcp`. *Installér i Claude Desktop* bruger den sti. Vil du have den i `PATH`: `sudo ln -s /Applications/PPM.app/Contents/Resources/resources/mcp/ppm-mcp /usr/local/bin/ppm-mcp`.
 
 ## Telefonen (iPhone)
 
