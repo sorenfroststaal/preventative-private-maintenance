@@ -33,6 +33,21 @@ export const locationsWithProperty = (db: DbAdapter) =>
   );
 
 /**
+ * The property each placed item is in (its room's property; a component without its own placement
+ * takes its parent's), keyed by item id, for the Bolig column of the item list.
+ */
+export async function itemPropertyNames(db: DbAdapter): Promise<Map<string, string>> {
+  const rows = await db.select<{ id: string; property_name: string }>(
+    `WITH RECURSIVE placed(id, property_id) AS (
+        SELECT i.id, l.property_id FROM item i JOIN location l ON l.id = i.location_id
+        UNION SELECT i.id, p.property_id FROM item i JOIN placed p ON i.parent_item_id = p.id WHERE i.location_id IS NULL
+      )
+      SELECT placed.id, pr.name AS property_name FROM placed JOIN property pr ON pr.id = placed.property_id`,
+  );
+  return new Map(rows.map((r) => [r.id, r.property_name]));
+}
+
+/**
  * Ids of items placed in a property: in one of its rooms or a room nested under one, and
  * components without their own placement whose parent item is in the property.
  */

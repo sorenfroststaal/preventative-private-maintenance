@@ -4,7 +4,7 @@ import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { Hammer, Package, PawPrint } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { addMonths, itemHouseholds, itemIdsInProperty, itemsWithReceipt, listEntities, listHouseholds, locationsWithProperty, personLinks, petsWithNames, policiesForItem, policiesForPet, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
+import { addMonths, itemHouseholds, itemPropertyNames, itemsWithReceipt, listEntities, locationsWithProperty, personLinks, petsWithNames, policiesForItem, policiesForPet, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
 import { PersonPicker } from "../components/PersonPicker";
 import { HouseholdPicker } from "../components/HouseholdPicker";
 import { errorText, useSession } from "../app/session";
@@ -66,8 +66,6 @@ function Items() {
   const { archive } = useSession();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState("");
-  const [owner, setOwner] = useState("");
-  const [property, setProperty] = useState("");
   const [creating, setCreating] = useState(false);
   const [view, setView] = useState<"list" | "tree">(() => {
     try {
@@ -89,21 +87,16 @@ function Items() {
     }
   };
   const items = useQuery({ queryKey: ["item", "list"], queryFn: () => listEntities(archive.db, "item", { orderBy: "name" }) });
-  const persons = useQuery({ queryKey: ["person", "list"], queryFn: () => listEntities(archive.db, "person", { orderBy: "name" }) });
   const owners = useQuery({ queryKey: ["person_link", "item"], queryFn: () => personLinks(archive.db, "item") });
   const ownerHouseholds = useQuery({ queryKey: ["item", "households"], queryFn: () => itemHouseholds(archive.db) });
-  const households = useQuery({ queryKey: ["household", "list"], queryFn: () => listHouseholds(archive.db) });
-  // The owner filter holds a person id or "h:" + a household id.
-  const ownedBy = (i: Row) =>
-    owner.startsWith("h:") ? ownerHouseholds.data?.get(String(i.id))?.id === owner.slice(2) : (owners.data?.get(String(i.id)) ?? []).some((p) => p.id === owner);
+  // The owners of an item as checklist entries: "Husstand: <navn>" and each person (review 3: columns, not dropdowns).
+  const ownerNames = (i: Row) => {
+    const h = ownerHouseholds.data?.get(String(i.id));
+    return [...(h ? [`Husstand: ${h.name}`] : []), ...(owners.data?.get(String(i.id)) ?? []).map((p) => p.name)];
+  };
   const locations = useLocations();
   const locName = useMemo(() => new Map((locations.data ?? []).map((l) => [l.id, `${l.name}`])), [locations.data]);
-  const properties = useQuery({ queryKey: ["property", "list"], queryFn: () => listEntities(archive.db, "property", { orderBy: "name" }) });
-  const inProperty = useQuery({
-    queryKey: ["item", "inProperty", property],
-    queryFn: () => itemIdsInProperty(archive.db, property),
-    enabled: property !== "",
-  });
+  const propertyOf = useQuery({ queryKey: ["item", "propertyNames"], queryFn: () => itemPropertyNames(archive.db) });
   const receipts = useQuery({ queryKey: ["documents", "itemReceipts"], queryFn: () => itemsWithReceipt(archive.db) });
   const hasReceipt = receipts.data ?? new Set<string>();
   const thumbs = useThumbnails("item");
@@ -116,6 +109,8 @@ function Items() {
   // Sort and filter in every column header, as in all tables (Excel-style).
   const columns: ColumnDef<Row>[] = [
     { key: "name", label: "Navn", text: (i) => String(i.name ?? "") },
+    { key: "owners", label: "Ejere", text: (i) => ownerNames(i).join(", "), group: (i) => ownerNames(i) },
+    { key: "property", label: "Bolig", text: (i) => propertyOf.data?.get(String(i.id)) ?? "" },
     { key: "location", label: "Placering", text: (i) => locName.get(String(i.location_id)) ?? "" },
     { key: "purchased", label: "Købt", type: "date", text: (i) => formatDate(i.purchase_date as string), value: (i) => (i.purchase_date as string) ?? null },
     { key: "price", label: "Pris", type: "number", text: (i) => formatMoney(i.purchase_price_minor as number), value: (i) => (i.purchase_price_minor as number) ?? null },
@@ -123,7 +118,7 @@ function Items() {
   ];
   const table = useColumnTable(
     (items.data ?? []).filter(
-    (i) => (showComponents || q || !i.parent_item_id) && (!owner || ownedBy(i)) && (!property || (inProperty.data?.has(String(i.id)) ?? false)) && includesText(i, ["name", "brand", "model", "serial_number", "category"], q),
+    (i) => (showComponents || q || !i.parent_item_id) && includesText(i, ["name", "brand", "model", "serial_number", "category"], q),
     ),
     columns,
     { id: "items" },
@@ -166,31 +161,6 @@ function Items() {
             Træ
           </button>
         </div>
-        {view === "list" && ((persons.data ?? []).length > 0 || (households.data ?? []).length > 0) && (
-          <select aria-label="Ejer" value={owner} onChange={(e) => setOwner(e.target.value)}>
-            <option value="">Alle ejere</option>
-            {(households.data ?? []).map((h) => (
-              <option key={h.id} value={`h:${h.id}`}>
-                Husstand: {h.name}
-              </option>
-            ))}
-            {(persons.data ?? []).map((p) => (
-              <option key={String(p.id)} value={String(p.id)}>
-                {String(p.name)}
-              </option>
-            ))}
-          </select>
-        )}
-        {view === "list" && (properties.data ?? []).length > 0 && (
-          <select aria-label="Bolig" value={property} onChange={(e) => setProperty(e.target.value)}>
-            <option value="">Alle boliger</option>
-            {(properties.data ?? []).map((p) => (
-              <option key={String(p.id)} value={String(p.id)}>
-                {String(p.name)}
-              </option>
-            ))}
-          </select>
-        )}
         {view === "list" && componentCount.size > 0 && (
           <label className="inline small">
             <input type="checkbox" checked={showComponents} onChange={(e) => setShowComponents(e.target.checked)} /> Vis også komponenter
@@ -247,16 +217,19 @@ function Items() {
                       <span className="text">{String(i.name)}</span>
                       {componentCount.get(String(i.id)) ? <span className="small muted">{componentCount.get(String(i.id)) === 1 ? "1 del" : `${componentCount.get(String(i.id))} dele`}</span> : null}
                       <DeadlineBadges item={i} />
-                      {ownerHouseholds.data?.get(String(i.id)) && <span className="tx-party household">{ownerHouseholds.data.get(String(i.id))!.name}</span>}
-                      {(owners.data?.get(String(i.id)) ?? []).length > 0 && (
-                        <span className="avatars">
-                          {(owners.data?.get(String(i.id)) ?? []).map((p) => (
-                            <Avatar key={p.id} name={p.name} />
-                          ))}
-                        </span>
-                      )}
                     </span>
                   </td>
+                  <td>
+                    {ownerHouseholds.data?.get(String(i.id)) && <span className="tx-party household">{ownerHouseholds.data.get(String(i.id))!.name}</span>}
+                    {(owners.data?.get(String(i.id)) ?? []).length > 0 && (
+                      <span className="avatars">
+                        {(owners.data?.get(String(i.id)) ?? []).map((p) => (
+                          <Avatar key={p.id} name={p.name} />
+                        ))}
+                      </span>
+                    )}
+                  </td>
+                  <td>{propertyOf.data?.get(String(i.id)) ?? "–"}</td>
                   <td>{locName.get(String(i.location_id)) ?? "–"}</td>
                   <td>{formatDate(i.purchase_date as string)}</td>
                   <td>{formatMoney(i.purchase_price_minor as number)}</td>

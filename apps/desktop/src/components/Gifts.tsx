@@ -9,7 +9,7 @@ import { NoMatchRow, TableToolbar } from "./TableToolbar";
 import { ArchiveButton } from "./ArchiveButton";
 import { Cells, useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { EmptyState, NewButton, StatusBadge } from "./visual";
-import { EntityForm, RefSelect } from "./EntityForm";
+import { EntityForm } from "./EntityForm";
 import { formatDate, formatMoney } from "../lib/format";
 import type { GiftRow } from "@ppm/core";
 import { QueryRow } from "./QueryState";
@@ -20,7 +20,8 @@ type GiftSummaryRow = Awaited<ReturnType<typeof giftSummary>>[number];
 const GIFT_COLUMNS: ColumnDef<GiftRow>[] = [
   { key: "date", label: "Dato", type: "date", text: (g) => formatDate(g.gift_date), value: (g) => g.gift_date },
   { key: "title", label: "Gave", text: (g) => g.title },
-  { key: "person", label: "Til / fra", text: (g) => `${g.direction === "given" ? "Til" : "Fra"} ${g.person}` },
+  { key: "direction", label: "Givet / fået", text: (g) => (g.direction === "given" ? "Givet" : "Fået") },
+  { key: "person", label: "Person", text: (g) => g.person },
   { key: "occasion", label: "Anledning", text: (g) => g.occasion ?? "" },
   { key: "amount", label: "Pris", type: "number", num: true, text: (g) => (g.amount_minor != null ? formatMoney(g.amount_minor) : ""), value: (g) => g.amount_minor },
 ];
@@ -38,25 +39,21 @@ export function GiftsTab() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
   const [q, setQ] = useState("");
-  const [direction, setDirection] = useState<"" | "given" | "received">("");
-  const [personId, setPersonId] = useState("");
-  const [year, setYear] = useState("");
   const db = session.archive.db;
   const all = useQuery({ queryKey: ["gift", "list"], queryFn: () => listGifts(db) });
-  const summary = useQuery({ queryKey: ["gift", "summary", year], queryFn: () => giftSummary(db, { year: year ? Number(year) : undefined }) });
-  const years = [...new Set((all.data ?? []).map((g) => g.gift_date.slice(0, 4)))].sort().reverse();
   const gifts = all.data ?? [];
   const table = useColumnTable(
-    gifts.filter(
-      (g) =>
-        (!direction || g.direction === direction) &&
-        (!personId || g.person_id === personId) &&
-        (!year || g.gift_date.startsWith(year)) &&
-        includesText(g as unknown as Record<string, unknown>, ["title", "person", "occasion", "notes", "item"], q),
-    ),
+    gifts.filter((g) => includesText(g as unknown as Record<string, unknown>, ["title", "person", "occasion", "notes", "item"], q)),
     GIFT_COLUMNS,
     { id: "gifts" },
   );
+  // The summary follows the Dato column's filter when exactly one year is ticked (the checklist groups dates by year).
+  const ticked = table.state.filters.date?.values;
+  const year = ticked?.length === 1 && /^\d{4}$/.test(ticked[0]!) ? ticked[0]! : "";
+  // A click on a person in the summary filters the list on that person (and again clears it).
+  const personTicks = table.state.filters.person?.values;
+  const onlyPerson = personTicks?.length === 1 ? personTicks[0] : null;
+  const summary = useQuery({ queryKey: ["gift", "summary", year], queryFn: () => giftSummary(db, { year: year ? Number(year) : undefined }) });
   const shown = table.rows;
   const perPerson = useColumnTable(summary.data ?? [], SUMMARY_COLUMNS, { id: "gifts_per_person" });
   const selectedId = params.get("gave");
@@ -73,32 +70,12 @@ export function GiftsTab() {
         total={gifts.length}
         shown={shown.length}
         noun="gaver"
-        onReset={() => {
-          setDirection("");
-          setPersonId("");
-          setYear("");
-        }}
         actions={
           <NewButton onClick={() => setCreating(true)} disabled={ro}>
             Ny gave
           </NewButton>
         }
-      >
-        <select value={direction} onChange={(e) => setDirection(e.target.value as typeof direction)} aria-label="Givet eller fået">
-          <option value="">Givet og fået</option>
-          <option value="given">Givet</option>
-          <option value="received">Fået</option>
-        </select>
-        <RefSelect type="person" labelCol="name" value={personId} onChange={setPersonId} emptyLabel="Alle personer" allowCreate={false} />
-        <select value={year} onChange={(e) => setYear(e.target.value)} aria-label="År">
-          <option value="">Alle år</option>
-          {years.map((y) => (
-            <option key={y} value={y}>
-              {y}
-            </option>
-          ))}
-        </select>
-      </TableToolbar>
+      />
       {all.data?.length === 0 ? (
         <EmptyState
           module="home"
@@ -124,8 +101,9 @@ export function GiftsTab() {
                       <td>{formatDate(g.gift_date)}</td>
                       <td>{g.title}</td>
                       <td>
-                        <StatusBadge kind={g.direction === "given" ? "today" : "done"}>{g.direction === "given" ? "Til" : "Fra"}</StatusBadge> {g.person}
+                        <StatusBadge kind={g.direction === "given" ? "today" : "done"}>{g.direction === "given" ? "Givet" : "Fået"}</StatusBadge>
                       </td>
+                      <td>{g.person}</td>
                       <td>{g.occasion ?? "–"}</td>
                       <td className="num">{g.amount_minor != null ? formatMoney(g.amount_minor) : "–"}</td>
                     </Cells>
@@ -145,7 +123,7 @@ export function GiftsTab() {
                   </thead>
                   <tbody>
                     {perPerson.rows.map((s) => (
-                      <tr key={s.person_id} {...rowProps(s.person_id === personId, () => setPersonId(s.person_id === personId ? "" : s.person_id))}>
+                      <tr key={s.person_id} {...rowProps(onlyPerson === s.person, () => table.setFilter("person", onlyPerson === s.person ? null : { values: [s.person] }))}>
                         <Cells table={perPerson}>
                           <td>{s.person}</td>
                           <td className="num">{s.given}</td>

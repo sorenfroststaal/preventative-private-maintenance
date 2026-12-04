@@ -94,6 +94,8 @@ export interface ColumnTable<T> {
   filtering: boolean;
   /** Clears every column filter (the sort stays). */
   clearFilters(): void;
+  /** Sets or (with null) clears one column's filter, e.g. from a click elsewhere on the page. */
+  setFilter(key: string, filter: ColumnFilter | null): void;
   /** For trees and other custom orders: does the row pass the column filters, and the sibling comparator. */
   keep(row: T): boolean;
   compare: ((a: T, b: T) => number) | undefined;
@@ -151,12 +153,25 @@ function compose(views: TableViews | undefined, local: Working | null, defaults:
  * table (columns, sort and filters) saved as a named view per user in the archive. Column changes that
  * are not saved are kept on this computer; an unsaved sort or filter lasts until the page is left.
  */
-export function useColumnTable<T>(rows: T[], columns: ColumnDef<T>[], opts: { sort?: SortState | null; id?: string } = {}): ColumnTable<T> {
+export function useColumnTable<T>(
+  rows: T[],
+  columns: ColumnDef<T>[],
+  opts: {
+    sort?: SortState | null;
+    id?: string;
+    /** Column filters of the standard view, e.g. closed cases left out; "Nulstil filtre" clears them too. */
+    filters?: Record<string, ColumnFilter>;
+  } = {},
+): ColumnTable<T> {
   const session = useContext(SessionContext);
   const keys = useMemo(() => columns.map((c) => c.key), [columns]);
   const defSortKey = opts.sort?.key;
   const defSortDir = opts.sort?.dir;
-  const defaults = useMemo<TableLayout>(() => ({ sort: defSortKey && defSortDir ? { key: defSortKey, dir: defSortDir } : null }), [defSortKey, defSortDir]);
+  const defFilters = opts.filters ? JSON.stringify(opts.filters) : "";
+  const defaults = useMemo<TableLayout>(
+    () => ({ sort: defSortKey && defSortDir ? { key: defSortKey, dir: defSortDir } : null, ...(defFilters ? { filters: JSON.parse(defFilters) as Record<string, ColumnFilter> } : {}) }),
+    [defSortKey, defSortDir, defFilters],
+  );
   const scope = session && opts.id ? `${session.archive.root}|${session.user.id}|${opts.id}` : null;
   const localKey = scope ? `ppm.tableView:${scope}` : null;
 
@@ -371,6 +386,13 @@ export function useColumnTable<T>(rows: T[], columns: ColumnDef<T>[], opts: { so
     },
     filtering: anyActive(state),
     clearFilters: () => setState((s) => ({ ...s, filters: {} })),
+    setFilter: (key, filter) =>
+      setState((s) => {
+        const filters = { ...s.filters };
+        if (filter) filters[key] = filter;
+        else delete filters[key];
+        return { ...s, filters };
+      }),
     keep: (r) => passes(r, columns, state.filters),
     compare: sortCol && state.sort ? comparator(sortCol, state.sort.dir) : undefined,
     view,
@@ -568,7 +590,7 @@ function ColumnHeader<T>({
       >
         {col.label}
         <span aria-hidden="true">{sorted === 1 ? " ▲" : sorted === -1 ? " ▼" : ""}</span>
-        {filtered && <Filter className="col-head-filter" size={12} aria-label="filtreret" />}
+        {filtered && <Filter className="col-head-filter" size={12} role="img" aria-label="filtreret" />}
         <span className="col-head-caret" aria-hidden="true" />
       </button>
       {extra}

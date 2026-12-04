@@ -98,6 +98,8 @@ export interface CaseRow extends Row {
   entries: number;
   last_entry_date: string | null;
   contacts: number;
+  /** The body and every contact on the case, by path (for the Kontakter column and its filter). */
+  contact_paths: string[];
   archived_at: string | null;
 }
 
@@ -149,7 +151,16 @@ export async function listCases(db: DbAdapter, f: CaseFilter): Promise<CaseRow[]
     args,
   );
   const paths = new Map((await contactTree(db)).map((c) => [c.id, c.path]));
-  return rows.map((r) => ({ ...r, organization: r.contact_id ? (paths.get(r.contact_id) ?? null) : null }));
+  const linked = new Map<string, string[]>();
+  for (const l of await db.select<{ case_id: string; contact_id: string }>("SELECT case_id, contact_id FROM comm_case_contact")) {
+    const p = paths.get(l.contact_id);
+    if (p) linked.set(l.case_id, [...(linked.get(l.case_id) ?? []), p]);
+  }
+  return rows.map((r) => {
+    const organization = r.contact_id ? (paths.get(r.contact_id) ?? null) : null;
+    const contact_paths = [...new Set([...(organization ? [organization] : []), ...(linked.get(r.id) ?? [])])].sort((a, b) => a.localeCompare(b, "da"));
+    return { ...r, organization, contact_paths };
+  });
 }
 
 /** One case, or null when it does not exist or is private to another user. */

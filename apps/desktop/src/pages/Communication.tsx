@@ -13,25 +13,31 @@ import {
   removeCaseContact,
   updateEntity,
   type CaseRow,
-  type CommStatus,
   type EntryRow,
 } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
-import { Modal, rowProps, SearchBox, Tabs, includesText } from "../components/ui";
+import { Modal, rowProps, Tabs, includesText } from "../components/ui";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { EmptyState, IconButton, PageHeader, StatusBadge, TextIconButton, NewButton } from "../components/visual";
 import { EntityForm, RefSelect } from "../components/EntityForm";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { DetailPanel } from "../components/DetailPanel";
 import { DocumentsTab } from "../components/DetailTabs";
-import { COMM_CATEGORY_OPTIONS, COMM_CHANNEL_OPTIONS, COMM_STATUS_OPTIONS, optionLabel } from "../lib/entityFields";
+import { COMM_CATEGORY_OPTIONS, COMM_CHANNEL_OPTIONS, optionLabel } from "../lib/entityFields";
 import { formatDate } from "../lib/format";
 import { askConfirm } from "../components/Confirm";
 import { QueryRow } from "../components/QueryState";
+import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 
 const COMM_ROLES = ["letter", "report", "contract", "certificate", "invoice", "receipt", "photo", "other"];
 const INVALIDATE = [["comm"], ["calendar"], ["dashboard"]];
+
+/** The Status column's entries of the standard view: everything but Afsluttet. */
+const OPEN_STATUSES = ["Åben", "Afventer svar", "Frist overskredet"];
+
+/** The case's contacts other than its body (the body has its own column). */
+const otherContacts = (c: Pick<CaseRow, "organization" | "contact_paths">) => c.contact_paths.filter((p) => p !== c.organization);
 
 /** The status as text, the same words as the badge (what the Status column sorts and filters on). */
 function caseStatusText(c: Pick<CaseRow, "status" | "next_date">, today: string): string {
@@ -58,14 +64,12 @@ export function Communication() {
   const today = session.env.clock.today();
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
-  const [status, setStatus] = useState<"active" | CommStatus | "">("active");
-  const [contactId, setContactId] = useState("");
   const [q, setQ] = useState("");
   const db = session.archive.db;
   const userId = session.user.id;
   const cases = useQuery({
-    queryKey: ["comm", "cases", userId, status, contactId],
-    queryFn: () => listCases(db, { userId, status: status || undefined, contactId: contactId || undefined }),
+    queryKey: ["comm", "cases", userId],
+    queryFn: () => listCases(db, { userId }),
   });
   const any = useQuery({ queryKey: ["comm", "any", userId], queryFn: async () => (await listCases(db, { userId })).length > 0 });
 
@@ -83,11 +87,14 @@ export function Communication() {
     { key: "title", label: "Sag", text: (c) => c.title },
     { key: "category", label: "Kategori", text: (c) => optionLabel(COMM_CATEGORY_OPTIONS, c.category) },
     { key: "organization", label: "Instans", text: (c) => c.organization ?? "" },
+    // The body and every contact on the case: ticking "Aarhus Kommune › Jobcenter" finds the cases it is on.
+    { key: "contacts", label: "Kontakter", text: (c) => otherContacts(c).join(", "), group: (c) => c.contact_paths },
     { key: "status", label: "Status", text: (c) => caseStatusText(c, today) },
     { key: "next_date", label: "Næste frist", type: "date", text: (c) => (c.next_date ? formatDate(c.next_date) : ""), value: (c) => c.next_date },
     { key: "last", label: "Seneste", type: "date", text: (c) => formatDate(c.last_entry_date ?? c.opened_date), value: (c) => c.last_entry_date ?? c.opened_date },
   ];
-  const table = useColumnTable(searched, columns, { id: "communication_cases", sort: { key: "next_date", dir: 1 } });
+  // The standard view shows open and waiting cases, as the status dropdown did before (review 3).
+  const table = useColumnTable(searched, columns, { id: "communication_cases", sort: { key: "next_date", dir: 1 }, filters: { status: { values: OPEN_STATUSES } } });
   const shown = table.rows;
   const ro = session.archive.readOnly;
   const open = (id: string) => setParams({ sag: id });
@@ -109,21 +116,7 @@ export function Communication() {
         />
       ) : (
         <>
-          <div className="row filters">
-            <SearchBox value={q} onChange={setQ} placeholder="Søg i sager" />
-            <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Status">
-              <option value="active">Åbne og afventende</option>
-              {COMM_STATUS_OPTIONS.map(([k, l]) => (
-                <option key={k} value={k}>
-                  {l}
-                </option>
-              ))}
-              <option value="">Alle</option>
-            </select>
-            <span aria-label="Instans eller kontakt">
-              <RefSelect type="contact" labelCol="name" value={contactId} onChange={setContactId} emptyLabel="Alle instanser og kontakter" allowCreate={false} />
-            </span>
-          </div>
+          <TableToolbar search={q} onSearch={setQ} placeholder="Søg i sager" table={table} total={cases.data?.length ?? 0} shown={shown.length} noun="sager" />
           <div className="split">
             <table className="list">
               <thead>
@@ -148,6 +141,7 @@ export function Communication() {
                       </td>
                       <td>{optionLabel(COMM_CATEGORY_OPTIONS, c.category)}</td>
                       <td>{c.organization ?? "–"}</td>
+                      <td>{otherContacts(c).join(", ") || "–"}</td>
                       <td>
                         <CaseStatus c={c} today={today} />
                       </td>
@@ -162,13 +156,7 @@ export function Communication() {
                     </Cells>
                   </tr>
                 ))}
-                {shown.length === 0 && (
-                  <tr>
-                    <td colSpan={table.span} className="muted">
-                      Ingen sager passer til filtrene.
-                    </td>
-                  </tr>
-                )}
+                <NoMatchRow span={table.span} noun="sager" show={(cases.data?.length ?? 0) > 0 && shown.length === 0} />
               </tbody>
             </table>
             {selectedId && <CaseDetail key={selectedId} id={selectedId} onClosed={() => setParams({})} />}
