@@ -5,7 +5,7 @@ import { startApp } from "./lib.mjs";
 
 const archive = resolve(process.argv[2] ?? "./local-data/e2e");
 const shots = resolve(process.argv[3] ?? "./local-data/screens");
-const { wd, S, click, js, shot, has, waitText, step, sleep, finish } = await startApp({ archive, shots });
+const { wd, S, click, find, js, shot, has, waitText, step, sleep, finish } = await startApp({ archive, shots });
 
 try {
   await wd("POST", S("/window/rect"), { width: 1440, height: 1000 }).catch(() => undefined);

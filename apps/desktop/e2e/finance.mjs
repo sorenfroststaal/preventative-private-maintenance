@@ -46,12 +46,12 @@ try {
   await click("//button[@role='tab' and normalize-space()='Faste udgifter']");
   await find("//table//th[normalize-space()='Prioritet']");
   const firstRow = await js("return document.querySelector('table.list tbody tr td')?.textContent");
-  await click("//table[.//th[normalize-space()='Prioritet']]//tbody/tr[1]/td[1]");
+  await js("const r = document.querySelector('table[aria-label=\"Faste udgifter\"] tbody tr'); r.scrollIntoView({ block: 'center' }); r.click();");
   // Existing fixed expenses open in the side panel, not a dialog.
-  const sel = await find("//aside//select[option[normalize-space()='1 – Kan undværes']]");
-  await wd("POST", S(`/element/${sel}/click`), {});
-  await click("//aside//option[normalize-space()='1 – Kan undværes']");
-  await click("//aside//button[@type='submit']");
+  await find("//aside//select[option[normalize-space()='1 – Kan undværes']]");
+  await js("const s = [...document.querySelectorAll('aside select')].find((x) => [...x.options].some((o) => o.text.trim() === '1 – Kan undværes')); const o = [...s.options].find((x) => x.text.trim() === '1 – Kan undværes'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value); s.dispatchEvent(new Event('change', { bubbles: true }));");
+  await sleep(200);
+  await js("const b = document.querySelector('aside button[type=submit]'); b.scrollIntoView({ block: 'center' }); b.click();");
   step("Prioritet sat", await waitText("Kan undværes"), String(firstRow));
   step("Arkivér-knap på rækken", Boolean(await js("return document.querySelector('button[aria-label^=\"Arkivér \"]')")));
   await shot("faste-udgifter");
