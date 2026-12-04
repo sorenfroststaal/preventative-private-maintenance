@@ -6,6 +6,7 @@ import { errorText, useSession } from "../app/session";
 import { EntityForm } from "../components/EntityForm";
 import { DocumentsTab } from "../components/DetailTabs";
 import { Empty, Modal, rowProps, Tabs } from "../components/ui";
+import { DetailPanel } from "../components/DetailPanel";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { fieldsFor, optionLabel } from "../lib/entityFields";
@@ -112,11 +113,12 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
         noun="registreringer"
         actions={
           <button className="primary" onClick={() => setEditing("new")} disabled={session.archive.readOnly}>
-            Tilføj
+            Ny registrering
           </button>
         }
       />
       {table === "health_measurement" && q.data && q.data.length > 0 && <MeasurementCharts rows={q.data} />}
+      <div className="split">
       <table className="list">
         <thead>
           <tr>
@@ -126,7 +128,7 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
         <tbody>
           <QueryRow query={q} what="Oplysningerne" span={grid.span} />
           {grid.rows.map((r) => (
-            <tr key={String(r.id)} {...rowProps(false, () => setEditing(r))}>
+            <tr key={String(r.id)} {...rowProps(editing !== "new" && editing?.id === r.id, () => setEditing(r))}>
               <Cells table={grid}>
                 {columns.map((c) => (
                   <td key={c}>{cell(table, c, r[c])}</td>
@@ -144,22 +146,34 @@ function HealthTab({ table, columns, personId }: { table: HealthTable; columns: 
           )}
         </tbody>
       </table>
-      {editing && (
-        <Modal title={editing === "new" ? "Tilføj" : "Redigér"} onClose={() => setEditing(null)} wide>
+      {editing && editing !== "new" && (
+        <DetailPanel key={String(editing.id)} title={cell(table, columns[0]!, editing[columns[0]!]) || "Registrering"} onClose={() => setEditing(null)} wide>
           <EntityForm
             type={table}
-            row={editing === "new" ? null : editing}
+            row={editing}
             fixed={{ person_id: personId }}
-            defaults={table === "health_measurement" ? { measured_at: session.env.clock.nowIso() } : undefined}
             onSaved={() => setEditing(null)}
             onCancel={() => setEditing(null)}
           />
-          {editing !== "new" && (table === "health_visit" || table === "health_screening" || table === "health_vaccination" || table === "health_medication") && (
+          {(table === "health_visit" || table === "health_screening" || table === "health_vaccination" || table === "health_medication") && (
             <>
               <h3>Bilag</h3>
               <DocumentsTab targetType={table} targetId={String(editing.id)} roles={["letter", "report", "other"]} />
             </>
           )}
+        </DetailPanel>
+      )}
+      </div>
+      {editing === "new" && (
+        <Modal title="Ny registrering" onClose={() => setEditing(null)} wide>
+          <EntityForm
+            type={table}
+            row={null}
+            fixed={{ person_id: personId }}
+            defaults={table === "health_measurement" ? { measured_at: session.env.clock.nowIso() } : undefined}
+            onSaved={() => setEditing(null)}
+            onCancel={() => setEditing(null)}
+          />
         </Modal>
       )}
     </div>

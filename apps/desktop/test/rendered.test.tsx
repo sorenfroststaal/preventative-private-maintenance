@@ -987,8 +987,8 @@ describe("phase 2b.9 – rendered components", () => {
     renderAt("/helbred");
     await settle("Helbred");
     fireEvent.click(await screen.findByRole("tab", { name: "Diagnoser" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Tilføj" }));
-    const dialog = await screen.findByRole("dialog", { name: "Tilføj" });
+    fireEvent.click(await screen.findByRole("button", { name: "Ny registrering" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny registrering" });
     fireEvent.change(within(dialog).getByLabelText(/^Diagnose/), { target: { value: "Astma" } });
     fireEvent.change(within(dialog).getByLabelText(/^Kode/), { target: { value: "J45" } });
     fireEvent.change(within(dialog).getByLabelText(/^Stillet$/), { target: { value: "2024-03-01" } });
@@ -1002,7 +1002,8 @@ describe("phase 2b.9 – rendered components", () => {
     const row = (await screen.findByText("Astma")).closest("tr")!;
     expect(within(row).getByText("Aktiv")).toBeInTheDocument();
     fireEvent.click(row);
-    const edit = await screen.findByRole("dialog", { name: "Redigér" });
+    // An existing record opens in the detail panel to the right, as on every other page (review 7).
+    const edit = await screen.findByRole("complementary", { name: "Astma" });
     fireEvent.change(within(edit).getByLabelText(/^Ophørt/), { target: { value: "2026-11-01" } });
     fireEvent.click(within(edit).getByRole("button", { name: /Gem/ }));
     expect(await screen.findByText("Ophørt 01.11.2026")).toBeInTheDocument();
@@ -1274,12 +1275,12 @@ describe("phase 2b.9 – rendered components", () => {
     renderAt("/okonomi?tab=recurring");
     await settle("Økonomi");
     fireEvent.change(await screen.findByPlaceholderText("Søg i faste udgifter"), { target: { value: "Sort-" } });
-    const names = () => [...document.querySelectorAll("table.sortable tbody tr td:first-child")].map((td) => td.textContent?.match(/Sort-[ABC]/)?.[0]).filter(Boolean);
+    const names = () => [...document.querySelectorAll('table[aria-label="Faste udgifter"] tbody tr td:first-child')].map((td) => td.textContent?.match(/Sort-[ABC]/)?.[0]).filter(Boolean);
     await waitFor(() => expect(names()).toEqual(["Sort-A", "Sort-B", "Sort-C"]));
     const elRow = screen.getByText("Sort-A el").closest("tr")!;
     expect(elRow.textContent).toContain("PBS-test");
     expect(elRow.textContent).toContain("Kanalkonto");
-    const recTable = document.querySelector<HTMLElement>("table.sortable")!;
+    const recTable = document.querySelector<HTMLElement>('table[aria-label="Faste udgifter"]')!;
     sortColumn(recTable, "Pr. måned", -1);
     expect(names()).toEqual(["Sort-A", "Sort-C", "Sort-B"]);
     expect(within(recTable).getByRole("button", { name: /^Pr\. måned/ }).closest("th")).toHaveAttribute("aria-sort", "descending");
@@ -1947,8 +1948,10 @@ describe("phase 2b.9 – rendered components", () => {
     // A failed list on the page leaves a banner (not only a toast that disappears).
     const items = lastQueryClient.getQueryCache().find({ queryKey: ["item", "list"] })!;
     items.setState({ status: "error", error: new Error("x"), data: undefined });
-    expect(await screen.findByText(/Noget kunne ikke hentes/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Prøv igen" }));
+    const banner = (await screen.findByText(/Noget kunne ikke hentes/)).closest<HTMLElement>(".load-error")!;
+    // The table itself says what failed instead of showing an empty list (review 13).
+    expect(await screen.findByText(/Genstandene kunne ikke hentes/)).toBeTruthy();
+    fireEvent.click(within(banner).getByRole("button", { name: "Prøv igen" }));
     await waitFor(() => expect(screen.queryByText(/Noget kunne ikke hentes/)).toBeNull());
     const m = lastQueryClient
       .getMutationCache()

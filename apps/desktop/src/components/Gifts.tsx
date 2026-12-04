@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { Gift } from "lucide-react";
 import { giftSummary, listGifts } from "@ppm/core";
-import { errorText, useSession } from "../app/session";
+import { useSession } from "../app/session";
 import { includesText, Modal, rowProps } from "./ui";
 import { DetailPanel } from "./DetailPanel";
 import { NoMatchRow, TableToolbar } from "./TableToolbar";

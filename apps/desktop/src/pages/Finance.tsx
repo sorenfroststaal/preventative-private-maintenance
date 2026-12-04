@@ -83,6 +83,7 @@ import { IconButton, PageHeader, PriorityDots, StatusBadge } from "../components
 import { HBar, MultiLineChart, Sparkline, monthShort } from "../components/charts";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { DetailPanel } from "../components/DetailPanel";
+import { TableToolbar } from "../components/TableToolbar";
 import { Archive } from "lucide-react";
 import { Pensions, Testaments } from "./FinancePension";
 import { askConfirm } from "../components/Confirm";
@@ -1283,31 +1284,28 @@ function Recurring() {
   const optional = (byP["1"] ?? 0) + (byP["2"] ?? 0);
   return (
     <div>
-      <div className="row">
-        <button className="primary" onClick={() => setEditing("new")} disabled={archive.readOnly}>
-          Ny fast udgift
-        </button>
+      <TableToolbar
+        search={text}
+        onSearch={setText}
+        placeholder="Søg i faste udgifter"
+        table={table}
+        total={all.length}
+        shown={items.length}
+        noun="faste udgifter"
+        onReset={() => setPersonFilter("")}
+        actions={
+          <button className="primary" onClick={() => setEditing("new")} disabled={archive.readOnly}>
+            Ny fast udgift
+          </button>
+        }
+      >
         <label className="inline-label">
           Person
           <RefSelect type="person" labelCol="name" where={{ household: "1" }} value={personFilter === "none" ? "" : personFilter} onChange={setPersonFilter} emptyLabel="Alle" allowCreate={false} />
         </label>
-      </div>
-      <div className="row filters">
-        <SearchBox value={text} onChange={setText} placeholder="Søg i faste udgifter" />
-        {filtering && (
-          <button
-            className="link"
-            onClick={() => {
-              setText("");
-              table.clearFilters();
-              setPersonFilter("");
-            }}
-          >
-            Nulstil filtre
-          </button>
-        )}
-      </div>
-      <table className="list sortable">
+      </TableToolbar>
+      <div className="split">
+      <table className="list" aria-label="Faste udgifter">
         <thead>
           <tr>
             {table.heads()}
@@ -1319,7 +1317,7 @@ function Recurring() {
         <tbody>
           <QueryRow query={fixed} what="De faste udgifter" span={table.span} />
           {items.map((r) => (
-            <tr key={String(r.id)} tabIndex={0} onClick={() => setEditing(r)} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && setEditing(r)}>
+            <tr key={String(r.id)} {...rowProps(editing !== "new" && editing?.id === r.id, () => setEditing(r))}>
               <Cells table={table}>
                 <td>
                   {String(r.name)}
@@ -1364,7 +1362,7 @@ function Recurring() {
               <th colSpan={table.span + 1}>Lån (ydelser)</th>
             </tr>
             {loans.map((l) => (
-              <tr key={`loan-${String(l.id)}`} tabIndex={0} className="loan-row" onClick={() => setParams({ tab: "loans", loan: String(l.id) })} onKeyDown={(e) => e.key === "Enter" && setParams({ tab: "loans", loan: String(l.id) })}>
+              <tr key={`loan-${String(l.id)}`} {...rowProps(false, () => setParams({ tab: "loans", loan: String(l.id) }))} className="loan-row">
                 <Cells table={table}>
                   <td>
                     {String(l.name)} <StatusBadge kind="today">Lån</StatusBadge>
@@ -1417,6 +1415,8 @@ function Recurring() {
           )}
         </tfoot>
       </table>
+      {editing && editing !== "new" && <RecurringPanel key={String(editing.id)} row={editing} onClose={() => setEditing(null)} />}
+      </div>
       {optional > 0 && (
         <p className="small">
           Udgifter med prioritet 1–2 (rart at have / kan undværes): <strong>{formatMoney(optional)}</strong> pr. måned, {formatMoney(optional * 12)} pr. år.
@@ -1425,9 +1425,7 @@ function Recurring() {
       <p className="small muted">Arkivér en udgift, du har opsagt. Den forsvinder fra listen og summerne, men historikken bevares.</p>
       {q.data?.items.length === 0 && loans.length === 0 && <Empty>Ingen faste udgifter registreret.</Empty>}
       {filtering && loans.length > 0 && <p className="small muted">Lån vises ikke, mens der er filtreret.</p>}
-      {editing && (
-        <RecurringDialog row={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
-      )}
+      {editing === "new" && <RecurringDialog onClose={() => setEditing(null)} />}
     </div>
   );
 }
@@ -1956,32 +1954,48 @@ function CategorySuggestions() {
 }
 
 /** New or existing recurring expense, with several persons (migration 0010). */
-function RecurringDialog({ row, onClose }: { row: Row | null; onClose(): void }) {
+/** The form of a recurring expense with the persons it belongs to: in a dialog when new, in the detail panel when it exists. */
+function RecurringForm({ row, onClose }: { row: Row | null; onClose(): void }) {
   const session = useSession();
   const qc = useQueryClient();
   const links = useQuery({ queryKey: ["person_link", "recurring_expense"], queryFn: () => personLinks(session.archive.db, "recurring_expense") });
   const [people, setPeople] = useState<string[] | null>(null);
   const current = people ?? (row ? (links.data?.get(String(row.id)) ?? []).map((p) => p.id) : []);
   return (
-    <Modal title={row ? "Fast udgift" : "Ny fast udgift"} onClose={onClose} wide>
-      <EntityForm
-        type="recurring_expense"
-        row={row}
-        defaults={{ amount_variable: 0, period: "month" }}
-        renderAfter={(key) => (key === "end_date" ? <PersonPicker label="Personer, udgiften hører til" value={current} onChange={setPeople} /> : null)}
-        onSaved={async (saved) => {
-          if (people !== null) await setPersonLinks(session.ctx(), "recurring_expense", String(saved.id), people);
-          await qc.invalidateQueries({ queryKey: ["person_link"] });
-          await qc.invalidateQueries({ queryKey: ["recurring_expense"] });
-          onClose();
-        }}
-        onCancel={onClose}
-      />
-      {row && (
-        <div className="row" style={{ marginTop: "0.6rem" }}>
-          <ArchiveButton type="recurring_expense" id={String(row.id)} label="Den faste udgift" onDone={onClose} />
-        </div>
-      )}
+    <EntityForm
+      type="recurring_expense"
+      row={row}
+      defaults={{ amount_variable: 0, period: "month" }}
+      renderAfter={(key) => (key === "end_date" ? <PersonPicker label="Personer, udgiften hører til" value={current} onChange={setPeople} /> : null)}
+      onSaved={async (saved) => {
+        if (people !== null) await setPersonLinks(session.ctx(), "recurring_expense", String(saved.id), people);
+        await qc.invalidateQueries({ queryKey: ["person_link"] });
+        await qc.invalidateQueries({ queryKey: ["recurring_expense"] });
+        onClose();
+      }}
+      onCancel={onClose}
+    />
+  );
+}
+
+function RecurringDialog({ onClose }: { onClose(): void }) {
+  return (
+    <Modal title="Ny fast udgift" onClose={onClose} wide>
+      <RecurringForm row={null} onClose={onClose} />
     </Modal>
+  );
+}
+
+function RecurringPanel({ row, onClose }: { row: Row; onClose(): void }) {
+  return (
+    <DetailPanel
+      title={String(row.name)}
+      label="Fast udgift"
+      onClose={onClose}
+      wide
+      actions={<ArchiveButton type="recurring_expense" id={String(row.id)} label="Den faste udgift" onDone={onClose} />}
+    >
+      <RecurringForm row={row} onClose={onClose} />
+    </DetailPanel>
   );
 }
