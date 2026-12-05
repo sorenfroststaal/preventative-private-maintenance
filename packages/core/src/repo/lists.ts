@@ -46,6 +46,14 @@ export const TEXT_LISTS: TextListDef[] = [
     column: "occasion",
     defaults: ["Fødselsdag", "Jul", "Bryllup", "Konfirmation", "Barnedåb", "Jubilæum", "Værtindegave", "Andet"],
   },
+  {
+    // Shopping list sections (spec 04 "Indkøbsliste"); the guess from the item name uses the built-in ones.
+    key: "shop_category",
+    label: "Butiksafdelinger",
+    entity: "shopping_item",
+    column: "category",
+    defaults: ["Frugt og grønt", "Kød og fisk", "Mejeri", "Brød", "Kolonial", "Frost", "Andet"],
+  },
 ];
 
 const def = (key: string) => {

@@ -253,6 +253,14 @@ legend {
   align-items: flex-end;
   flex-wrap: wrap;
 }
+/* A toolbar row (period, filters, buttons) and the box below it never touch: the rows have no
+   margin of their own, so the space is given here (review 05.12.2026, Økonomi › Overblik). */
+.row + :is(.panel, .card, .detail, .split, .kpis, table),
+table + :is(.row, .panel, table),
+ul.plain + :is(button, .row),
+.dish + button {
+  margin-top: 0.8rem;
+}
 /* Labels carry a bottom margin; give bare buttons in the same row
    the same margin, so they line up with the inputs instead of hanging below. */
 .row:has(> label) > button {
@@ -2194,7 +2202,9 @@ body.tree-dragging * {
   grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
   gap: 1rem;
 }
-.fd-cat-table td:first-child {
+/* The flex box sits inside the cell: a cell that is itself flex stops being a table cell, and its
+   bottom border no longer lines up with the rest of the row. */
+.fd-cat-table .fd-cat-cell {
   display: flex;
   align-items: center;
   gap: 0.35rem;
@@ -2874,4 +2884,53 @@ table.list tbody tr.no-match {
 }
 table.list tbody tr.no-match:hover {
   background: none;
+}
+
+/* ---------- Indstillinger › Moduler (ModulesPanel.tsx) ---------- */
+.module-switches li {
+  display: grid;
+  grid-template-columns: auto 14rem 1fr;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.module-switches li:last-child {
+  border-bottom: none;
+}
+.module-switches input {
+  width: auto;
+  margin: 0;
+}
+.module-switches label {
+  flex-direction: row;
+  align-items: center;
+  margin: 0;
+}
+
+/* ---------- Lister › Faste værdier (CodeListsTab.tsx) ---------- */
+.code-lists-body {
+  display: grid;
+  grid-template-columns: minmax(14rem, 18rem) 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+.code-lists-body nav h3 {
+  margin: 0.8rem 0 0.3rem;
+}
+.code-lists-body nav > div:first-child h3 {
+  margin-top: 0;
+}
+.code-lists-body nav li {
+  padding: 0.15rem 0;
+}
+.code-lists-body nav button {
+  padding: 0;
+  text-align: left;
+}
+.code-lists-body nav button.active {
+  font-weight: 600;
+}
+.code-lists-body h2 {
+  margin-top: 0;
 }

@@ -12,6 +12,7 @@ import { HBar, LineChart } from "../components/charts";
 import { KpiCard, ModuleIcon, moduleStyle, PageHeader, StatusBadge } from "../components/visual";
 import { QueryStatus } from "../components/QueryState";
 import { uiModuleOf, type ModuleId } from "../lib/modules";
+import { useModuleOn } from "../lib/moduleSwitches";
 import { useToast } from "../layout/Shell";
 import { TimelinePanel } from "../components/timeline/TimelinePanel";
 
@@ -28,6 +29,8 @@ export function Overview() {
   const session = useSession();
   const today = session.env.clock.today();
   const q = useQuery({ queryKey: ["dashboard", today, session.user.id], queryFn: () => dashboard(session.archive.db, { today, userId: session.user.id }) });
+  // Modules switched off under Indstillinger › Moduler are left out of the dashboard.
+  const on = useModuleOn();
   const d = q.data;
   if (!d)
     return (
@@ -36,7 +39,14 @@ export function Overview() {
         <QueryStatus query={q} what="Overblikket" />
       </section>
     );
-  const m = d.missing;
+  const overdue = d.overdue.filter((t) => on(t.module));
+  const upcoming = d.upcoming.filter((t) => on(t.module));
+  const expiring = d.expiring.filter((t) => on(t.module));
+  const m = {
+    itemsWithoutReceipt: on("home") ? d.missing.itemsWithoutReceipt : [],
+    tasksWithoutDate: d.missing.tasksWithoutDate.filter((t) => on(t.module)),
+    vehiclesWithoutOdometer: on("vehicle") ? d.missing.vehiclesWithoutOdometer : [],
+  };
   const missingCount = m.itemsWithoutReceipt.length + m.tasksWithoutDate.length + m.vehiclesWithoutOdometer.length;
 
   const financeMax = Math.max(1, ...d.finance.rows.map((r) => Math.max(r.budget, r.actual)));
@@ -47,12 +57,12 @@ export function Overview() {
       <OnboardingOffer />
       <TimelinePanel />
       <div className="kpis">
-        <KpiCard module="tasks" icon={TriangleAlert} n={d.overdue.length} label="Forfaldne" target="forfaldne" />
-        <KpiCard module="tasks" icon={CalendarClock} n={d.upcoming.length} label={`Næste ${d.horizonDays} dage`} target="naeste" />
-        <KpiCard module="insurance" icon={Hourglass} n={d.expiring.length} label="Udløber snart" target="udloeber" />
+        <KpiCard module="tasks" icon={TriangleAlert} n={overdue.length} label="Forfaldne" target="forfaldne" />
+        <KpiCard module="tasks" icon={CalendarClock} n={upcoming.length} label={`Næste ${d.horizonDays} dage`} target="naeste" />
+        <KpiCard module="insurance" icon={Hourglass} n={expiring.length} label="Udløber snart" target="udloeber" />
         <KpiCard module="home" icon={CircleHelp} n={missingCount} label="Mangler oplysninger" target="mangler" />
       </div>
-      {d.meals && (
+      {d.meals && on("food") && (
         <div className="panel module" style={moduleStyle("food")}>
           <h2>
             <ModuleIcon id="food" /> Madplan
@@ -84,9 +94,9 @@ export function Overview() {
           <Link to="/madplan">Se ugens madplan</Link>
         </div>
       )}
-      <TaskSection id="forfaldne" title="Forfaldne" rows={d.overdue} today={today} empty="Ingen forfaldne opgaver." />
-      <TaskSection id="naeste" title={`Næste ${d.horizonDays} dage`} rows={d.upcoming} today={today} empty="Intet de næste dage." />
-      <TaskSection id="udloeber" title="Udløber snart" rows={d.expiring} today={today} empty="Ingen garantier, policer, bindinger eller recepter udløber de næste 60 dage." />
+      <TaskSection id="forfaldne" title="Forfaldne" rows={overdue} today={today} empty="Ingen forfaldne opgaver." />
+      <TaskSection id="naeste" title={`Næste ${d.horizonDays} dage`} rows={upcoming} today={today} empty="Intet de næste dage." />
+      <TaskSection id="udloeber" title="Udløber snart" rows={expiring} today={today} empty="Ingen garantier, policer, bindinger eller recepter udløber de næste 60 dage." />
 
       <div className="panel module" id="mangler" tabIndex={-1} style={moduleStyle("home")}>
         <h2>
@@ -118,8 +128,9 @@ export function Overview() {
         </ul>
       </div>
 
-      <CommunicationPanel />
+      {on("communication") && <CommunicationPanel />}
 
+      {on("ai") && (
       <div className="panel module" style={moduleStyle("ai")}>
         <h2>
           <ModuleIcon id="ai" /> AI-indbakke <span className="count">{d.aiPending}</span>
@@ -128,7 +139,9 @@ export function Overview() {
           {d.aiPending ? <Link to="/ai">{d.aiPending} forslag venter på godkendelse</Link> : "Ingen forslag venter."}
         </p>
       </div>
+      )}
 
+      {on("finance") && (
       <div className="panel module" style={moduleStyle("finance")}>
         <h2>
           <ModuleIcon id="finance" /> Økonomi denne måned
@@ -151,6 +164,7 @@ export function Overview() {
           </p>
         )}
       </div>
+      )}
 
       {d.backup.due && (
         <div className="warning">

@@ -34,6 +34,7 @@ import { TextIconButton } from "../components/visual";
 import { FolderOpen } from "lucide-react";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { DOC_ROLES, optionLabel } from "../lib/entityFields";
+import { codeOptions } from "../lib/codeListStore";
 import { useInbox, useToast } from "../layout/Shell";
 import { FileTypeIcon, PageTitle, StatusBadge } from "../components/visual";
 import { askConfirm } from "../components/Confirm";
@@ -294,7 +295,7 @@ function LinkPanel({ doc, roles }: { doc: Row; roles: string[] }) {
         <label>
           Kategori
           <select value={role} onChange={(e) => setRole(e.target.value)}>
-            {DOC_ROLES.map(([k, l]) => (
+            {codeOptions(DOC_ROLES, role).map(([k, l]) => (
               <option key={k} value={k}>
                 {l}
               </option>

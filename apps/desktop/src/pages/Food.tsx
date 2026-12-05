@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { CalendarDays, ChevronLeft, ChevronRight, Copy, Download, Plus, ShoppingCart, Trash2, Upload } from "lucide-react";
-import { addDays, addShoppingItem, addStarterCatalog, allergenLabel, ALLERGENS, copyLastWeek, createRecipe, dismissStarterCatalog, exportOpenPlanner, foodSettings, formatShoppingItem, generateShoppingList, getEntity, groupBySection, importDocument, importOpenPlanner, isoWeek, listForWeek, listRecipes, MEAL_LABELS, moveMeal, parseIngredientLine, parseOpenPlanner, planMeal, previewOpenPlanner, recipeAllergens, recipeCount as countRecipes, recipeIngredients, removeMeal, removeShoppingItem, setItemCategory, setItemChecked, SHOP_CATEGORIES, shoppingItems, shoppingListText, shouldOfferCatalog, updateRecipe, weekPlan, weekRecipeIds, weekStart, type AllergenKey, type Meal, type OpenPlannerDatabase, type OpenPlannerPreview, type PlannedDish, type RecipeSummary, type Row } from "@ppm/core";
+import { addDays, addShoppingItem, addStarterCatalog, allergenLabel, ALLERGENS, copyLastWeek, createRecipe, dismissStarterCatalog, exportOpenPlanner, foodSettings, formatShoppingItem, generateShoppingList, getEntity, groupBySection, importDocument, importOpenPlanner, isoWeek, listForWeek, listRecipes, MEAL_LABELS, moveMeal, parseIngredientLine, parseOpenPlanner, planMeal, previewOpenPlanner, recipeAllergens, recipeCount as countRecipes, recipeIngredients, removeMeal, removeShoppingItem, setItemCategory, setItemChecked, shoppingItems, shoppingListText, shouldOfferCatalog, textListValues, updateRecipe, weekPlan, weekRecipeIds, weekStart, type AllergenKey, type Meal, type OpenPlannerDatabase, type OpenPlannerPreview, type PlannedDish, type RecipeSummary, type Row } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { EntityForm } from "../components/EntityForm";
@@ -798,6 +798,9 @@ function Shopping({ monday, today, onWeek }: { monday: string; today: string; on
   const run = (f: () => Promise<unknown>) => f().then(invalidate, (e) => toast(errorText(e), "error"));
   const ro = session.archive.readOnly;
   const list = data.data?.list;
+  // The sections come from Lister › Butiksafdelinger, so the user can add and rename them.
+  const sections = useQuery({ queryKey: ["lists", "shop_category"], queryFn: () => textListValues(session.archive.db, "shop_category") });
+  const sectionNames = (sections.data ?? []).map((v) => v.value);
   const items = data.data?.items ?? [];
 
   async function copyText() {
@@ -850,7 +853,7 @@ function Shopping({ monday, today, onWeek }: { monday: string; today: string; on
                       {i.source === "manual" && <span className="small muted"> · tilføjet manuelt</span>}
                     </span>
                     <select aria-label={`Afdeling for ${String(i.name)}`} value={String(i.category ?? "Andet")} disabled={ro} onChange={(e) => run(() => setItemCategory(session.ctx(), String(i.id), e.target.value))}>
-                      {SHOP_CATEGORIES.map((c) => (
+                      {(sectionNames.includes(String(i.category ?? "Andet")) ? sectionNames : [String(i.category ?? "Andet"), ...sectionNames]).map((c) => (
                         <option key={c}>{c}</option>
                       ))}
                     </select>

@@ -14,6 +14,16 @@ describe("styles.css", () => {
     const result = await transformWithEsbuild(css, "styles.css", { loader: "css", logLevel: "silent" });
     expect(result.warnings.map((w) => `${w.location?.line}: ${w.text}`)).toEqual([]);
   });
+  it("gives a toolbar row and the box below it space, and keeps table cells as table cells (review 05.12.2026)", () => {
+    const css = readFileSync(join(__dirname, "../src/styles.css"), "utf8");
+    const rule = /\.row \+ :is\(([^)]*)\),[^{]*\{([^}]*)\}/.exec(css);
+    expect(rule?.[1]).toMatch(/\.panel/);
+    expect(rule?.[1]).toMatch(/table/);
+    expect(rule?.[2]).toMatch(/margin-top:\s*0\.8rem/);
+    expect(css).toMatch(/table \+ :is\(\.row, \.panel, table\)/);
+    // A cell with display: flex loses its place in the row, so its border no longer lines up.
+    expect(css).not.toMatch(/td(:first-child)?\s*\{[^}]*display:\s*flex/);
+  });
   it("keeps the status bar fixed at the bottom, 50 px high, and the page header out of the normal view", () => {
     const css = readFileSync(join(__dirname, "../src/styles.css"), "utf8");
     expect(css).toMatch(/--statusbar-h:\s*50px/);

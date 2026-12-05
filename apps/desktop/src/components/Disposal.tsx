@@ -3,9 +3,9 @@ import { DetailPanel } from "./DetailPanel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, RotateCcw } from "lucide-react";
 import {
+  disposalLabel,
   deleteItemsPermanently,
   deletionImpact,
-  disposalLabel,
   disposeItems,
   DISPOSAL_KINDS,
   listArchivedItems,
@@ -22,6 +22,11 @@ import { EmptyState, TextIconButton } from "./visual";
 import { RefSelect } from "./EntityForm";
 import { formatDate, formatDateTime, formatMoney } from "../lib/format";
 import { QueryRow } from "./QueryState";
+import { codeOptions, customLabel } from "../lib/codeListStore";
+
+/** The reason's name, as renamed under Lister › Faste værdier. */
+const disposalName = (kind: unknown): string =>
+  (typeof kind === "string" ? customLabel(DISPOSAL_KINDS, kind) : undefined) ?? disposalLabel(kind as string | null | undefined);
 
 type Choice = DisposalKind | "archive" | "delete";
 
@@ -69,7 +74,7 @@ export function DisposeDialog({ ids, what, onClose, onDone, initial = "given_awa
     },
     onSuccess: async () => {
       await qc.invalidateQueries();
-      const label = choice === "delete" ? "er slettet helt" : choice === "archive" ? "er arkiveret" : `er arkiveret som "${disposalLabel(choice).toLowerCase()}"`;
+      const label = choice === "delete" ? "er slettet helt" : choice === "archive" ? "er arkiveret" : `er arkiveret som "${disposalName(choice).toLowerCase()}"`;
       toast(`${what[0]!.toUpperCase()}${what.slice(1)} ${label}`);
       onDone?.();
       onClose();
@@ -80,9 +85,9 @@ export function DisposeDialog({ ids, what, onClose, onDone, initial = "given_awa
   const needsPerson = choice === "given_to";
   const deleteBlocked = choice === "delete" && confirmText.trim().toLowerCase() !== "slet";
   const options: [Choice, string, string][] = [
-    ...DISPOSAL_KINDS.map(([k, l]): [Choice, string, string] => [
+    ...DISPOSAL_KINDS.filter(([k]) => codeOptions(DISPOSAL_KINDS as [string, string][]).some(([c]) => c === k)).map(([k]): [Choice, string, string] => [
       k,
-      l,
+      disposalName(k),
       k === "given_away" ? "Fx til genbrug eller en ukendt" : k === "given_to" ? "En bestemt person, evt. som gave" : k === "sold" ? "Med pris og evt. køber" : k === "discarded" ? "Kasseret eller afleveret til genbrugsstation" : "Skriv årsagen i noten",
     ]),
     ["archive", "Bare arkivér", "Uden årsag"],
@@ -205,7 +210,7 @@ export function DisposeButton({ id, onDone }: { id: string; onDone?(): void }) {
 /** Columns of the archive list, with the shared sort and filter menu (Excel-style). */
 const ARCHIVE_COLUMNS: ColumnDef<ArchivedItemRow>[] = [
   { key: "name", label: "Genstand", text: (r) => r.name },
-  { key: "kind", label: "Årsag", text: (r) => (r.disposal_kind ? disposalLabel(r.disposal_kind) : "") },
+  { key: "kind", label: "Årsag", text: (r) => (r.disposal_kind ? disposalName(r.disposal_kind) : "") },
   { key: "date", label: "Dato", type: "date", text: (r) => formatDate(r.disposal_date ?? r.archived_at.slice(0, 10)), value: (r) => r.disposal_date ?? r.archived_at.slice(0, 10) },
   { key: "person", label: "Person", text: (r) => r.disposal_person ?? "" },
   { key: "price", label: "Pris", type: "number", num: true, text: (r) => (r.disposal_price_minor != null ? formatMoney(r.disposal_price_minor) : ""), value: (r) => r.disposal_price_minor },
@@ -261,7 +266,7 @@ export function ArchiveTab() {
                         {r.name}
                         {r.parent_name && <span className="muted small"> · del af {r.parent_name}</span>}
                       </td>
-                      <td>{disposalLabel(r.disposal_kind)}</td>
+                      <td>{disposalName(r.disposal_kind)}</td>
                       <td>{formatDate(r.disposal_date ?? r.archived_at.slice(0, 10))}</td>
                       <td>{r.disposal_person ?? "–"}</td>
                       <td className="num">{r.disposal_price_minor != null ? formatMoney(r.disposal_price_minor) : "–"}</td>
@@ -282,7 +287,7 @@ export function ArchiveTab() {
             <DetailPanel title={sel.name} label="Arkiveret genstand" onClose={() => setSelected(null)}>
               <dl className="facts">
                 <dt>Årsag</dt>
-                <dd>{disposalLabel(sel.disposal_kind)}</dd>
+                <dd>{disposalName(sel.disposal_kind)}</dd>
                 {sel.disposal_date && (
                   <>
                     <dt>Dato</dt>

@@ -21,7 +21,8 @@ import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { comparator } from "../lib/columnFilter";
 import { IconButton, PageHeader, StatusBadge, TextIconButton } from "../components/visual";
-import { CONTACT_KINDS, optionLabel } from "../lib/entityFields";
+import { CONTACT_KINDS, fieldsFor, optionLabel } from "../lib/entityFields";
+import { CodeListsTab } from "../components/CodeListsTab";
 import { QueryRow } from "../components/QueryState";
 
 interface Column {
@@ -137,7 +138,7 @@ const ENTITY_LISTS: EntityList[] = [
     columns: [
       { key: "name", label: "Navn" },
       { key: "parent_name", label: "Under" },
-      { key: "kind", label: "Type", render: (r) => ({ expense: "Udgift", income: "Indtægt", transfer: "Overførsel" })[String(r.kind)] ?? String(r.kind) },
+      { key: "kind", label: "Type", render: (r) => optionLabel(fieldsFor("category").find((f) => f.key === "kind")!.options!, r.kind) },
     ],
     search: ["name", "parent_name"],
     tree: true,
@@ -161,6 +162,7 @@ export function Lists() {
         tabs={[
           ...ENTITY_LISTS.map((l) => ({ id: l.id, label: l.label, content: () => <EntityListTab key={l.id} list={l} /> })),
           ...TEXT_LISTS.map((l) => ({ id: l.key, label: l.label, content: () => <TextListTab key={l.key} listKey={l.key} /> })),
+          { id: "codes", label: "Faste værdier", content: () => <CodeListsTab /> },
         ]}
       />
     </section>

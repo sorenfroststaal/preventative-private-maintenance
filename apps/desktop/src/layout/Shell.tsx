@@ -1,12 +1,12 @@
 import { closeExpiredDeadlines } from "@ppm/core";
 import { onReportedError } from "../app/queryClient";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useMobileAutostart } from "../components/MobilePanel";
 import { mobileStatus } from "../platform/tauri";
-import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { listen } from "@tauri-apps/api/event";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getSetting, importDocument, ocrPendingDocuments, pendingDraftGroupCount, scanInbox, type InboxState } from "@ppm/core";
+import { getCodeListOverrides, getSetting, importDocument, isModuleEnabled, ocrPendingDocuments, pendingDraftGroupCount, scanInbox, type InboxState } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { Overview } from "../pages/Overview";
 import { Tasks } from "../pages/Tasks";
@@ -27,8 +27,11 @@ import { ConfirmHost } from "../components/Confirm";
 import { Food } from "../pages/Food";
 import { Lists } from "../pages/Lists";
 import { Communication } from "../pages/Communication";
-import { MODULES } from "../lib/modules";
-import { ModuleIcon } from "../components/visual";
+import { MODULES, type ModuleId } from "../lib/modules";
+import { useEnabledModules, visibleModules } from "../lib/moduleSwitches";
+import { CODE_LISTS_QUERY_KEY } from "../lib/codeLists";
+import { setCodeListOverrides } from "../lib/codeListStore";
+import { EmptyState, ModuleIcon, PageHeader } from "../components/visual";
 import { useApplyAppearance } from "../lib/theme";
 import { isMac } from "../platform/os";
 import { Search, Smartphone } from "lucide-react";
@@ -36,7 +39,19 @@ import { StatusBar } from "../components/StatusBar";
 import { formatDate } from "../lib/format";
 import { modernSearch } from "../lib/routes";
 
-const NAV = MODULES;
+/** A page for a module that is switched off under Indstillinger › Moduler: says so instead of showing it. */
+function ModuleGate({ id, children }: { id: ModuleId; children: ReactNode }) {
+  const enabled = useEnabledModules();
+  if (isModuleEnabled(enabled, id)) return <>{children}</>;
+  return (
+    <section>
+      <PageHeader module={id} />
+      <EmptyState module={id} text="Modulet er slået fra.">
+        <Link to="/indstillinger#moduler">Slå det til under Indstillinger › Moduler</Link>
+      </EmptyState>
+    </section>
+  );
+}
 
 interface Toast {
   id: number;
@@ -56,6 +71,10 @@ const OCR_POLL_MS = 4000;
 export function Shell() {
   const session = useSession();
   useApplyAppearance();
+  const NAV = visibleModules(useEnabledModules());
+  // The user's names for the fixed values (Lister › Faste værdier), used by every dropdown and label.
+  const codeLists = useQuery({ queryKey: CODE_LISTS_QUERY_KEY, queryFn: () => getCodeListOverrides(session.archive.db) });
+  setCodeListOverrides(codeLists.data ?? {});
   const qc = useQueryClient();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [searching, setSearching] = useState(false);
@@ -207,7 +226,7 @@ export function Shell() {
   const location = useLocation();
   // Links with the old parameter names (?sag=, ?liste= …) are rewritten to ?id= and ?tab= before a page reads them.
   const modern = modernSearch(location.search);
-  const moduleLabel = [...NAV]
+  const moduleLabel = [...MODULES]
     .sort((a, b) => b.to.length - a.to.length)
     .find((n) => (n.to === "/" ? location.pathname === "/" : location.pathname.startsWith(n.to)))?.label;
 
@@ -282,21 +301,21 @@ export function Shell() {
               ) : (
               <Routes>
                 <Route path="/" element={<Overview />} />
-                <Route path="/opgaver" element={<Tasks />} />
-                <Route path="/kalender" element={<Calendar />} />
-                <Route path="/bolig" element={<Home />} />
-                <Route path="/arbejdsordrer" element={<WorkOrders />} />
-                <Route path="/bil" element={<Vehicles />} />
-                <Route path="/okonomi" element={<Finance />} />
-                <Route path="/okonomi/detaljer" element={<FinanceDetail />} />
-                <Route path="/madplan" element={<Food />} />
-                <Route path="/forsikring" element={<Insurance />} />
-                <Route path="/helbred" element={<Health />} />
-                <Route path="/dokumenter" element={<Documents onImport={importFiles} />} />
-                <Route path="/kommunikation" element={<Communication />} />
+                <Route path="/opgaver" element={<ModuleGate id="tasks"><Tasks /></ModuleGate>} />
+                <Route path="/kalender" element={<ModuleGate id="calendar"><Calendar /></ModuleGate>} />
+                <Route path="/bolig" element={<ModuleGate id="home"><Home /></ModuleGate>} />
+                <Route path="/arbejdsordrer" element={<ModuleGate id="maintenance"><WorkOrders /></ModuleGate>} />
+                <Route path="/bil" element={<ModuleGate id="vehicle"><Vehicles /></ModuleGate>} />
+                <Route path="/okonomi" element={<ModuleGate id="finance"><Finance /></ModuleGate>} />
+                <Route path="/okonomi/detaljer" element={<ModuleGate id="finance"><FinanceDetail /></ModuleGate>} />
+                <Route path="/madplan" element={<ModuleGate id="food"><Food /></ModuleGate>} />
+                <Route path="/forsikring" element={<ModuleGate id="insurance"><Insurance /></ModuleGate>} />
+                <Route path="/helbred" element={<ModuleGate id="health"><Health /></ModuleGate>} />
+                <Route path="/dokumenter" element={<ModuleGate id="documents"><Documents onImport={importFiles} /></ModuleGate>} />
+                <Route path="/kommunikation" element={<ModuleGate id="communication"><Communication /></ModuleGate>} />
                 <Route path="/lister" element={<Lists />} />
                 <Route path="/indstillinger" element={<Settings />} />
-                <Route path="/ai" element={<AiInbox />} />
+                <Route path="/ai" element={<ModuleGate id="ai"><AiInbox /></ModuleGate>} />
               </Routes>
               )}
             </div>

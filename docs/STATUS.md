@@ -1,6 +1,20 @@
 # Status (branch `claude/app`)
 
-Opdateret: 04.12.2026, version 0.5.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 05.12.2026, version 0.7.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer; E2E på Windows er eksperimentel (WebView2 åbner ikke sin DevTools-port i CI). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+
+## Moduler, lister og afstand (ønske og gennemgang 05.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| *Indstillinger › Moduler*: hvert modul kan slås fra; det forsvinder fra menu, overblik, kalender, søgning og opgavernes modulvalg, og siden siger "Modulet er slået fra" | Opfyldt **[T]** | `moduleSwitches.ts` (core), `ModulesPanel.tsx`, `lib/moduleSwitches.ts`; `modulesAndCodeLists.test.ts`, `modulesAndLists.test.tsx` |
+| Alle rullelister med data hører til en liste under *Lister*: frie værdier som værdilister, faste koder under *Faste værdier* (eget navn, skjul) | Opfyldt **[T]** | `repo/codeLists.ts` (core), `lib/codeLists.ts`, `CodeListsTab.tsx`; testen fejler, hvis en kodet rulleliste i en formular ikke har en liste |
+| *Butiksafdelinger* kan rettes under Lister og bruges på indkøbslisten | Opfyldt **[T]** | `TEXT_LISTS` (`shop_category`), `Food.tsx`; `modulesAndCodeLists.test.ts` |
+| Afstand mellem værktøjslinje og kort (Økonomi › Overblik, Pension, rum, madplan) | Opfyldt **[T]** | `styles.css` (`.row + :is(…)`); `stylesheet.test.ts`. Alle sider og faner er renderet og målt i Chromium |
+| Tabellen *Udgifter pr. kategori* i Økonomi-detaljer: kantlinjerne flugter igen | Opfyldt **[T]** | `.fd-cat-cell`; `stylesheet.test.ts` (ingen celle med `display: flex`) |
+| Kommunikations farve kan ændres under *Udseende* | Opfyldt **[T]** | `COLOR_TOKENS` (core); `appearance.test.ts`, `contrast.test.ts` |
+
+- Afvigelser og fortolkninger: AFVIGELSER F68.
+- Ikke kontrolleret i et rigtigt Tauri-vindue fra udviklingsmiljøet; dækket af de renderede tests og af statiske snapshots af alle sider i Chromium.
 
 ## Ens UI, del 2 (gennemgang 04.12.2026, punkt 3, 5, 7, 8, 9 og 11–16)
 

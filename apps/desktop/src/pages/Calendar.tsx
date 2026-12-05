@@ -7,6 +7,7 @@ import { useSession } from "../app/session";
 import { Tabs } from "../components/ui";
 import { IconButton, PageHeader } from "../components/visual";
 import { moduleDef, type ModuleId } from "../lib/modules";
+import { useModuleOn } from "../lib/moduleSwitches";
 import { routeFor } from "../lib/routes";
 import { formatDate } from "../lib/format";
 
@@ -40,13 +41,18 @@ function useKinds() {
     mutationFn: (kinds: TimelineKind[]) => setSetting(session.ctx(), key, kinds),
     onMutate: (kinds) => qc.setQueryData(["setting", key], kinds),
   });
-  const kinds = q.data ?? DEFAULT_TIMELINE_KINDS;
+  // Kinds from modules that are switched off (Indstillinger › Moduler) are neither shown nor offered.
+  const on = useModuleOn();
+  const offered = TIMELINE_KINDS.filter((k) => on(k.module)).map((k) => k.id);
+  const stored = q.data ?? DEFAULT_TIMELINE_KINDS;
+  const kinds = stored.filter((k) => offered.includes(k));
+  // The stored choice keeps hidden kinds, so they come back when their module is switched on again.
   const toggle = (k: TimelineKind) => {
-    const next = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k];
+    const next = stored.includes(k) ? stored.filter((x) => x !== k) : [...stored, k];
     if (session.archive.readOnly) qc.setQueryData(["setting", key], next);
     else save.mutate(next);
   };
-  return { kinds, toggle };
+  return { kinds, toggle, offered };
 }
 
 function useEvents(from: string, to: string, kinds: TimelineKind[]) {
@@ -59,10 +65,10 @@ function useEvents(from: string, to: string, kinds: TimelineKind[]) {
   });
 }
 
-function KindChips({ kinds, toggle }: { kinds: TimelineKind[]; toggle(k: TimelineKind): void }) {
+function KindChips({ kinds, toggle, offered }: { kinds: TimelineKind[]; toggle(k: TimelineKind): void; offered: TimelineKind[] }) {
   return (
     <div className="kind-chips" role="group" aria-label="Vis på kalender og tidslinje">
-      {TIMELINE_KINDS.map((k) => (
+      {TIMELINE_KINDS.filter((k) => offered.includes(k.id)).map((k) => (
         <button key={k.id} className="kind-chip" aria-pressed={kinds.includes(k.id)} onClick={() => toggle(k.id)} style={{ ["--kc" as string]: color(k.id) } as CSSProperties}>
           <span className="dot" aria-hidden="true" />
           {k.label}
@@ -74,11 +80,11 @@ function KindChips({ kinds, toggle }: { kinds: TimelineKind[]; toggle(k: Timelin
 
 export function Calendar() {
   const [params, setParams] = useSearchParams();
-  const { kinds, toggle } = useKinds();
+  const { kinds, toggle, offered } = useKinds();
   return (
     <section>
       <PageHeader module="calendar" />
-      <KindChips kinds={kinds} toggle={toggle} />
+      <KindChips kinds={kinds} toggle={toggle} offered={offered} />
       <Tabs
         active={params.get("tab") ?? "month"}
         onChange={(id) => setParams({ tab: id })}

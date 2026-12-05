@@ -14,6 +14,7 @@ import { PinFields, validatePin } from "../components/PinFields";
 import { EntityForm } from "../components/EntityForm";
 import { PageHeader } from "../components/visual";
 import { AppearancePanel } from "../components/AppearancePanel";
+import { ModulesPanel } from "../components/ModulesPanel";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { askConfirm } from "../components/Confirm";
 
@@ -33,6 +34,7 @@ export function Settings() {
     <section>
       <PageHeader module="settings" />
       <ArchivePanel />
+      <ModulesPanel />
       <AppearancePanel />
       <OnboardingPanel />
       <BackupPanel />

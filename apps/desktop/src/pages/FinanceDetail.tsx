@@ -172,6 +172,7 @@ export function FinanceDetail() {
         <Fragment key={key}>
           <tr className={`fd-cat depth-${Math.min(depth, 3)}${picked || viaParent ? " selected" : ""}`}>
             <td>
+              <span className="fd-cat-cell">
               <span className="fd-indent" style={{ width: `${depth * 1.2}rem` }} />
               <input type="checkbox" className="fd-check" checked={picked || viaParent} disabled={viaParent} onChange={() => toggleCategory(kind, id)} aria-label={`Vis kun ${n.name}`} title={viaParent ? "Med, fordi overkategorien er valgt" : "Vælg kategorien"} />
               {n.children.length > 0 ? (
@@ -182,6 +183,7 @@ export function FinanceDetail() {
                 <span className="fd-expand-space" />
               )}
               <span className="fd-cat-name">{n.name}</span>
+              </span>
             </td>
             <td className="fd-share" aria-label={`${share.toFixed(0)} %`}>
               <span className="fd-bar" style={{ width: `${(share * 0.045).toFixed(2)}rem`, background: KIND_COLOR[kind] }} />

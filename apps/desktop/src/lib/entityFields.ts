@@ -1,4 +1,5 @@
 import { BBR_LISTS, DEFECT_SEVERITIES, DEFECT_STATUSES, type EntityType } from "@ppm/core";
+import { customLabel } from "./codeListStore";
 
 export type FieldType = "text" | "textarea" | "date" | "money" | "number" | "select" | "ref" | "datetime" | "list";
 
@@ -577,5 +578,6 @@ export function fieldsFor(type: EntityType): FieldDef[] {
 }
 
 export function optionLabel(options: [string, string][], value: unknown): string {
-  return options.find(([k]) => k === String(value))?.[1] ?? (value === null || value === undefined ? "–" : String(value));
+  const own = value === null || value === undefined ? undefined : customLabel(options, String(value));
+  return own ?? options.find(([k]) => k === String(value))?.[1] ?? (value === null || value === undefined ? "–" : String(value));
 }

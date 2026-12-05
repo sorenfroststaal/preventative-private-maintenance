@@ -15,6 +15,7 @@ import { errorText, useSession } from "../app/session";
 import { describeRecurrence, formatDate, MODULE_LABELS, MONTH_NAMES } from "../lib/format";
 import { emptyRecurrenceForm, toRecurrence, type RecurrenceFormState } from "../lib/recurrenceForm";
 import { useToast } from "../layout/Shell";
+import { useModuleOn } from "../lib/moduleSwitches";
 import { EmptyState, PageTitle, NewButton } from "../components/visual";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { includesText, Modal, rowProps } from "../components/ui";
@@ -218,7 +219,8 @@ function NewTaskForm({ onClose }: { onClose(): void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [title, setTitle] = useState("");
-  const [module, setModule] = useState("maintenance");
+  const moduleOn = useModuleOn();
+  const [module, setModule] = useState(() => (moduleOn("maintenance") ? "maintenance" : "custom"));
   const [description, setDescription] = useState("");
   const [due, setDue] = useState("");
   const [rec, setRec] = useState<RecurrenceFormState>(emptyRecurrenceForm);
@@ -257,7 +259,7 @@ function NewTaskForm({ onClose }: { onClose(): void }) {
         <label>
           Modul
           <select value={module} onChange={(e) => setModule(e.target.value)}>
-            {Object.entries(MODULE_LABELS).map(([k, v]) => (
+            {Object.entries(MODULE_LABELS).filter(([k]) => k === module || moduleOn(k)).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>

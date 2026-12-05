@@ -1,0 +1,84 @@
+import { CODE_LISTS_SETTING, DISPOSAL_KINDS, HOUSEHOLD_KINDS, PAYMENT_KINDS, type EntityType } from "@ppm/core";
+import {
+  CLAIM_STATUS,
+  COMM_CATEGORY_OPTIONS,
+  COMM_CHANNEL_OPTIONS,
+  COMM_DIRECTION_OPTIONS,
+  COMM_STATUS_OPTIONS,
+  COMPONENT_ROLE_OPTIONS,
+  DEFECT_SEVERITY,
+  DEFECT_STATUS,
+  DOC_ROLES,
+  fieldsFor,
+  PENSION_KINDS,
+  PERIODS,
+  POLICY_KIND,
+  STOCK_OPTIONS,
+  TESTAMENT_FORMS,
+  TESTAMENT_KINDS,
+  WO_KIND,
+  WO_STATUS,
+} from "./entityFields";
+import { registerCodeList } from "./codeListStore";
+import type { ModuleId } from "./modules";
+
+/**
+ * Every dropdown with fixed values (codes the program works with, enforced by the schema), shown
+ * under Lister › Faste værdier where each value can be renamed and hidden (wish 05.12.2026).
+ * Dropdowns with free values use the editable value lists (core TEXT_LISTS) instead, and
+ * dropdowns of records (rooms, contacts …) use the record lists. Yes/no choices and the official
+ * BBR codes are not lists the user maintains and are left out.
+ */
+export interface CodeListDef {
+  key: string;
+  label: string;
+  module: ModuleId;
+  options: [string, string][];
+}
+
+export const CODE_LISTS_QUERY_KEY = ["setting", CODE_LISTS_SETTING] as const;
+
+const field = (type: EntityType, key: string): [string, string][] => {
+  const options = fieldsFor(type).find((f) => f.key === key)?.options;
+  if (!options) throw new Error(`No options for ${type}.${key}`);
+  return options;
+};
+
+export const CODE_LISTS: CodeListDef[] = [
+  { key: "property.kind", label: "Boligtyper", module: "home", options: field("property", "kind") },
+  { key: "item.component_role", label: "Komponentroller", module: "home", options: COMPONENT_ROLE_OPTIONS },
+  { key: "item.stock_status", label: "Lagerstatus", module: "home", options: STOCK_OPTIONS },
+  { key: "item.disposal_kind", label: "Årsager i arkivet (givet væk, solgt …)", module: "home", options: DISPOSAL_KINDS as [string, string][] },
+  { key: "pet.species", label: "Dyrearter", module: "home", options: field("pet", "species") },
+  { key: "pet.sex", label: "Køn på husdyr", module: "home", options: field("pet", "sex") },
+  { key: "gift.direction", label: "Gaver: givet eller fået", module: "home", options: field("gift", "direction") },
+  { key: "household.kind", label: "Husstandsarter", module: "lists", options: field("household", "kind") },
+  { key: "work_order.kind", label: "Arbejdsordretyper", module: "maintenance", options: WO_KIND },
+  { key: "work_order.status", label: "Status på arbejdsordrer", module: "maintenance", options: WO_STATUS },
+  { key: "defect.severity", label: "Alvor af fejl og mangler", module: "maintenance", options: DEFECT_SEVERITY },
+  { key: "defect.status", label: "Status på fejl og mangler", module: "maintenance", options: DEFECT_STATUS },
+  { key: "vehicle.fuel", label: "Drivmidler", module: "vehicle", options: field("vehicle", "fuel") },
+  { key: "period", label: "Perioder (præmie, faste udgifter og lån)", module: "finance", options: PERIODS },
+  { key: "recurring_expense.priority", label: "Prioriteter på faste udgifter", module: "finance", options: field("recurring_expense", "priority") },
+  { key: "payment_channel.kind", label: "Typer af betalingskanaler", module: "finance", options: field("payment_channel", "kind") },
+  { key: "loan.kind", label: "Lånetyper", module: "finance", options: field("loan", "kind") },
+  { key: "pension.kind", label: "Pensionstyper", module: "finance", options: PENSION_KINDS },
+  { key: "testament.kind", label: "Typer af testamente og aftaler", module: "finance", options: TESTAMENT_KINDS },
+  { key: "testament.form", label: "Testamenteformer", module: "finance", options: TESTAMENT_FORMS },
+  { key: "category.kind", label: "Kategorityper (udgift, indtægt, overførsel)", module: "finance", options: field("category", "kind") },
+  { key: "category_rule.match_type", label: "Måder at matche kategoriregler på", module: "finance", options: field("category_rule", "match_type") },
+  { key: "policy.kind", label: "Policetyper", module: "insurance", options: POLICY_KIND },
+  { key: "claim.status", label: "Status på skadesager", module: "insurance", options: CLAIM_STATUS },
+  { key: "health_visit.kind", label: "Typer af besøg", module: "health", options: field("health_visit", "kind") },
+  { key: "health_allergy.severity", label: "Sværhedsgrader for allergier", module: "health", options: field("health_allergy", "severity") },
+  { key: "document_link.role", label: "Bilagsroller", module: "documents", options: DOC_ROLES },
+  { key: "comm_case.category", label: "Sagskategorier", module: "communication", options: COMM_CATEGORY_OPTIONS },
+  { key: "comm_case.status", label: "Status på sager", module: "communication", options: COMM_STATUS_OPTIONS },
+  { key: "comm_entry.direction", label: "Retning på henvendelser", module: "communication", options: COMM_DIRECTION_OPTIONS },
+  { key: "comm_entry.channel", label: "Kanaler", module: "communication", options: COMM_CHANNEL_OPTIONS },
+];
+
+for (const l of CODE_LISTS) registerCodeList(l.options, l.key);
+// The short labels used in the record lists share the user's names with the form's labels.
+registerCodeList(HOUSEHOLD_KINDS, "household.kind");
+registerCodeList(PAYMENT_KINDS, "payment_channel.kind");
