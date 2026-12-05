@@ -509,6 +509,19 @@ fn mobile_status(app: AppHandle) -> Option<Json> {
     app.state::<mobile::MobileServer>().status()
 }
 
+/// wry's default WebView2 arguments (mini menu and SmartScreen off, autoplay allowed).
+const WEBVIEW2_DEFAULT_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+
+/// WebView2 arguments for the main window. wry always passes its own arguments through the
+/// environment options, and the runtime then ignores `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`.
+/// msedgedriver (E2E through tauri-driver) passes `--remote-debugging-port` in that variable,
+/// so it is appended to wry's defaults. Without the variable nothing changes (None).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn webview2_browser_args(env: Option<&str>) -> Option<String> {
+    let extra = env.map(str::trim).filter(|s| !s.is_empty())?;
+    Some(format!("{WEBVIEW2_DEFAULT_ARGS} {extra}"))
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -516,6 +529,27 @@ pub fn run() {
         .manage(Dbs::default())
         .manage(mobile::MobileServer::default())
         .setup(|app| {
+            // The main window has `create: false` in tauri.conf.json and is built here, so the
+            // WebView2 arguments can be set (see `webview2_browser_args`).
+            let config = app
+                .config()
+                .app
+                .windows
+                .first()
+                .cloned()
+                .ok_or("tauri.conf.json mangler hovedvinduet")?;
+            #[allow(unused_mut)]
+            let mut builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?;
+            #[cfg(windows)]
+            if let Some(args) = webview2_browser_args(
+                std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS")
+                    .ok()
+                    .as_deref(),
+            ) {
+                builder = builder.additional_browser_args(&args);
+            }
+            builder.build()?;
+
             // Re-admit the archive folder chosen in an earlier session.
             if let Ok(p) = config_path(app.handle()) {
                 if let Ok(text) = std::fs::read_to_string(p) {
@@ -623,6 +657,19 @@ fn release_own_lock(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn webview2_args_keep_the_defaults_and_add_the_environment() {
+        assert_eq!(webview2_browser_args(None), None);
+        assert_eq!(webview2_browser_args(Some("  ")), None);
+        assert_eq!(
+            webview2_browser_args(Some("--remote-debugging-port=0")).as_deref(),
+            Some(
+                "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+                 --autoplay-policy=no-user-gesture-required --remote-debugging-port=0"
+            )
+        );
+    }
 
     #[test]
     fn plain_path_strips_the_verbatim_prefix() {

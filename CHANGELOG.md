@@ -2,6 +2,11 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.7.1 – 05.12.2026
+
+- **E2E på Windows virker igen i CI:** WebDriver kunne ikke koble sig på appen ("DevToolsActivePort file doesn't exist"), fordi WebView2 ignorerer `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, når appen selv sender browserargumenter. Appen lægger nu variablen til sine egne argumenter, når den er sat. Uden variablen er appen uændret. Trinnet i `build-windows` blokerer nu jobbet, når det fejler, så fejlen ikke længere skjules.
+- **CI:** `actions/checkout`, `actions/setup-node` og `actions/upload-artifact` er opgraderet til v7 og `pnpm/action-setup` til v6, som kører på Node 24. Advarslerne om Node.js 20 er væk.
+
 ## 0.7.0 – 05.12.2026
 
 - **Slå moduler fra:** *Indstillinger › Moduler* har en kontakt for hvert modul (Opgaver, Kalender, Bolig og inventar, Arbejdsordrer, Bil, Økonomi, Madplan, Forsikring, Helbred, Dokumenter, Kommunikation og AI-indbakke). Et slukket modul forsvinder fra menuen, overblikket, kalenderen og søgningen. Data bliver liggende og kommer frem igen, når modulet slås til. Kun en administrator kan ændre modulerne.

@@ -14,10 +14,10 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: node scripts/version.mjs
@@ -26,9 +26,9 @@ jobs:
   lint-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -65,9 +65,9 @@ jobs:
     # Pinned: webkit2gtk-driver is not available under that name on newer Ubuntu images.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -96,7 +96,7 @@ jobs:
           DISPLAY=:99 tauri-driver &
           sleep 2
           DISPLAY=:99 node apps/desktop/e2e/run-all.mjs --out ./local-data/e2e-ci
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: e2e-linux-screenshots
@@ -118,9 +118,9 @@ jobs:
             arch: x64
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -148,7 +148,7 @@ jobs:
           node packages/mcp-server/scripts/smoke.mjs "$bin" ./local-data/ci-mac
           codesign -dv --verbose=2 "$app"
           ls -l apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ppm-macos-${{ matrix.arch }}-dmg
           path: apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
@@ -158,9 +158,9 @@ jobs:
     runs-on: windows-latest
     needs: lint-test
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -176,19 +176,19 @@ jobs:
         shell: pwsh
         run: |
           Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis/*.exe | ForEach-Object { "{0}: {1:N0} bytes ({2:N2} MiB)" -f $_.Name, $_.Length, ($_.Length / 1MB) }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ppm-windows-installer
           path: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
       - name: Demo backup with synthetic data (restore it in the app)
         run: pnpm demo-backup -- --out ./local-data/demo-backup
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ppm-demo-backup
           path: local-data/demo-backup/*.zip
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ppm-mcpb
           path: packages/mcp-server/dist/ppm.mcpb
@@ -228,10 +228,9 @@ jobs:
           if ($userPath -split ";" | Where-Object { $_ -eq $dir }) { throw "PATH indeholder stadig $dir efter afinstallation" }
           "Installation, PATH, MCP-røgtest og afinstallation er OK"
       - name: E2E in the real app on Windows (WebView2, tauri-driver + msedgedriver)
-        # Experimental: on the hosted runner WebView2 does not open its DevTools port ("DevToolsActivePort
-        # file doesn't exist") even with a matching msedgedriver. Kept running so it is visible, but it
-        # does not block the installer until the cause is found (docs/STATUS.md, F1).
-        continue-on-error: true
+        # msedgedriver asks for the DevTools port through WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, which
+        # WebView2 ignores when the app passes its own arguments; the app appends the variable itself
+        # (webview2_browser_args in src-tauri/src/lib.rs). A failure here fails the job.
         shell: pwsh
         run: |
           cargo install tauri-driver --locked
@@ -248,7 +247,7 @@ jobs:
           $code = $LASTEXITCODE
           Stop-Process -Id $driver.Id -Force -ErrorAction SilentlyContinue
           if ($code -ne 0) { throw "E2E fejlede på Windows" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: e2e-windows-screenshots
