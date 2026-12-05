@@ -2,6 +2,12 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.6.0 – 04.12.2026
+
+- **Mac-udgave:** CI bygger en `.dmg` til Apple Silicon og en til Intel-Mac med `ppm-mcp`, ved hver pull request og på main. Appen er ikke signeret med et Apple-certifikat; README forklarer, hvordan den åbnes første gang (højreklik › Åbn, eller `xattr -cr /Applications/PPM.app`).
+- **Tekster på en Mac:** kryptering (FileVault), *Vis i Finder*, firewall-spørgsmålet og genvejene ⌘Z og ⌘K følger styresystemet.
+- **Mobiladgang på en Mac:** routeren genkendes også på macOS (`route` og `arp`), så mobiladgang kan starte af sig selv på et godkendt netværk.
+
 ## 0.5.0 – 04.12.2026
 
 - **Kolonnefiltre i stedet for rullelister:** *Kommunikation* har ikke længere rullelisterne *Status* og *Instans eller kontakt*. Standardvisningen filtrerer kolonnen *Status* til åbne og afventende sager (*Nulstil filtre* viser også de afsluttede), og den nye kolonne *Kontakter* viser instansen og alle kontakter på sagen og kan filtreres. *Genstande* har fået kolonnerne *Ejere* (personer og husstand) og *Bolig* i stedet for rullelisterne *Ejer* og *Bolig*. *Gaver* har kolonnerne *Givet / fået* og *Person* i stedet for rullelisterne, og året vælges i kolonnen *Dato*. Opsummeringen pr. person følger året, og et klik på en person filtrerer listen.
@@ -34,7 +40,6 @@ Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`
 
 Ændringerne fra 03.12.2026. Installere bygget den dag viste stadig 0.2.2.
 
-- **Mac-udgave:** CI bygger en `.dmg` til Apple Silicon og en til Intel-Mac med `ppm-mcp`. Appen er ikke signeret med et Apple-certifikat; README forklarer, hvordan den åbnes første gang. Teksterne om kryptering, Finder og firewall følger styresystemet, og mobiladgang genkender også routeren på en Mac.
 - **Visninger i tabellerne, som i SharePoint:** knappen med kolonneikonet i tabellens øverste højre hjørne viser, skjuler og flytter kolonner. Træk i en kolonneoverskrift for at flytte den, og i dens højre kant for at ændre bredden (dobbeltklik giver automatisk bredde). *Gem som ny visning* gemmer kolonnerne, bredderne, sorteringen og filtrene under et navn, og visningen kan vælges igen fra samme knap. Visningerne gemmes pr. bruger og pr. tabel i arkivet, og den sidst valgte åbner næste gang. Ændringer i kolonnerne, der ikke er gemt, huskes på denne computer.
 - **Husstand som ejer og adresse på husstande:** under *Ejere* på en genstand eller komponent kan en hel husstand vælges i stedet for eller sammen med personer. Husstanden vises i genstandslisten, og filteret *Ejer* kan vælge den. Husstande har fået feltet *Adresse* under *Lister › Husstande* (migration 0027).
 - **Statuslinje med zoom, version og udskrift:** nederst i vinduet er der nu en statuslinje som i Office. Til venstre står programversionen. Til højre kan hele brugerfladen zoomes fra 50 til 200 % med skyderen, knapperne − og +, procentmenuen, Ctrl + / Ctrl − / Ctrl 0 eller Ctrl + musehjul. Zoomniveauet huskes på computeren.

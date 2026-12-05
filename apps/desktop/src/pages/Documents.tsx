@@ -21,6 +21,7 @@ import {
 } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { openFolder, pickFiles } from "../platform/tauri";
+import { isMac } from "../platform/os";
 import { formatBytes, formatDateTime } from "../lib/format";
 import { DocumentFileActions } from "../components/DocumentFileActions";
 import { DocumentPreview } from "../components/DocumentPreview";
@@ -159,7 +160,7 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
           Træk PDF-filer, billeder eller mails ind hvor som helst i vinduet – eller læg dem i arkivets mappe <code>indbakke</code>. Alt, der lægges i indbakken, kommer i importkøen.
         </span>
         <TextIconButton icon={FolderOpen} onClick={openInbox}>
-          Åbn indbakken i Stifinder
+          Åbn indbakken i {isMac() ? "Finder" : "Stifinder"}
         </TextIconButton>
       </div>
       {inbox.unsupported.length > 0 && (
