@@ -34,7 +34,7 @@ import {
   interestOverview,
   INTEREST_DEDUCTION_KEY,
   listPaymentChannels,
-  paymentKindLabel,
+  PAYMENT_KINDS,
   type PaymentChannelRow,
   datePeriods,
   fixedCostsWithLoans,
@@ -1448,7 +1448,7 @@ function Accounts() {
             <button className="link" onClick={() => setEditChannel(c as unknown as Row)}>
               {c.name}
             </button>
-            <span className="chip small">{paymentKindLabel(c.kind)}</span>
+            <span className="chip small">{optionLabel(PAYMENT_KINDS, c.kind)}</span>
             <span className="muted small">{c.used > 0 ? `${c.used} faste udgifter` : "Ikke i brug"}</span>
           </li>
         ))}
@@ -1460,7 +1460,7 @@ function Accounts() {
       <ul className="plain accounts">
         {(q.data ?? []).map((a) => (
           <li key={String(a.id)} className="panel">
-            <div className="line">
+            <div className="line with-file-actions">
               <strong>{String(a.name)}</strong>
               <span className="muted">{String(a.bank ?? "")}</span>
               <span className="muted">{a.last4 ? `…${a.last4}` : ""}</span>

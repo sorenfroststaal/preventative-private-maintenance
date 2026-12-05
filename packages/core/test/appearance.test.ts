@@ -17,6 +17,13 @@ import {
 import { ctxFor, newArchive } from "./helpers";
 
 describe("appearance: light/dark mode and custom colours", () => {
+  it("Kommunikation has a colour that can be changed like every other module (review 05.12.2026)", () => {
+    expect(DEFAULT_THEME_COLORS.light.communication).toBe("#0e6e6e");
+    expect(DEFAULT_THEME_COLORS.dark.communication).toBe("#7fd6d2");
+    const a = normalizeAppearance({ mode: "light", colors: { light: { communication: "#123456" }, dark: {} } });
+    expect(a.colors.light.communication).toBe("#123456");
+  });
+
   it("normalizes hex colours", () => {
     expect(normalizeHex("#ABC")).toBe("#aabbcc");
     expect(normalizeHex(" #1F5E54 ")).toBe("#1f5e54");

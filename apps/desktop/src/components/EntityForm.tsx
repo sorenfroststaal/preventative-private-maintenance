@@ -1,3 +1,4 @@
+import { codeOptions } from "../lib/codeListStore";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -265,7 +266,7 @@ function Input({ id, f, value, onChange, values }: { id: string; f: FieldDef; va
       return (
         <select id={id} value={value} required={f.required} onChange={(e) => onChange(e.target.value)}>
           <option value="">{emptyChoice(f.required)}</option>
-          {f.options!.map(([k, l]) => (
+          {codeOptions(f.options!, value).map(([k, l]) => (
             <option key={k} value={k}>
               {l}
             </option>

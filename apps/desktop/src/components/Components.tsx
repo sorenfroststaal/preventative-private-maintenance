@@ -17,7 +17,6 @@ import {
   locationsWithProperty,
   moveItem,
   moveItems,
-  STOCK_STATUSES,
   textListValues,
   undoMoves,
   consumeComponent,
@@ -43,12 +42,14 @@ import { useRecordIcons } from "./RecordIcon";
 import { RowThumb, useThumbnails } from "./RowThumb";
 import { COMPONENT_FIELDS } from "../lib/entityFields";
 import { formatDate, formatMoney } from "../lib/format";
-import { optionLabel, WO_STATUS } from "../lib/entityFields";
+import { COMPONENT_ROLE_OPTIONS, optionLabel, STOCK_OPTIONS, WO_STATUS } from "../lib/entityFields";
+import { codeOptions } from "../lib/codeListStore";
 import { CHOOSE_LABEL, NONE_LABEL } from "../lib/choices";
 import { SelectionBar } from "./Selection";
 
-const roleLabel = (r: unknown) => COMPONENT_ROLES.find(([k]) => k === r)?.[1] ?? "";
-const stockLabel = (s: unknown) => STOCK_STATUSES.find(([k]) => k === s)?.[1] ?? "";
+// Names follow Lister › Faste værdier (Komponentroller, Lagerstatus).
+const roleLabel = (r: unknown) => (r ? optionLabel(COMPONENT_ROLE_OPTIONS, r) : "");
+const stockLabel = (s: unknown) => (s ? optionLabel(STOCK_OPTIONS, s) : "");
 const usable = (c: Row) =>
   (c.component_role === "spare_part" || c.component_role === "consumable") &&
   (c.stock_status ?? "in_stock") === "in_stock" &&
@@ -1142,7 +1143,7 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
         }}
       >
         <option value="">Rolle…</option>
-        {COMPONENT_ROLES.map(([k, l]) => (
+        {codeOptions(COMPONENT_ROLE_OPTIONS).map(([k, l]) => (
           <option key={k} value={k}>
             {l}
           </option>
@@ -1162,7 +1163,7 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
         }}
       >
         <option value="">Lager…</option>
-        {STOCK_STATUSES.map(([k, l]) => (
+        {codeOptions(STOCK_OPTIONS).map(([k, l]) => (
           <option key={k} value={k}>
             {l}
           </option>

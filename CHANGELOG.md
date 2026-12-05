@@ -2,6 +2,14 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.7.0 – 05.12.2026
+
+- **Slå moduler fra:** *Indstillinger › Moduler* har en kontakt for hvert modul (Opgaver, Kalender, Bolig og inventar, Arbejdsordrer, Bil, Økonomi, Madplan, Forsikring, Helbred, Dokumenter, Kommunikation og AI-indbakke). Et slukket modul forsvinder fra menuen, overblikket, kalenderen og søgningen. Data bliver liggende og kommer frem igen, når modulet slås til. Kun en administrator kan ændre modulerne.
+- **Alle rullelister kan rettes under Lister:** den nye fane *Faste værdier* samler de rullelister, hvis værdier programmet selv bruger (fx status på arbejdsordrer, policetyper, perioder og bilagsroller). Hver værdi kan få sit eget navn og skjules i rullelisterne. Navnet bruges overalt, også i tabeller og filtre.
+- **Butiksafdelinger** på indkøbslisten er en liste under *Lister*, så du kan tilføje og omdøbe afdelinger.
+- **Afstand:** en værktøjslinje (fx *Periode* i *Økonomi › Overblik*) og kortet eller tabellen under den rører ikke længere hinanden. Det gælder også Pension, rum under en bolig og madplanens dage.
+- **Rettelser:** kantlinjerne i *Udgifter pr. kategori* flugter igen. *+ Betalingskanal* under Konti står ude til højre. Farven for Kommunikation kan nu ændres under *Udseende* (før var feltet tomt, og valget blev ikke gemt).
+
 ## 0.6.0 – 04.12.2026
 
 - **Mac-udgave:** CI bygger en `.dmg` til Apple Silicon og en til Intel-Mac med `ppm-mcp`, ved hver pull request og på main. Appen er ikke signeret med et Apple-certifikat; README forklarer, hvordan den åbnes første gang (højreklik › Åbn, eller `xattr -cr /Applications/PPM.app`).

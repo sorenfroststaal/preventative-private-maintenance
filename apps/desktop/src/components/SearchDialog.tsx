@@ -6,6 +6,7 @@ import { useSession } from "../app/session";
 import { Modal } from "./ui";
 import { ModuleIcon } from "./visual";
 import { uiModuleOf } from "../lib/modules";
+import { useModuleOn } from "../lib/moduleSwitches";
 import { routeFor } from "../lib/routes";
 import { MODULE_LABELS } from "../lib/format";
 
@@ -35,8 +36,11 @@ export function SearchDialog({ onClose }: { onClose(): void }) {
     return () => clearTimeout(t);
   }, [q]);
   const hits = useQuery({ queryKey: ["search", debounced], queryFn: () => search(archive.db, debounced, { limit: 50 }), enabled: debounced.trim().length > 0 });
+  // Hits in modules that are switched off (Indstillinger › Moduler) are left out.
+  const on = useModuleOn();
+  const shown = (hits.data ?? []).filter((h) => on(h.module));
   const groups = new Map<string, SearchHit[]>();
-  for (const h of hits.data ?? []) groups.set(h.module, [...(groups.get(h.module) ?? []), h]);
+  for (const h of shown) groups.set(h.module, [...(groups.get(h.module) ?? []), h]);
   const go = (h: SearchHit) => {
     navigate(route(h));
     onClose();
@@ -50,10 +54,10 @@ export function SearchDialog({ onClose }: { onClose(): void }) {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && hits.data?.[0]) go(hits.data[0]);
+          if (e.key === "Enter" && shown[0]) go(shown[0]);
         }}
       />
-      {debounced && hits.data?.length === 0 && <p className="muted">Ingen resultater.</p>}
+      {debounced && hits.data && shown.length === 0 && <p className="muted">Ingen resultater.</p>}
       {[...groups.entries()].map(([module, list]) => (
         <div key={module}>
           <h3 className="with-icon">

@@ -5,6 +5,7 @@ import { createTask, deleteLink, documentsFor, getHistory, importDocument, linkD
 import { errorText, useSession } from "../app/session";
 import { pickFiles } from "../platform/tauri";
 import { DOC_ROLES, optionLabel } from "../lib/entityFields";
+import { codeOptions } from "../lib/codeListStore";
 import { describeRecurrence, formatDate, formatMoney } from "../lib/format";
 import { parseRecurrence } from "@ppm/core";
 import { Modal, Empty } from "./ui";
@@ -25,7 +26,7 @@ export function DocumentsTab({ targetType, targetId, roles }: { targetType: DocT
   const [linking, setLinking] = useState(false);
   const [role, setRole] = useState(roles?.[0] ?? "receipt");
   const docs = useQuery({ queryKey: ["documents", "for", targetType, targetId], queryFn: () => documentsFor(session.archive.db, targetType, targetId) });
-  const roleOptions = DOC_ROLES.filter(([k]) => !roles || roles.includes(k));
+  const roleOptions = codeOptions(DOC_ROLES).filter(([k]) => !roles || roles.includes(k));
   const refresh = () => qc.invalidateQueries({ queryKey: ["documents"] }).then(() => qc.invalidateQueries({ queryKey: ["dashboard"] }));
 
   async function importAndLink() {
