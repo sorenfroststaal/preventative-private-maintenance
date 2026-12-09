@@ -11,6 +11,10 @@ Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`
 - **Nyt modul Eksport:** et nyt punkt i menuen. *Eksportér hele PPM til Excel* laver én Excel-fil med et oversigtsark og et ark for hver tabel. Når en række henviser til en anden tabel (fx en genstands rum, en posterings kategori eller et dokuments genstand), står der navnet, og du kan klikke dig hen til rækken. Beløb står i kroner og datoer som datoer. Du kan få alle dokumenter kopieret med til en mappe, du selv vælger, og Excel-filen linker til dem. Du kan også eksportere én bestemt liste som Excel, CSV eller JSON, og *Alt som JSON* og kalenderen (ICS) er flyttet hertil.
 - **Eksportér til Excel fra en tabel:** hver tabels visningsmenu har *Eksportér til Excel*, som gemmer tabellen præcis som du ser den (de viste kolonner, sorteret og filtreret) i arkivets mappe *eksport*. Det gælder fx posteringer og listerne under *Lister*.
 
+## 0.10.1 – 09.12.2026
+
+- **E2E på Windows er stabil igen i CI:** `build-windows` fejlede af og til, fordi appen ikke kom op i et E2E-script: enten kunne WebDriver ikke koble sig på WebView2 ("unable to connect to renderer"), eller vinduet nåede aldrig login-skærmen. Scripts starter nu appen gennem en fælles hjælper, der i CI lukker en app tilbage fra det forrige script, venter op til 45 sekunder på appens første skærm og prøver igen op til tre gange, hvis appen ikke starter. Fejl efter den første skærm prøves aldrig igen, så rigtige fejl stadig fejler jobbet. Appen selv er uændret.
+
 ## 0.10.0 – 09.12.2026
 
 - **AI kan foreslå kreditor og debitor på posteringer:** et forslag fra Claude, Codex eller en anden AI-forbindelse kan nu sætte kreditor (den, der modtager pengene), debitor (den, der betaler) og husstand på en postering, ikke kun kategori og note. Kreditor og debitor kan være en virksomhed eller en person, også en virksomhed, der oprettes i samme forslag. Vælges en person, fjernes en tidligere virksomhed og omvendt, ligesom i appen. Forslaget skal stadig godkendes i AI-indbakken.

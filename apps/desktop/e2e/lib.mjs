@@ -4,9 +4,10 @@
 //
 //   PPM_APP=<path to ppm-desktop>   default: the release build for this platform
 //   PPM_WEBDRIVER=<url>             default: http://127.0.0.1:4444
+import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 /** Where the desktop app reads config.json (same rule as the app and ppm-mcp). */
 export function appConfigDir() {
@@ -41,8 +42,7 @@ export async function startApp({ archive, shots }) {
     results.push({ name, ok, detail });
     console.log(`${ok ? "OK  " : "FEJL"} ${name}${detail ? ` – ${detail}` : ""}`);
   }
-  const session = await wd("POST", "/session", { capabilities: { alwaysMatch: { "tauri:options": { application: appPath() } } } });
-  const sid = session.sessionId;
+  const sid = await openSession(wd, sleep);
   const S = (p) => `/session/${sid}${p}`;
   async function find(xpath, timeout = 8000) {
     const end = Date.now() + timeout;
@@ -111,4 +111,65 @@ export async function startApp({ archive, shots }) {
     process.exit(failed.length ? 1 : 0);
   }
   return { wd, S, find, click, type, js, bodyText, shot, has, waitText, step, sleep, results, configDir, login, finish };
+}
+
+// The text the app shows while it opens the archive (App.tsx, step "loading").
+const LOADING_TEXT = "Indlæser…";
+
+/**
+ * Starts the app through WebDriver and waits until it has rendered its first real screen.
+ * On the Windows runner, WebView2 now and then fails to start ("unable to connect to renderer")
+ * or the window stays blank/loading, usually because the previous script's app or its WebView2
+ * processes have not exited yet. That is the test infrastructure, not the app: kill leftovers and
+ * try again, at most three times. Failures after the first screen are never retried.
+ */
+async function openSession(wd, sleep, attempts = 3) {
+  let lastError;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    killLeftoverApp();
+    let sid;
+    try {
+      const session = await wd("POST", "/session", { capabilities: { alwaysMatch: { "tauri:options": { application: appPath() } } } });
+      sid = session.sessionId;
+      const screen = await waitForFirstScreen(wd, sid, sleep);
+      if (screen.ok) return sid;
+      lastError = new Error(`appen viste ikke sin første skærm inden for tiden (sidste tekst: ${JSON.stringify(screen.text)})`);
+    } catch (err) {
+      lastError = err;
+    }
+    if (sid) await wd("DELETE", `/session/${sid}`).catch(() => undefined);
+    if (attempt < attempts) {
+      console.log(`Start af appen mislykkedes (forsøg ${attempt}/${attempts}): ${lastError.message.split("\n")[0]} – prøver igen`);
+      await sleep(3000);
+    }
+  }
+  throw lastError;
+}
+
+/** ok once the page has visible text other than the loading text; on timeout, the last text seen. */
+async function waitForFirstScreen(wd, sid, sleep, timeout = 45_000) {
+  const end = Date.now() + timeout;
+  let text = "";
+  while (Date.now() < end) {
+    text = await wd("POST", `/session/${sid}/execute/sync`, {
+      script: "return document.readyState === 'complete' && document.body ? document.body.innerText.trim() : ''",
+      args: [],
+    }).catch(() => "");
+    if (text && text !== LOADING_TEXT) {
+      // Let the screen settle (the archive lock check and the user list load right after).
+      await sleep(500);
+      return { ok: true, text };
+    }
+    await sleep(250);
+  }
+  return { ok: false, text };
+}
+
+/**
+ * Windows CI only: end an app (and its WebView2 children) left over from the previous script.
+ * Never locally, where the same image name may be the person's own running PPM.
+ */
+function killLeftoverApp() {
+  if (process.platform !== "win32" || !process.env.CI) return;
+  spawnSync("taskkill", ["/F", "/T", "/IM", basename(appPath())], { stdio: "ignore" });
 }
