@@ -7,7 +7,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { strFromU8, unzipSync } from "fflate";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createArchive, createEntity, createUser, getTableViews, localDate, makeCtx, type Archive, type Env, type PublicUser } from "@ppm/core";
@@ -30,7 +31,7 @@ beforeAll(async () => {
   archive = await createArchive(env, join(mkdtempSync(join(tmpdir(), "ppm-views-")), "arkiv"), { appVersion: "test" });
   const ctx = makeCtx(env, archive.db, null, "ui");
   const { user: u } = await createUser(ctx, { name: "Anne", isAdmin: true });
-  user = { id: String(u.id), name: "Anne", is_admin: 1, has_pin: false };
+  user = { id: String(u.id), name: "Anne", is_admin: 1, has_pin: false, pin_length: null };
   const c = makeCtx(env, archive.db, user.id, "ui");
   await createEntity(c, "work_order", { title: "Vis A-service", kind: "service", reported_date: "2026-01-10", status: "registered", cost_minor: 50_000 });
   await createEntity(c, "work_order", { title: "Vis B-reparation", kind: "repair", reported_date: "2026-03-10", status: "invoiced", cost_minor: 120_000 });
@@ -197,5 +198,23 @@ describe("table views", () => {
     expect(within(menu).getByRole("radio", { name: "Standard" })).toBeChecked();
     expect(titles(table)).toHaveLength(2);
     expect(await getTableViews(archive.db, user.id, "work_orders")).toEqual({ views: [], active: null });
+  });
+
+  it("Eksportér til Excel saves the table as shown: visible columns, sorted, filtered (wish 09.12.2026)", async () => {
+    const table = await workOrders();
+    const menu = openViews(table);
+    fireEvent.click(within(menu).getByRole("checkbox", { name: "Vis Mål" }));
+    fireEvent.click(within(menu).getByRole("button", { name: "Eksportér til Excel" }));
+    const status = await within(menu).findByRole("status");
+    expect(status.textContent).toMatch(/^2 rækker er gemt i /);
+    const path = status.textContent!.replace(/^2 rækker er gemt i /, "");
+    expect(path).toMatch(/Arbejdsordrer-\d{8}\.xlsx$/);
+    const files = unzipSync(new Uint8Array(readFileSync(path)));
+    const xml = strFromU8(files["xl/worksheets/sheet1.xml"]!);
+    expect(xml).toContain("Vis A-service");
+    expect(xml).toContain("Vis B-reparation");
+    expect(xml).not.toContain(">Mål<");
+    // The price is a number in Excel, not the text "500,00 kr.".
+    expect(xml).toMatch(/<c r="[A-Z]+\d+"><v>500<\/v><\/c>/);
   });
 });

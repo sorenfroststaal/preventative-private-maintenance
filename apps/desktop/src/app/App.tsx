@@ -28,8 +28,19 @@ type State =
   | { step: "stale_lock"; path: string; message: string }
   | { step: "locked"; path: string; message: string }
   | { step: "first_user"; archive: Archive }
-  | { step: "login"; archive: Archive; users: PublicUser[] }
+  | { step: "login"; archive: Archive; users: PublicUser[]; initialUserId: string | null }
   | { step: "ready"; archive: Archive; user: PublicUser };
+
+/**
+ * What follows opening an archive: at start-up the automatic sign-in account goes straight in when it
+ * has no PIN. Otherwise the sign-in screen shows that account (ready for its PIN) or the last one used.
+ * After "Skift bruger" (startup false) the screen is always shown.
+ */
+export function startScreen(users: PublicUser[], cfg: AppConfig, startup: boolean): { signIn: PublicUser } | { initialUserId: string | null } {
+  const auto = users.find((u) => u.id === cfg.autoLoginUserId);
+  if (startup && auto && !auto.has_pin) return { signIn: auto };
+  return { initialUserId: auto?.id ?? cfg.lastUserId ?? null };
+}
 
 export function App() {
   const [env, setEnv] = useState<Env | null>(null);
@@ -38,10 +49,16 @@ export function App() {
   const [state, setState] = useState<State>({ step: "loading" });
   const queryClient = useMemo(() => createQueryClient(), []);
 
-  const afterOpen = useCallback(async (archive: Archive) => {
+  /**
+   * After opening an archive or signing out. At start-up the automatic sign-in account (chosen under
+   * Indstillinger) goes straight in when it has no PIN; with a PIN it is shown first, ready for the code.
+   */
+  const afterOpen = useCallback(async (archive: Archive, cfg: AppConfig, startup: boolean) => {
     const users = await listUsers(archive.db);
-    if (users.length === 0) setState({ step: "first_user", archive });
-    else setState({ step: "login", archive, users });
+    if (users.length === 0) return setState({ step: "first_user", archive });
+    const start = startScreen(users, cfg, startup);
+    if ("signIn" in start) return setState({ step: "ready", archive, user: start.signIn });
+    setState({ step: "login", archive, users, initialUserId: start.initialUserId });
   }, []);
 
   const open = useCallback(
@@ -54,7 +71,7 @@ export function App() {
         await writeConfig(next);
         setConfig(next);
         queryClient.clear();
-        await afterOpen(archive);
+        await afterOpen(archive, next, true);
       } catch (err) {
         if (err instanceof ArchiveError && err.code === "stale_lock") {
           setState({ step: "stale_lock", path, message: err.message });
@@ -155,12 +172,8 @@ export function App() {
         <Login
           archive={state.archive}
           users={state.users}
-          lastUserId={config.lastUserId ?? null}
+          initialUserId={state.initialUserId}
           onLogin={(u) => login(state.archive, u)}
-          onSwitchArchive={async () => {
-            await state.archive.close();
-            setState({ step: "welcome" });
-          }}
         />
       );
     case "ready": {
@@ -171,7 +184,15 @@ export function App() {
         archive,
         user,
         ctx: () => buildCtx(env, archive, user),
-        logout: () => void afterOpen(archive),
+        logout: () => void afterOpen(archive, config, false),
+        autoLogin: {
+          userId: config.autoLoginUserId ?? null,
+          set: async (userId) => {
+            const next = { ...config, autoLoginUserId: userId };
+            await writeConfig(next);
+            setConfig(next);
+          },
+        },
         closeArchive: async () => {
           await archive.close();
           queryClient.clear();

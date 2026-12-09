@@ -39,6 +39,8 @@ const MAX_ENTRIES = 300;
 /** The view button's controls: columns shown, their order and width, and the saved views (SharePoint-like). */
 export interface TableViewControl {
   columns: { key: string; label: string }[];
+  /** The table as shown (visible columns in order, sorted and filtered), for "Eksportér til Excel". */
+  sheet(): { columns: { label: string; type?: string; num?: boolean }[]; rows: string[][] };
   /** Every column key in display order (hidden ones too). */
   order: string[];
   visible: string[];
@@ -247,6 +249,10 @@ export function useColumnTable<T>(
 
   const view: TableViewControl = {
     columns: columns.map((c) => ({ key: c.key, label: c.label })),
+    sheet: () => {
+      const cols = visible.map((k) => columns.find((c) => c.key === k)!).filter(Boolean);
+      return { columns: cols.map((c) => ({ label: c.label, type: c.type, num: c.num })), rows: shown.map((r) => cols.map((c) => c.text(r))) };
+    },
     order,
     visible,
     widths,

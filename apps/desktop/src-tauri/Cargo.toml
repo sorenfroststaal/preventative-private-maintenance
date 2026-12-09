@@ -1,6 +1,6 @@
 [package]
 name = "ppm-desktop"
-version = "0.9.0"
+version = "0.10.0"
 description = "Preventative Private Maintenance"
 license = "MIT"
 edition = "2021"

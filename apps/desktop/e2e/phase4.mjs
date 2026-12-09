@@ -14,7 +14,7 @@ import { startApp } from "./lib.mjs";
 
 const archive = resolve(process.argv[2] ?? "./local-data/e2e");
 const shots = resolve(process.argv[3] ?? "./local-data/screens");
-const { wd, S, click, type, js, shot, has, waitText, step, sleep, finish } = await startApp({ archive, shots });
+const { wd, S, click, type, js, shot, has, waitText, step, sleep, finish, login } = await startApp({ archive, shots });
 // A synthetic receipt photo in the watched inbox; the app imports it and runs OCR in the background.
 mkdirSync(join(archive, "indbakke"), { recursive: true });
 copyFileSync(resolve("fixtures/ocr/kvittering-syntetisk.png"), join(archive, "indbakke", "kvittering-foto.png"));
@@ -23,8 +23,7 @@ try {
   await wd("POST", S("/window/rect"), { width: 1440, height: 1000 }).catch(() => undefined);
   await sleep(1500);
   if (await has("Fjern låsen og åbn")) await click("//button[normalize-space()='Fjern låsen og åbn']");
-  await click("//label[contains(., 'Anna Eksempel')]");
-  await click("//button[normalize-space()='Fortsæt']");
+  await login("Anna Eksempel");
   step("Login", await waitText("Overblik"));
   step("Billedet i indbakken importeres", await waitText("kvittering-foto.png er importeret", 15000));
   await click("//nav//a[contains(., 'Dokumenter')]");
