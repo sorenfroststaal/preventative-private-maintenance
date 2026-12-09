@@ -13,6 +13,7 @@ Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`
 - **Ny postering:** knappen *Ny postering* opretter en postering i hånden (fx en kontant betaling) med konto, dato, tekst, beløb, kategori og note. Den bliver aldrig regnet som en dublet, når du senere importerer et kontoudtog.
 - **Tidslinjen på Overblik:** forklaringerne for søjleserier (fx *Udførte opgaver* og *Opgaver med frist*) blev beskåret, fordi de arvede designet fra en statuslinje. Det er rettet, så de ser ud som de andre. Fluebenet *Skjul kategorier uden punkter* øverst fjerner serier, der ikke har noget i perioden, fra grafen, tabellen og forklaringen (gemmes med visningen). Ved siden af periodeknapperne kan du vælge en *Fra*- og *Til*-dato.
 - **Fra- og til-dato i Økonomi › Overblik:** ud over 6, 12 og 24 måneder kan du vælge en fra- og en til-dato for graferne (indtægter og udgifter, madbudget og historik pr. kategori).
+- **Mærke i genstandstabellen:** *Bolig og inventar › Genstande* har fået kolonnen *Mærke* lige efter *Navn* (for biler vises bilens mærke). Den kan sorteres og filtreres som de andre kolonner.
 - **Åbn mappe i Eksport:** ved eksportmappen og dokumentmappen er der en knap *Åbn mappe*, som åbner mappen i Stifinder (Finder på Mac).
 
 ## 0.12.0 – 09.12.2026

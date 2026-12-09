@@ -754,6 +754,21 @@ describe("phase 2b.9 – rendered components", () => {
     await archive.db.execute("UPDATE vehicle SET archived_at = ? WHERE id = ?", [env.clock.nowIso(), String(car.id)]);
   });
 
+  it("inventory: the items table has a Mærke column (09.12.2026)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const item = await createEntity(ctx, "item", { name: "Maerke-adapter", brand: "Maerkefirma" });
+    const car = await createEntity(ctx, "vehicle", { name: "Maerkebil", make: "Bilmaerke" });
+    renderAt("/bolig");
+    await settle("Bolig og inventar");
+    const table = (await screen.findByText("Maerke-adapter")).closest("table")!;
+    const heads = within(table).getAllByRole("columnheader").map((h) => h.textContent?.trim());
+    expect(heads.indexOf("Mærke")).toBe(heads.indexOf("Navn") + 1);
+    expect(within(screen.getByText("Maerke-adapter").closest("tr")!).getByText("Maerkefirma")).toBeInTheDocument();
+    expect(within(screen.getByText("Maerkebil").closest("tr")!).getByText("Bilmaerke")).toBeInTheDocument();
+    await archive.db.execute("UPDATE vehicle SET archived_at = ? WHERE id = ?", [env.clock.nowIso(), String(car.id)]);
+    await archive.db.execute("UPDATE item SET archived_at = ? WHERE id = ?", [env.clock.nowIso(), String(item.id)]);
+  });
+
   it("phase 4.4: an item with a receipt that has text shows a banner; confirming fills price, date and vendor", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const item = await createEntity(ctx, "item", { name: "Kaffemaskine" });

@@ -122,6 +122,8 @@ function Items() {
   const isCar = (i: Row) => i[VEHICLE_ROW] === true;
   const columns: ColumnDef<Row>[] = [
     { key: "name", label: "Navn", text: (i) => String(i.name ?? "") },
+    // Brand (item.brand; a car's make), ønske 09.12.2026.
+    { key: "brand", label: "Mærke", text: (i) => String((isCar(i) ? i.make : i.brand) ?? "") },
     { key: "owners", label: "Ejere", text: (i) => (isCar(i) ? "" : ownerNames(i).join(", ")), group: (i) => (isCar(i) ? [] : ownerNames(i)) },
     { key: "property", label: "Bolig", text: (i) => (isCar(i) ? "" : (propertyOf.data?.get(String(i.id)) ?? "")) },
     { key: "location", label: "Placering", text: (i) => (isCar(i) ? "" : (locName.get(String(i.location_id)) ?? "")) },
@@ -215,6 +217,7 @@ function Items() {
                         <span className="small muted">Bil{i.registration ? ` · ${String(i.registration)}` : ""}</span>
                       </span>
                     </td>
+                    <td>{i.make ? String(i.make) : <span className="muted">–</span>}</td>
                     <td />
                     <td />
                     <td />
@@ -249,6 +252,7 @@ function Items() {
                       <DeadlineBadges item={i} />
                     </span>
                   </td>
+                  <td>{i.brand ? String(i.brand) : <span className="muted">–</span>}</td>
                   <td>
                     {ownerHouseholds.data?.get(String(i.id)) && <span className="tx-party household">{ownerHouseholds.data.get(String(i.id))!.name}</span>}
                     {(owners.data?.get(String(i.id)) ?? []).length > 0 && (
