@@ -12,6 +12,7 @@ import {
   setTransactionItem,
   setTransactionParties,
   setTransactionsItem,
+  itemTransactions,
   setTransactionsParties,
   timelineData,
   transactionItemOptions,
@@ -220,5 +221,27 @@ describe("persons and component on several transactions at once (ønske 09.12.20
     items = await transactionItems(archive.db);
     expect(items.get(T("t1"))).toBeUndefined();
     expect(items.get(T("t2"))).toBeUndefined();
+  });
+});
+
+describe("the Posteringer tab of an item (ønske 09.12.2026)", () => {
+  it("lists the transactions chosen on the item or on its components, newest first", async () => {
+    const { ctx, archive } = await setup();
+    const printer = String((await createEntity(ctx, "item", { name: "Printer" })).id);
+    const hotend = String((await createEntity(ctx, "item", { name: "Dyse", parent_item_id: printer, component_role: "part" })).id);
+    const other = String((await createEntity(ctx, "item", { name: "Lampe" })).id);
+    await setTransactionsItem(ctx, [T("t1")], printer);
+    await setTransactionsItem(ctx, [T("t3")], hotend);
+    await setTransactionsItem(ctx, [T("t2")], other);
+    const list = await itemTransactions(archive.db, printer);
+    expect(list.map((r) => [back(r.id), r.component_label])).toEqual([
+      ["t3", "Printer › Dyse"],
+      ["t1", null],
+    ]);
+    expect(list[1]).toMatchObject({ amount_minor: -50000, account_name: "Lønkonto", category_name: "Dagligvarer" });
+    expect((await itemTransactions(archive.db, hotend)).map((r) => [back(r.id), r.component_label])).toEqual([["t3", null]]);
+    // Removing the component from the transaction removes it from the tab.
+    await setTransactionsItem(ctx, [T("t3")], null);
+    expect((await itemTransactions(archive.db, printer)).map((r) => back(r.id))).toEqual(["t1"]);
   });
 });

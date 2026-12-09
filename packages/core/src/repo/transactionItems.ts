@@ -122,3 +122,42 @@ export async function setTransactionsItem(ctx: Ctx, transactionIds: string[], it
     return ids.length;
   });
 }
+
+export interface ItemTransaction {
+  id: string;
+  booking_date: string;
+  text: string;
+  amount_minor: number;
+  account_name: string | null;
+  category_name: string | null;
+  note: string | null;
+  /** The item the transaction is chosen on: the item itself or one of its components. */
+  item_id: string;
+  /** "Printer › Dyse" when the transaction is on a component, otherwise null. */
+  component_label: string | null;
+}
+
+/**
+ * The transactions that have this item, or one of its components (any depth), chosen in the Komponent
+ * column on Posteringer: the Posteringer tab of an item (ønske 09.12.2026). Newest first.
+ */
+export async function itemTransactions(db: DbAdapter, itemId: string): Promise<ItemTransaction[]> {
+  const rows = await db.select<Omit<ItemTransaction, "component_label">>(
+    `WITH RECURSIVE tree(id) AS (
+       SELECT ? UNION SELECT i.id FROM item i JOIN tree ON i.parent_item_id = tree.id
+     )
+     SELECT t.id, t.booking_date, t.text, t.amount_minor, a.name AS account_name, c.name AS category_name, t.note, l.target_id AS item_id
+       FROM transaction_link l
+       JOIN tree ON tree.id = l.target_id
+       JOIN bank_transaction t ON t.id = l.transaction_id
+       LEFT JOIN account a ON a.id = t.account_id
+       LEFT JOIN category c ON c.id = t.category_id
+      WHERE l.target_type = 'item'
+      ORDER BY t.booking_date DESC, t.text`,
+    [itemId],
+  );
+  if (!rows.length) return [];
+  const labels = new Map<string, string>();
+  for (const list of (await transactionItems(db)).values()) for (const i of list) if (i.type === "item") labels.set(i.id, i.label);
+  return rows.map((r) => ({ ...r, component_label: r.item_id === itemId ? null : (labels.get(r.item_id) ?? null) }));
+}

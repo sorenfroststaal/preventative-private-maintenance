@@ -17,6 +17,7 @@ import {
   addDays,
   createArchive,
   createEntity,
+  setTransactionsItem,
   disposeItems,
   createRecipe,
   createGift,
@@ -767,6 +768,29 @@ describe("phase 2b.9 – rendered components", () => {
     expect(within(screen.getByText("Maerkebil").closest("tr")!).getByText("Bilmaerke")).toBeInTheDocument();
     await archive.db.execute("UPDATE vehicle SET archived_at = ? WHERE id = ?", [env.clock.nowIso(), String(car.id)]);
     await archive.db.execute("UPDATE item SET archived_at = ? WHERE id = ?", [env.clock.nowIso(), String(item.id)]);
+  });
+
+  it("inventory: an item's Posteringer tab lists the transactions that have it as Komponent (09.12.2026)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const acc = await createEntity(ctx, "account", { name: "Itemtx-konto" });
+    const printer = await createEntity(ctx, "item", { name: "Itemtx-printer" });
+    const nozzle = await createEntity(ctx, "item", { name: "Itemtx-dyse", parent_item_id: String(printer.id), component_role: "part" });
+    const t1 = await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: "2026-11-02", text: "Itemtx køb af printer", amount_minor: -393_100, dedupe_hash: "itemtx1" });
+    const t2 = await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: "2026-11-20", text: "Itemtx ny dyse", amount_minor: -12_900, dedupe_hash: "itemtx2" });
+    await setTransactionsItem(ctx, [String(t1.id)], String(printer.id));
+    await setTransactionsItem(ctx, [String(t2.id)], String(nozzle.id));
+    renderAt(`/bolig?id=${String(printer.id)}`);
+    await settle("Bolig og inventar");
+    const panel = await screen.findByRole("complementary", { name: "Genstand" });
+    fireEvent.click(within(panel).getByRole("tab", { name: "Posteringer" }));
+    const table = await within(panel).findByRole("table", { name: "Posteringer på genstanden" });
+    await within(table).findByText("Itemtx ny dyse");
+    const texts = within(table).getAllByRole("row").map((r) => r.textContent ?? "");
+    expect(texts[1]).toContain("Itemtx ny dyse");
+    expect(texts[1]).toContain("Itemtx-printer › Itemtx-dyse");
+    expect(texts[2]).toContain("Itemtx køb af printer");
+    expect(within(table).getByText("I alt (2)")).toBeInTheDocument();
+    expect(within(table).getByText("-4.060,00 kr.")).toBeInTheDocument();
   });
 
   it("phase 4.4: an item with a receipt that has text shows a banner; confirming fills price, date and vendor", async () => {

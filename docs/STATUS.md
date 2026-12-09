@@ -14,6 +14,7 @@ Opdateret: 09.12.2026, version 0.13.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (ska
 | En postering kan oprettes i hånden | Opfyldt **[T]** | `createManualTransaction` (core), `NewTransactionDialog` i `Finance.tsx`; `finance.test.ts`, `rendered.test.tsx` ("created by hand") |
 | *Eksport* har *Åbn mappe* ved eksportmappen og dokumentmappen | Opfyldt **[T]** | `openDir` i `Export.tsx`; `rendered.test.tsx` ("Eksport …") |
 | *Bolig og inventar › Genstande* har kolonnen *Mærke* (biler: bilens mærke) | Opfyldt **[T]** | `Home.tsx`; `rendered.test.tsx` ("inventory: the items table has a Mærke column") |
+| En genstand har fanen *Posteringer* med alle posteringer, der har den eller en af dens komponenter som Komponent | Opfyldt **[T]** | `itemTransactions` (core), `ItemTransactions` i `Home.tsx`; `transactionParties.test.ts`, `rendered.test.tsx` ("an item's Posteringer tab …") |
 | Tidslinjen: forklaringen for søjleserier beskæres ikke (egen klasse `ot-d-<visning>` i stedet for den globale `.bar`) | Opfyldt **[T]** | `TimelinePanel.tsx`, `timeline.css`; `timeline.test.tsx` ("the legend of bar series …") |
 | Tidslinjen: *Skjul kategorier uden punkter* (gemmes i visningen som `options.hideEmpty`) | Opfyldt **[T]** | `seriesHasPoints`, `layoutSchema` (core), `TimelinePanel.tsx`; `timelineChart.test.ts`, `timeline.test.tsx` |
 | Tidslinjen: fra/til-dato i toppen | Opfyldt **[T]** | `TimelinePanel.tsx` (`range.kind = "custom"`); `timeline.test.tsx` ("from/to dates …") |

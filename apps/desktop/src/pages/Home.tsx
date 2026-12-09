@@ -4,7 +4,7 @@ import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { Car, Hammer, Package, PawPrint } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { addMonths, itemHouseholds, itemPropertyNames, itemsWithReceipt, listEntities, locationsWithProperty, personLinks, petsWithNames, policiesForItem, policiesForPet, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
+import { addMonths, itemHouseholds, itemTransactions, itemPropertyNames, itemsWithReceipt, listEntities, locationsWithProperty, personLinks, petsWithNames, policiesForItem, policiesForPet, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
 import { PersonPicker } from "../components/PersonPicker";
 import { HouseholdPicker } from "../components/HouseholdPicker";
 import { errorText, useSession } from "../app/session";
@@ -384,12 +384,61 @@ function ItemDetail({ item, onArchived }: { item: Row; onArchived(): void }) {
           { id: "wo", label: "Arbejdsordrer", content: () => <ItemWorkOrders item={item} /> },
           { id: "defects", label: "Fejl og mangler", content: () => <ItemDefects item={item} /> },
           { id: "ins", label: "Forsikring", content: () => <ItemPolicies itemId={id} /> },
+          { id: "tx", label: "Posteringer", content: () => <ItemTransactions itemId={id} /> },
           { id: "hist", label: "Historik", content: () => <HistoryTab targetType="item" targetId={id} /> },
           { id: "tasks", label: "Opgaver", content: () => <TasksTab targetType="item" targetId={id} module="Bolig og inventar" /> },
           { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="item" targetId={id} /> },
         ]}
       />
     </DetailPanel>
+  );
+}
+
+/**
+ * The Posteringer tab of an item (ønske 09.12.2026): every transaction that has the item, or one of its
+ * components, chosen in the Komponent column on Posteringer. Nothing is linked here; it follows the column.
+ */
+function ItemTransactions({ itemId }: { itemId: string }) {
+  const { archive } = useSession();
+  const q = useQuery({ queryKey: ["bank_transaction", "forItem", itemId], queryFn: () => itemTransactions(archive.db, itemId) });
+  if (q.data?.length === 0) return <Empty>Ingen posteringer endnu. Vælg genstanden i kolonnen Komponent under Økonomi › Posteringer, så kommer posteringen med her.</Empty>;
+  const rows = q.data ?? [];
+  const parts = rows.some((r) => r.component_label);
+  const sum = rows.reduce((a, r) => a + r.amount_minor, 0);
+  return (
+    <table className="list" aria-label="Posteringer på genstanden">
+      <thead>
+        <tr>
+          <th>Dato</th>
+          <th>Tekst</th>
+          {parts && <th>Komponent</th>}
+          <th>Kategori</th>
+          <th className="num">Beløb</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.id}>
+            <td>{formatDate(r.booking_date)}</td>
+            <td>
+              {r.text}
+              {r.note ? <div className="small muted">{r.note}</div> : null}
+            </td>
+            {parts && <td className="small">{r.component_label ?? ""}</td>}
+            <td className="small">{r.category_name ?? ""}</td>
+            <td className={`num ${r.amount_minor < 0 ? "" : "positive"}`}>{formatMoney(r.amount_minor)}</td>
+          </tr>
+        ))}
+      </tbody>
+      {rows.length > 1 && (
+        <tfoot>
+          <tr>
+            <td colSpan={parts ? 4 : 3}>I alt ({rows.length})</td>
+            <td className="num">{formatMoney(sum)}</td>
+          </tr>
+        </tfoot>
+      )}
+    </table>
   );
 }
 
