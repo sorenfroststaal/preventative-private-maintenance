@@ -22,6 +22,7 @@ import {
   createGift,
   createOutsidePerson,
   setSetting,
+  getSetting,
   setRecordIcon,
   createTask,
   createCase,
@@ -2869,6 +2870,42 @@ describe("phase 2b.9 – rendered components", () => {
     fireEvent.click(screen.getByText("Multi-tx 1"), { ctrlKey: true });
     fireEvent.click(screen.getByText("Multi-tx 2"), { shiftKey: true });
     expect([1, 2, 3, 4, 5].map((n) => box(n).checked)).toEqual([true, true, false, false, false]);
+  });
+  it("posteringer: the list limit is set under Indstillinger, and a reconciled month shows as totals (09.12.2026)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const acc = await createEntity(ctx, "account", { name: "Afstemkonto" });
+    const day = addDays(env.clock.today(), -200);
+    const month = day.slice(0, 7);
+    await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: day, text: "Recon-tx 1", amount_minor: -4200, dedupe_hash: "recontx1" });
+
+    renderAt("/indstillinger?tab=moduler");
+    await settle("Indstillinger");
+    const field = (await screen.findByLabelText("Højst antal posteringer")) as HTMLInputElement;
+    expect(field.value).toBe("5000");
+    fireEvent.change(field, { target: { value: "3000" } });
+    fireEvent.click(within(field.closest(".row") as HTMLElement).getByRole("button", { name: "Gem" }));
+    await waitFor(async () => expect(await getSetting(archive.db, "finance.transaction_limit")).toBe(3000));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Ingen grænse" }));
+    await waitFor(async () => expect(await getSetting(archive.db, "finance.transaction_limit")).toBe(0));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Ingen grænse" }));
+    await waitFor(async () => expect(await getSetting(archive.db, "finance.transaction_limit")).toBe(5000));
+    cleanup();
+
+    renderAt("/okonomi?tab=tx");
+    await settle("Økonomi");
+    expect(await screen.findByText("Recon-tx 1")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Måned"), { target: { value: month } });
+    fireEvent.click(screen.getByRole("button", { name: "Afstem måned" }));
+    const recon = await screen.findByRole("table", { name: "Afstemte måneder" });
+    await waitFor(() => expect(screen.queryByText("Recon-tx 1")).toBeNull());
+    expect(within(recon).getAllByRole("row")).toHaveLength(2);
+    // Showing reconciled months as single transactions brings the row back.
+    fireEvent.click(screen.getByRole("checkbox", { name: "Vis afstemte måneder som enkeltposteringer" }));
+    expect(await screen.findByText("Recon-tx 1")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Vis afstemte måneder som enkeltposteringer" }));
+    fireEvent.click(within(await screen.findByRole("table", { name: "Afstemte måneder" })).getAllByRole("button", { name: "Fjern afstemning" })[0]!);
+    await waitFor(() => expect(screen.queryByRole("table", { name: "Afstemte måneder" })).toBeNull());
+    expect(await screen.findByText("Recon-tx 1")).toBeInTheDocument();
   });
   it("multi-select: choose several items (checkbox and Shift-click), move them to a room, set a role and undo; drag a selection in the tree", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");

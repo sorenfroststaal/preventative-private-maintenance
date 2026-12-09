@@ -66,6 +66,11 @@ import {
   setTransactionCategory,
   setTransactionsCategory,
   setTransactionNote,
+  getTransactionLimit,
+  reconcilePeriod,
+  reconciledMonths,
+  unreconcilePeriod,
+  type ReconciledMonthStatus,
   suggestPattern,
   ValidationError,
   type GenericProfile,
@@ -171,10 +176,23 @@ function Transactions() {
   const cats = useCategories();
   const from = period.from || undefined;
   const to = period.to || undefined;
+  /** The most transactions the list fetches, set under Indstillinger (null = no limit). */
+  const limitQ = useQuery({ queryKey: ["setting", "finance.transaction_limit"], queryFn: () => getTransactionLimit(session.archive.db) });
+  const limit = limitQ.data;
+  /** Reconciled months in the period (wish 09.12.2026): shown as frozen totals instead of every transaction. */
+  const reconQ = useQuery({ queryKey: ["bank_transaction", "reconciled", from ?? "", to ?? ""], queryFn: () => reconciledMonths(session.archive.db, { from, to }) });
+  const [showReconciledRows, setShowReconciledRows] = useState<boolean | null>(null);
+  // With no limit the real transactions are cheap enough, so they replace the totals by default.
+  const expandReconciled = showReconciledRows ?? limit === null;
+  const useTotals = !expandReconciled && !text && !onlyUncat && parties.length === 0;
+  const totalsMonths = useTotals ? (reconQ.data ?? []) : [];
+  const excludeMonths = totalsMonths.map((m) => m.month);
   const list = useQuery({
-    queryKey: ["bank_transaction", text, onlyUncat, from ?? "", to ?? "", parties],
-    queryFn: () => listTransactions(session.archive.db, { text: text || undefined, uncategorized: onlyUncat, from, to, parties, limit: 5000 }),
+    queryKey: ["bank_transaction", text, onlyUncat, from ?? "", to ?? "", parties, limit ?? "all", excludeMonths],
+    queryFn: () => listTransactions(session.archive.db, { text: text || undefined, uncategorized: onlyUncat, from, to, parties, limit: limit ?? null, excludeMonths }),
+    enabled: limitQ.isSuccess && reconQ.isSuccess,
   });
+  const capped = limit != null && (list.data?.length ?? 0) >= limit;
   const partiesQ = useQuery({ queryKey: ["bank_transaction", "parties"], queryFn: () => transactionParties(session.archive.db) });
   const itemsQ = useQuery({ queryKey: ["bank_transaction", "items"], queryFn: () => transactionItems(session.archive.db) });
   const partiesOf = (t: Row) => partiesQ.data?.get(String(t.id));
@@ -293,6 +311,13 @@ function Transactions() {
           </button>
         )}
       </div>
+      <Reconciliation
+        months={totalsMonths}
+        anyReconciled={(reconQ.data ?? []).length > 0}
+        showRows={expandReconciled}
+        onShowRows={setShowReconciledRows}
+        filtered={Boolean(text || onlyUncat || parties.length)}
+      />
       <SelectionBar count={choose.ids.length} noun="posteringer" onClear={choose.clear}>
         <label className="inline-label">
           Sæt kategori
@@ -415,6 +440,12 @@ function Transactions() {
           </tr>
         </tfoot>
       </table>
+      {capped && (
+        <p className="small muted">
+          Viser kun de seneste {limit.toLocaleString("da-DK")} posteringer. Vælg en kortere periode, eller hæv loftet under{" "}
+          <Link to="/indstillinger?tab=moduler">Indstillinger › Moduler og udseende</Link>.
+        </p>
+      )}
       {learn && (
         <Modal title="Kategori" onClose={() => setLearn(null)}>
           <p>
@@ -509,6 +540,171 @@ function Transactions() {
 }
 
 /** Persons and household of a transaction as small chips, or "– ingen –"; a click opens the dialog. */
+const monthName = (m: string) => {
+  const [y, mm] = m.split("-");
+  return `${MONTH_NAMES[Number(mm) - 1]} ${y}`;
+};
+
+/**
+ * Afstemning (wish 09.12.2026): reconcile a month or a year, and show reconciled months as totals
+ * per category and per debtor/creditor. Their transactions are left out of the list, so the list
+ * limit only counts open months.
+ */
+function Reconciliation({ months, anyReconciled, showRows, onShowRows, filtered }: { months: ReconciledMonthStatus[]; anyReconciled: boolean; showRows: boolean; onShowRows(v: boolean): void; filtered: boolean }) {
+  const session = useSession();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const ro = session.archive.readOnly;
+  const lastMonth = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
+  const [month, setMonth] = useState(`${lastMonth.getFullYear()}-${String(lastMonth.getMonth() + 1).padStart(2, "0")}`);
+  const [year, setYear] = useState(String(new Date().getFullYear() - 1));
+  const [open, setOpen] = useState<string | null>(null);
+  const run = useMutation({
+    mutationFn: async (v: { period: string; undo?: boolean }) => (v.undo ? unreconcilePeriod(session.ctx(), v.period) : reconcilePeriod(session.ctx(), v.period)),
+    onSuccess: async (done, v) => {
+      await qc.invalidateQueries({ queryKey: ["bank_transaction"] });
+      await qc.invalidateQueries({ queryKey: ["setting"] });
+      if (!done.length) toast(v.undo ? "Perioden var ikke afstemt" : "Ingen posteringer i perioden");
+      else toast(`${v.undo ? "Afstemning fjernet for" : "Afstemt:"} ${done.length === 1 ? monthName(done[0]!) : `${done.length} måneder`}`);
+    },
+    onError: (e) => toast(errorText(e), "error"),
+  });
+  return (
+    <div className="reconciliation">
+      <details>
+        <summary>Afstemning</summary>
+        <p className="small muted">
+          Afstem en måned eller et helt år, når posteringerne passer med kontoudtoget. Afstemte måneder vises som totaler pr. kategori og pr. kreditor/debitor i stedet for hver postering, så listen henter færre posteringer. Loftet tæller kun de åbne måneder.
+        </p>
+        <div className="row">
+          <label className="inline-label">
+            Måned
+            <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+          </label>
+          <button disabled={ro || run.isPending || !month} onClick={() => run.mutate({ period: month })}>
+            Afstem måned
+          </button>
+          <label className="inline-label">
+            År
+            <input className="short" inputMode="numeric" value={year} onChange={(e) => setYear(e.target.value.trim())} />
+          </label>
+          <button disabled={ro || run.isPending || !/^\d{4}$/.test(year)} onClick={() => run.mutate({ period: year })}>
+            Afstem år
+          </button>
+          <button className="link" disabled={ro || run.isPending || !/^\d{4}$/.test(year)} onClick={() => run.mutate({ period: year, undo: true })}>
+            Fjern afstemning for året
+          </button>
+        </div>
+      </details>
+      {anyReconciled && (
+        <label className="inline">
+          <input type="checkbox" checked={showRows} onChange={(e) => onShowRows(e.target.checked)} /> Vis afstemte måneder som enkeltposteringer
+        </label>
+      )}
+      {anyReconciled && !showRows && filtered && <p className="small muted">Med søgning eller filtre vises afstemte måneder som enkeltposteringer.</p>}
+      {months.length > 0 && (
+        <table className="list" aria-label="Afstemte måneder">
+          <thead>
+            <tr>
+              <th>Afstemt måned</th>
+              <th className="num">Posteringer</th>
+              <th className="num">Indtægter</th>
+              <th className="num">Udgifter</th>
+              <th className="num">I alt</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {months.map((m) => (
+              <ReconciledRow key={m.month} m={m} open={open === m.month} onToggle={() => setOpen(open === m.month ? null : m.month)} busy={ro || run.isPending} onRun={(undo) => run.mutate({ period: m.month, undo })} />
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+function ReconciledRow({ m, open, onToggle, busy, onRun }: { m: ReconciledMonthStatus; open: boolean; onToggle(): void; busy: boolean; onRun(undo: boolean): void }) {
+  return (
+    <>
+      <tr>
+        <td>
+          <button className="link" aria-expanded={open} onClick={onToggle}>
+            {open ? "▾" : "▸"} {monthName(m.month)}
+          </button>
+          {m.changed && (
+            <span className="small danger-text">
+              {" "}
+              · ændret efter afstemning
+            </span>
+          )}
+        </td>
+        <td className="num">{m.count}</td>
+        <td className="num">{formatMoney(m.income_minor)}</td>
+        <td className="num">{formatMoney(m.expense_minor)}</td>
+        <td className="num">{formatMoney(m.total_minor)}</td>
+        <td>
+          {m.changed && (
+            <button className="link" disabled={busy} onClick={() => onRun(false)}>
+              Afstem igen
+            </button>
+          )}{" "}
+          <button className="link" disabled={busy} onClick={() => onRun(true)}>
+            Fjern afstemning
+          </button>
+        </td>
+      </tr>
+      {open && (
+        <tr>
+          <td colSpan={6}>
+            <div className="row" style={{ alignItems: "flex-start", gap: "2rem" }}>
+              <table className="list" aria-label={`Pr. kategori ${monthName(m.month)}`}>
+                <thead>
+                  <tr>
+                    <th>Kategori</th>
+                    <th className="num">Antal</th>
+                    <th className="num">Beløb</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {m.categories.map((c) => (
+                    <tr key={c.category_id ?? "none"}>
+                      <td>{c.name}</td>
+                      <td className="num">{c.count}</td>
+                      <td className="num">{formatMoney(c.amount_minor)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <table className="list" aria-label={`Pr. kreditor og debitor ${monthName(m.month)}`}>
+                <thead>
+                  <tr>
+                    <th>Kreditor / debitor</th>
+                    <th className="num">Antal</th>
+                    <th className="num">Beløb</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {m.parties.map((p) => (
+                    <tr key={`${p.role}${p.name}`}>
+                      <td>
+                        {p.name} <span className="small muted">({p.role === "creditor" ? "kreditor" : "debitor"})</span>
+                      </td>
+                      <td className="num">{p.count}</td>
+                      <td className="num">{formatMoney(p.amount_minor)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
 function PartiesCell({ parties, text, readOnly, onEdit }: { parties: TransactionParties | undefined; text: string; readOnly: boolean; onEdit(): void }) {
   const names = [...(parties?.household ? [{ id: parties.household.id, name: parties.household.name, household: true }] : []), ...(parties?.persons ?? []).map((p) => ({ ...p, household: false }))];
   return (
