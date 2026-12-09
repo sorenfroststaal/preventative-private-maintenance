@@ -429,7 +429,7 @@ export function suggestPattern(text: string): string {
 
 export async function listTransactions(
   db: DbAdapter,
-  f: { accountId?: string; from?: string; to?: string; categoryId?: string; text?: string; uncategorized?: boolean; parties?: string[]; limit?: number | null } = {},
+  f: { accountId?: string; from?: string; to?: string; categoryId?: string; text?: string; uncategorized?: boolean; parties?: string[]; limit?: number | null; excludeMonths?: string[] } = {},
 ): Promise<Row[]> {
   const conds: string[] = [];
   const params: SqlValue[] = [];
@@ -446,6 +446,11 @@ export async function listTransactions(
   if (party.sql) {
     conds.push(party.sql);
     params.push(...party.params);
+  }
+  // Reconciled months are shown as totals instead (reconciliation.ts), so the limit only counts open months.
+  if (f.excludeMonths?.length) {
+    conds.push(`substr(t.booking_date, 1, 7) NOT IN (${f.excludeMonths.map(() => "?").join(", ")})`);
+    params.push(...f.excludeMonths);
   }
   if (f.text) {
     conds.push("(t.text LIKE ? OR t.note LIKE ?)");

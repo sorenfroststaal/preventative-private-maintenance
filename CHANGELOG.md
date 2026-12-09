@@ -5,6 +5,7 @@ Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`
 ## 0.13.0 – 09.12.2026
 
 - **Loft over posteringslisten i Indstillinger:** under *Indstillinger › Moduler og udseende › Posteringer* bestemmer du, hvor mange posteringer listen under *Økonomi › Posteringer* højst henter. Standard er stadig 5.000. Du kan skrive et andet tal eller sætte flueben i *Ingen grænse*. Rammer listen loftet, står der under tabellen, at den kun viser de seneste posteringer, med et link til indstillingen.
+- **Afstemning af måneder og år:** under *Økonomi › Posteringer › Afstemning* afstemmer du en måned eller et helt år. Afstemte måneder vises øverst som én række med antal, indtægter, udgifter og i alt, og et klik folder totalerne ud pr. kategori og pr. kreditor/debitor. Deres posteringer hentes ikke ind i listen, så loftet tæller kun de åbne måneder. Ændres en postering i en afstemt måned bagefter, står der *ændret efter afstemning* med knappen *Afstem igen*. *Fjern afstemning* åbner måneden igen. Med *Vis afstemte måneder som enkeltposteringer* (eller når loftet er *Ingen grænse*) ser du de rigtige posteringer i stedet, og søgning og filtre viser altid enkeltposteringer.
 
 ## 0.12.0 – 09.12.2026
 
