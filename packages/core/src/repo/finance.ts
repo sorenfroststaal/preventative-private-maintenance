@@ -8,7 +8,7 @@ import { importDocument } from "./documents";
 import { withCategoryPaths } from "./categories";
 import { createEntity, mustGet, updateEntity, ValidationError, type Ctx } from "./entities";
 import { monthlyAverage } from "./modules";
-import { getSetting } from "./settings";
+import { getSetting, setSetting } from "./settings";
 import { partySql } from "./transactionParties";
 
 // ---------- Parsing primitives ----------
@@ -429,7 +429,7 @@ export function suggestPattern(text: string): string {
 
 export async function listTransactions(
   db: DbAdapter,
-  f: { accountId?: string; from?: string; to?: string; categoryId?: string; text?: string; uncategorized?: boolean; parties?: string[]; limit?: number } = {},
+  f: { accountId?: string; from?: string; to?: string; categoryId?: string; text?: string; uncategorized?: boolean; parties?: string[]; limit?: number | null } = {},
 ): Promise<Row[]> {
   const conds: string[] = [];
   const params: SqlValue[] = [];
@@ -452,7 +452,8 @@ export async function listTransactions(
     params.push(`%${f.text}%`, `%${f.text}%`);
   }
   const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
-  params.push(Math.min(f.limit ?? 500, 5000));
+  // `limit: null` means no limit (SQLite treats a negative LIMIT as none); the default stays 500.
+  params.push(f.limit === null ? -1 : Math.max(1, Math.floor(f.limit ?? 500)));
   const rows = await db.select<Row>(
     `SELECT t.*, c.name AS category_name, a.name AS account_name,
             COALESCE(dc.name, dp.name) AS debtor_name, COALESCE(cc.name, cp.name) AS creditor_name
@@ -464,6 +465,33 @@ export async function listTransactions(
     params,
   );
   return withCategoryPaths(db, rows);
+}
+
+// ---------- Transaction list limit ----------
+
+/**
+ * How many transactions Økonomi › Posteringer fetches at most (wish 09.12.2026: set under
+ * Indstillinger). Stored archive-wide as `finance.transaction_limit`; 0 means no limit.
+ */
+export const TRANSACTION_LIMIT_SETTING = "finance.transaction_limit";
+export const DEFAULT_TRANSACTION_LIMIT = 5000;
+
+/** A positive whole number, or null for no limit. Anything else falls back to the default. */
+export function normalizeTransactionLimit(raw: unknown): number | null {
+  if (raw === 0 || raw === null) return null;
+  return typeof raw === "number" && Number.isInteger(raw) && raw > 0 ? raw : DEFAULT_TRANSACTION_LIMIT;
+}
+
+export async function getTransactionLimit(db: DbAdapter): Promise<number | null> {
+  return normalizeTransactionLimit(await getSetting<unknown>(db, TRANSACTION_LIMIT_SETTING, DEFAULT_TRANSACTION_LIMIT));
+}
+
+/** null sets no limit. */
+export async function setTransactionLimit(ctx: Ctx, limit: number | null): Promise<void> {
+  if (limit !== null && !(Number.isInteger(limit) && limit > 0)) {
+    throw new ValidationError([{ path: "limit", message: "Skriv et helt tal større end 0" }]);
+  }
+  await setSetting(ctx, TRANSACTION_LIMIT_SETTING, limit ?? 0);
 }
 
 // ---------- Budget ----------

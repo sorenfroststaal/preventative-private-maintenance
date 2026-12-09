@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { MobilePanel } from "../components/MobilePanel";
 import { OnboardingDialog } from "../components/Onboarding";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AI_MODULE_LABELS, AI_MODULES, aiAccessLog, categoryRulesWithNames, createBackup, createUser, detectCloudFolder, foodSettings, getSetting, isTempFolder, listEntities, listUsers, MEAL_LABELS, MEALS, personBirthText, readAiAccess, setPin, setSetting, updateEntity, type AiModule, type Meal } from "@ppm/core";
+import { AI_MODULE_LABELS, AI_MODULES, aiAccessLog, categoryRulesWithNames, createBackup, createUser, detectCloudFolder, foodSettings, getSetting, getTransactionLimit, setTransactionLimit, DEFAULT_TRANSACTION_LIMIT, isTempFolder, listEntities, listUsers, MEAL_LABELS, MEALS, personBirthText, readAiAccess, setPin, setSetting, updateEntity, type AiModule, type Meal } from "@ppm/core";
 import { claudeDesktopAdd, mcpInfo, mcpSelftest, openMcpBundle } from "../platform/tauri";
 import { errorText, useSession } from "../app/session";
 import { pickDirectory, pickFiles } from "../platform/tauri";
@@ -74,6 +74,7 @@ export function Settings() {
               <>
                 <AppearancePanel />
                 <FoodPanel />
+                <TransactionLimitPanel />
                 <CategoriesPanel />
               </>
             ),
@@ -476,6 +477,53 @@ function CategoriesPanel() {
         ))}
       </ul>
       <EntityForm key={ruleKey} type="category_rule" title="Ny regel" submitLabel="Tilføj" defaults={{ priority: 100 }} invalidate={[["category_rule"]]} onSaved={() => setRuleKey((k) => k + 1)} />
+    </div>
+  );
+}
+
+/** How many transactions Økonomi › Posteringer fetches at most (wish 09.12.2026). */
+function TransactionLimitPanel() {
+  const session = useSession();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const q = useQuery({ queryKey: ["setting", "finance.transaction_limit"], queryFn: () => getTransactionLimit(session.archive.db) });
+  const [draft, setDraft] = useState<string | null>(null);
+  const save = async (limit: number | null) => {
+    try {
+      await setTransactionLimit(session.ctx(), limit);
+      await qc.invalidateQueries({ queryKey: ["setting"] });
+      setDraft(null);
+      toast("Gemt");
+    } catch (e) {
+      toast(errorText(e), "error");
+    }
+  };
+  if (q.data === undefined) return null;
+  const unlimited = q.data === null;
+  const ro = session.archive.readOnly;
+  const value = draft ?? String(q.data ?? DEFAULT_TRANSACTION_LIMIT);
+  const n = Number(value);
+  const valid = Number.isInteger(n) && n > 0;
+  return (
+    <div className="panel">
+      <h2>Posteringer</h2>
+      <p className="small muted">
+        Hvor mange posteringer listen under <Link to="/okonomi">Økonomi › Posteringer</Link> højst henter. Standard er {DEFAULT_TRANSACTION_LIMIT.toLocaleString("da-DK")}. Uden grænse kan listen blive langsom med mange posteringer.
+      </p>
+      <label className="inline">
+        <input type="checkbox" checked={unlimited} disabled={ro} onChange={(e) => void save(e.target.checked ? null : DEFAULT_TRANSACTION_LIMIT)} /> Ingen grænse
+      </label>
+      {!unlimited && (
+        <div className="row">
+          <label>
+            Højst antal posteringer
+            <input className="short" inputMode="numeric" value={value} disabled={ro} onChange={(e) => setDraft(e.target.value.replace(/[.\s]/g, ""))} />
+          </label>
+          <button disabled={ro || draft === null || !valid} onClick={() => void save(n)}>
+            Gem
+          </button>
+        </div>
+      )}
     </div>
   );
 }

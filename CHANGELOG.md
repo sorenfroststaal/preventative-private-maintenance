@@ -2,6 +2,10 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.13.0 – 09.12.2026
+
+- **Loft over posteringslisten i Indstillinger:** under *Indstillinger › Moduler og udseende › Posteringer* bestemmer du, hvor mange posteringer listen under *Økonomi › Posteringer* højst henter. Standard er stadig 5.000. Du kan skrive et andet tal eller sætte flueben i *Ingen grænse*. Rammer listen loftet, står der under tabellen, at den kun viser de seneste posteringer, med et link til indstillingen.
+
 ## 0.12.0 – 09.12.2026
 
 - **Vælg flere posteringer:** *Økonomi › Posteringer* har fået en afkrydsningsboks foran hver postering og én i overskriften til alle viste, ligesom de andre tabeller. Shift-klik vælger et område, og Ctrl-klik (Cmd på Mac) på rækken vælger eller fravælger den. Mens der er valgt posteringer, viser linjen over tabellen "<n> valgt" og **Sæt kategori**, som sætter (eller fjerner) kategorien på alle de valgte på én gang.

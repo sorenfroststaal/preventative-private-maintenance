@@ -66,6 +66,7 @@ import {
   setTransactionCategory,
   setTransactionsCategory,
   setTransactionNote,
+  getTransactionLimit,
   suggestPattern,
   ValidationError,
   type GenericProfile,
@@ -171,10 +172,15 @@ function Transactions() {
   const cats = useCategories();
   const from = period.from || undefined;
   const to = period.to || undefined;
+  /** The most transactions the list fetches, set under Indstillinger (null = no limit). */
+  const limitQ = useQuery({ queryKey: ["setting", "finance.transaction_limit"], queryFn: () => getTransactionLimit(session.archive.db) });
+  const limit = limitQ.data;
   const list = useQuery({
-    queryKey: ["bank_transaction", text, onlyUncat, from ?? "", to ?? "", parties],
-    queryFn: () => listTransactions(session.archive.db, { text: text || undefined, uncategorized: onlyUncat, from, to, parties, limit: 5000 }),
+    queryKey: ["bank_transaction", text, onlyUncat, from ?? "", to ?? "", parties, limit ?? "all"],
+    queryFn: () => listTransactions(session.archive.db, { text: text || undefined, uncategorized: onlyUncat, from, to, parties, limit: limit ?? null }),
+    enabled: limitQ.isSuccess,
   });
+  const capped = limit != null && (list.data?.length ?? 0) >= limit;
   const partiesQ = useQuery({ queryKey: ["bank_transaction", "parties"], queryFn: () => transactionParties(session.archive.db) });
   const itemsQ = useQuery({ queryKey: ["bank_transaction", "items"], queryFn: () => transactionItems(session.archive.db) });
   const partiesOf = (t: Row) => partiesQ.data?.get(String(t.id));
@@ -415,6 +421,12 @@ function Transactions() {
           </tr>
         </tfoot>
       </table>
+      {capped && (
+        <p className="small muted">
+          Viser kun de seneste {limit.toLocaleString("da-DK")} posteringer. Vælg en kortere periode, eller hæv loftet under{" "}
+          <Link to="/indstillinger?tab=moduler">Indstillinger › Moduler og udseende</Link>.
+        </p>
+      )}
       {learn && (
         <Modal title="Kategori" onClose={() => setLearn(null)}>
           <p>
