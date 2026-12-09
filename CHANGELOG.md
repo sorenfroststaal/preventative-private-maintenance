@@ -2,11 +2,18 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
-## 0.10.0 – 09.12.2026
+## 0.12.0 – 09.12.2026
 
 - **Vælg flere posteringer:** *Økonomi › Posteringer* har fået en afkrydsningsboks foran hver postering og én i overskriften til alle viste, ligesom de andre tabeller. Shift-klik vælger et område, og Ctrl-klik (Cmd på Mac) på rækken vælger eller fravælger den. Mens der er valgt posteringer, viser linjen over tabellen "<n> valgt" og **Sæt kategori**, som sætter (eller fjerner) kategorien på alle de valgte på én gang.
 - **Skift kategori på én eller alle valgte:** vælger du en kategori i rullelisten på en postering, mens flere er valgt, spørger appen, om kategorien skal sættes på **kun denne postering** eller på **alle valgte**. Du kan samtidig lave en regel ("Brug altid for tekster der indeholder…"). Ændringen på alle valgte sker på én gang og kan fortrydes med Ctrl+Z.
 - **Rettelse af Shift-klik i alle tabeller:** Shift-klik vælger nu kun området fra den sidst klikkede række til den, du klikker på. Før blev en række, du havde valgt for sig selv tidligere, ved med at være valgt. Et nyt Shift-klik flytter enden af området i stedet for at lægge til. Hold Ctrl (Cmd) nede sammen med Shift for at lægge området til det, der allerede er valgt. Gælder genstande (liste og træ), arbejdsordrer, dokumenter og posteringer.
+
+## 0.10.0 – 09.12.2026
+
+- **AI kan foreslå kreditor og debitor på posteringer:** et forslag fra Claude, Codex eller en anden AI-forbindelse kan nu sætte kreditor (den, der modtager pengene), debitor (den, der betaler) og husstand på en postering, ikke kun kategori og note. Kreditor og debitor kan være en virksomhed eller en person, også en virksomhed, der oprettes i samme forslag. Vælges en person, fjernes en tidligere virksomhed og omvendt, ligesom i appen. Forslaget skal stadig godkendes i AI-indbakken.
+- **AI kan foreslå personer og komponent på posteringer:** et forslag kan sætte, hvilke personer en postering hører til, og hvilken genstand, komponent eller bil den er en udgift til (kolonnen *Komponent*), også en genstand, der oprettes i samme forslag.
+- **AI kan foreslå personkoblinger:** et forslag kan knytte husstandens personer til en genstand eller en fast udgift og knytte en person til en eller flere virksomheder. En liste i forslaget sætter præcis de personer eller virksomheder, ligesom vælgerne i appen. Koblingerne vises under *Koblinger*, når du folder en operation ud i AI-indbakken.
+- **Reservedele kan foreslås:** AI kan nu oprette og rette reservedele på en genstand. Typen stod i specifikationen, men manglede i programmet.
 
 ## 0.9.0 – 09.12.2026
 
