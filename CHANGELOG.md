@@ -2,6 +2,11 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.10.0 – 09.12.2026
+
+- **AI kan foreslå kreditor og debitor på posteringer:** et forslag fra Claude, Codex eller en anden AI-forbindelse kan nu sætte kreditor (den, der modtager pengene), debitor (den, der betaler) og husstand på en postering, ikke kun kategori og note. Kreditor og debitor kan være en virksomhed eller en person, også en virksomhed, der oprettes i samme forslag. Vælges en person, fjernes en tidligere virksomhed og omvendt, ligesom i appen. Forslaget skal stadig godkendes i AI-indbakken.
+- **Reservedele kan foreslås:** AI kan nu oprette og rette reservedele på en genstand. Typen stod i specifikationen, men manglede i programmet.
+
 ## 0.9.0 – 09.12.2026
 
 - **Ens trævisning under Lister:** *Rum og placeringer*, *Virksomheder* og *Økonomikategorier* vises nu som træ på samme måde. En post med underposter har en lille **+ / −** foran navnet, som folder underposterne ud og ind (uden at åbne posten). Hvert niveau er rykket lige langt ind, og navne på samme niveau flugter, også når en post ikke har underposter. Tegnet "└" foran underposter er fjernet. *Fold alle ud* og *Fold alle sammen* står i værktøjslinjen, og piletasterne højre/venstre folder den markerede række ud og ind. Hvad der er foldet sammen, huskes for hver liste på computeren. Mens du søger eller filtrerer, er alt foldet ud, så et fund aldrig gemmer sig. *Rum og placeringer* har også fået "Vis som træ".

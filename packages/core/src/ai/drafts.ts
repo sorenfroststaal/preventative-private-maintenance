@@ -20,6 +20,7 @@ export const PROPOSE_TYPES = [
   "person",
   "property",
   "item",
+  "item_part",
   "building_part",
   "location",
   "contact",
@@ -212,6 +213,41 @@ async function findDuplicate(db: DbAdapter, type: string, data: Record<string, u
   return null;
 }
 
+/** Fields AI may change on an imported bank transaction (it never creates one). */
+const TRANSACTION_AI_FIELDS = ["category_id", "note", "household_id", "debtor_contact_id", "debtor_person_id", "creditor_contact_id", "creditor_person_id"];
+const COUNTERPARTY_TABLE: Record<string, "contact" | "person"> = {
+  debtor_contact_id: "contact",
+  debtor_person_id: "person",
+  creditor_contact_id: "contact",
+  creditor_person_id: "person",
+};
+
+/**
+ * Checks debtor/creditor/household on a transaction update: a company or a person per role (never both),
+ * pointing at an active record or at a contact/person created earlier in the same group ("$n").
+ */
+async function checkTransactionParties(db: DbAdapter, group: string, index: number, raw: Record<string, unknown>, expanded: Record<string, unknown>) {
+  for (const role of ["debtor", "creditor"]) {
+    if (expanded[`${role}_contact_id`] && expanded[`${role}_person_id`]) {
+      throw new ProposeError(index, `bank_transaction: ${role} er enten en virksomhed (${role}_contact_id) eller en person (${role}_person_id), ikke begge.`);
+    }
+  }
+  for (const [key, table] of Object.entries({ ...COUNTERPARTY_TABLE, household_id: "household" })) {
+    const v = expanded[key];
+    if (v === undefined || v === null) continue;
+    const m = typeof raw[key] === "string" ? DOLLAR.exec(raw[key] as string) : null;
+    if (m) {
+      const t = createdTypes(group).get(Number(m[1]));
+      if (t !== table) throw new ProposeError(index, `${key}: "$${m[1]}" skal pege på en ${table}, der oprettes tidligere i samme forslag.`);
+      continue;
+    }
+    const cols = await db.select<{ name: string }>(`PRAGMA table_info(${table})`);
+    const archived = cols.some((c) => c.name === "archived_at") ? " AND archived_at IS NULL" : "";
+    const r = await db.select(`SELECT 1 FROM ${table} WHERE id = ?${archived}`, [String(v)]);
+    if (!r.length) throw new ProposeError(index, `${key}: ingen aktiv ${table} med det id.`);
+  }
+}
+
 /** Fields AI may not set (access control and privacy stay with the user). */
 const AI_FORBIDDEN_FIELDS: Record<string, string[]> = {
   person: ["app_user_id", "health_private_user_id"],
@@ -327,7 +363,7 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
         if (type === "meal_plan_entry" && !expanded.recipe_id && !String(expanded.title ?? "").trim()) {
           throw new ProposeError(index, "meal_plan_entry kræver recipe_id eller title.");
         }
-        if (type === "bank_transaction") throw new ProposeError(index, "bank_transaction kan kun opdateres (kategori og note).");
+        if (type === "bank_transaction") throw new ProposeError(index, `bank_transaction kan kun opdateres (${TRANSACTION_AI_FIELDS.join(", ")}).`);
         if (type === "policy_coverage") {
           // Polymorphic target: check that it exists (unless it is created in the same group).
           const target = String(expanded.target_id ?? "");
@@ -353,8 +389,9 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
       const row = (await db.select<Row>(`SELECT * FROM ${type} WHERE id = ?`, [target.id]))[0]!;
       if (!(await canSee(db, access, type, row, hidden))) throw new ProposeError(index, "Posten er ikke tilgængelig for AI.");
       if (type === "bank_transaction") {
-        const extra = Object.keys(expanded).filter((k) => k !== "category_id" && k !== "note");
-        if (extra.length) throw new ProposeError(index, `bank_transaction: kun category_id og note kan ændres (ikke ${extra.join(", ")}).`);
+        const extra = Object.keys(expanded).filter((k) => !TRANSACTION_AI_FIELDS.includes(k));
+        if (extra.length) throw new ProposeError(index, `bank_transaction: kun ${TRANSACTION_AI_FIELDS.join(", ")} kan ændres (ikke ${extra.join(", ")}).`);
+        await checkTransactionParties(db, group, index, rest, expanded);
       }
       validate(updateSchema(type as EntityType), withPh, index, type);
       return {

@@ -564,3 +564,73 @@ describe("phase 3.7 – AI inbox: approve all, approve selected, edit, reject, c
     expect(g.drafts.map((d) => d.status)).toEqual(["approved", "failed"]);
   });
 });
+
+describe("propose: debtor, creditor and household on transactions; spare parts", () => {
+  async function setup() {
+    const d = await demo();
+    await d.ai.close();
+    const app = track(await openArchive(d.env, d.info.root, { appVersion: "t" }));
+    const deps: ToolDeps = { ...d.deps, archive: app };
+    const ctx = makeCtx(d.env, app.db, d.info.annaUserId, "ui");
+    const tx = (await app.db.select<{ id: string }>("SELECT id FROM bank_transaction ORDER BY booking_date LIMIT 1"))[0]!.id;
+    return { ...d, app, deps, ctx, tx };
+  }
+
+  it("sets the creditor to an existing company and switches the debtor from a company to a person", async () => {
+    const { env, app, deps, ctx, tx } = await setup();
+    const company = (await app.db.select<{ id: string }>("SELECT id FROM contact WHERE archived_at IS NULL LIMIT 1"))[0]!.id;
+    const person = (await app.db.select<{ id: string }>("SELECT id FROM person LIMIT 1"))[0]!.id;
+    await updateEntity(ctx, "bank_transaction", tx, { debtor_contact_id: company });
+    const r = json(
+      await runTool(deps, "propose", {
+        rationale: "Kreditor og debitor",
+        ops: [{ op: "update", type: "bank_transaction", ref: refOf(tx), data: { creditor_contact_id: refOf(company), debtor_person_id: refOf(person) } }],
+      }),
+    );
+    await approveGroup(env, app, ctx, r.group);
+    const row = (await app.db.select<Record<string, unknown>>("SELECT * FROM bank_transaction WHERE id = ?", [tx]))[0]!;
+    expect(row).toMatchObject({ creditor_contact_id: company, creditor_person_id: null, debtor_person_id: person, debtor_contact_id: null });
+  });
+
+  it("creates a new company and uses it as creditor via $1", async () => {
+    const { env, app, deps, ctx, tx } = await setup();
+    const r = json(
+      await runTool(deps, "propose", {
+        rationale: "Ny virksomhed",
+        ops: [
+          { op: "create", type: "contact", data: { name: "Synthetic Butik ApS", kind: "shop" } },
+          { op: "update", type: "bank_transaction", ref: refOf(tx), data: { creditor_contact_id: "$1" } },
+        ],
+      }),
+    );
+    await approveGroup(env, app, ctx, r.group);
+    const c = (await app.db.select<{ id: string }>("SELECT id FROM contact WHERE name = 'Synthetic Butik ApS'"))[0]!.id;
+    expect((await app.db.select<{ creditor_contact_id: string }>("SELECT creditor_contact_id FROM bank_transaction WHERE id = ?", [tx]))[0]!.creditor_contact_id).toBe(c);
+  });
+
+  it("rejects both kinds at once, wrong targets and other transaction fields", async () => {
+    const { app, deps, tx } = await setup();
+    const company = (await app.db.select<{ id: string }>("SELECT id FROM contact LIMIT 1"))[0]!.id;
+    const person = (await app.db.select<{ id: string }>("SELECT id FROM person LIMIT 1"))[0]!.id;
+    const up = (data: Record<string, unknown>) => runTool(deps, "propose", { rationale: "x", ops: [{ op: "update", type: "bank_transaction", ref: refOf(tx), data }] });
+    expect(errText(await up({ creditor_contact_id: company, creditor_person_id: person }))).toMatch(/ikke begge/);
+    expect(errText(await up({ creditor_contact_id: person }))).toMatch(/creditor_contact_id: ingen aktiv contact/);
+    expect(errText(await up({ amount_minor: 1 }))).toMatch(/ikke amount_minor/);
+    const viaPerson = await runTool(deps, "propose", {
+      rationale: "x",
+      ops: [
+        { op: "create", type: "person", data: { name: "Synthetic Person" } },
+        { op: "update", type: "bank_transaction", ref: refOf(tx), data: { creditor_contact_id: "$1" } },
+      ],
+    });
+    expect(errText(viaPerson)).toMatch(/skal pege på en contact/);
+  });
+
+  it("item_part can be proposed (spec 06)", async () => {
+    const { env, app, deps, ctx } = await setup();
+    const item = (await app.db.select<{ id: string }>("SELECT id FROM item LIMIT 1"))[0]!.id;
+    const r = json(await runTool(deps, "propose", { rationale: "Reservedel", ops: [{ op: "create", type: "item_part", data: { item_id: refOf(item), name: "Synthetic filter" } }] }));
+    await approveGroup(env, app, ctx, r.group);
+    expect(await app.db.select("SELECT * FROM item_part WHERE item_id = ? AND name = 'Synthetic filter'", [item])).toHaveLength(1);
+  });
+});

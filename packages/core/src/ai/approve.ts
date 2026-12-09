@@ -107,7 +107,16 @@ async function execute(env: Env, archive: Archive, ctx: Ctx, d: DraftRow, result
     case "update": {
       const id = p.target_id!;
       if (p.type === "recipe") return String((await updateRecipe(ctx, id, data as never, p.ingredients as never)).id);
-      if (p.type === "bank_transaction" && "category_id" in data) data.category_source = "ai";
+      if (p.type === "bank_transaction") {
+        if ("category_id" in data) data.category_source = "ai";
+        // Debtor and creditor are a company or a person: setting one kind clears the other (as in the app).
+        for (const role of ["debtor", "creditor"]) {
+          const c = `${role}_contact_id`;
+          const pe = `${role}_person_id`;
+          if (data[c] && !(pe in data)) data[pe] = null;
+          if (data[pe] && !(c in data)) data[c] = null;
+        }
+      }
       if (p.type === "task") {
         const { due_date, recurrence, ...fieldsOnly } = data as Record<string, unknown>;
         if (recurrence !== undefined) fieldsOnly.recurrence_json = recurrence === null ? null : JSON.stringify(recurrence);
