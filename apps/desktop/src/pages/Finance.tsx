@@ -1,22 +1,25 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PersonPicker } from "../components/PersonPicker";
-import { HouseholdPicker } from "../components/HouseholdPicker";
-import { PartyFilter } from "../components/PartyFilter";
 import { Link, useSearchParams } from "react-router-dom";
 import { DocumentsTab } from "../components/DetailTabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   acceptCategorySuggestions,
   partiesLabel,
-  counterpartyOf,
   counterpartyOptions,
-  setTransactionCounterparty,
-  type CounterpartyRole,
-  setTransactionItem,
-  setTransactionParties,
+  createManualTransaction,
+  partyOptions,
+  setTransactionsCounterparty,
+  setTransactionsItem,
+  setTransactionsParties,
+  shownCounterparty,
+  shownCounterpartyName,
   transactionItemOptions,
   transactionItems,
+  type TransactionItem,
   type TransactionItemType,
+  type CounterpartyOption,
+  type PartyOption,
   transactionParties,
   type TransactionParties,
   personLinks,
@@ -50,7 +53,6 @@ import {
   transactionYearStats,
   parseDanishAmount,
   commitBankImport,
-  createEntity,
   decodeBankFile,
   detectSparkron,
   getSetting,
@@ -155,29 +157,39 @@ function Transactions() {
   const qc = useQueryClient();
   const toast = useToast();
   const [text, setText] = useState("");
-  const [onlyUncat, setOnlyUncat] = useState(false);
   const periods = datePeriods(session.env.clock.today());
   const [period, setPeriod] = useState<{ from: string; to: string }>({ from: periods[0]!.from!, to: periods[0]!.to! });
   const presetId = periods.find((p) => (p.from ?? "") === period.from && (p.to ?? "") === period.to)?.id ?? "custom";
   const [learn, setLearn] = useState<{ tx: Row; categoryId: string; pattern: string } | null>(null);
   /** A category picked on one row while several rows are chosen: change only that row, or all chosen? */
   const [askMany, setAskMany] = useState<{ tx: Row; categoryId: string | null; ids: string[]; pattern: string; rule: boolean } | null>(null);
-  const [linkTx, setLinkTx] = useState<Row | null>(null);
-  const [noteTx, setNoteTx] = useState<Row | null>(null);
-  const [partyTx, setPartyTx] = useState<Row | null>(null);
-  const [itemTx, setItemTx] = useState<Row | null>(null);
-  const [counterTx, setCounterTx] = useState<{ tx: Row; role: CounterpartyRole } | null>(null);
-  const [parties, setParties] = useState<string[]>([]);
+  /** A choice in the Debitor/Kreditor, Personer or Komponent dropdown while several rows are chosen. */
+  const [askOther, setAskOther] = useState<{ tx: Row; ids: string[]; change: RowChange } | null>(null);
+  const [creating, setCreating] = useState(false);
   const cats = useCategories();
   const from = period.from || undefined;
   const to = period.to || undefined;
   const list = useQuery({
-    queryKey: ["bank_transaction", text, onlyUncat, from ?? "", to ?? "", parties],
-    queryFn: () => listTransactions(session.archive.db, { text: text || undefined, uncategorized: onlyUncat, from, to, parties, limit: 5000 }),
+    queryKey: ["bank_transaction", text, from ?? "", to ?? ""],
+    queryFn: () => listTransactions(session.archive.db, { text: text || undefined, from, to, limit: 5000 }),
   });
   const partiesQ = useQuery({ queryKey: ["bank_transaction", "parties"], queryFn: () => transactionParties(session.archive.db) });
   const itemsQ = useQuery({ queryKey: ["bank_transaction", "items"], queryFn: () => transactionItems(session.archive.db) });
   const partiesOf = (t: Row) => partiesQ.data?.get(String(t.id));
+  const moduleOn = useModuleOn();
+  const vehicles = moduleOn("vehicle");
+  const counterOptsQ = useQuery({
+    queryKey: ["bank_transaction", "counterparty-options"],
+    queryFn: () => counterpartyOptions(session.archive.db),
+  });
+  const itemOptsQ = useQuery({
+    queryKey: ["item", "options", "transaction", vehicles],
+    queryFn: () => transactionItemOptions(session.archive.db, { vehicles }),
+  });
+  const partyOptsQ = useQuery({
+    queryKey: ["party-options"],
+    queryFn: () => partyOptions(session.archive.db),
+  });
   const itemLabel = (t: Row) => (itemsQ.data?.get(String(t.id)) ?? []).map((i) => i.label).join(", ");
   const setCat = useMutation({
     mutationFn: (v: { id: string; categoryId: string | null; learnPattern?: string }) =>
@@ -218,9 +230,8 @@ function Transactions() {
     { key: "type", label: "Type", text: (t) => TX_TYPE_LABEL[typeOf(t)] },
     { key: "amount", label: "Beløb", type: "number", num: true, text: (t) => formatMoney(t.amount_minor as number), value: (t) => Number(t.amount_minor) },
     { key: "category", label: "Kategori", text: (t) => catLabel(t.category_id) ?? "" },
-    // Debtor (payer) and creditor (payee): a company or a person (migration 0026).
-    { key: "debtor", label: "Debitor", text: (t) => String(t.debtor_name ?? "") },
-    { key: "creditor", label: "Kreditor", text: (t) => String(t.creditor_name ?? "") },
+    // One counterparty column (ønske 09.12.2026): the creditor, or an older debtor (migration 0026).
+    { key: "counterparty", label: "Debitor/Kreditor", text: (t) => shownCounterpartyName(t) },
     {
       key: "persons",
       label: "Personer",
@@ -230,14 +241,20 @@ function Transactions() {
         return p ? [...(p.household ? [p.household.name] : []), ...p.persons.map((x) => x.name)] : [];
       },
     },
-    { key: "item", label: "Komponent", text: (t) => itemLabel(t), group: (t) => (itemsQ.data?.get(String(t.id)) ?? []).map((i) => i.label) },
+    {
+      key: "item",
+      label: "Komponent",
+      text: (t) => itemLabel(t),
+      group: (t) => (itemsQ.data?.get(String(t.id)) ?? []).map((i) => i.label),
+    },
+    { key: "note", label: "Note", text: (t) => String(t.note ?? "") },
   ];
   const table = useColumnTable(list.data ?? [], txColumns, { id: "transactions", sort: { key: "date", dir: -1 } });
   const rows = table.rows;
   const sum = rows.reduce((a, t) => a + Number(t.amount_minor), 0);
   const income = rows.filter((t) => typeOf(t) === "income").reduce((a, t) => a + Number(t.amount_minor), 0);
   const expense = rows.filter((t) => typeOf(t) === "expense").reduce((a, t) => a + Number(t.amount_minor), 0);
-  const filtering = Boolean(table.filtering || parties.length);
+  const filtering = Boolean(table.filtering);
   const choose = useRowSelection(rows.map((t) => ({ id: String(t.id), name: String(t.text ?? "") })));
   /** A category picked in a row's dropdown: with other rows chosen, ask whether to change only this one. */
   const pickCategory = (t: Row, categoryId: string | null) => {
@@ -247,10 +264,59 @@ function Transactions() {
     else setCat.mutate({ id: String(t.id), categoryId: null });
   };
 
+  const applyChange = useMutation({
+    mutationFn: (v: { ids: string[]; change: RowChange }) => v.change.run(v.ids),
+    onSuccess: async (n, v) => {
+      await qc.invalidateQueries({ queryKey: ["bank_transaction"] });
+      await qc.invalidateQueries({ queryKey: ["item"] });
+      await qc.invalidateQueries({ queryKey: ["vehicle"] });
+      await qc.invalidateQueries({ queryKey: ["timeline-data"] });
+      if (v.ids.length > 1) toast(`${v.change.title} er ændret på ${n} posteringer`);
+    },
+    onError: (e) => toast(errorText(e), "error"),
+  });
+  /** A choice in a row's Debitor/Kreditor, Personer or Komponent dropdown: with other rows chosen, ask first. */
+  const pickChange = (t: Row, change: RowChange) => {
+    const ids = [...new Set([...choose.ids, String(t.id)])];
+    if (ids.length > 1) setAskOther({ tx: t, ids, change });
+    else applyChange.mutate({ ids, change });
+  };
+  const counterChange = (key: string): RowChange => {
+    const [kind, id] = key.split(":") as ["contact" | "person", string];
+    const party = key ? { kind, id } : null;
+    return {
+      title: "Debitor/kreditor",
+      what: "debitor/kreditor",
+      valueLabel: key ? (counterOptsQ.data?.find((o) => `${o.kind}:${o.id}` === key)?.label ?? "") : null,
+      run: (ids) => setTransactionsCounterparty(session.ctx(), ids, party),
+    };
+  };
+  const itemChange = (key: string): RowChange => {
+    const [type, id] = key ? (key.split(":") as [TransactionItemType, string]) : ["item" as const, null];
+    return {
+      title: "Komponent",
+      what: "komponent",
+      valueLabel: key ? (itemOptsQ.data?.find((o) => itemKey(o) === key)?.label ?? "") : null,
+      run: (ids) => setTransactionsItem(session.ctx(), ids, id, type),
+    };
+  };
+  const partiesChange = (v: PartiesValue): RowChange => {
+    const labels = (partyOptsQ.data ?? []).filter((o) => o.id === v.householdId || v.personIds.includes(o.id)).map((o) => o.label);
+    return {
+      title: "Personer",
+      what: "personer",
+      valueLabel: v.householdId || v.personIds.length ? labels.join(", ") || "de valgte personer" : null,
+      run: (ids) => setTransactionsParties(session.ctx(), ids, v),
+    };
+  };
+
   return (
     <div>
       <CategorySuggestions />
       <div className="row filters">
+        <NewButton onClick={() => setCreating(true)} disabled={session.archive.readOnly}>
+          Ny postering
+        </NewButton>
         <SearchBox value={text} onChange={setText} placeholder="Søg i posteringstekst og noter" />
         <label className="inline-label">
           Periode
@@ -277,18 +343,8 @@ function Transactions() {
           Til
           <input type="date" value={period.to} min={period.from || undefined} onChange={(e) => setPeriod((p) => ({ ...p, to: e.target.value }))} />
         </label>
-        <PartyFilter value={parties} onChange={setParties} />
-        <label className="inline">
-          <input type="checkbox" checked={onlyUncat} onChange={(e) => setOnlyUncat(e.target.checked)} /> Kun uden kategori
-        </label>
         {filtering && (
-          <button
-            className="link"
-            onClick={() => {
-              table.clearFilters();
-              setParties([]);
-            }}
-          >
+          <button className="link" onClick={() => table.clearFilters()}>
             Nulstil filtre
           </button>
         )}
@@ -315,7 +371,6 @@ function Transactions() {
           <tr>
             {choose.head()}
             {table.heads()}
-            <th />
           </tr>
         </thead>
         <tbody>
@@ -325,10 +380,7 @@ function Transactions() {
               {choose.cell(String(t.id), String(t.text ?? ""))}
               <Cells table={table}>
                 <td>{formatDate(t.booking_date as string)}</td>
-                <td>
-                  {String(t.text)}
-                  {t.note ? <div className="small muted tx-note">{String(t.note)}</div> : null}
-                </td>
+                <td>{String(t.text)}</td>
                 <td className="small">{String(t.account_name ?? "")}</td>
                 <td>
                   <span className={`tx-type ${typeOf(t)}`}>{TX_TYPE_LABEL[typeOf(t)]}</span>
@@ -346,51 +398,36 @@ function Transactions() {
                   </select>
                   {t.category_source === "rule" && <span className="small muted"> (regel)</span>}
                 </td>
-                {(["debtor", "creditor"] as const).map((role) => (
-                  <td key={role}>
-                    <button
-                      className={`link tx-cell${t[`${role}_name`] ? "" : " muted"}`}
-                      aria-label={`${COUNTERPARTY_LABEL[role]} for ${t.text}`}
-                      disabled={session.archive.readOnly}
-                      onClick={() => setCounterTx({ tx: t, role })}
-                    >
-                      {t[`${role}_name`] ? String(t[`${role}_name`]) : "– ingen –"}
-                    </button>
-                  </td>
-                ))}
                 <td>
-                  <PartiesCell parties={partiesOf(t)} text={String(t.text)} readOnly={session.archive.readOnly} onEdit={() => setPartyTx(t)} />
+                  <CounterpartySelect tx={t} options={counterOptsQ.data ?? []} readOnly={session.archive.readOnly} onPick={(key) => pickChange(t, counterChange(key))} />
                 </td>
                 <td>
-                  <button
-                    className={`link tx-cell${itemLabel(t) ? "" : " muted"}`}
-                    aria-label={`Komponent for ${t.text}`}
-                    disabled={session.archive.readOnly}
-                    onClick={() => setItemTx(t)}
-                  >
-                    {itemLabel(t) || "– ingen –"}
-                  </button>
+                  <PartiesSelect
+                    text={String(t.text)}
+                    parties={partiesOf(t)}
+                    options={partyOptsQ.data ?? []}
+                    readOnly={session.archive.readOnly}
+                    onPick={(v) => pickChange(t, partiesChange(v))}
+                  />
+                </td>
+                <td>
+                  <ItemSelect
+                    text={String(t.text)}
+                    current={itemsQ.data?.get(String(t.id))?.[0]}
+                    options={itemOptsQ.data ?? []}
+                    readOnly={session.archive.readOnly}
+                    onPick={(key) => pickChange(t, itemChange(key))}
+                  />
+                </td>
+                <td className="tx-note-cell">
+                  <NoteCell tx={t} readOnly={session.archive.readOnly} />
                 </td>
               </Cells>
-              <td>
-                <button className="link" onClick={() => setLinkTx(t)}>
-                  Kobl
-                </button>{" "}
-                <button
-                  className="link"
-                  aria-label={`${t.note ? "Rediger note" : "Tilføj note"} for ${t.text}`}
-                  onClick={() => setNoteTx(t)}
-                  disabled={session.archive.readOnly}
-                  title={session.archive.readOnly ? "Arkivet er skrivebeskyttet" : undefined}
-                >
-                  Note
-                </button>
-              </td>
             </tr>
           ))}
           {list.data && rows.length === 0 && (
             <tr>
-              <td colSpan={table.span + 2} className="muted">
+              <td colSpan={table.span + 1} className="muted">
                 {list.data.length === 0 ? "Ingen posteringer i perioden. Importér et kontoudtog, eller vælg en anden periode." : "Ingen posteringer passer til filtrene."}
               </td>
             </tr>
@@ -411,7 +448,6 @@ function Transactions() {
               </>,
               { amount: formatMoney(sum) },
             )}
-            <td />
           </tr>
         </tfoot>
       </table>
@@ -499,313 +535,340 @@ function Transactions() {
           </div>
         </Modal>
       )}
-      {linkTx && <LinkTransaction tx={linkTx} onClose={() => setLinkTx(null)} />}
-      {noteTx && <TransactionNote tx={noteTx} onClose={() => setNoteTx(null)} />}
-      {partyTx && <TransactionPartiesDialog tx={partyTx} current={partiesOf(partyTx)} onClose={() => setPartyTx(null)} />}
-      {counterTx && <CounterpartyDialog tx={counterTx.tx} role={counterTx.role} onClose={() => setCounterTx(null)} />}
-      {itemTx && <TransactionItemDialog tx={itemTx} current={itemKey(itemsQ.data?.get(String(itemTx.id))?.[0])} onClose={() => setItemTx(null)} />}
+      {askOther && (
+        <Modal title={`Skift ${askOther.change.what}`} onClose={() => setAskOther(null)}>
+          <p>
+            Du har {askOther.ids.length} posteringer valgt.{" "}
+            {askOther.change.valueLabel !== null ? (
+              <>
+                Skal <strong>{askOther.change.valueLabel}</strong> sættes som {askOther.change.what} på kun <strong>{String(askOther.tx.text)}</strong> eller på alle{" "}
+                {askOther.ids.length} valgte posteringer?
+              </>
+            ) : (
+              <>
+                Skal {askOther.change.what} fjernes fra kun <strong>{String(askOther.tx.text)}</strong> eller fra alle {askOther.ids.length} valgte posteringer?
+              </>
+            )}
+          </p>
+          <div className="row">
+            <button
+              className="primary"
+              onClick={() => {
+                applyChange.mutate({ ids: askOther.ids, change: askOther.change });
+                setAskOther(null);
+              }}
+            >
+              Alle {askOther.ids.length} valgte
+            </button>
+            <button
+              onClick={() => {
+                applyChange.mutate({ ids: [String(askOther.tx.id)], change: askOther.change });
+                setAskOther(null);
+              }}
+            >
+              Kun denne postering
+            </button>
+            <button className="link" onClick={() => setAskOther(null)}>
+              Annuller
+            </button>
+          </div>
+        </Modal>
+      )}
+      {creating && <NewTransactionDialog catOptions={catOptions} onClose={() => setCreating(false)} />}
     </div>
   );
 }
 
-/** Persons and household of a transaction as small chips, or "– ingen –"; a click opens the dialog. */
-function PartiesCell({ parties, text, readOnly, onEdit }: { parties: TransactionParties | undefined; text: string; readOnly: boolean; onEdit(): void }) {
-  const names = [...(parties?.household ? [{ id: parties.household.id, name: parties.household.name, household: true }] : []), ...(parties?.persons ?? []).map((p) => ({ ...p, household: false }))];
-  return (
-    <button className="link tx-cell tx-parties" aria-label={`Personer for ${text}`} disabled={readOnly} onClick={onEdit}>
-      {names.length === 0 ? (
-        <span className="muted">– ingen –</span>
-      ) : (
-        names.map((n) => (
-          <span key={n.id} className={`tx-party${n.household ? " household" : ""}`} title={n.household ? `Husstand: ${n.name}` : n.name}>
-            {n.name}
-          </span>
-        ))
-      )}
-    </button>
-  );
-}
-
-function TransactionPartiesDialog({ tx, current, onClose }: { tx: Row; current: TransactionParties | undefined; onClose(): void }) {
-  const session = useSession();
-  const qc = useQueryClient();
-  const toast = useToast();
-  const [personIds, setPersonIds] = useState<string[]>((current?.persons ?? []).map((p) => p.id));
-  const [householdId, setHouseholdId] = useState<string | null>(current?.household?.id ?? null);
-  const save = useMutation({
-    mutationFn: () => setTransactionParties(session.ctx(), String(tx.id), { personIds, householdId }),
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["bank_transaction"] });
-      await qc.invalidateQueries({ queryKey: ["timeline-data"] });
-      toast("Personerne er gemt");
-      onClose();
-    },
-    onError: (e) => toast(errorText(e), "error"),
-  });
-  return (
-    <Modal title="Personer på postering" onClose={onClose}>
-      <p>
-        {formatDate(tx.booking_date as string)} · {String(tx.text)} · {formatMoney(tx.amount_minor as number)}
-      </p>
-      <HouseholdPicker value={householdId} onChange={setHouseholdId} emptyText="Opret en husstand under Lister → Husstande for at markere en postering som fælles for husstanden." />
-      <PersonPicker label="Personer" value={personIds} onChange={setPersonIds} all />
-      <div className="row">
-        <button className="primary" disabled={save.isPending} onClick={() => save.mutate()}>
-          Gem
-        </button>
-        {(personIds.length > 0 || householdId) && (
-          <button
-            onClick={() => {
-              setPersonIds([]);
-              setHouseholdId(null);
-            }}
-          >
-            Fjern alle
-          </button>
-        )}
-        <button onClick={onClose}>Annullér</button>
-      </div>
-    </Modal>
-  );
-}
-
-const COUNTERPARTY_LABEL: Record<CounterpartyRole, string> = { debtor: "Debitor", creditor: "Kreditor" };
-const COUNTERPARTY_HELP: Record<CounterpartyRole, string> = {
-  debtor: "Den, der betaler (fx dig selv ved en udgift eller arbejdsgiveren ved en løn).",
-  creditor: "Den, der modtager pengene (fx butikken, håndværkeren eller dig selv ved en indtægt).",
-};
-
-/** Debtor or creditor of a transaction: one company or one person, chosen from a searchable list (migration 0026). */
-function CounterpartyDialog({ tx, role, onClose }: { tx: Row; role: CounterpartyRole; onClose(): void }) {
-  const session = useSession();
-  const qc = useQueryClient();
-  const toast = useToast();
-  const options = useQuery({ queryKey: ["bank_transaction", "counterparty-options"], queryFn: () => counterpartyOptions(session.archive.db) });
-  const cur = counterpartyOf(tx, role);
-  const currentKey = cur ? `${cur.kind}:${cur.id}` : "";
-  const [choice, setChoice] = useState(currentKey);
-  const [match, setMatch] = useState("");
-  const needle = match.trim().toLocaleLowerCase("da");
-  const shown = (options.data ?? []).filter((o) => `${o.kind}:${o.id}` === choice || o.label.toLocaleLowerCase("da").includes(needle));
-  const companies = shown.filter((o) => o.kind === "contact");
-  const persons = shown.filter((o) => o.kind === "person");
-  const label = COUNTERPARTY_LABEL[role];
-  const save = useMutation({
-    mutationFn: (key: string) => {
-      const [kind, id] = key.split(":") as ["contact" | "person", string];
-      return setTransactionCounterparty(session.ctx(), String(tx.id), role, key ? { kind, id } : null);
-    },
-    onSuccess: async (_r, key) => {
-      await qc.invalidateQueries({ queryKey: ["bank_transaction"] });
-      toast(key ? `${label} er gemt` : `${label} er fjernet`);
-      onClose();
-    },
-    onError: (e) => toast(errorText(e), "error"),
-  });
-  return (
-    <Modal title={`${label} på postering`} onClose={onClose}>
-      <p>
-        {formatDate(tx.booking_date as string)} · {String(tx.text)} · {formatMoney(tx.amount_minor as number)}
-      </p>
-      <p className="small muted">{COUNTERPARTY_HELP[role]}</p>
-      {options.data && options.data.length === 0 ? (
-        <p className="small muted">Der er ingen virksomheder eller personer endnu. Opret dem under Lister → Virksomheder eller Lister → Personer.</p>
-      ) : (
-        <>
-          <label>
-            Søg
-            <input value={match} autoFocus onChange={(e) => setMatch(e.target.value)} placeholder="Navn på virksomhed eller person" />
-          </label>
-          <label>
-            {label}
-            <select value={choice} onChange={(e) => setChoice(e.target.value)} size={Math.min(12, Math.max(5, shown.length + 3))}>
-              <option value="">{NONE_LABEL}</option>
-              {companies.length > 0 && (
-                <optgroup label="Virksomheder">
-                  {companies.map((o) => (
-                    <option key={o.id} value={`contact:${o.id}`}>
-                      {o.label}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {persons.length > 0 && (
-                <optgroup label="Personer">
-                  {persons.map((o) => (
-                    <option key={o.id} value={`person:${o.id}`}>
-                      {o.label}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
-          </label>
-        </>
-      )}
-      <div className="row">
-        <button className="primary" disabled={save.isPending || choice === currentKey} onClick={() => save.mutate(choice)}>
-          Gem
-        </button>
-        <button onClick={onClose}>Annullér</button>
-      </div>
-    </Modal>
-  );
+/** One choice in a row's Debitor/Kreditor, Personer or Komponent dropdown, applied to one or more rows. */
+interface RowChange {
+  /** "Komponent": the start of the toast after a change of several rows. */
+  title: string;
+  /** "komponent": used in the question "kun denne eller alle valgte". */
+  what: string;
+  /** The chosen value's label, or null when the value is removed. */
+  valueLabel: string | null;
+  run(ids: string[]): Promise<number>;
 }
 
 /** "item:<id>" or "vehicle:<id>": one value for the picker, which offers items, components and cars. */
 const itemKey = (t: { type: TransactionItemType; id: string } | undefined): string | null => (t ? `${t.type}:${t.id}` : null);
 
-function TransactionItemDialog({ tx, current, onClose }: { tx: Row; current: string | null; onClose(): void }) {
-  const session = useSession();
-  const qc = useQueryClient();
-  const toast = useToast();
-  const moduleOn = useModuleOn();
-  const vehicles = moduleOn("vehicle");
-  const items = useQuery({ queryKey: ["item", "options", "transaction", vehicles], queryFn: () => transactionItemOptions(session.archive.db, { vehicles }) });
-  const [itemId, setItemId] = useState(current ?? "");
-  const [match, setMatch] = useState("");
-  const options = (items.data ?? []).filter((o) => itemKey(o) === itemId || o.label.toLocaleLowerCase("da").includes(match.trim().toLocaleLowerCase("da")));
-  const save = useMutation({
-    mutationFn: (key: string | null) => {
-      const [type, id] = key ? (key.split(":") as [TransactionItemType, string]) : ["item" as const, null];
-      return setTransactionItem(session.ctx(), String(tx.id), id, type);
-    },
-    onSuccess: async (_r, id) => {
-      await qc.invalidateQueries({ queryKey: ["bank_transaction"] });
-      await qc.invalidateQueries({ queryKey: ["item"] });
-      await qc.invalidateQueries({ queryKey: ["vehicle"] });
-      toast(id ? "Posteringen er knyttet til komponenten" : "Komponenten er fjernet fra posteringen");
-      onClose();
-    },
-    onError: (e) => toast(errorText(e), "error"),
-  });
+/** The Debitor/Kreditor dropdown of a row: companies, then persons (migration 0026). */
+function CounterpartySelect({ tx, options, readOnly, onPick }: { tx: Row; options: CounterpartyOption[]; readOnly: boolean; onPick(key: string): void }) {
+  const cur = shownCounterparty(tx);
+  const value = cur ? `${cur.kind}:${cur.id}` : "";
+  // An archived company or person is not offered any more, but is still shown on the row.
+  const missing = cur && !options.some((o) => o.kind === cur.kind && o.id === cur.id);
+  const group = (kind: "contact" | "person") =>
+    options
+      .filter((o) => o.kind === kind)
+      .map((o) => (
+        <option key={o.id} value={`${o.kind}:${o.id}`}>
+          {o.label}
+        </option>
+      ));
   return (
-    <Modal title="Komponent på postering" onClose={onClose}>
-      <p>
-        {formatDate(tx.booking_date as string)} · {String(tx.text)} · {formatMoney(tx.amount_minor as number)}
-      </p>
-      {items.data && items.data.length === 0 ? (
-        <p className="small muted">Der er ingen genstande, komponenter eller biler endnu. Opret dem under Bolig og inventar eller Bil.</p>
-      ) : (
-        <>
-          <label>
-            Søg
-            <input value={match} autoFocus onChange={(e) => setMatch(e.target.value)} placeholder={vehicles ? "Navn på genstand, komponent eller bil" : "Navn på genstand eller komponent"} />
-          </label>
-          <label>
-            {vehicles ? "Genstand, komponent eller bil" : "Genstand eller komponent"}
-            <select value={itemId} onChange={(e) => setItemId(e.target.value)} size={Math.min(10, Math.max(4, options.length + 1))}>
-              <option value="">{NONE_LABEL}</option>
-              {options.map((o) => (
-                <option key={itemKey(o)} value={itemKey(o)!}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </>
-      )}
-      <div className="row">
-        <button className="primary" disabled={save.isPending || (itemId || null) === current} onClick={() => save.mutate(itemId || null)}>
-          Gem
-        </button>
-        <button onClick={onClose}>Annullér</button>
-      </div>
-    </Modal>
+    <select aria-label={`Debitor/Kreditor for ${tx.text}`} value={value} disabled={readOnly} onChange={(e) => onPick(e.target.value)}>
+      <option value="">{NONE_LABEL}</option>
+      {missing && <option value={value}>{shownCounterpartyName(tx)}</option>}
+      {options.some((o) => o.kind === "contact") && <optgroup label="Virksomheder">{group("contact")}</optgroup>}
+      {options.some((o) => o.kind === "person") && <optgroup label="Personer">{group("person")}</optgroup>}
+    </select>
   );
 }
 
-function TransactionNote({ tx, onClose }: { tx: Row; onClose(): void }) {
+interface PartiesValue {
+  personIds: string[];
+  householdId: string | null;
+}
+
+/**
+ * The Personer dropdown of a row (ønske 09.12.2026): a multiselect with checkboxes for one household and
+ * any number of persons. The choice is saved when the list is closed (a click outside, Escape or Færdig),
+ * so with several rows chosen the question "kun denne eller alle valgte" is asked once.
+ */
+function PartiesSelect(props: { text: string; parties: TransactionParties | undefined; options: PartyOption[]; readOnly: boolean; onPick(v: PartiesValue): void }) {
+  const { parties: p, options } = props;
+  const ref = useRef<HTMLDetailsElement>(null);
+  const [draft, setDraft] = useState<PartiesValue | null>(null);
+  const current: PartiesValue = {
+    personIds: (p?.persons ?? []).map((x) => x.id),
+    householdId: p?.household?.id ?? null,
+  };
+  const close = () => {
+    if (ref.current) ref.current.open = false;
+  };
+  useEffect(() => {
+    if (!draft) return;
+    const outside = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) close();
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("mousedown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("mousedown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [draft]);
+  const onToggle = () => {
+    const open = ref.current?.open ?? false;
+    if (open) {
+      setDraft(current);
+      return;
+    }
+    if (draft) {
+      const same =
+        draft.householdId === current.householdId && draft.personIds.length === current.personIds.length && draft.personIds.every((id) => current.personIds.includes(id));
+      if (!same) props.onPick(draft);
+    }
+    setDraft(null);
+  };
+  const shown = draft ?? current;
+  const names = [
+    ...(p?.household ? [{ id: p.household.id, name: p.household.name, household: true }] : []),
+    ...(p?.persons ?? []).map((x) => ({ ...x, household: false })),
+  ];
+  const known = new Set(options.map((o) => o.id));
+  // Archived persons or an archived household stay on the row and can be taken off.
+  const extra: PartyOption[] = names
+    .filter((n) => !known.has(n.id))
+    .map((n) => ({
+      id: n.id,
+      label: n.household ? `Husstand: ${n.name}` : n.name,
+      kind: n.household ? "household" : "person",
+    }));
+  const choices = [...extra, ...options].filter((o) => o.kind !== "none");
+  const toggle = (o: PartyOption, on: boolean) => {
+    if (!draft) return;
+    if (o.kind === "household") setDraft({ ...draft, householdId: on ? o.id : null });
+    else
+      setDraft({
+        ...draft,
+        personIds: on ? [...draft.personIds, o.id] : draft.personIds.filter((x) => x !== o.id),
+      });
+  };
+  if (props.readOnly) {
+    return <span className="tx-parties">{names.length === 0 ? <span className="muted">{NONE_LABEL}</span> : partiesLabel(p)}</span>;
+  }
+  return (
+    <details ref={ref} className="party-filter tx-multi" onToggle={onToggle}>
+      <summary aria-label={`Personer for ${props.text}`}>
+        <span className="tx-parties">
+          {names.length === 0 ? (
+            <span className="muted">{NONE_LABEL}</span>
+          ) : (
+            names.map((n) => (
+              <span key={n.id} className={`tx-party${n.household ? " household" : ""}`} title={n.household ? `Husstand: ${n.name}` : n.name}>
+                {n.name}
+              </span>
+            ))
+          )}
+        </span>
+      </summary>
+      {draft && (
+        <div className="party-pop" role="group" aria-label={`Vælg personer for ${props.text}`}>
+          {choices.length === 0 && <p className="small muted">Opret personer under Lister → Personer og husstande under Lister → Husstande.</p>}
+          {choices.map((o) => (
+            <label key={o.id} className="inline">
+              <input
+                type="checkbox"
+                checked={o.kind === "household" ? shown.householdId === o.id : shown.personIds.includes(o.id)}
+                onChange={(e) => toggle(o, e.target.checked)}
+              />
+              {o.label}
+            </label>
+          ))}
+          <div className="row">
+            <button type="button" className="primary" onClick={close}>
+              Færdig
+            </button>
+            {(draft.personIds.length > 0 || draft.householdId) && (
+              <button type="button" className="link" onClick={() => setDraft({ personIds: [], householdId: null })}>
+                Fjern alle
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </details>
+  );
+}
+
+/** The Komponent dropdown of a row: items, components and cars (when the Bil module is on). */
+function ItemSelect(props: { text: string; current: TransactionItem | undefined; options: TransactionItem[]; readOnly: boolean; onPick(key: string): void }) {
+  const value = itemKey(props.current) ?? "";
+  const missing = props.current && !props.options.some((o) => itemKey(o) === value);
+  return (
+    <select aria-label={`Komponent for ${props.text}`} value={value} disabled={props.readOnly} onChange={(e) => props.onPick(e.target.value)}>
+      <option value="">{NONE_LABEL}</option>
+      {missing && <option value={value}>{props.current!.label}</option>}
+      {props.options.map((o) => (
+        <option key={itemKey(o)} value={itemKey(o)!}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** "Ny postering": a transaction entered by hand (ønske 09.12.2026). */
+function NewTransactionDialog({ catOptions, onClose }: { catOptions: { id: string; kind: string; label: string }[]; onClose(): void }) {
   const session = useSession();
   const qc = useQueryClient();
   const toast = useToast();
-  const [note, setNote] = useState(String(tx.note ?? ""));
+  const [accountId, setAccountId] = useState("");
+  const [date, setDate] = useState(session.env.clock.today());
+  const [text, setText] = useState("");
+  const [amount, setAmount] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [note, setNote] = useState("");
+  const minor = parseDanishAmount(amount);
+  const amountError = amount.trim() && (minor === null || minor === 0) ? "Skriv et beløb som fx -249,95 (minus for en udgift)" : null;
   const save = useMutation({
-    mutationFn: (value: string | null) => setTransactionNote(session.ctx(), String(tx.id), value),
-    onSuccess: async (_r, value) => {
+    mutationFn: () =>
+      createManualTransaction(session.ctx(), {
+        accountId,
+        bookingDate: date,
+        text,
+        amountMinor: minor ?? 0,
+        categoryId: categoryId || null,
+        note,
+      }),
+    onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["bank_transaction"] });
-      toast(value ? "Noten er gemt" : "Noten er fjernet");
+      await qc.invalidateQueries({ queryKey: ["dashboard"] });
+      await qc.invalidateQueries({ queryKey: ["budget"] });
+      toast("Posteringen er oprettet");
       onClose();
     },
     onError: (e) => toast(errorText(e), "error"),
   });
+  const ready = accountId && date && text.trim() && minor !== null && minor !== 0;
   return (
-    <Modal title="Note på postering" onClose={onClose}>
-      <p>
-        {formatDate(tx.booking_date as string)} · {String(tx.text)} · {formatMoney(tx.amount_minor as number)}
-      </p>
+    <Modal title="Ny postering" onClose={onClose}>
+      <label>
+        Konto
+        <RefSelect type="account" labelCol="name" value={accountId} onChange={setAccountId} emptyLabel={CHOOSE_LABEL} required />
+      </label>
+      <label>
+        Dato
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      </label>
+      <label>
+        Tekst
+        <input value={text} autoFocus onChange={(e) => setText(e.target.value)} placeholder="Fx Kontant betaling, loppemarked" />
+      </label>
+      <label>
+        Beløb (kr., minus for en udgift)
+        <input value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} placeholder="-249,95" aria-invalid={amountError ? true : undefined} />
+      </label>
+      {amountError && <p className="small error">{amountError}</p>}
+      <label>
+        Kategori
+        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+          <option value="">{NONE_LABEL}</option>
+          <CategoryOptions options={catOptions} negative={(minor ?? -1) < 0} />
+        </select>
+      </label>
       <label>
         Note
-        <textarea rows={4} value={note} autoFocus onChange={(e) => setNote(e.target.value)} />
+        <input value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <div className="row">
-        <button className="primary" disabled={save.isPending} onClick={() => save.mutate(note.trim() || null)}>
-          Gem
+        <button className="primary" disabled={!ready || save.isPending} onClick={() => save.mutate()}>
+          Opret
         </button>
-        {tx.note ? (
-          <button disabled={save.isPending} onClick={() => save.mutate(null)}>
-            Fjern note
-          </button>
-        ) : null}
         <button onClick={onClose}>Annullér</button>
       </div>
     </Modal>
   );
 }
 
-const LINK_TARGETS: [string, string, string][] = [
-  ["vehicle", "Bil", "name"],
-  ["item", "Genstand", "name"],
-  ["work_order", "Arbejdsordre", "title"],
-  ["policy", "Police", "title"],
-  ["recurring_expense", "Fast udgift", "name"],
-];
-
-function LinkTransaction({ tx, onClose }: { tx: Row; onClose(): void }) {
+/**
+ * The Note column on Posteringer (ønske 09.12.2026): a multiline field in the row, saved when it loses
+ * focus. Ctrl+Enter saves at once, Escape puts the saved note back.
+ */
+function NoteCell({ tx, readOnly }: { tx: Row; readOnly: boolean }) {
   const session = useSession();
   const qc = useQueryClient();
   const toast = useToast();
-  const [type, setType] = useState("vehicle");
-  const [id, setId] = useState("");
-  const labelCol = LINK_TARGETS.find(([k]) => k === type)![2];
+  const saved = String(tx.note ?? "");
+  const [note, setNote] = useState(saved);
+  useEffect(() => setNote(saved), [saved]);
+  const save = useMutation({
+    mutationFn: (value: string | null) => setTransactionNote(session.ctx(), String(tx.id), value),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["bank_transaction"] });
+    },
+    onError: (e) => toast(errorText(e), "error"),
+  });
+  const commit = () => {
+    if (note.trim() !== saved.trim()) save.mutate(note.trim() || null);
+  };
+  const lines = Math.min(6, Math.max(1, note.split("\n").length));
   return (
-    <Modal title="Kobl postering" onClose={onClose}>
-      <p>
-        {formatDate(tx.booking_date as string)} · {String(tx.text)} · {formatMoney(tx.amount_minor as number)}
-      </p>
-      <div className="row">
-        <label>
-          Type
-          <select value={type} onChange={(e) => (setType(e.target.value), setId(""))}>
-            {LINK_TARGETS.map(([k, l]) => (
-              <option key={k} value={k}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Post
-          <RefSelect type={type as never} labelCol={labelCol} value={id} onChange={setId} />
-        </label>
-      </div>
-      <button
-        className="primary"
-        disabled={!id}
-        onClick={async () => {
-          try {
-            await createEntity(session.ctx(), "transaction_link", { transaction_id: String(tx.id), target_type: type as never, target_id: id });
-            await qc.invalidateQueries();
-            toast("Posteringen er koblet");
-            onClose();
-          } catch (e) {
-            toast(errorText(e), "error");
-          }
-        }}
-      >
-        Kobl
-      </button>
-    </Modal>
+    <textarea
+      className="tx-note-input"
+      aria-label={`Note for ${tx.text}`}
+      rows={lines}
+      value={note}
+      disabled={readOnly}
+      placeholder={readOnly ? "" : "Tilføj note"}
+      onChange={(e) => setNote(e.target.value)}
+      onBlur={commit}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          e.currentTarget.blur();
+        } else if (e.key === "Escape") {
+          setNote(saved);
+        }
+      }}
+    />
   );
 }
 

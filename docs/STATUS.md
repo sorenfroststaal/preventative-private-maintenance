@@ -1,6 +1,21 @@
 # Status (branch `claude/app`)
 
-Opdateret: 09.12.2026, version 0.12.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 09.12.2026, version 0.13.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+
+## Rullelister i posteringstabellen, manuelle posteringer og Åbn mappe (ønske 09.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Debitor og Kreditor er én kolonne med én rulleliste; kreditorens værdier beholdes, en ældre debitor vises | Opfyldt **[T]** | `CounterpartySelect` i `Finance.tsx`, `setTransactionsCounterparty`, `shownCounterparty` (core); `companies.test.ts`, `rendered.test.tsx` ("one Debitor/Kreditor column …") |
+| Personer er en flervalgsliste og Komponent en rulleliste i rækken | Opfyldt **[T]** | `PartiesSelect`, `ItemSelect` i `Finance.tsx`; `rendered.test.tsx` ("Personer as a multiselect …") |
+| Ved massevalg spørger Debitor/Kreditor, Personer og Komponent om kun denne eller alle valgte | Opfyldt **[T]** | `pickChange` og dialogen *Skift …* i `Finance.tsx`, `setTransactionsParties`, `setTransactionsItem` (core); `transactionParties.test.ts`, `rendered.test.tsx` ("… ask for one or all …") |
+| Note er en kolonne med et flerlinjet felt; *Kobl* er fjernet | Opfyldt **[T]** | `NoteCell` i `Finance.tsx`; `rendered.test.tsx` ("the Note column …") |
+| Personfilteret og *Kun uden kategori* er fjernet (kolonnefiltrene gør det samme) | Opfyldt **[T]** | `Finance.tsx`; `rendered.test.tsx` ("Personer as a multiselect …") |
+| En postering kan oprettes i hånden | Opfyldt **[T]** | `createManualTransaction` (core), `NewTransactionDialog` i `Finance.tsx`; `finance.test.ts`, `rendered.test.tsx` ("created by hand") |
+| *Eksport* har *Åbn mappe* ved eksportmappen og dokumentmappen | Opfyldt **[T]** | `openDir` i `Export.tsx`; `rendered.test.tsx` ("Eksport …") |
+
+- Afvigelser og fortolkninger: AFVIGELSER F74. Ingen migration.
+- Ikke kontrolleret i et rigtigt Tauri-vindue fra udviklingsmiljøet; dækket af de renderede tests.
 
 ## Vælg flere posteringer og skift kategori på alle (ønske 09.12.2026)
 

@@ -69,27 +69,56 @@ export async function transactionItemOptions(db: DbAdapter, opts: { vehicles?: b
   return [...items, ...carOptions];
 }
 
+async function checkItem(db: DbAdapter, itemId: string | null, type: TransactionItemType): Promise<void> {
+  if (!itemId) return;
+  const table = type === "vehicle" ? "vehicle" : "item";
+  const [i] = await db.select<{ archived_at: string | null }>(`SELECT archived_at FROM ${table} WHERE id = ?`, [itemId]);
+  if (!i || i.archived_at) {
+    const what = type === "vehicle" ? "Bilen" : "Genstanden";
+    throw new ValidationError([{ path: "target_id", message: `${what} findes ikke eller er arkiveret` }], "transaction_link");
+  }
+}
+
+async function replaceItem(c: Ctx, transactionId: string, itemId: string | null, type: TransactionItemType): Promise<void> {
+  const now = await c.db.select<{ target_type: TransactionItemType; target_id: string }>(
+    "SELECT target_type, target_id FROM transaction_link WHERE transaction_id = ? AND target_type IN ('item','vehicle')",
+    [transactionId],
+  );
+  const same = (r: { target_type: string; target_id: string }) => r.target_type === type && r.target_id === itemId;
+  for (const r of now)
+    if (!same(r))
+      await deleteLink(c, "transaction_link", {
+        transaction_id: transactionId,
+        target_type: r.target_type,
+        target_id: r.target_id,
+      });
+  if (itemId && !now.some(same))
+    await createEntity(c, "transaction_link", {
+      transaction_id: transactionId,
+      target_type: type,
+      target_id: itemId,
+    });
+}
+
 /**
  * Sets the one item, component or car a transaction belongs to (null = none), replacing earlier item
  * and car links of the transaction. Links to work orders, policies and the like are left alone.
  */
 export async function setTransactionItem(ctx: Ctx, transactionId: string, itemId: string | null, type: TransactionItemType = "item"): Promise<void> {
-  await ctx.db.transaction(async (tx) => {
+  await setTransactionsItem(ctx, [transactionId], itemId, type);
+}
+
+/**
+ * The same as `setTransactionItem` on several transactions at once (multi-select in Posteringer), in one
+ * database transaction, so a single Ctrl+Z undoes all of them. Returns how many were changed.
+ */
+export async function setTransactionsItem(ctx: Ctx, transactionIds: string[], itemId: string | null, type: TransactionItemType = "item"): Promise<number> {
+  const ids = [...new Set(transactionIds)];
+  if (ids.length === 0) return 0;
+  return ctx.db.transaction(async (tx) => {
     const c = { ...ctx, db: tx };
-    if (itemId) {
-      const table = type === "vehicle" ? "vehicle" : "item";
-      const [i] = await tx.select<{ archived_at: string | null }>(`SELECT archived_at FROM ${table} WHERE id = ?`, [itemId]);
-      if (!i || i.archived_at) {
-        const what = type === "vehicle" ? "Bilen" : "Genstanden";
-        throw new ValidationError([{ path: "target_id", message: `${what} findes ikke eller er arkiveret` }], "transaction_link");
-      }
-    }
-    const now = await tx.select<{ target_type: TransactionItemType; target_id: string }>(
-      "SELECT target_type, target_id FROM transaction_link WHERE transaction_id = ? AND target_type IN ('item','vehicle')",
-      [transactionId],
-    );
-    const same = (r: { target_type: string; target_id: string }) => r.target_type === type && r.target_id === itemId;
-    for (const r of now) if (!same(r)) await deleteLink(c, "transaction_link", { transaction_id: transactionId, target_type: r.target_type, target_id: r.target_id });
-    if (itemId && !now.some(same)) await createEntity(c, "transaction_link", { transaction_id: transactionId, target_type: type, target_id: itemId });
+    await checkItem(tx, itemId, type);
+    for (const id of ids) await replaceItem(c, id, itemId, type);
+    return ids.length;
   });
 }

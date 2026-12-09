@@ -12,6 +12,9 @@ import {
   personCompanies,
   setPersonCompanies,
   setTransactionCounterparty,
+  setTransactionsCounterparty,
+  shownCounterparty,
+  shownCounterpartyName,
   updateEntity,
   ValidationError,
 } from "../src";
@@ -116,5 +119,49 @@ describe("debtor and creditor on transactions (migration 0026)", () => {
     expect(options.findIndex((o) => o.kind === "person")).toBe(1);
     expect(options[0]).toEqual({ kind: "contact", id: shop, label: "Byggemarked A/S" });
     expect(options.some((o) => o.id === anna)).toBe(true);
+  });
+});
+
+describe("the combined Debitor/Kreditor column (ønske 09.12.2026)", () => {
+  const TX2 = "00000000-0000-4000-8000-000000000002";
+  it("shows the creditor, else the debtor, and sets one counterparty on several transactions at once", async () => {
+    const { archive, ctx, anna, shop } = await setup();
+    const [first] = await archive.db.select<{ account_id: string }>("SELECT account_id FROM bank_transaction WHERE id = ?", [TX]);
+    await archive.db.execute("INSERT INTO bank_transaction (id, account_id, booking_date, text, amount_minor, dedupe_hash) VALUES (?, ?, ?, ?, ?, ?)", [
+      TX2,
+      first!.account_id,
+      "2026-11-06",
+      "Løn",
+      100000,
+      "h-2",
+    ]);
+    // An older debtor is shown when there is no creditor, so nothing stored earlier is hidden.
+    await setTransactionCounterparty(ctx, TX2, "debtor", { kind: "person", id: anna });
+    let rows = await listTransactions(archive.db);
+    const byId = (id: string) => rows.find((r) => r.id === id)!;
+    expect(shownCounterparty(byId(TX2))).toEqual({ kind: "person", id: anna });
+    expect(shownCounterpartyName(byId(TX2))).toBe("Anna");
+    expect(shownCounterparty(byId(TX))).toBeNull();
+
+    expect(await setTransactionsCounterparty(ctx, [TX, TX2, TX], { kind: "contact", id: shop })).toBe(2);
+    rows = await listTransactions(archive.db);
+    for (const id of [TX, TX2]) {
+      expect(shownCounterparty(byId(id))).toEqual({ kind: "contact", id: shop });
+      expect(shownCounterpartyName(byId(id))).toBe("Byggemarked A/S");
+      expect(counterpartyOf(byId(id), "debtor")).toBeNull();
+    }
+
+    expect(await setTransactionsCounterparty(ctx, [TX2], null)).toBe(1);
+    rows = await listTransactions(archive.db);
+    expect(shownCounterparty(byId(TX2))).toBeNull();
+    expect(shownCounterparty(byId(TX))).toEqual({ kind: "contact", id: shop });
+  });
+
+  it("refuses an archived party and changes nothing", async () => {
+    const { archive, ctx, work } = await setup();
+    await archiveEntity(ctx, "contact", work);
+    await expect(setTransactionsCounterparty(ctx, [TX], { kind: "contact", id: work })).rejects.toBeInstanceOf(ValidationError);
+    const [t] = await listTransactions(archive.db);
+    expect(shownCounterparty(t!)).toBeNull();
   });
 });

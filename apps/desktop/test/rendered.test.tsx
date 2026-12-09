@@ -705,6 +705,12 @@ describe("phase 2b.9 – rendered components", () => {
     const labels = within(nav).getAllByRole("link").map((a) => a.textContent?.trim());
     expect(labels.indexOf("Eksport")).toBe(labels.indexOf("Indstillinger") - 1);
     expect(screen.getByLabelText("Mappe til dokumenterne")).toHaveValue(env.fs.join(archive.path("eksport"), "Dokumenter"));
+    // "Åbn mappe" opens the export folder and the documents folder (created first when missing).
+    fireEvent.click(screen.getByRole("button", { name: "Åbn mappen til dokumenterne" }));
+    await waitFor(() => expect(picked.args.filter((a) => a.cmd === "open_folder").at(-1)?.args).toEqual({ path: env.fs.join(archive.path("eksport"), "Dokumenter") }));
+    expect(await env.fs.exists(env.fs.join(archive.path("eksport"), "Dokumenter"))).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Åbn mappen til eksporten" }));
+    await waitFor(() => expect(picked.args.filter((a) => a.cmd === "open_folder").at(-1)?.args).toEqual({ path: archive.path("eksport") }));
     fireEvent.click(screen.getByRole("button", { name: "Eksportér hele PPM til Excel" }));
     expect(await screen.findByText("Eksporterer hele PPM og kopierer dokumenterne…")).toBeInTheDocument();
     const done = await screen.findByText(/^Gemt: .*PPM-\d{8}\.xlsx\. \d+ dokumenter er kopieret/, {}, { timeout: 15000 });
@@ -1864,120 +1870,206 @@ describe("phase 2b.9 – rendered components", () => {
     await waitFor(() => expect(table.textContent).toContain("Under udbedring"));
     expect(within(table).getByRole("link", { name: "Udbedring: FM-pumpen larmer" })).toBeInTheDocument();
   });
-  it("posteringer: a note can be added, shown, found by search, edited and removed", async () => {
+  it("posteringer: the Note column is a multiline field in the row, saved on leaving it and found by search (09.12.2026)", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const acc = await createEntity(ctx, "account", { name: "Notekonto" });
     const tx = await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: env.clock.today(), text: "Notetest byggemarked", amount_minor: -89_500, dedupe_hash: "notetest1" });
     renderAt("/okonomi?tab=tx");
     await settle("Økonomi");
-    fireEvent.click(await screen.findByRole("button", { name: "Tilføj note for Notetest byggemarked" }));
-    let dialog = await screen.findByRole("dialog", { name: "Note på postering" });
-    fireEvent.change(within(dialog).getByLabelText("Note"), { target: { value: "Maling til carporten" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Note på postering" })).toBeNull());
-    const table = screen.getByRole("table", { name: "Posteringer" });
-    expect(await within(table).findByText("Maling til carporten")).toBeInTheDocument();
-    const [row] = await archive.db.select<{ note: string | null }>("SELECT note FROM bank_transaction WHERE id = ?", [String(tx.id)]);
-    expect(row!.note).toBe("Maling til carporten");
+    const table = await screen.findByRole("table", { name: "Posteringer" });
+    expect(within(table).getByRole("button", { name: "Note" })).toBeInTheDocument();
+    // The old "Kobl" and "Note" links are gone.
+    expect(within(table).queryByRole("button", { name: "Kobl" })).toBeNull();
+    const note = (await within(table).findByLabelText("Note for Notetest byggemarked")) as HTMLTextAreaElement;
+    expect(note.tagName).toBe("TEXTAREA");
+    fireEvent.change(note, { target: { value: "Maling til carporten\nog til skuret" } });
+    fireEvent.blur(note);
+    await waitFor(async () => {
+      const [row] = await archive.db.select<{ note: string | null }>("SELECT note FROM bank_transaction WHERE id = ?", [String(tx.id)]);
+      expect(row!.note).toBe("Maling til carporten\nog til skuret");
+    });
     fireEvent.change(screen.getByPlaceholderText("Søg i posteringstekst og noter"), { target: { value: "carporten" } });
     await waitFor(() => expect(screen.getByText("Notetest byggemarked")).toBeInTheDocument());
-    fireEvent.click(screen.getByRole("button", { name: "Rediger note for Notetest byggemarked" }));
-    dialog = await screen.findByRole("dialog", { name: "Note på postering" });
-    expect(within(dialog).getByLabelText("Note")).toHaveValue("Maling til carporten");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Fjern note" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Note på postering" })).toBeNull());
-    await waitFor(() => expect(within(screen.getByRole("table", { name: "Posteringer" })).queryByText("Maling til carporten")).toBeNull());
-    const [after] = await archive.db.select<{ note: string | null }>("SELECT note FROM bank_transaction WHERE id = ?", [String(tx.id)]);
-    expect(after!.note).toBeNull();
+    const again = within(screen.getByRole("table", { name: "Posteringer" })).getByLabelText("Note for Notetest byggemarked");
+    expect(again).toHaveValue("Maling til carporten\nog til skuret");
+    fireEvent.change(again, { target: { value: "  " } });
+    fireEvent.blur(again);
+    await waitFor(async () => {
+      const [after] = await archive.db.select<{ note: string | null }>("SELECT note FROM bank_transaction WHERE id = ?", [String(tx.id)]);
+      expect(after!.note).toBeNull();
+    });
   });
-  it("posteringer: account column, persons/household and a component per transaction, and the person filter", async () => {
+  it("posteringer: account column, Personer as a multiselect and Komponent as a dropdown (09.12.2026)", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const acc = await createEntity(ctx, "account", { name: "Pkonto Fælles" });
     const hh = await createEntity(ctx, "household", { name: "Ptest-hjemmet" });
-    await createEntity(ctx, "person", { name: "Ptest Kalle", household_id: String(hh.id) });
+    const kalle = await createEntity(ctx, "person", { name: "Ptest Kalle", household_id: String(hh.id) });
+    const lise = await createEntity(ctx, "person", { name: "Ptest Lise", household_id: String(hh.id) });
     const printer = await createEntity(ctx, "item", { name: "Ptest-printer" });
     const hotend = await createEntity(ctx, "item", { name: "Dyse", parent_item_id: String(printer.id), component_role: "part" });
     const car = await createEntity(ctx, "vehicle", { name: "Ptest-bil" });
     const today = env.clock.today();
-    const t1 = await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: today, text: "Ptest tøj til Kalle", amount_minor: -40_000, dedupe_hash: "ptest1" });
-    await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: today, text: "Ptest husleje", amount_minor: -900_000, dedupe_hash: "ptest2" });
+    const t1 = await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: today, text: "Ptest tøj til børnene", amount_minor: -40_000, dedupe_hash: "ptest1" });
+    const t2 = await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: today, text: "Ptest husleje", amount_minor: -900_000, dedupe_hash: "ptest2" });
     renderAt("/okonomi?tab=tx");
     await settle("Økonomi");
     const table = await screen.findByRole("table", { name: "Posteringer" });
     expect(within(table).getByRole("button", { name: "Konto" })).toBeInTheDocument();
     expect(within(table).getAllByText("Pkonto Fælles").length).toBe(2);
+    // The person filter and "Kun uden kategori" are gone: the column filters do the same.
+    expect(screen.queryByText("Alle personer")).toBeNull();
+    expect(screen.queryByLabelText(/Kun uden kategori/)).toBeNull();
 
-    // Persons: Kalle on the clothes, the household on the rent.
-    fireEvent.click(await within(table).findByRole("button", { name: "Personer for Ptest tøj til Kalle" }));
-    let dialog = await screen.findByRole("dialog", { name: "Personer på postering" });
-    fireEvent.click(await within(dialog).findByRole("button", { name: /Ptest Kalle/ }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Personer på postering" })).toBeNull());
-    fireEvent.click(within(table).getByRole("button", { name: "Personer for Ptest husleje" }));
-    dialog = await screen.findByRole("dialog", { name: "Personer på postering" });
-    fireEvent.click(await within(dialog).findByRole("button", { name: /Ptest-hjemmet/ }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Personer på postering" })).toBeNull());
-    await waitFor(() => expect(within(table).getByRole("button", { name: "Personer for Ptest husleje" }).textContent).toBe("Ptest-hjemmet"));
-    expect(within(table).getByRole("button", { name: "Personer for Ptest tøj til Kalle" }).textContent).toBe("Ptest Kalle");
+    // Persons: two persons on the clothes (saved when the list closes), the household on the rent.
+    fireEvent.click(await within(table).findByLabelText("Personer for Ptest tøj til børnene"));
+    let pop = await screen.findByRole("group", { name: "Vælg personer for Ptest tøj til børnene" });
+    fireEvent.click(within(pop).getByLabelText("Ptest Kalle"));
+    fireEvent.click(within(pop).getByLabelText("Ptest Lise"));
+    fireEvent.click(within(pop).getByRole("button", { name: "Færdig" }));
+    await waitFor(async () =>
+      expect((await archive.db.select<{ person_id: string }>("SELECT person_id FROM transaction_person WHERE transaction_id = ? ORDER BY person_id", [String(t1.id)])).map((r) => r.person_id)).toEqual(
+        [String(kalle.id), String(lise.id)].sort(),
+      ),
+    );
+    await waitFor(() => expect(within(table).getByLabelText("Personer for Ptest tøj til børnene").textContent).toBe("Ptest KallePtest Lise"));
+    fireEvent.click(within(table).getByLabelText("Personer for Ptest husleje"));
+    pop = await screen.findByRole("group", { name: "Vælg personer for Ptest husleje" });
+    fireEvent.click(within(pop).getByLabelText("Husstand: Ptest-hjemmet"));
+    fireEvent.mouseDown(document.body);
+    await waitFor(() => expect(within(table).getByLabelText("Personer for Ptest husleje").textContent).toBe("Ptest-hjemmet"));
+    const [rent] = await archive.db.select<{ household_id: string | null }>("SELECT household_id FROM bank_transaction WHERE id = ?", [String(t2.id)]);
+    expect(rent!.household_id).toBe(String(hh.id));
 
-    // Component.
-    fireEvent.click(within(table).getByRole("button", { name: "Komponent for Ptest tøj til Kalle" }));
-    dialog = await screen.findByRole("dialog", { name: "Komponent på postering" });
-    fireEvent.change(within(dialog).getByLabelText("Søg"), { target: { value: "dyse" } });
-    fireEvent.change(await within(dialog).findByLabelText("Genstand, komponent eller bil"), { target: { value: `item:${String(hotend.id)}` } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
-    await waitFor(() => expect(within(table).getByRole("button", { name: "Komponent for Ptest tøj til Kalle" }).textContent).toBe("Ptest-printer › Dyse"));
-    expect(await archive.db.select("SELECT target_type, target_id FROM transaction_link WHERE transaction_id = ?", [String(t1.id)])).toEqual([{ target_type: "item", target_id: String(hotend.id) }]);
-
+    // Component: a dropdown with items, components and cars.
+    const picker = (await within(table).findByLabelText("Komponent for Ptest tøj til børnene")) as HTMLSelectElement;
+    expect(picker.tagName).toBe("SELECT");
+    await waitFor(() => expect(within(picker).getByRole("option", { name: "Ptest-printer › Dyse" })).toBeInTheDocument());
+    fireEvent.change(picker, { target: { value: `item:${String(hotend.id)}` } });
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT target_type, target_id FROM transaction_link WHERE transaction_id = ?", [String(t1.id)])).toEqual([{ target_type: "item", target_id: String(hotend.id) }]),
+    );
+    await waitFor(() => expect(within(table).getByLabelText<HTMLSelectElement>("Komponent for Ptest tøj til børnene").value).toBe(`item:${String(hotend.id)}`));
     // A car is a component too: the cost is booked on it and shows as "Bil: …".
-    fireEvent.click(within(table).getByRole("button", { name: "Komponent for Ptest tøj til Kalle" }));
-    dialog = await screen.findByRole("dialog", { name: "Komponent på postering" });
-    const picker = await within(dialog).findByLabelText("Genstand, komponent eller bil");
     await waitFor(() => expect(within(picker).getByRole("option", { name: "Bil: Ptest-bil" })).toBeInTheDocument());
-    fireEvent.change(picker, { target: { value: `vehicle:${String(car.id)}` } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
-    await waitFor(() => expect(within(table).getByRole("button", { name: "Komponent for Ptest tøj til Kalle" }).textContent).toBe("Bil: Ptest-bil"));
-    expect(await archive.db.select("SELECT target_type, target_id FROM transaction_link WHERE transaction_id = ?", [String(t1.id)])).toEqual([{ target_type: "vehicle", target_id: String(car.id) }]);
-
-    // Filter on the household: only the rent is left.
-    fireEvent.click(screen.getByText("Alle personer"));
-    fireEvent.click(screen.getByLabelText("Husstand: Ptest-hjemmet"));
-    expect(await within(table).findByText("Ptest husleje")).toBeInTheDocument();
-    expect(within(table).queryByText("Ptest tøj til Kalle")).toBeNull();
+    fireEvent.change(within(table).getByLabelText("Komponent for Ptest tøj til børnene"), { target: { value: `vehicle:${String(car.id)}` } });
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT target_type, target_id FROM transaction_link WHERE transaction_id = ?", [String(t1.id)])).toEqual([{ target_type: "vehicle", target_id: String(car.id) }]),
+    );
   });
-  it("posteringer: debtor and creditor are chosen from companies or persons (migration 0026)", async () => {
+  it("posteringer: one Debitor/Kreditor column with a dropdown of companies and persons (09.12.2026)", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const acc = await createEntity(ctx, "account", { name: "Dkonto" });
     const shop = await createEntity(ctx, "contact", { name: "Dtest Byggemarked", kind: "shop" });
     const me = await createEntity(ctx, "person", { name: "Dtest Mig" });
     const tx = await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: env.clock.today(), text: "Dtest maling", amount_minor: -25_000, dedupe_hash: "dtest1" });
+    const pay = await createEntity(ctx, "bank_transaction", {
+      account_id: String(acc.id),
+      booking_date: env.clock.today(),
+      text: "Dtest løn",
+      amount_minor: 2_500_000,
+      dedupe_hash: "dtest2",
+      debtor_person_id: String(me.id),
+    });
     renderAt("/okonomi?tab=tx");
     await settle("Økonomi");
     const table = await screen.findByRole("table", { name: "Posteringer" });
-    expect(within(table).getByRole("button", { name: "Debitor" })).toBeInTheDocument();
-    expect(within(table).getByRole("button", { name: "Kreditor" })).toBeInTheDocument();
+    expect(within(table).getByRole("button", { name: "Debitor/Kreditor" })).toBeInTheDocument();
+    expect(within(table).queryByRole("button", { name: "Debitor" })).toBeNull();
+    expect(within(table).queryByRole("button", { name: "Kreditor" })).toBeNull();
+    // An older debtor is still shown in the one column.
+    await waitFor(() => expect(within(table).getByLabelText<HTMLSelectElement>("Debitor/Kreditor for Dtest løn").value).toBe(`person:${String(me.id)}`));
 
-    fireEvent.click(await within(table).findByRole("button", { name: "Kreditor for Dtest maling" }));
-    let dialog = await screen.findByRole("dialog", { name: "Kreditor på postering" });
-    const select = (await within(dialog).findByLabelText("Kreditor")) as HTMLSelectElement;
+    const select = (await within(table).findByLabelText("Debitor/Kreditor for Dtest maling")) as HTMLSelectElement;
     expect(within(select).getByRole("group", { name: "Virksomheder" })).toBeInTheDocument();
     expect(within(select).getByRole("group", { name: "Personer" })).toBeInTheDocument();
     fireEvent.change(select, { target: { value: `contact:${String(shop.id)}` } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
-    await waitFor(() => expect(within(table).getByRole("button", { name: "Kreditor for Dtest maling" }).textContent).toBe("Dtest Byggemarked"));
+    await waitFor(async () => {
+      const [row] = await archive.db.select<Record<string, unknown>>(
+        "SELECT debtor_contact_id, debtor_person_id, creditor_contact_id, creditor_person_id FROM bank_transaction WHERE id = ?",
+        [String(tx.id)],
+      );
+      expect(row).toEqual({ debtor_contact_id: null, debtor_person_id: null, creditor_contact_id: String(shop.id), creditor_person_id: null });
+    });
+    fireEvent.change(within(table).getByLabelText("Debitor/Kreditor for Dtest løn"), { target: { value: "" } });
+    await waitFor(async () => {
+      const [row] = await archive.db.select<Record<string, unknown>>("SELECT debtor_person_id, creditor_person_id FROM bank_transaction WHERE id = ?", [String(pay.id)]);
+      expect(row).toEqual({ debtor_person_id: null, creditor_person_id: null });
+    });
+  });
+  it("posteringer: Debitor/Kreditor, Personer and Komponent ask for one or all when several rows are chosen (09.12.2026)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const acc = await createEntity(ctx, "account", { name: "Askkonto" });
+    const shop = await createEntity(ctx, "contact", { name: "Ask Butik", kind: "shop" });
+    const anna = await createEntity(ctx, "person", { name: "Ask Anna" });
+    const lamp = await createEntity(ctx, "item", { name: "Ask-lampe" });
+    const ids: string[] = [];
+    for (const i of [1, 2, 3])
+      ids.push(String((await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: env.clock.today(), text: `Ask-tx ${i}`, amount_minor: -1000 * i, dedupe_hash: `asktx${i}` })).id));
+    renderAt("/okonomi?tab=tx");
+    await settle("Økonomi");
+    fireEvent.change(screen.getByPlaceholderText("Søg i posteringstekst og noter"), { target: { value: "Ask-tx" } });
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Vælg Ask-tx 1" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Vælg Ask-tx 2" }));
+    const table = screen.getByRole("table", { name: "Posteringer" });
 
-    fireEvent.click(within(table).getByRole("button", { name: "Debitor for Dtest maling" }));
-    dialog = await screen.findByRole("dialog", { name: "Debitor på postering" });
-    fireEvent.change(within(dialog).getByLabelText("Søg"), { target: { value: "dtest mig" } });
-    fireEvent.change(await within(dialog).findByLabelText("Debitor"), { target: { value: `person:${String(me.id)}` } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
-    await waitFor(() => expect(within(table).getByRole("button", { name: "Debitor for Dtest maling" }).textContent).toBe("Dtest Mig"));
-    const [row] = await archive.db.select<Record<string, unknown>>(
-      "SELECT debtor_contact_id, debtor_person_id, creditor_contact_id, creditor_person_id FROM bank_transaction WHERE id = ?",
-      [String(tx.id)],
+    // Debitor/Kreditor: "Alle 2 valgte".
+    const counter = within(table).getByLabelText("Debitor/Kreditor for Ask-tx 1");
+    await waitFor(() => expect(within(counter).getByRole("option", { name: "Ask Butik" })).toBeInTheDocument());
+    fireEvent.change(counter, { target: { value: `contact:${String(shop.id)}` } });
+    let dialog = await screen.findByRole("dialog", { name: "Skift debitor/kreditor" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Alle 2 valgte" }));
+    await waitFor(async () =>
+      expect((await archive.db.select<{ c: string | null }>("SELECT creditor_contact_id AS c FROM bank_transaction WHERE id IN (?, ?, ?) ORDER BY text", ids)).map((r) => r.c)).toEqual([
+        String(shop.id),
+        String(shop.id),
+        null,
+      ]),
     );
-    expect(row).toEqual({ debtor_contact_id: null, debtor_person_id: String(me.id), creditor_contact_id: String(shop.id), creditor_person_id: null });
+
+    // Komponent: "Kun denne postering".
+    const item = within(table).getByLabelText("Komponent for Ask-tx 2");
+    await waitFor(() => expect(within(item).getByRole("option", { name: "Ask-lampe" })).toBeInTheDocument());
+    fireEvent.change(item, { target: { value: `item:${String(lamp.id)}` } });
+    dialog = await screen.findByRole("dialog", { name: "Skift komponent" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kun denne postering" }));
+    await waitFor(async () => expect(await archive.db.select("SELECT transaction_id FROM transaction_link WHERE target_id = ?", [String(lamp.id)])).toEqual([{ transaction_id: ids[1] }]));
+
+    // Personer: the question comes once, when the list closes.
+    fireEvent.click(within(table).getByLabelText("Personer for Ask-tx 1"));
+    const pop = await screen.findByRole("group", { name: "Vælg personer for Ask-tx 1" });
+    fireEvent.click(within(pop).getByLabelText("Ask Anna"));
+    expect(screen.queryByRole("dialog", { name: "Skift personer" })).toBeNull();
+    fireEvent.click(within(pop).getByRole("button", { name: "Færdig" }));
+    dialog = await screen.findByRole("dialog", { name: "Skift personer" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Alle 2 valgte" }));
+    await waitFor(async () =>
+      expect((await archive.db.select<{ transaction_id: string }>("SELECT transaction_id FROM transaction_person WHERE person_id = ?", [String(anna.id)])).map((r) => r.transaction_id).sort()).toEqual(
+        [ids[0], ids[1]].sort(),
+      ),
+    );
+  });
+  it("posteringer: a transaction can be created by hand (09.12.2026)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const acc = await createEntity(ctx, "account", { name: "Manuelkonto" });
+    renderAt("/okonomi?tab=tx");
+    await settle("Økonomi");
+    fireEvent.click(await screen.findByRole("button", { name: /Ny postering/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny postering" });
+    const create = within(dialog).getByRole("button", { name: "Opret" });
+    expect(create).toBeDisabled();
+    const account = within(dialog).getByLabelText("Konto");
+    await waitFor(() => expect(within(account).getByRole("option", { name: "Manuelkonto" })).toBeInTheDocument());
+    fireEvent.change(account, { target: { value: String(acc.id) } });
+    fireEvent.change(within(dialog).getByLabelText("Tekst"), { target: { value: "Manuel kontant loppemarked" } });
+    fireEvent.change(within(dialog).getByLabelText(/Beløb/), { target: { value: "abc" } });
+    expect(within(dialog).getByText(/Skriv et beløb som fx/)).toBeInTheDocument();
+    expect(create).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText(/Beløb/), { target: { value: "-249,95" } });
+    fireEvent.click(create);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Ny postering" })).toBeNull());
+    expect(await within(screen.getByRole("table", { name: "Posteringer" })).findByText("Manuel kontant loppemarked")).toBeInTheDocument();
+    const [row] = await archive.db.select<Record<string, unknown>>("SELECT account_id, amount_minor, import_batch_id FROM bank_transaction WHERE text = 'Manuel kontant loppemarked'");
+    expect(row).toEqual({ account_id: String(acc.id), amount_minor: -24_995, import_batch_id: null });
   });
   it("Lister → Virksomheder: address and CVR; a person is linked to several companies (migration 0026)", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");

@@ -2,6 +2,17 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.13.0 – 09.12.2026
+
+- **Rullelister i posteringstabellen:** i *Økonomi › Posteringer* vælges Debitor/Kreditor, Personer og Komponent nu direkte i rækken, ligesom Kategori, i stedet for via understregede links og en dialog.
+- **Én kolonne for debitor og kreditor:** *Debitor* og *Kreditor* er slået sammen til kolonnen *Debitor/Kreditor* med én rulleliste med virksomheder og personer. De værdier, der stod under Kreditor, er bevaret. Om posteringen er en indtægt eller en udgift, ser du i kolonnen *Type*.
+- **Personer som flervalg:** kolonnen *Personer* åbner en liste med afkrydsning, hvor du vælger en husstand og så mange personer, du vil. Valget gemmes, når listen lukkes (*Færdig*, et klik ved siden af eller Escape).
+- **Kun denne eller alle valgte:** har du valgt flere posteringer, spørger Debitor/Kreditor, Personer og Komponent, om ændringen skal gælde kun denne postering eller alle de valgte, ligesom Kategori. Ændringen på alle valgte kan fortrydes med Ctrl+Z.
+- **Note som kolonne:** noten skrives direkte i kolonnen *Note* i et felt med flere linjer og gemmes, når du forlader feltet (Ctrl+Enter gemmer med det samme, Escape fortryder). Linkene *Kobl* og *Note* er fjernet.
+- **Færre filtre over tabellen:** *Alle personer* og *Kun uden kategori* er fjernet, fordi filtrene i kolonneoverskrifterne gør det samme.
+- **Ny postering:** knappen *Ny postering* opretter en postering i hånden (fx en kontant betaling) med konto, dato, tekst, beløb, kategori og note. Den bliver aldrig regnet som en dublet, når du senere importerer et kontoudtog.
+- **Åbn mappe i Eksport:** ved eksportmappen og dokumentmappen er der en knap *Åbn mappe*, som åbner mappen i Stifinder (Finder på Mac).
+
 ## 0.12.0 – 09.12.2026
 
 - **Vælg flere posteringer:** *Økonomi › Posteringer* har fået en afkrydsningsboks foran hver postering og én i overskriften til alle viste, ligesom de andre tabeller. Shift-klik vælger et område, og Ctrl-klik (Cmd på Mac) på rækken vælger eller fravælger den. Mens der er valgt posteringer, viser linjen over tabellen "<n> valgt" og **Sæt kategori**, som sætter (eller fjerner) kategorien på alle de valgte på én gang.

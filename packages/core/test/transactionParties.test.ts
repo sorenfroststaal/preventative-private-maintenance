@@ -11,6 +11,8 @@ import {
   partyOptions,
   setTransactionItem,
   setTransactionParties,
+  setTransactionsItem,
+  setTransactionsParties,
   timelineData,
   transactionItemOptions,
   transactionItems,
@@ -182,5 +184,41 @@ describe("item, component or car on a transaction", () => {
     await archiveEntity(ctx, "vehicle", car);
     expect((await transactionItemOptions(archive.db)).map((o) => o.label)).toEqual(["Printer"]);
     await expect(setTransactionItem(ctx, T("t2"), car, "vehicle")).rejects.toBeInstanceOf(ValidationError);
+  });
+});
+
+describe("persons and component on several transactions at once (ønske 09.12.2026)", () => {
+  it("sets the same persons and household on all chosen transactions", async () => {
+    const { archive, ctx, home, anna, bo } = await setup();
+    await setTransactionParties(ctx, T("t3"), { personIds: [bo], householdId: null });
+    expect(
+      await setTransactionsParties(ctx, [T("t2"), T("t3"), T("t2")], {
+        personIds: [anna],
+        householdId: home,
+      }),
+    ).toBe(2);
+    let parties = await transactionParties(archive.db);
+    for (const id of ["t2", "t3"]) {
+      expect(parties.get(T(id))!.persons.map((p) => p.id)).toEqual([anna]);
+      expect(parties.get(T(id))!.household?.id).toBe(home);
+    }
+    expect(parties.get(T("t4"))).toBeUndefined();
+    await setTransactionsParties(ctx, [T("t2"), T("t3")], { personIds: [], householdId: null });
+    parties = await transactionParties(archive.db);
+    expect(partiesLabel(parties.get(T("t2")))).toBe("");
+    expect(partiesLabel(parties.get(T("t3")))).toBe("");
+  });
+
+  it("links the same component to all chosen transactions and can remove it again", async () => {
+    const { archive, ctx } = await setup();
+    const printer = String((await createEntity(ctx, "item", { name: "Printer" })).id);
+    expect(await setTransactionsItem(ctx, [T("t1"), T("t2")], printer)).toBe(2);
+    let items = await transactionItems(archive.db);
+    expect(items.get(T("t1"))!.map((i) => i.label)).toEqual(["Printer"]);
+    expect(items.get(T("t2"))!.map((i) => i.label)).toEqual(["Printer"]);
+    await setTransactionsItem(ctx, [T("t1"), T("t2")], null);
+    items = await transactionItems(archive.db);
+    expect(items.get(T("t1"))).toBeUndefined();
+    expect(items.get(T("t2"))).toBeUndefined();
   });
 });
