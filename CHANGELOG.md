@@ -2,6 +2,12 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.12.0 – 09.12.2026
+
+- **Vælg flere posteringer:** *Økonomi › Posteringer* har fået en afkrydsningsboks foran hver postering og én i overskriften til alle viste, ligesom de andre tabeller. Shift-klik vælger et område, og Ctrl-klik (Cmd på Mac) på rækken vælger eller fravælger den. Mens der er valgt posteringer, viser linjen over tabellen "<n> valgt" og **Sæt kategori**, som sætter (eller fjerner) kategorien på alle de valgte på én gang.
+- **Skift kategori på én eller alle valgte:** vælger du en kategori i rullelisten på en postering, mens flere er valgt, spørger appen, om kategorien skal sættes på **kun denne postering** eller på **alle valgte**. Du kan samtidig lave en regel ("Brug altid for tekster der indeholder…"). Ændringen på alle valgte sker på én gang og kan fortrydes med Ctrl+Z.
+- **Rettelse af Shift-klik i alle tabeller:** Shift-klik vælger nu kun området fra den sidst klikkede række til den, du klikker på. Før blev en række, du havde valgt for sig selv tidligere, ved med at være valgt. Et nyt Shift-klik flytter enden af området i stedet for at lægge til. Hold Ctrl (Cmd) nede sammen med Shift for at lægge området til det, der allerede er valgt. Gælder genstande (liste og træ), arbejdsordrer, dokumenter og posteringer.
+
 ## 0.11.0 – 09.12.2026
 
 - **Simpelt login som i Windows:** login-skærmen viser kun den valgte konto i midten og de andre brugere nederst i hjørnet. Arkivets mappe og *Skift arkiv* er væk fra skærmen (arkivet skiftes nu under *Indstillinger › Generelt*). Har kontoen en PIN-kode, logger appen på, så snart det sidste ciffer er tastet; en forkert kode ryddes med beskeden "PIN-koden er forkert". Uden PIN er det bare *Log på* (eller Enter). PIN-koder fra før denne version virker stadig; her logger appen på, så snart koden er rigtig, og Enter siger, hvis den er forkert.

@@ -385,6 +385,31 @@ export async function setTransactionCategory(
   });
 }
 
+/**
+ * Sets the same category by hand on several transactions at once (multi-select in Posteringer),
+ * in one database transaction, so a single Ctrl+Z undoes all of them. With `learnPattern`, a learned
+ * "contains" rule is created as well. Returns how many were changed.
+ */
+export async function setTransactionsCategory(
+  ctx: Ctx,
+  transactionIds: string[],
+  categoryId: string | null,
+  opts: { learnPattern?: string | null } = {},
+): Promise<number> {
+  const ids = [...new Set(transactionIds)];
+  if (ids.length === 0) return 0;
+  return ctx.db.transaction(async (tx) => {
+    const c = { ...ctx, db: tx };
+    for (const id of ids) {
+      await updateEntity(c, "bank_transaction", id, { category_id: categoryId, category_source: categoryId ? "user" : null });
+    }
+    if (categoryId && opts.learnPattern?.trim()) {
+      await createEntity(c, "category_rule", { match_type: "contains", pattern: opts.learnPattern.trim(), category_id: categoryId, created_from: "learned" });
+    }
+    return ids.length;
+  });
+}
+
 /** Sets or clears the user's own note on a transaction. Blank text clears it; the note is searchable. */
 export async function setTransactionNote(ctx: Ctx, transactionId: string, note: string | null): Promise<Row> {
   const text = note?.trim() ? note.trim() : null;

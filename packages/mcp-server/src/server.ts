@@ -9,7 +9,7 @@ import { z } from "zod";
 import { zodToJsonSchema } from "zod-to-json-schema";
 import { runTool, SERVER_INSTRUCTIONS, TOOL_DESCRIPTIONS, TOOL_INPUTS, TOOL_NAMES, type ToolDeps } from "@ppm/core";
 
-export const SERVER_VERSION = "0.11.0";
+export const SERVER_VERSION = "0.12.0";
 
 /** JSON Schema without noise ($schema, additionalProperties, defaults) to keep tools/list small. */
 function inputSchema(shape: z.ZodRawShape): Record<string, unknown> {
