@@ -9,10 +9,14 @@ import { createSchema, updateSchema, type EntityType } from "../domain/schemas";
 import type { Env } from "../env";
 import { planMeal } from "../food/mealplan";
 import { createRecipe, updateRecipe } from "../food/recipes";
+import { setPersonCompanies } from "../repo/companies";
 import { importDocument, linkDocument } from "../repo/documents";
+import { setPersonLinks } from "../repo/personLinks";
+import { setTransactionParties } from "../repo/transactionParties";
+import { setTransactionItem } from "../repo/transactionItems";
 import { createEntity, entityKey, getEntity, parseOrThrow, updateEntity, withDb, writeAudit, type Ctx } from "../repo/entities";
 import { completeOccurrence, createTask, getOpenOccurrence, parseRecurrence, setOccurrenceDueDate } from "../repo/tasks";
-import { groupStatus, toDraft, type DraftPayload, type DraftRow } from "./drafts";
+import { groupStatus, toDraft, type DraftLinks, type DraftPayload, type DraftRow } from "./drafts";
 
 export interface DraftGroup {
   group: string;
@@ -83,6 +87,28 @@ function resolveDollars(data: Record<string, unknown>, results: Map<number, stri
 }
 
 async function execute(env: Env, archive: Archive, ctx: Ctx, d: DraftRow, results: Map<number, string>): Promise<string | null> {
+  const id = await executeOp(env, archive, ctx, d, results);
+  if (d.payload.links && id) await applyLinks(ctx, d.payload.type, id, d.payload.links, results, d.payload.index);
+  return id;
+}
+
+/** Sets the persons, companies or component of a proposal through the same core functions as the app. */
+async function applyLinks(ctx: Ctx, type: string, id: string, links: DraftLinks, results: Map<number, string>, index: number) {
+  const ids = (list: string[]) => list.map((x) => resolveDollars({ x }, results, index).x as string);
+  if (links.person_ids) {
+    if (type === "bank_transaction") {
+      const [t] = await ctx.db.select<{ household_id: string | null }>("SELECT household_id FROM bank_transaction WHERE id = ?", [id]);
+      await setTransactionParties(ctx, id, { personIds: ids(links.person_ids), householdId: t?.household_id ?? null });
+    } else await setPersonLinks(ctx, type as "item" | "recurring_expense", id, ids(links.person_ids));
+  }
+  if (links.company_ids) await setPersonCompanies(ctx, id, ids(links.company_ids));
+  if (links.component !== undefined) {
+    if (links.component === null) await setTransactionItem(ctx, id, null);
+    else await setTransactionItem(ctx, id, ids([links.component.id])[0]!, links.component.type);
+  }
+}
+
+async function executeOp(env: Env, archive: Archive, ctx: Ctx, d: DraftRow, results: Map<number, string>): Promise<string | null> {
   const p = d.payload;
   const data = resolveDollars(p.data ?? {}, results, p.index);
   switch (p.op) {
@@ -107,7 +133,16 @@ async function execute(env: Env, archive: Archive, ctx: Ctx, d: DraftRow, result
     case "update": {
       const id = p.target_id!;
       if (p.type === "recipe") return String((await updateRecipe(ctx, id, data as never, p.ingredients as never)).id);
-      if (p.type === "bank_transaction" && "category_id" in data) data.category_source = "ai";
+      if (p.type === "bank_transaction") {
+        if ("category_id" in data) data.category_source = "ai";
+        // Debtor and creditor are a company or a person: setting one kind clears the other (as in the app).
+        for (const role of ["debtor", "creditor"]) {
+          const c = `${role}_contact_id`;
+          const pe = `${role}_person_id`;
+          if (data[c] && !(pe in data)) data[pe] = null;
+          if (data[pe] && !(c in data)) data[c] = null;
+        }
+      }
       if (p.type === "task") {
         const { due_date, recurrence, ...fieldsOnly } = data as Record<string, unknown>;
         if (recurrence !== undefined) fieldsOnly.recurrence_json = recurrence === null ? null : JSON.stringify(recurrence);
@@ -119,6 +154,8 @@ async function execute(env: Env, archive: Archive, ctx: Ctx, d: DraftRow, result
         }
         return id;
       }
+      // A proposal may only change links (persons, component); then the record itself is left untouched.
+      if (Object.keys(data).length === 0 && p.links) return id;
       return String((await updateEntity(ctx, p.type as EntityType, id, data as never)).id);
     }
     case "complete_task": {
@@ -320,7 +357,7 @@ export function describeDraft(d: DraftRow): string {
       if (p.type === "meal_plan_entry") return `Planlæg ret ${String(data.plan_date ?? "")}${name ? `: ${name}` : ""}`;
       return `Opret ${typeLabel(p.type)}${name ? `: ${name}` : ""}`;
     case "update":
-      return `Ret ${typeLabel(p.type)}: ${Object.keys(data).join(", ")}`;
+      return `Ret ${typeLabel(p.type)}: ${[...Object.keys(data), ...Object.keys(p.links ?? {})].join(", ")}`;
     case "complete_task":
       return `Marker opgave udført ${String(data.completed_date ?? "")}`;
     case "attach_document": {
