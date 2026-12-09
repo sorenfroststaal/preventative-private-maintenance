@@ -71,3 +71,18 @@ export function treeOrder<T extends TreeInput>(rows: T[], opts: TreeOrderOptions
   for (const r of rows) if (!done.has(id(r)) && matches.has(id(r))) out.push({ ...r, depth: 0, match: true });
   return out;
 }
+
+/**
+ * Rows in tree order (as from treeOrder) without the descendants of a folded row: the + / − in the
+ * lists. The folded row itself stays visible.
+ */
+export function hideFolded<T extends { id?: unknown; depth: number }>(rows: T[], folded: ReadonlySet<string>): T[] {
+  const out: T[] = [];
+  let below = Infinity;
+  for (const r of rows) {
+    if (r.depth > below) continue;
+    below = folded.has(String(r.id)) ? r.depth : Infinity;
+    out.push(r);
+  }
+  return out;
+}

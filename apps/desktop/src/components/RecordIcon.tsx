@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AccessibilityIcon,
   ActivityIcon,
@@ -278,8 +278,22 @@ import {
   ZapIcon,
   type LucideIcon,
 } from "lucide-react";
-import { RECORD_ICON_COLORS, RECORD_ICON_GROUPS, RECORD_ICONS, recordIcons, searchRecordIcons, type RecordIcon, type RecordIconName } from "@ppm/core";
-import { useSession } from "../app/session";
+import {
+  addCustomIcon,
+  CUSTOM_ICON_MAX_BYTES,
+  customIconId,
+  customIcons,
+  RECORD_ICON_COLORS,
+  RECORD_ICON_GROUPS,
+  RECORD_ICONS,
+  recordIcons,
+  removeCustomIcon,
+  searchRecordIcons,
+  type CustomIcon,
+  type RecordIcon,
+  type RecordIconName,
+} from "@ppm/core";
+import { errorText, useSession } from "../app/session";
 
 /** The Lucide component for each icon in core's list (the type makes the map complete). */
 export const ICON_COMPONENTS: Record<RecordIconName, LucideIcon> = {
@@ -568,9 +582,54 @@ export function useRecordIcons(type: string | undefined) {
   return useQuery({ queryKey: [type ?? "", "record_icon"], queryFn: () => recordIcons(archive.db, type!), enabled: Boolean(type) }).data;
 }
 
+/** The user's uploaded SVG icons (shared by every list). */
+export function useCustomIcons() {
+  const { archive } = useSession();
+  return useQuery({ queryKey: ["custom_icon"], queryFn: () => customIcons(archive.db) }).data;
+}
+
+/** A picked file as text (FileReader works in every webview, also where File.text() is missing). */
+const readText = (f: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result ?? ""));
+    r.onerror = () => reject(new Error("Filen kunne ikke læses"));
+    r.readAsText(f);
+  });
+
+const svgUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+/** The name of an icon value: the Danish label, or the uploaded icon's name. */
+function iconLabel(value: RecordIcon, custom: CustomIcon[] | undefined): string {
+  const cid = customIconId(value.icon);
+  if (!cid) return label(value.icon as RecordIconName);
+  return custom?.find((c) => c.id === cid)?.name ?? "Eget ikon";
+}
+
+/**
+ * An uploaded SVG icon. Always shown as an image (never put into the page as markup), so nothing in the
+ * file can run. With a color chosen, the icon's shape is filled with that color (a CSS mask), like the
+ * built-in icons; without one the file's own colors are kept.
+ */
+function CustomGlyph({ icon, color, size }: { icon: CustomIcon; color: string | null; size: number }) {
+  const url = svgUrl(icon.svg);
+  if (color) {
+    const mask = `url("${url}") center / contain no-repeat`;
+    return <span className="custom-svg" aria-hidden="true" style={{ width: size, height: size, background: color, mask, WebkitMask: mask }} />;
+  }
+  return <img className="custom-svg" src={url} alt="" aria-hidden="true" width={size} height={size} draggable={false} />;
+}
+
 /** A chosen icon in its color (decorative: the row's text names the record). */
 export function RecordIconGlyph({ value, size = 18 }: { value: RecordIcon; size?: number }) {
-  const Icon = ICON_COMPONENTS[value.icon] ?? PackageIcon;
+  const custom = useCustomIcons();
+  const cid = customIconId(value.icon);
+  if (cid) {
+    const icon = custom?.find((c) => c.id === cid);
+    // While loading (or if the icon was removed in another window) the standard package icon holds the place.
+    return icon ? <CustomGlyph icon={icon} color={value.color} size={size} /> : <PackageIcon size={size} aria-hidden="true" />;
+  }
+  const Icon = ICON_COMPONENTS[value.icon as RecordIconName] ?? PackageIcon;
   return <Icon size={size} aria-hidden="true" style={value.color ? { color: value.color } : undefined} />;
 }
 
@@ -579,13 +638,45 @@ export function RecordIconGlyph({ value, size = 18 }: { value: RecordIcon; size?
  * "Intet ikon" goes back to the list's standard icon (or the record's photo).
  */
 export function IconPicker({ id, value, onChange, disabled }: { id?: string; value: RecordIcon | null; onChange(v: RecordIcon | null): void; disabled?: boolean }) {
+  const session = useSession();
+  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const custom = useCustomIcons();
   const color = value?.color ?? null;
   const groups = useMemo(() => {
     const hits = new Set(searchRecordIcons(query));
     return RECORD_ICON_GROUPS.map((g) => ({ label: g.label, icons: g.icons.filter((n) => hits.has(n)) })).filter((g) => g.icons.length > 0);
   }, [query]);
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const own = (custom ?? []).filter((c) => words.every((w) => `${c.name} eget ikon svg`.toLowerCase().includes(w)));
+  const chosenCustom = value ? customIconId(value.icon) : null;
+  // Upload: the file is checked in core (no scripts, links or embedded HTML) and chosen right away.
+  const upload = async (f: File) => {
+    setUploadError(null);
+    try {
+      if (f.size > CUSTOM_ICON_MAX_BYTES) throw new Error(`Filen er for stor (højst ${CUSTOM_ICON_MAX_BYTES / 1024} kB)`);
+      const icon = await addCustomIcon(session.ctx(), f.name, await readText(f));
+      await qc.invalidateQueries({ queryKey: ["custom_icon"] });
+      onChange({ icon: `custom:${icon.id}`, color: null });
+    } catch (e) {
+      setUploadError(errorText(e));
+    }
+  };
+  const remove = async (id: string) => {
+    setUploadError(null);
+    try {
+      await removeCustomIcon(session.ctx(), id);
+      await qc.invalidateQueries({ queryKey: ["custom_icon"] });
+      // Records that used it go back to their standard icon (and their lists refresh).
+      await qc.invalidateQueries({ predicate: (q) => q.queryKey[1] === "record_icon" });
+      if (chosenCustom === id) onChange(null);
+    } catch (e) {
+      setUploadError(errorText(e));
+    }
+  };
   return (
     <div className="icon-picker">
       <div className="row tight">
@@ -593,7 +684,7 @@ export function IconPicker({ id, value, onChange, disabled }: { id?: string; val
           <span className="row-thumb small" aria-hidden="true">
             {value ? <RecordIconGlyph value={value} /> : null}
           </span>
-          {value ? label(value.icon) : "Standard"}
+          {value ? iconLabel(value, custom) : "Standard"}
           <span className="muted small">{open ? "Luk" : "Vælg…"}</span>
         </button>
         {value && (
@@ -614,6 +705,57 @@ export function IconPicker({ id, value, onChange, disabled }: { id?: string; val
             disabled={disabled}
           />
           <div className="icon-groups" role="group" aria-label="Ikon">
+            <section className="icon-group" aria-label="Egne ikoner">
+              <h4 className="icon-group-label small muted">Egne ikoner</h4>
+              {own.length > 0 && (
+                <div className="icon-grid">
+                  {own.map((c) => {
+                    const on = chosenCustom === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className={`icon-choice${on ? " on" : ""}`}
+                        aria-label={c.name}
+                        title={c.name}
+                        aria-pressed={on}
+                        disabled={disabled}
+                        onClick={() => onChange({ icon: `custom:${c.id}`, color })}
+                      >
+                        <CustomGlyph icon={c} color={color} size={18} />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="row tight icon-upload">
+                <button type="button" className="link" onClick={() => file.current?.click()} disabled={disabled}>
+                  + Upload SVG-ikon…
+                </button>
+                {chosenCustom && (
+                  <button type="button" className="link danger" onClick={() => void remove(chosenCustom)} disabled={disabled} title="Fjerner ikonet fra listen; poster med ikonet får deres standardikon igen">
+                    Slet det valgte egne ikon
+                  </button>
+                )}
+                <input
+                  ref={file}
+                  type="file"
+                  accept=".svg,image/svg+xml"
+                  hidden
+                  aria-label="Vælg en SVG-fil"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (f) void upload(f);
+                  }}
+                />
+              </div>
+              {uploadError && (
+                <p className="small danger" role="alert">
+                  {uploadError}
+                </p>
+              )}
+            </section>
             {groups.map((g) => (
               <section key={g.label} className="icon-group" aria-label={g.label}>
                 <h4 className="icon-group-label small muted">{g.label}</h4>
@@ -639,7 +781,7 @@ export function IconPicker({ id, value, onChange, disabled }: { id?: string; val
                 </div>
               </section>
             ))}
-            {groups.length === 0 && <p className="small muted">Ingen ikoner passer til »{query.trim()}«.</p>}
+            {groups.length === 0 && own.length === 0 && <p className="small muted">Ingen ikoner passer til »{query.trim()}«.</p>}
           </div>
           <div className="color-row" role="group" aria-label="Farve">
             <button

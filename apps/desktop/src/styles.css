@@ -1654,6 +1654,16 @@ fieldset.yesno legend {
   padding: 0;
   color: var(--text);
 }
+/* Uploaded SVG icons (wish 09.12.2026): shown as an image, or as a mask filled with the chosen color. */
+.custom-svg {
+  display: inline-block;
+  flex: none;
+  object-fit: contain;
+  vertical-align: middle;
+}
+.icon-upload {
+  margin: 0.25rem 0;
+}
 .icon-choice.on,
 .color-choice.on {
   outline: 2px solid var(--focus);
@@ -1851,6 +1861,31 @@ fieldset.yesno legend {
   background: none;
   padding: 0;
   color: var(--muted);
+}
+/* The + / − in tree lists under Lister (same place and size on every level and in every list). */
+.tree-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.tree-cell .tree-toggle {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.tree-plus {
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface, transparent);
+  cursor: pointer;
+}
+.tree-plus:hover:not(:disabled) {
+  color: var(--text, inherit);
+  border-color: var(--accent);
+}
+.tree-plus:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .tree-item {
   display: inline-flex;

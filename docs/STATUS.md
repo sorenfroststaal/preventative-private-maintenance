@@ -1,6 +1,17 @@
 # Status (branch `claude/app`)
 
-Opdateret: 09.12.2026, version 0.8.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 09.12.2026, version 0.9.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+
+## Ens trævisning under Lister og egne SVG-ikoner (ønske 09.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Trævisningerne under *Lister* (Rum og placeringer, Virksomheder, Økonomikategorier) er ens: samme indrykning pr. niveau, navne på samme niveau flugter | Opfyldt **[T]** | `Lists.tsx` (`tree-cell`, `tree: true` på `location`); `rendered.test.tsx` ("Lister → Økonomikategorier …", Kommunikation) |
+| En post med underposter kan foldes ud og ind med + / − (også alle på én gang og med piletasterne); en søgning eller et filter viser alle fund | Opfyldt **[T]** | `hideFolded` (core), `TreeToggle` i `Lists.tsx`; `tree.test.ts`, `rendered.test.tsx` ("Lister → Økonomikategorier …") |
+| Egne ikoner kan uploades i SVG-format i ikonvælgeren og bruges på poster; farlige filer afvises; et ikon kan slettes | Opfyldt **[T]** | `checkSvgIcon`, `addCustomIcon`, `removeCustomIcon`, `setRecordIcon` (core), `IconPicker` og `RecordIconGlyph` i `RecordIcon.tsx`; `recordIcons.test.ts`, `rendered.test.tsx` ("custom icons …") |
+
+- Afvigelser og fortolkninger: AFVIGELSER F70. Ingen migration.
+- Ikke kontrolleret i et rigtigt Tauri-vindue fra udviklingsmiljøet; dækket af de renderede tests.
 
 ## Indlæsningsindikator og biler i inventaret (ønske 09.12.2026)
 

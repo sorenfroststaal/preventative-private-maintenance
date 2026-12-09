@@ -2,6 +2,11 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.9.0 – 09.12.2026
+
+- **Ens trævisning under Lister:** *Rum og placeringer*, *Virksomheder* og *Økonomikategorier* vises nu som træ på samme måde. En post med underposter har en lille **+ / −** foran navnet, som folder underposterne ud og ind (uden at åbne posten). Hvert niveau er rykket lige langt ind, og navne på samme niveau flugter, også når en post ikke har underposter. Tegnet "└" foran underposter er fjernet. *Fold alle ud* og *Fold alle sammen* står i værktøjslinjen, og piletasterne højre/venstre folder den markerede række ud og ind. Hvad der er foldet sammen, huskes for hver liste på computeren. Mens du søger eller filtrerer, er alt foldet ud, så et fund aldrig gemmer sig. *Rum og placeringer* har også fået "Vis som træ".
+- **Egne ikoner i SVG-format:** ikonvælgeren på en post har en ny gruppe *Egne ikoner* med **+ Upload SVG-ikon…**. Det uploadede ikon vælges med det samme og kan bagefter bruges på alle poster, ligesom de indbyggede ikoner. Uden farve vises filens egne farver; vælges en farve, farves ikonets form med den. Filer med scripts, hændelser, indlejret HTML eller links til andre filer afvises med en besked, og filen må højst fylde 100 kB. *Slet det valgte egne ikon* fjerner ikonet, og poster med det får deres standardikon igen. Ikonerne gemmes i arkivet (ingen migration).
+
 ## 0.8.0 – 09.12.2026
 
 - **Indlæsningsindikator ved eksport og import:** *Indstillinger › Eksport* (CSV, JSON, *Alt som JSON* og ICS), *Tag backup…* og *Gendan fra backup…* viser nu en snurrende indikator med en tekst som "Eksporterer hele databasen som JSON…", mens arbejdet kører, og knapperne er låst imens. Det samme gælder *Økonomi › Importér kontoudtog*, både når forhåndsvisningen bygges ("Læser kontoudtoget og finder dubletter…") og når posteringerne importeres ("Importerer 42 posteringer…").

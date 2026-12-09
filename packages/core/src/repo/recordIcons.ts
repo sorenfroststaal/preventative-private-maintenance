@@ -535,8 +535,12 @@ export const RECORD_ICON_COLORS: { color: string; label: string }[] = [
   { color: "#78716c", label: "Grå" },
 ];
 
+/** A user's own uploaded icon, referenced from a record as `custom:<id>` (wish 09.12.2026). */
+export type CustomIconRef = `custom:${string}`;
+
 export interface RecordIcon {
-  icon: RecordIconName;
+  /** A built-in Lucide name, or `custom:<id>` for an uploaded SVG icon. */
+  icon: RecordIconName | CustomIconRef;
   /** #rrggbb, or null for the theme's color. */
   color: string | null;
 }
@@ -544,15 +548,24 @@ export interface RecordIcon {
 const PREFIX = "record_icon:";
 const keyOf = (type: string, id: string) => `${PREFIX}${type}:${id}`;
 const COLOR_RE = /^#[0-9a-f]{6}$/;
+const ID_RE = /^[0-9a-f-]{36}$/i;
+const CUSTOM_PREFIX = "custom_icon:";
+const CUSTOM_REF = /^custom:([0-9a-f-]{36})$/i;
+
+/** The id of an uploaded icon from a record's icon value, or null for a built-in icon. */
+export const customIconId = (icon: string): string | null => CUSTOM_REF.exec(icon)?.[1]?.toLowerCase() ?? null;
+const isKnownName = (icon: string): icon is RecordIconName => Object.prototype.hasOwnProperty.call(RECORD_ICONS, icon);
 
 export const isRecordIconType = (t: string): t is RecordIconType => (RECORD_ICON_TYPES as readonly string[]).includes(t);
 
 function parseStored(json: string): RecordIcon | null {
   try {
     const v = JSON.parse(json) as { icon?: unknown; color?: unknown };
-    if (typeof v.icon !== "string" || !(v.icon in RECORD_ICONS)) return null;
+    if (typeof v.icon !== "string") return null;
+    const custom = customIconId(v.icon);
+    if (!custom && !isKnownName(v.icon)) return null;
     const color = typeof v.color === "string" && COLOR_RE.test(v.color) ? v.color : null;
-    return { icon: v.icon as RecordIconName, color };
+    return { icon: custom ? `custom:${custom}` : (v.icon as RecordIconName), color };
   } catch {
     return null;
   }
@@ -579,16 +592,19 @@ export async function getRecordIcon(db: DbAdapter, type: string, id: string): Pr
 /** Sets a record's icon and color, or removes it with null. Validated and audited like other settings. */
 export async function setRecordIcon(ctx: Ctx, type: string, id: string, value: { icon: string; color?: string | null } | null): Promise<void> {
   if (!isRecordIconType(type)) throw new ValidationError([{ path: "target_type", message: "Denne type kan ikke have et ikon" }], "record_icon");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ValidationError([{ path: "target_id", message: "Ugyldigt id" }], "record_icon");
+  if (!ID_RE.test(id)) throw new ValidationError([{ path: "target_id", message: "Ugyldigt id" }], "record_icon");
   let next: RecordIcon | null = null;
+  const custom = value ? customIconId(value.icon) : null;
   if (value) {
-    if (!(value.icon in RECORD_ICONS)) throw new ValidationError([{ path: "icon", message: "Ukendt ikon" }], "record_icon");
+    if (!custom && !isKnownName(value.icon)) throw new ValidationError([{ path: "icon", message: "Ukendt ikon" }], "record_icon");
     const color = value.color ? value.color.toLowerCase() : null;
     if (color !== null && !COLOR_RE.test(color)) throw new ValidationError([{ path: "color", message: "Farven skal skrives som #rrggbb" }], "record_icon");
-    next = { icon: value.icon as RecordIconName, color };
+    next = { icon: custom ? `custom:${custom}` : (value.icon as RecordIconName), color };
   }
   const key = keyOf(type, id);
   await ctx.db.transaction(async (tx) => {
+    if (custom && !(await tx.select("SELECT 1 FROM setting WHERE key = ?", [CUSTOM_PREFIX + custom]))[0])
+      throw new ValidationError([{ path: "icon", message: "Det egne ikon findes ikke længere" }], "record_icon");
     const before = await tx.select<{ value_json: string }>("SELECT value_json FROM setting WHERE key = ?", [key]);
     const prev = before[0] ? (JSON.parse(before[0].value_json) as unknown) : null;
     if (!next) {
@@ -605,5 +621,120 @@ export async function setRecordIcon(ctx: Ctx, type: string, id: string, value: {
       ? { kind: "update", table: "setting", key: { key }, before: { value_json: before[0].value_json }, after: { value_json: json } }
       : { kind: "insert", table: "setting", key: { key } });
     await writeAudit({ ...ctx, db: tx }, "setting", key, before[0] ? "update" : "create", { value: [prev, next] });
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------
+// The user's own icons (wish 09.12.2026): SVG files uploaded once and chosen like the built-in icons.
+// Stored in `setting` under `custom_icon:<id>` as {"name": "...", "svg": "<svg …>"}, no migration
+// (AFVIGELSER F70). The app shows them as an image (never inline in the page), so a script in a file
+// cannot run; the check below refuses such files anyway, so nothing active is kept in the archive.
+
+export interface CustomIcon {
+  id: string;
+  name: string;
+  svg: string;
+}
+
+/** Largest SVG file accepted, in bytes (UTF-8). Icons are small; this keeps settings and backups lean. */
+export const CUSTOM_ICON_MAX_BYTES = 100 * 1024;
+
+const svgError = (message: string) => new ValidationError([{ path: "svg", message }], "custom_icon");
+
+/**
+ * Checks an uploaded SVG and returns it trimmed (without a plain DOCTYPE), ready to store. Refuses anything that is not a single
+ * <svg> document, and anything that could run code or fetch something when shown: scripts, event
+ * handlers, javascript: links, embedded HTML (foreignObject), entities, and links or style
+ * imports to other files. Links inside the file (href="#id") and data: images are allowed.
+ */
+export function checkSvgIcon(text: string): string {
+  // A plain DOCTYPE (as Illustrator writes it) is dropped; one with an internal subset (entities) is refused below.
+  const svg = text.replace(/^\uFEFF/, "").replace(/<!DOCTYPE\s+svg[^[>]*>/i, "").trim();
+  if (!svg) throw svgError("Filen er tom");
+  if (new TextEncoder().encode(svg).length > CUSTOM_ICON_MAX_BYTES) throw svgError(`Filen er for stor (højst ${CUSTOM_ICON_MAX_BYTES / 1024} kB)`);
+  // Optional XML declaration and comments before the root element.
+  const body = svg.replace(/^<\?xml[^>]*\?>\s*/i, "").replace(/^(?:<!--[\s\S]*?-->\s*)+/, "");
+  if (!/^<svg[\s>]/i.test(body) || !/<\/svg>\s*$/i.test(body)) throw svgError("Filen er ikke en SVG-fil");
+  const lower = svg.toLowerCase();
+  if (/<!doctype|<!entity/.test(lower)) throw svgError("SVG-filen må ikke indeholde entiteter");
+  if (/<script[\s>/]/.test(lower)) throw svgError("SVG-filen må ikke indeholde scripts");
+  if (/<foreignobject[\s>/]/.test(lower)) throw svgError("SVG-filen må ikke indeholde HTML (foreignObject)");
+  if (/<(?:iframe|embed|object|audio|video)[\s>/]/.test(lower)) throw svgError("SVG-filen må ikke indeholde indlejret indhold");
+  if (/[\s"'/]on[a-z]+\s*=/.test(lower)) throw svgError("SVG-filen må ikke indeholde hændelser (on…=)");
+  if (/javascript:|vbscript:/.test(lower.replace(/\s+/g, ""))) throw svgError("SVG-filen må ikke indeholde javascript-links");
+  if (/@import/.test(lower)) throw svgError("SVG-filen må ikke hente andre filer");
+  // href / xlink:href / src only to something inside the file or an embedded image.
+  for (const m of lower.matchAll(/(?:href|src)\s*=\s*(["'])\s*([^"']*)\1/g)) {
+    const target = m[2]!;
+    if (target && !target.startsWith("#") && !target.startsWith("data:image/")) throw svgError("SVG-filen må ikke linke til andre filer");
+  }
+  for (const m of lower.matchAll(/url\(\s*["']?\s*([^"')\s]*)/g)) {
+    const target = m[1]!;
+    if (target && !target.startsWith("#") && !target.startsWith("data:image/")) throw svgError("SVG-filen må ikke linke til andre filer");
+  }
+  return svg;
+}
+
+function parseCustom(id: string, json: string): CustomIcon | null {
+  try {
+    const v = JSON.parse(json) as { name?: unknown; svg?: unknown };
+    if (typeof v.name !== "string" || typeof v.svg !== "string") return null;
+    checkSvgIcon(v.svg);
+    return { id, name: v.name, svg: v.svg };
+  } catch {
+    return null;
+  }
+}
+
+/** All uploaded icons, by name. A value that no longer passes the check is left out. */
+export async function customIcons(db: DbAdapter): Promise<CustomIcon[]> {
+  const rows = await db.select<{ key: string; value_json: string }>("SELECT key, value_json FROM setting WHERE substr(key, 1, ?) = ?", [CUSTOM_PREFIX.length, CUSTOM_PREFIX]);
+  return rows
+    .map((r) => parseCustom(r.key.slice(CUSTOM_PREFIX.length), r.value_json))
+    .filter((v): v is CustomIcon => v !== null)
+    .sort((a, b) => a.name.localeCompare(b.name, "da"));
+}
+
+/**
+ * Adds an uploaded SVG icon and returns it. The name is shown in the picker (typically the file name
+ * without .svg). Use the returned id as `custom:<id>` in setRecordIcon.
+ */
+export async function addCustomIcon(ctx: Ctx, name: string, svgText: string): Promise<CustomIcon> {
+  const clean = name.replace(/\.svg$/i, "").trim().slice(0, 80);
+  if (!clean) throw new ValidationError([{ path: "name", message: "Ikonet skal have et navn" }], "custom_icon");
+  const svg = checkSvgIcon(svgText);
+  const id = ctx.newId().toLowerCase();
+  const key = CUSTOM_PREFIX + id;
+  const value = { name: clean, svg };
+  await ctx.db.transaction(async (tx) => {
+    await tx.execute("INSERT INTO setting (key, value_json) VALUES (?, ?)", [key, JSON.stringify(value)]);
+    recordUndo(tx, { kind: "insert", table: "setting", key: { key } });
+    // The SVG itself is not repeated in the audit log; the name says which icon it was.
+    await writeAudit({ ...ctx, db: tx }, "setting", key, "create", { name: [null, clean] });
+  });
+  return { id, ...value };
+}
+
+/** Removes an uploaded icon. Records that used it go back to their list's standard icon. */
+export async function removeCustomIcon(ctx: Ctx, id: string): Promise<void> {
+  if (!ID_RE.test(id)) throw new ValidationError([{ path: "id", message: "Ugyldigt id" }], "custom_icon");
+  const key = CUSTOM_PREFIX + id.toLowerCase();
+  await ctx.db.transaction(async (tx) => {
+    const before = await tx.select<{ value_json: string }>("SELECT value_json FROM setting WHERE key = ?", [key]);
+    if (!before[0]) return;
+    const ref = JSON.stringify(`custom:${id.toLowerCase()}`);
+    const users = await tx.select<{ key: string; value_json: string }>(
+      "SELECT key, value_json FROM setting WHERE substr(key, 1, ?) = ? AND instr(value_json, ?) > 0",
+      [PREFIX.length, PREFIX, ref],
+    );
+    for (const u of users) {
+      await recordDeletes(tx, "setting", "key = ?", [u.key]);
+      await tx.execute("DELETE FROM setting WHERE key = ?", [u.key]);
+      await writeAudit({ ...ctx, db: tx }, "setting", u.key, "delete", { value: [JSON.parse(u.value_json) as unknown, null] });
+    }
+    const name = (JSON.parse(before[0].value_json) as { name?: string }).name ?? null;
+    await recordDeletes(tx, "setting", "key = ?", [key]);
+    await tx.execute("DELETE FROM setting WHERE key = ?", [key]);
+    await writeAudit({ ...ctx, db: tx }, "setting", key, "delete", { name: [name, null] });
   });
 }
