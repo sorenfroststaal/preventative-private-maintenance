@@ -12,6 +12,7 @@ import {
   deleteTimelineLayout,
   listTimelineLayouts,
   saveTimelineLayout,
+  seriesHasPoints,
   setActiveTimelineLayout,
   timelineAccounts,
   timelineData,
@@ -159,6 +160,20 @@ export function TimelinePanel() {
     if (work.filters.partyIds.length) q.set("personer", work.filters.partyIds.join(","));
     navigate(`/okonomi/detaljer?${q.toString()}`);
   };
+  // "Skjul kategorier uden punkter": series without a point in the period are left out of chart, table and legend.
+  const hasPoints = (s: TimelineSeries) => {
+    const d = dataQ.data?.series.find((x) => x.id === s.id);
+    return !d || seriesHasPoints(d);
+  };
+  const shownSeries = work.options.hideEmpty ? work.series.filter(hasPoints) : work.series;
+  const shownLayout = shownSeries.length === work.series.length ? work : { ...work, series: shownSeries };
+  // The dates in the inputs: a typed period at once, otherwise the period of the data shown (preset or zoom).
+  const dates = work.range.kind === "custom" && !zoom ? { from: work.range.from, to: work.range.to } : dataQ.data ? { from: dataQ.data.from, to: dataQ.data.to } : null;
+  const setDates = (from: string, to: string) => {
+    if (!from || !to) return;
+    setZoom(null);
+    update({ range: { kind: "custom", from, to } });
+  };
   const labelOf = (s: TimelineSeries) => dataQ.data?.series.find((d) => d.id === s.id)?.label ?? s.label ?? sourceById.get(s.source)?.label ?? s.source;
   const ahead = work.range.kind === "custom" ? 0 : work.range.ahead;
 
@@ -253,6 +268,14 @@ export function TimelinePanel() {
             </button>
           ))}
         </div>
+        <label className="inline-label">
+          Fra
+          <input type="date" aria-label="Fra dato" value={dates?.from ?? ""} max={dates?.to} onChange={(e) => setDates(e.target.value, dates?.to ?? e.target.value)} />
+        </label>
+        <label className="inline-label">
+          Til
+          <input type="date" aria-label="Til dato" value={dates?.to ?? ""} min={dates?.from} onChange={(e) => setDates(dates?.from ?? e.target.value, e.target.value)} />
+        </label>
         <label className="inline">
           Frem
           <select value={ahead} onChange={(e) => update({ range: work.range.kind === "custom" ? work.range : { ...work.range, ahead: Number(e.target.value) } })} disabled={work.range.kind === "custom"} aria-label="Måneder frem i tiden">
@@ -293,6 +316,9 @@ export function TimelinePanel() {
           </details>
         )}
         <PartyFilter value={work.filters.partyIds} onChange={(ids) => update({ filters: { ...work.filters, partyIds: ids } })} />
+        <label className="inline ot-hide-empty">
+          <input type="checkbox" checked={work.options.hideEmpty} onChange={(e) => update({ options: { ...work.options, hideEmpty: e.target.checked } })} /> Skjul kategorier uden punkter
+        </label>
         {zoom && (
           <button type="button" className="ot-zoom" onClick={() => setZoom(null)}>
             <ZoomOut size={14} aria-hidden="true" /> Nulstil zoom
@@ -357,20 +383,20 @@ export function TimelinePanel() {
             </div>
           ) : dataQ.data ? (
             table ? (
-              <TimelineTable data={dataQ.data} layout={work} />
+              <TimelineTable data={dataQ.data} layout={shownLayout} />
             ) : (
-              <TimelineChart key={JSON.stringify([work.series, work.range, work.granularity, work.filters, work.options, zoom])} data={dataQ.data} layout={work} colors={colors} today={today} title={`Tidslinje: ${work.name}`} onZoom={(from, to) => setZoom({ from, to })} onPick={hasFinance ? openPeriod : undefined} />
+              <TimelineChart key={JSON.stringify([work.series, work.range, work.granularity, work.filters, work.options, zoom])} data={dataQ.data} layout={shownLayout} colors={colors} today={today} title={`Tidslinje: ${work.name}`} onZoom={(from, to) => setZoom({ from, to })} onPick={hasFinance ? openPeriod : undefined} />
             )
           ) : (
             <Loading />
           )}
           {work.series.length > 0 && (
             <div className="ot-legend" role="group" aria-label="Serier">
-              {work.series.map((s) => (
+              {shownSeries.map((s) => (
                 <button
                   type="button"
                   key={s.id}
-                  className={`ot-legend-item ${s.display}${s.dashed ? " dashed" : ""}`}
+                  className={`ot-legend-item ot-d-${s.display}${s.dashed ? " dashed" : ""}`}
                   aria-pressed={s.visible}
                   onClick={() => updateSeries(s.id, { visible: !s.visible })}
                   title={s.visible ? "Skjul serien" : "Vis serien"}

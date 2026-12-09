@@ -2,6 +2,21 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.14.0 – 09.12.2026
+
+- **Rullelister i posteringstabellen:** i *Økonomi › Posteringer* vælges Debitor/Kreditor, Personer og Komponent nu direkte i rækken, ligesom Kategori, i stedet for via understregede links og en dialog.
+- **Én kolonne for debitor og kreditor:** *Debitor* og *Kreditor* er slået sammen til kolonnen *Debitor/Kreditor* med én rulleliste med virksomheder og personer. De værdier, der stod under Kreditor, er bevaret. Om posteringen er en indtægt eller en udgift, ser du i kolonnen *Type*.
+- **Personer som flervalg:** kolonnen *Personer* åbner en liste med afkrydsning, hvor du vælger en husstand og så mange personer, du vil. Valget gemmes, når listen lukkes (*Færdig*, et klik ved siden af eller Escape).
+- **Kun denne eller alle valgte:** har du valgt flere posteringer, spørger Debitor/Kreditor, Personer og Komponent, om ændringen skal gælde kun denne postering eller alle de valgte, ligesom Kategori. Ændringen på alle valgte kan fortrydes med Ctrl+Z.
+- **Note som kolonne:** noten skrives direkte i kolonnen *Note* i et felt med flere linjer og gemmes, når du forlader feltet (Ctrl+Enter gemmer med det samme, Escape fortryder). Linkene *Kobl* og *Note* er fjernet.
+- **Færre filtre over tabellen:** *Alle personer* og *Kun uden kategori* er fjernet, fordi filtrene i kolonneoverskrifterne gør det samme.
+- **Ny postering:** knappen *Ny postering* opretter en postering i hånden (fx en kontant betaling) med konto, dato, tekst, beløb, kategori og note. Den bliver aldrig regnet som en dublet, når du senere importerer et kontoudtog.
+- **Tidslinjen på Overblik:** forklaringerne for søjleserier (fx *Udførte opgaver* og *Opgaver med frist*) blev beskåret, fordi de arvede designet fra en statuslinje. Det er rettet, så de ser ud som de andre. Fluebenet *Skjul kategorier uden punkter* øverst fjerner serier, der ikke har noget i perioden, fra grafen, tabellen og forklaringen (gemmes med visningen). Ved siden af periodeknapperne kan du vælge en *Fra*- og *Til*-dato.
+- **Fra- og til-dato i Økonomi › Overblik:** ud over 6, 12 og 24 måneder kan du vælge en fra- og en til-dato for graferne (indtægter og udgifter, madbudget og historik pr. kategori).
+- **Mærke i genstandstabellen:** *Bolig og inventar › Genstande* har fået kolonnen *Mærke* lige efter *Navn* (for biler vises bilens mærke). Den kan sorteres og filtreres som de andre kolonner.
+- **Posteringer på genstanden:** en genstand har fået fanen *Posteringer*, som automatisk viser alle posteringer, hvor genstanden (eller en af dens komponenter) er valgt i kolonnen *Komponent* under *Økonomi › Posteringer*, med summen nederst.
+- **Åbn mappe i Eksport:** ved eksportmappen og dokumentmappen er der en knap *Åbn mappe*, som åbner mappen i Stifinder (Finder på Mac).
+
 ## 0.13.0 – 09.12.2026
 
 - **Loft over posteringslisten i Indstillinger:** under *Indstillinger › Moduler og udseende › Posteringer* bestemmer du, hvor mange posteringer listen under *Økonomi › Posteringer* højst henter. Standard er stadig 5.000. Du kan skrive et andet tal eller sætte flueben i *Ingen grænse*. Rammer listen loftet, står der under tabellen, at den kun viser de seneste posteringer, med et link til indstillingen.

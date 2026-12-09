@@ -416,6 +416,48 @@ export async function setTransactionNote(ctx: Ctx, transactionId: string, note: 
   return updateEntity(ctx, "bank_transaction", transactionId, { note: text });
 }
 
+/** Marks the dedupe_hash of a transaction entered by hand; a bank file never gives this value (sha256 hex). */
+export const MANUAL_TX_HASH_PREFIX = "manual:";
+
+export interface ManualTransactionInput {
+  accountId: string;
+  bookingDate: string;
+  text: string;
+  /** Øre; negative = expense. */
+  amountMinor: number;
+  categoryId?: string | null;
+  note?: string | null;
+}
+
+/**
+ * Creates a transaction by hand (ønske 09.12.2026), for a cash payment or a missing line in a bank file.
+ * It belongs to no import batch and gets its own dedupe_hash, so a later import never counts it as a
+ * duplicate. Without a category the learned rules are tried, the same way as on import.
+ */
+export async function createManualTransaction(ctx: Ctx, input: ManualTransactionInput): Promise<Row> {
+  const text = input.text.trim();
+  const errors: { path: string; message: string }[] = [];
+  if (!text) errors.push({ path: "text", message: "Skriv en tekst" });
+  if (!Number.isInteger(input.amountMinor) || input.amountMinor === 0) errors.push({ path: "amount_minor", message: "Skriv et beløb (minus for en udgift)" });
+  if (errors.length) throw new ValidationError(errors, "bank_transaction");
+  await mustGet(ctx.db, "account", input.accountId);
+  const ruleCat = input.categoryId ? null : matchRule(await loadRules(ctx.db), text);
+  const categoryId = input.categoryId || ruleCat;
+  return createEntity(ctx, "bank_transaction", {
+    account_id: input.accountId,
+    booking_date: input.bookingDate,
+    text,
+    amount_minor: input.amountMinor,
+    category_id: categoryId,
+    category_source: input.categoryId ? "user" : ruleCat ? "rule" : null,
+    dedupe_hash: `${MANUAL_TX_HASH_PREFIX}${ctx.newId()}`,
+    note: input.note?.trim() ? input.note.trim() : null,
+  });
+}
+
+/** True for a transaction entered by hand with `createManualTransaction`. */
+export const isManualTransaction = (row: Record<string, unknown>) => String(row.dedupe_hash ?? "").startsWith(MANUAL_TX_HASH_PREFIX);
+
 /** Suggested pattern for a learned rule: the text without trailing numbers/dates. */
 export function suggestPattern(text: string): string {
   return text

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { exportAllJson, exportIcs, exportTableCsv, exportTableJson, exportWorkbook, exportXlsx, xlsxExportTables } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
-import { pickDirectory, revealFile } from "../platform/tauri";
+import { openFolder, pickDirectory, revealFile } from "../platform/tauri";
 import { isMac } from "../platform/os";
 import { PageHeader } from "../components/visual";
 import { BusyIndicator, nextPaint } from "../components/QueryState";
@@ -57,6 +57,15 @@ export function Export() {
       setBusy(null);
     }
   };
+  /** "Åbn mappe": opens the folder in Stifinder / Finder; it is created first if it does not exist yet. */
+  const openDir = async (path: string) => {
+    try {
+      await fs.mkdirp(path);
+      await openFolder(path);
+    } catch (e) {
+      toast(errorText(e), "error");
+    }
+  };
   const saveText = async (name: string, text: string) => {
     const path = fs.join(folder, name);
     await fs.writeText(path, text);
@@ -90,6 +99,9 @@ export function Export() {
           <button type="button" onClick={() => choose("Vælg hvor eksporten skal gemmes", setFolder)}>
             Vælg mappe…
           </button>
+          <button type="button" aria-label="Åbn mappen til eksporten" onClick={() => void openDir(folder)}>
+            Åbn mappe
+          </button>
           {folder !== defaultFolder && (
             <button type="button" className="link" onClick={() => setFolder(defaultFolder)}>
               Brug arkivets eksportmappe
@@ -114,6 +126,9 @@ export function Export() {
             <input readOnly aria-label="Mappe til dokumenterne" value={docsTarget} title={docsTarget} />
             <button type="button" onClick={() => choose("Vælg mappen til dokumenterne", setDocsFolder)}>
               Vælg mappe…
+            </button>
+            <button type="button" aria-label="Åbn mappen til dokumenterne" onClick={() => void openDir(docsTarget)}>
+              Åbn mappe
             </button>
             {docsFolder && (
               <button type="button" className="link" onClick={() => setDocsFolder(null)}>

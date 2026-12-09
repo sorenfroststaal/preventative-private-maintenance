@@ -94,25 +94,70 @@ export function counterpartyOf(row: Record<string, unknown>, role: CounterpartyR
   return null;
 }
 
+async function checkCounterparty(db: DbAdapter, role: CounterpartyRole, party: Counterparty | null): Promise<void> {
+  if (!party) return;
+  const table = party.kind === "contact" ? "contact" : "person";
+  const [r] = await db.select<{ archived_at: string | null }>(`SELECT archived_at FROM ${table} WHERE id = ?`, [party.id]);
+  if (!r || r.archived_at) {
+    const what = party.kind === "contact" ? "Virksomheden" : "Personen";
+    throw new ValidationError([{ path: `${role}_${party.kind}_id`, message: `${what} findes ikke eller er arkiveret` }], "bank_transaction");
+  }
+}
+
+async function transactionExists(db: DbAdapter, transactionId: string): Promise<void> {
+  const [t] = await db.select<{ id: string }>("SELECT id FROM bank_transaction WHERE id = ?", [transactionId]);
+  if (!t) throw new ValidationError([{ path: "transaction_id", message: "Posteringen findes ikke" }], "bank_transaction");
+}
+
 /**
  * Sets the debtor (payer) or creditor (payee) of a transaction to a company or a person (null = none),
  * with audit. The other kind's column is cleared, so a party is never both. Archived parties are refused.
  */
 export async function setTransactionCounterparty(ctx: Ctx, transactionId: string, role: CounterpartyRole, party: Counterparty | null): Promise<void> {
   await ctx.db.transaction(async (tx) => {
-    const [t] = await tx.select<{ id: string }>("SELECT id FROM bank_transaction WHERE id = ?", [transactionId]);
-    if (!t) throw new ValidationError([{ path: "transaction_id", message: "Posteringen findes ikke" }], "bank_transaction");
-    if (party) {
-      const table = party.kind === "contact" ? "contact" : "person";
-      const [r] = await tx.select<{ archived_at: string | null }>(`SELECT archived_at FROM ${table} WHERE id = ?`, [party.id]);
-      if (!r || r.archived_at) {
-        const what = party.kind === "contact" ? "Virksomheden" : "Personen";
-        throw new ValidationError([{ path: `${role}_${party.kind}_id`, message: `${what} findes ikke eller er arkiveret` }], "bank_transaction");
-      }
-    }
+    await transactionExists(tx, transactionId);
+    await checkCounterparty(tx, role, party);
     await updateEntity({ ...ctx, db: tx }, "bank_transaction", transactionId, {
       [`${role}_contact_id`]: party?.kind === "contact" ? party.id : null,
       [`${role}_person_id`]: party?.kind === "person" ? party.id : null,
     });
+  });
+}
+
+/**
+ * The one counterparty shown in the combined Debitor/Kreditor column on Posteringer (ønske 09.12.2026):
+ * the creditor, or the debtor when no creditor is set, so nothing stored earlier is hidden.
+ */
+export function shownCounterparty(row: Record<string, unknown>): Counterparty | null {
+  return counterpartyOf(row, "creditor") ?? counterpartyOf(row, "debtor");
+}
+
+/** Name of the counterparty in `shownCounterparty` (from the `listTransactions` columns), or "". */
+export function shownCounterpartyName(row: Record<string, unknown>): string {
+  if (counterpartyOf(row, "creditor")) return String(row.creditor_name ?? "");
+  return String(row.debtor_name ?? "");
+}
+
+/**
+ * Sets the counterparty of the combined Debitor/Kreditor column on one or more transactions (null =
+ * none) in one database transaction, so a single Ctrl+Z undoes all of them. The value is stored as the
+ * creditor and the debtor is cleared, so each transaction has exactly the one counterparty that the
+ * column shows (AFVIGELSER F74). Archived parties are refused. Returns how many were changed.
+ */
+export async function setTransactionsCounterparty(ctx: Ctx, transactionIds: string[], party: Counterparty | null): Promise<number> {
+  const ids = [...new Set(transactionIds)];
+  if (ids.length === 0) return 0;
+  return ctx.db.transaction(async (tx) => {
+    await checkCounterparty(tx, "creditor", party);
+    for (const id of ids) {
+      await transactionExists(tx, id);
+      await updateEntity({ ...ctx, db: tx }, "bank_transaction", id, {
+        creditor_contact_id: party?.kind === "contact" ? party.id : null,
+        creditor_person_id: party?.kind === "person" ? party.id : null,
+        debtor_contact_id: null,
+        debtor_person_id: null,
+      });
+    }
+    return ids.length;
   });
 }

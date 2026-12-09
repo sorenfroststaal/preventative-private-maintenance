@@ -22,6 +22,8 @@ import {
   timelineSources,
   ValidationError,
   type TimelineLayout,
+  seriesHasPoints,
+  monthSpan,
 } from "../src";
 import { ctxFor, newArchive, tempDir, track } from "./helpers";
 
@@ -224,5 +226,22 @@ describe("timeline layouts", () => {
     expect((await activeTimelineLayout(restored.db, uctx.userId)).id).toBe("mine");
     const json = JSON.parse(await exportAllJson(restored.db, "2026-11-24T10:00:00Z")) as { tables: { setting: { key: string }[] } };
     expect(json.tables.setting.map((s) => s.key)).toContain("timeline.layouts");
+  });
+});
+
+describe("timeline: hide empty series and from/to periods (ønske 09.12.2026)", () => {
+  it("knows which series have points, and layouts default to showing all", () => {
+    const base = { id: "x", label: "X", unit: "count" as const, module: "tasks", markers: [] };
+    expect(seriesHasPoints({ ...base, values: [null, 0, 0] })).toBe(false);
+    expect(seriesHasPoints({ ...base, values: [null, 0, 3] })).toBe(true);
+    expect(seriesHasPoints({ ...base, values: [0], markers: [{ date: "2026-12-01", title: "Police", ref: { type: "policy", id: "p" } }] })).toBe(true);
+    expect(parseTimelineLayout({ id: "l1", name: "Min" }).options.hideEmpty).toBe(false);
+    expect(parseTimelineLayout({ id: "l1", name: "Min", options: { hideEmpty: true } }).options.hideEmpty).toBe(true);
+  });
+  it("turns a from/to choice into the end month and the number of months", () => {
+    expect(monthSpan("2025-12-01", "2026-11-30")).toEqual({ end: "2026-11-30", months: 12 });
+    expect(monthSpan("2026-10-15", "2026-10-20")).toEqual({ end: "2026-10-20", months: 1 });
+    expect(monthSpan("2026-11-30", "2026-03-01")).toEqual({ end: "2026-11-30", months: 9 });
+    expect(monthSpan("2000-01-01", "2026-01-01").months).toBe(120);
   });
 });

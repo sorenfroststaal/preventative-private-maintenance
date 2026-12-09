@@ -22,6 +22,9 @@ import {
   monthlyFlow,
   commitBankImport,
   createEntity,
+  createManualTransaction,
+  isManualTransaction,
+  createUser,
   decodeBankFile,
   listTransactions,
   monthFinance,
@@ -498,3 +501,24 @@ describe("interest on loans (30.11.2026)", () => {
   });
 });
 
+describe("a transaction created by hand (ønske 09.12.2026)", () => {
+  it("is stored without import batch, uses the rules without a category, and is never a duplicate of an import", async () => {
+    const { env, archive } = await newArchive();
+    const { user } = await createUser(ctxFor(env, archive), { name: "Anna", isAdmin: true });
+    const ctx = ctxFor(env, archive, String(user.id));
+    const account = String((await createEntity(ctx, "account", { name: "Kontanter" })).id);
+    const food = String((await createEntity(ctx, "category", { name: "Mad", kind: "expense" })).id);
+    await createEntity(ctx, "category_rule", { match_type: "contains", pattern: "bager", category_id: food, created_from: "user" });
+    const a = await createManualTransaction(ctx, { accountId: account, bookingDate: "2026-12-01", text: " Bageren kontant ", amountMinor: -4500 });
+    expect(a).toMatchObject({ text: "Bageren kontant", amount_minor: -4500, category_id: food, category_source: "rule", import_batch_id: null });
+    expect(isManualTransaction(a)).toBe(true);
+    // The same text and amount twice is allowed: each gets its own dedupe_hash.
+    const b = await createManualTransaction(ctx, { accountId: account, bookingDate: "2026-12-01", text: "Bageren kontant", amountMinor: -4500, categoryId: null, note: "  " });
+    expect(b.dedupe_hash).not.toBe(a.dedupe_hash);
+    expect(b.note).toBeNull();
+    const own = await createManualTransaction(ctx, { accountId: account, bookingDate: "2026-12-02", text: "Loppemarked", amountMinor: 20000, categoryId: food, note: "Gammel cykel" });
+    expect(own).toMatchObject({ category_id: food, category_source: "user", note: "Gammel cykel" });
+    await expect(createManualTransaction(ctx, { accountId: account, bookingDate: "2026-12-02", text: " ", amountMinor: 0 })).rejects.toBeInstanceOf(ValidationError);
+    expect((await listTransactions(archive.db)).length).toBe(3);
+  });
+});

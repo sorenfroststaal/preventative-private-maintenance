@@ -180,6 +180,11 @@ export interface TimelineSeriesData {
   unknown?: boolean;
 }
 
+/** True when a series has at least one point in the period: a value other than 0, or a marker. */
+export function seriesHasPoints(s: TimelineSeriesData): boolean {
+  return s.markers.length > 0 || s.values.some((v) => v !== null && v !== 0);
+}
+
 export interface TimelineData {
   from: string;
   to: string;

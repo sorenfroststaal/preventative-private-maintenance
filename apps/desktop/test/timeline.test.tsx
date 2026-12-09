@@ -170,6 +170,40 @@ describe("timeline on Overblik", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(/4\. kvartal 2026.*Udgifter2\.000,00 kr\./);
   });
 
+  it("from/to dates at the top choose any period (09.12.2026)", async () => {
+    renderPanel();
+    await chart();
+    expect(screen.getByLabelText("Fra dato")).toHaveValue("2025-12-01");
+    expect(screen.getByLabelText("Til dato")).toHaveValue("2026-11-30");
+    fireEvent.change(screen.getByLabelText("Fra dato"), { target: { value: "2026-10-01" } });
+    fireEvent.change(screen.getByLabelText("Til dato"), { target: { value: "2026-10-31" } });
+    await waitFor(async () => expect((await chart()).getAttribute("aria-label")).toMatch(/Udgifter: okt 26 1\.200,00 kr\.\./));
+    expect(screen.getByRole("button", { name: "12 mdr." })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Ikke gemt")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "12 mdr." }));
+    await waitFor(() => expect(screen.getByLabelText("Fra dato")).toHaveValue("2025-12-01"));
+  });
+
+  it("the legend of bar series is not cut off, and 'Skjul kategorier uden punkter' leaves out empty series (09.12.2026)", async () => {
+    renderPanel();
+    await chart();
+    fireEvent.change(screen.getByLabelText("Visning"), { target: { value: "default-activity" } });
+    const legend = await screen.findByRole("group", { name: "Serier" });
+    const done = await within(legend).findByRole("button", { name: "Udførte opgaver" });
+    // The display is a class of its own: the app's global ".bar" (a progress bar, 8px high) no longer applies.
+    expect(done.classList.contains("bar")).toBe(false);
+    expect(done.classList.contains("ot-d-bar")).toBe(true);
+    // Nothing happened in the test archive's activity: every series is empty and is left out.
+    fireEvent.click(screen.getByLabelText("Skjul kategorier uden punkter"));
+    await waitFor(() => expect(within(legend).queryByRole("button", { name: "Udførte opgaver" })).toBeNull());
+    expect(within(legend).queryByRole("button", { name: "Arbejdsordrer" })).toBeNull();
+    fireEvent.click(screen.getByLabelText("Skjul kategorier uden punkter"));
+    expect(await within(legend).findByRole("button", { name: "Udførte opgaver" })).toBeInTheDocument();
+    // Back to the default layout for the other tests.
+    fireEvent.change(screen.getByLabelText("Visning"), { target: { value: "default-finance" } });
+    await waitFor(async () => expect((await chart()).getAttribute("aria-label")).toMatch(/^Tidslinje: Økonomi/));
+  });
+
   it("a click on a month (or Enter) opens the expense/income detail view for that month", async () => {
     renderPanel();
     const svg = await chart();

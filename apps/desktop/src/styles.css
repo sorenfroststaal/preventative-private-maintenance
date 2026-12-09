@@ -3066,3 +3066,33 @@ table.list tbody tr.no-match:hover {
 .export-result {
   margin-top: 0.6rem;
 }
+
+/* Posteringer: the Personer multiselect and the Note column in the row (ønske 09.12.2026). */
+.tx-multi summary {
+  border-radius: var(--radius);
+  padding: 0.3rem 0.5rem;
+  white-space: normal;
+  min-width: 8rem;
+}
+.tx-multi .party-pop .row {
+  margin-top: 0.4rem;
+}
+.tx-note-cell {
+  min-width: 12rem;
+}
+.tx-note-input {
+  font: inherit;
+  width: 100%;
+  min-height: 2rem;
+  resize: vertical;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+}
+.tx-note-input:hover,
+.tx-note-input:focus {
+  border-color: var(--border);
+  background: var(--surface);
+}

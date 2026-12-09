@@ -97,25 +97,49 @@ export function partiesLabel(p: TransactionParties | undefined): string {
  * Archived persons and households are refused when they are added.
  */
 export async function setTransactionParties(ctx: Ctx, transactionId: string, v: { personIds: string[]; householdId: string | null }): Promise<void> {
-  await ctx.db.transaction(async (tx) => {
+  await setTransactionsParties(ctx, [transactionId], v);
+}
+
+/**
+ * The same as `setTransactionParties` on several transactions at once (multi-select in Posteringer), in
+ * one database transaction, so a single Ctrl+Z undoes all of them. Returns how many were changed.
+ */
+export async function setTransactionsParties(ctx: Ctx, transactionIds: string[], v: { personIds: string[]; householdId: string | null }): Promise<number> {
+  const ids = [...new Set(transactionIds)];
+  if (ids.length === 0) return 0;
+  return ctx.db.transaction(async (tx) => {
     const c = { ...ctx, db: tx };
-    const [t] = await tx.select<{ household_id: string | null }>("SELECT household_id FROM bank_transaction WHERE id = ?", [transactionId]);
-    if (!t) throw new ValidationError([{ path: "transaction_id", message: "Posteringen findes ikke" }], "transaction_person");
-    const now = new Set((await tx.select<{ person_id: string }>("SELECT person_id FROM transaction_person WHERE transaction_id = ?", [transactionId])).map((r) => r.person_id));
-    const want = new Set(v.personIds);
-    const added = [...want].filter((id) => !now.has(id));
-    if (added.length) {
-      const found = await tx.select<{ id: string; archived_at: string | null }>(`SELECT id, archived_at FROM person WHERE id IN (${added.map(() => "?").join(",")})`, added);
-      if (found.length !== added.length || found.some((p) => p.archived_at)) {
-        throw new ValidationError([{ path: "person_id", message: "En af personerne findes ikke eller er arkiveret" }], "transaction_person");
-      }
-    }
-    if (v.householdId && v.householdId !== t.household_id) {
-      const [h] = await tx.select<{ archived_at: string | null }>("SELECT archived_at FROM household WHERE id = ?", [v.householdId]);
-      if (!h || h.archived_at) throw new ValidationError([{ path: "household_id", message: "Husstanden findes ikke eller er arkiveret" }], "bank_transaction");
-    }
-    for (const id of want) if (!now.has(id)) await createEntity(c, "transaction_person", { transaction_id: transactionId, person_id: id });
-    for (const id of now) if (!want.has(id)) await deleteLink(c, "transaction_person", { transaction_id: transactionId, person_id: id });
-    if ((v.householdId ?? null) !== t.household_id) await updateEntity(c, "bank_transaction", transactionId, { household_id: v.householdId ?? null });
+    for (const transactionId of ids) await setParties(c, transactionId, v);
+    return ids.length;
   });
+}
+
+async function setParties(c: Ctx, transactionId: string, v: { personIds: string[]; householdId: string | null }): Promise<void> {
+  const tx = c.db;
+  const [t] = await tx.select<{ household_id: string | null }>("SELECT household_id FROM bank_transaction WHERE id = ?", [transactionId]);
+  if (!t) throw new ValidationError([{ path: "transaction_id", message: "Posteringen findes ikke" }], "transaction_person");
+  const now = new Set(
+    (await tx.select<{ person_id: string }>("SELECT person_id FROM transaction_person WHERE transaction_id = ?", [transactionId])).map((r) => r.person_id),
+  );
+  const want = new Set(v.personIds);
+  const added = [...want].filter((id) => !now.has(id));
+  if (added.length) {
+    const found = await tx.select<{ id: string; archived_at: string | null }>(
+      `SELECT id, archived_at FROM person WHERE id IN (${added.map(() => "?").join(",")})`,
+      added,
+    );
+    if (found.length !== added.length || found.some((p) => p.archived_at)) {
+      throw new ValidationError([{ path: "person_id", message: "En af personerne findes ikke eller er arkiveret" }], "transaction_person");
+    }
+  }
+  if (v.householdId && v.householdId !== t.household_id) {
+    const [h] = await tx.select<{ archived_at: string | null }>("SELECT archived_at FROM household WHERE id = ?", [v.householdId]);
+    if (!h || h.archived_at) throw new ValidationError([{ path: "household_id", message: "Husstanden findes ikke eller er arkiveret" }], "bank_transaction");
+  }
+  for (const id of want) if (!now.has(id)) await createEntity(c, "transaction_person", { transaction_id: transactionId, person_id: id });
+  for (const id of now) if (!want.has(id)) await deleteLink(c, "transaction_person", { transaction_id: transactionId, person_id: id });
+  if ((v.householdId ?? null) !== t.household_id)
+    await updateEntity(c, "bank_transaction", transactionId, {
+      household_id: v.householdId ?? null,
+    });
 }
