@@ -380,13 +380,13 @@ button.ot-icon[aria-pressed="true"] {
   height: 10px;
   flex: none;
 }
-.ot-legend-item.bar .ot-glyph {
+.ot-legend-item.ot-d-bar .ot-glyph {
   width: 10px;
   border-radius: 2px;
   background: currentColor;
 }
-.ot-legend-item.line .ot-glyph,
-.ot-legend-item.step .ot-glyph {
+.ot-legend-item.ot-d-line .ot-glyph,
+.ot-legend-item.ot-d-step .ot-glyph {
   height: 0;
   border-top: 3px solid currentColor;
   border-radius: 2px;
@@ -394,16 +394,19 @@ button.ot-icon[aria-pressed="true"] {
 .ot-legend-item.dashed .ot-glyph {
   border-top-style: dashed;
 }
-.ot-legend-item.area .ot-glyph {
+.ot-legend-item.ot-d-area .ot-glyph {
   border-top: 3px solid currentColor;
   background: linear-gradient(currentColor, transparent);
   opacity: 0.85;
 }
-.ot-legend-item.markers .ot-glyph {
+.ot-legend-item.ot-d-markers .ot-glyph {
   width: 9px;
   height: 9px;
   background: currentColor;
   transform: rotate(45deg);
+}
+.ot-hide-empty {
+  white-space: nowrap;
 }
 .ot-legend-hint {
   margin-left: auto;

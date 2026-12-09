@@ -48,6 +48,8 @@ import {
   categoryPathMap,
   foodHistory,
   monthlyFlow,
+  monthSpan,
+  addMonths,
   RECURRING_PRIORITY,
   setFoodBudget,
   transactionYearStats,
@@ -1700,9 +1702,14 @@ const TREND_COLUMNS: ColumnDef<TrendRow>[] = [
 function FinanceOverview() {
   const session = useSession();
   const today = session.env.clock.today();
-  const [months, setMonths] = useState(12);
-  const flow = useQuery({ queryKey: ["bank_transaction", "flow", today, months], queryFn: () => monthlyFlow(session.archive.db, today, months) });
-  const trends = useQuery({ queryKey: ["bank_transaction", "trends", today, months], queryFn: () => categoryTrends(session.archive.db, today, months) });
+  // A period as from/to dates (ønske 09.12.2026); the presets set the last 6, 12 or 24 months.
+  const lastMonths = (n: number) => ({ from: addMonths(`${today.slice(0, 7)}-01`, -(n - 1)), to: today });
+  const [period, setPeriod] = useState(() => lastMonths(12));
+  const { end, months } = monthSpan(period.from, period.to);
+  const preset = [6, 12, 24].find((n) => lastMonths(n).from === period.from && period.to === today);
+  const flow = useQuery({ queryKey: ["bank_transaction", "flow", end, months], queryFn: () => monthlyFlow(session.archive.db, end, months) });
+  const trends = useQuery({ queryKey: ["bank_transaction", "trends", end, months], queryFn: () => categoryTrends(session.archive.db, end, months) });
+  const periodText = preset ? `de seneste ${months} måneder` : `${formatDate(period.from)}–${formatDate(end)}`;
   const [picked, setPicked] = useState<string | null>(null);
   const data = flow.data ?? [];
   const ms = data.map((d) => d.month);
@@ -1719,11 +1726,20 @@ function FinanceOverview() {
       <div className="row">
         <label className="inline-label">
           Periode
-          <select value={months} onChange={(e) => setMonths(Number(e.target.value))}>
+          <select value={preset ?? "custom"} onChange={(e) => e.target.value !== "custom" && setPeriod(lastMonths(Number(e.target.value)))}>
             <option value={6}>6 måneder</option>
             <option value={12}>12 måneder</option>
             <option value={24}>24 måneder</option>
+            {!preset && <option value="custom">Valgfri periode</option>}
           </select>
+        </label>
+        <label className="inline-label">
+          Fra
+          <input type="date" value={period.from} max={period.to} onChange={(e) => e.target.value && setPeriod((p) => ({ ...p, from: e.target.value }))} />
+        </label>
+        <label className="inline-label">
+          Til
+          <input type="date" value={period.to} min={period.from} onChange={(e) => e.target.value && setPeriod((p) => ({ ...p, to: e.target.value }))} />
         </label>
       </div>
       {empty && (
@@ -1735,7 +1751,7 @@ function FinanceOverview() {
         <h2>Indtægter og udgifter</h2>
         <MultiLineChart
           months={ms}
-          label={`Indtægter og udgifter de seneste ${months} måneder`}
+          label={`Indtægter og udgifter ${periodText}`}
           series={[
             { label: "Indtægter", kind: "s-income", values: data.map((d) => d.income_minor) },
             { label: "Udgifter", kind: "s-expense", values: data.map((d) => d.expense_minor) },
@@ -1750,7 +1766,7 @@ function FinanceOverview() {
           <Link to="/okonomi/detaljer">Se udgifter og indtægter pr. kategori og som liste</Link>
         </p>
       </div>
-      <FoodBudget months={months} />
+      <FoodBudget end={end} months={months} periodText={periodText} />
       <div className="panel">
         <h2>Historik pr. kategori</h2>
         {rows.length === 0 ? (
@@ -1760,7 +1776,7 @@ function FinanceOverview() {
             {sel && (
               <MultiLineChart
                 months={trends.data!.months}
-                label={`${sel.name} de seneste ${months} måneder`}
+                label={`${sel.name} ${periodText}`}
                 series={[{ label: sel.name, kind: sel.kind === "income" ? "s-income" : "s-expense", values: sel.values }]}
               />
             )}
@@ -1795,12 +1811,12 @@ function FinanceOverview() {
   );
 }
 
-function FoodBudget({ months }: { months: number }) {
+function FoodBudget({ end, months, periodText }: { end: string; months: number; periodText: string }) {
   const session = useSession();
   const qc = useQueryClient();
   const toast = useToast();
   const today = session.env.clock.today();
-  const q = useQuery({ queryKey: ["budget", "food", today, months], queryFn: () => foodHistory(session.archive.db, today, months) });
+  const q = useQuery({ queryKey: ["budget", "food", end, months], queryFn: () => foodHistory(session.archive.db, end, months) });
   const [amount, setAmount] = useState("");
   const save = useMutation({
     mutationFn: () => {
@@ -1829,7 +1845,7 @@ function FoodBudget({ months }: { months: number }) {
           <HBar label={`Mad i ${monthShort(now.month)}`} value={now.amount_minor} max={Math.max(now.amount_minor, now.budget_minor)} budget={now.budget_minor} />
           <MultiLineChart
             months={f.months.map((m) => m.month)}
-            label={`Mad og dagligvarer de seneste ${months} måneder`}
+            label={`Mad og dagligvarer ${periodText}`}
             series={[
               { label: "Brugt på mad", kind: "s-main", values: f.months.map((m) => m.amount_minor) },
               ...(f.months.some((m) => m.budget_minor > 0) ? [{ label: "Budget", kind: "s-budget" as const, values: f.months.map((m) => m.budget_minor) }] : []),

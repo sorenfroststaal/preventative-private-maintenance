@@ -12,6 +12,17 @@ export function monthRange(today: string, months: number): string[] {
   return Array.from({ length: months }, (_, i) => addMonths(first, i).slice(0, 7));
 }
 
+/**
+ * A from/to date choice as the arguments of `monthlyFlow`, `categoryTrends` and `foodHistory`: the month
+ * of `to` (the end) and the number of whole months from the month of `from` (1–120). Swapped dates are
+ * put in order (Økonomi › Overblik, ønske 09.12.2026).
+ */
+export function monthSpan(from: string, to: string): { end: string; months: number } {
+  const [a, b] = from <= to ? [from, to] : [to, from];
+  const months = (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)) + 1;
+  return { end: b, months: Math.min(120, Math.max(1, months)) };
+}
+
 export interface MonthFlow {
   month: string;
   income_minor: number;

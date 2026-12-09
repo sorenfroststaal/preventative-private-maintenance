@@ -558,6 +558,14 @@ describe("phase 2b.9 – rendered components", () => {
     expect(
       await screen.findByRole("img", { name: /^Indtægter og udgifter.*Udgifter: .*okt 1\.234,00/ }),
     ).toBeInTheDocument();
+    // From/to dates (09.12.2026): only October, then back to the last 12 months.
+    fireEvent.change(screen.getByLabelText("Fra"), { target: { value: "2026-10-01" } });
+    fireEvent.change(screen.getByLabelText("Til"), { target: { value: "2026-10-31" } });
+    const october = await screen.findByRole("img", { name: /^Indtægter og udgifter 01\.10\.2026–31\.10\.2026.*Udgifter: okt 1\.234,00/ });
+    expect(october.getAttribute("aria-label")).not.toMatch(/nov/);
+    expect((screen.getByLabelText("Periode") as HTMLSelectElement).value).toBe("custom");
+    fireEvent.change(screen.getByLabelText("Periode"), { target: { value: "12" } });
+    expect(await screen.findByRole("img", { name: /^Indtægter og udgifter de seneste 12 måneder/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Madbudget" })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Sæt madbudget pr. måned"), {
       target: { value: "5000" },

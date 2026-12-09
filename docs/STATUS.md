@@ -2,7 +2,7 @@
 
 Opdateret: 09.12.2026, version 0.13.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
-## Rullelister i posteringstabellen, manuelle posteringer og Åbn mappe (ønske 09.12.2026)
+## Rullelister i posteringstabellen, manuelle posteringer, Åbn mappe og tidslinjen (ønske 09.12.2026)
 
 | Krav | Status | Bevis |
 | --- | --- | --- |
@@ -13,6 +13,10 @@ Opdateret: 09.12.2026, version 0.13.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (ska
 | Personfilteret og *Kun uden kategori* er fjernet (kolonnefiltrene gør det samme) | Opfyldt **[T]** | `Finance.tsx`; `rendered.test.tsx` ("Personer as a multiselect …") |
 | En postering kan oprettes i hånden | Opfyldt **[T]** | `createManualTransaction` (core), `NewTransactionDialog` i `Finance.tsx`; `finance.test.ts`, `rendered.test.tsx` ("created by hand") |
 | *Eksport* har *Åbn mappe* ved eksportmappen og dokumentmappen | Opfyldt **[T]** | `openDir` i `Export.tsx`; `rendered.test.tsx` ("Eksport …") |
+| Tidslinjen: forklaringen for søjleserier beskæres ikke (egen klasse `ot-d-<visning>` i stedet for den globale `.bar`) | Opfyldt **[T]** | `TimelinePanel.tsx`, `timeline.css`; `timeline.test.tsx` ("the legend of bar series …") |
+| Tidslinjen: *Skjul kategorier uden punkter* (gemmes i visningen som `options.hideEmpty`) | Opfyldt **[T]** | `seriesHasPoints`, `layoutSchema` (core), `TimelinePanel.tsx`; `timelineChart.test.ts`, `timeline.test.tsx` |
+| Tidslinjen: fra/til-dato i toppen | Opfyldt **[T]** | `TimelinePanel.tsx` (`range.kind = "custom"`); `timeline.test.tsx` ("from/to dates …") |
+| *Økonomi › Overblik*: fra/til-dato for graferne | Opfyldt **[T]** | `monthSpan` (core), `FinanceOverview` i `Finance.tsx`; `timelineChart.test.ts`, `rendered.test.tsx` ("Økonomi …") |
 
 - Afvigelser og fortolkninger: AFVIGELSER F74. Ingen migration.
 - Ikke kontrolleret i et rigtigt Tauri-vindue fra udviklingsmiljøet; dækket af de renderede tests.

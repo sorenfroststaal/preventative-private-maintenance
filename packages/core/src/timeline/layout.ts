@@ -78,6 +78,8 @@ export const layoutSchema = z.object({
       height: z.enum(["s", "m", "l"]).default("m"),
       /** Show a dashed "today" line. */
       today: z.boolean().default(true),
+      /** Leave out series without a single point in the period (chart, table and legend; ønske 09.12.2026). */
+      hideEmpty: z.boolean().default(false),
     })
     .default({}),
   updated_at: z.string().nullable().default(null),
