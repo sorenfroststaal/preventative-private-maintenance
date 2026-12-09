@@ -438,14 +438,39 @@ describe("phase 2b.9 – rendered components", () => {
     const table = screen.getAllByRole("table")[0]!;
     const names = () => screen.getAllByRole("row").slice(1).map((r) => r.querySelector("td span.text")?.textContent ?? "");
     // Subcategories right under their parent, indented; the rest by name.
-    expect(names().slice(0, 4)).toEqual(["Abil", "└ Zeta-Max", "└ Dæk", "Abonnementer"]);
+    expect(names().slice(0, 4)).toEqual(["Abil", "Zeta-Max", "Dæk", "Abonnementer"]);
+    const indent = (name: string) => (screen.getByText(name, { selector: "td span.text" }).closest(".tree-cell") as HTMLElement).style.paddingLeft;
+    expect([indent("Abil"), indent("Zeta-Max"), indent("Dæk")]).toEqual(["0rem", "1.25rem", "2.5rem"]);
+    // + / − folds the children in and out without selecting the row; folding is remembered.
+    fireEvent.click(screen.getByRole("button", { name: "Fold sammen: Abil" }));
+    expect(names().slice(0, 2)).toEqual(["Abil", "Abonnementer"]);
+    expect(document.querySelector("aside.detail")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Fold ud: Abil" }));
+    expect(names().slice(0, 3)).toEqual(["Abil", "Zeta-Max", "Dæk"]);
+    fireEvent.click(screen.getByRole("button", { name: "Fold sammen: Zeta-Max" }));
+    expect(names().slice(0, 3)).toEqual(["Abil", "Zeta-Max", "Abonnementer"]);
+    fireEvent.click(screen.getByRole("button", { name: "Fold alle sammen" }));
+    expect(names()).not.toContain("Zeta-Max");
+    // Arrow keys on a row fold it out and in.
+    const abil = screen.getByText("Abil", { selector: "td span.text" }).closest("tr")!;
+    fireEvent.keyDown(abil, { key: "ArrowRight" });
+    expect(names()).toContain("Zeta-Max");
+    expect(names()).not.toContain("Dæk");
+    fireEvent.keyDown(abil, { key: "ArrowLeft" });
+    expect(names()).not.toContain("Zeta-Max");
+    // A search shows every match even under a folded parent.
+    fireEvent.change(screen.getByRole("searchbox", { name: "Søg i økonomikategorier" }), { target: { value: "dæk" } });
+    expect(names()).toEqual(["Abil", "Zeta-Max", "Dæk"]);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Søg i økonomikategorier" }), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Fold alle ud" }));
+    expect(names().slice(0, 3)).toEqual(["Abil", "Zeta-Max", "Dæk"]);
     // Sorting by name descending (column menu, as in Excel) reverses siblings but keeps each child under its parent.
     sortColumn(table, "Navn", -1);
     expect(screen.getByRole("columnheader", { name: /^Navn/ })).toHaveAttribute("aria-sort", "descending");
-    expect(names().slice(-3)).toEqual(["Abil", "└ Zeta-Max", "└ Dæk"]);
+    expect(names().slice(-3)).toEqual(["Abil", "Zeta-Max", "Dæk"]);
     // A column filter keeps the parents of a match, so the hierarchy stays readable.
     textFilter(table, "Navn", "dæk");
-    expect(names()).toEqual(["Abil", "└ Zeta-Max", "└ Dæk"]);
+    expect(names()).toEqual(["Abil", "Zeta-Max", "Dæk"]);
     textFilter(table, "Type", "indtægt");
     expect(screen.getByText("Ingen økonomikategorier passer til filtrene.")).toBeInTheDocument();
     // A flat list sorts across levels.
@@ -955,6 +980,43 @@ describe("phase 2b.9 – rendered components", () => {
     await settle("Bolig og inventar");
     const itemRow = (await screen.findByText("Ikontest-cykel")).closest("tr")!;
     await waitFor(() => expect(itemRow.querySelector(".row-thumb.custom-icon svg.lucide-bike")).not.toBeNull());
+  });
+
+  it("custom icons: an SVG file is uploaded in the picker, chosen, shown as an image in the list, and can be deleted", async () => {
+    const { container } = renderAt("/lister?liste=person");
+    await settle("Lister");
+    fireEvent.click(await screen.findByRole("button", { name: "Ny person" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny person" });
+    fireEvent.change(within(dialog).getByLabelText(/^Navn/), { target: { value: "Svg Eksempel" } });
+    fireEvent.click(within(dialog).getByLabelText("Ikon i listen"));
+    const input = within(dialog).getByLabelText("Vælg en SVG-fil") as HTMLInputElement;
+    expect(input.accept).toContain(".svg");
+    // A file with a script is refused with a message.
+    fireEvent.change(input, { target: { files: [new File(['<svg onload="alert(1)"></svg>'], "ond.svg", { type: "image/svg+xml" })] } });
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/hændelser/);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#16a34a"/></svg>';
+    fireEvent.change(input, { target: { files: [new File([svg], "Grøn cirkel.svg", { type: "image/svg+xml" })] } });
+    // Uploaded and chosen at once.
+    expect(await within(dialog).findByRole("button", { name: "Grøn cirkel", pressed: true })).toBeTruthy();
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    const row = (await screen.findByText("Svg Eksempel", { selector: "td" })).closest("tr")!;
+    await waitFor(() => {
+      const img = row.querySelector(".row-thumb.custom-icon img.custom-svg") as HTMLImageElement | null;
+      expect(img).not.toBeNull();
+      expect(img!.src.startsWith("data:image/svg+xml")).toBe(true);
+    });
+    // The page never gets the file's markup inline.
+    expect(container.querySelector('.row-thumb circle[r="10"]')).toBeNull();
+    checkButtons(container, "Lister med egne ikoner");
+
+    // Deleting the icon sends the person back to the standard icon.
+    fireEvent.click(screen.getByText("Svg Eksempel", { selector: "td" }));
+    const detail = await screen.findByRole("complementary");
+    fireEvent.click(within(detail).getByLabelText("Ikon i listen"));
+    fireEvent.click(within(detail).getByRole("button", { name: "Slet det valgte egne ikon" }));
+    await waitFor(async () => expect(await archive.db.select("SELECT key FROM setting WHERE key LIKE 'custom_icon:%' OR (key LIKE 'record_icon:%' AND value_json LIKE '%custom:%')")).toEqual([]));
+    await waitFor(() => expect(row.querySelector("img.custom-svg")).toBeNull());
   });
 
   it("Lister: a person can be created (the form has fields)", async () => {
@@ -2857,7 +2919,9 @@ describe("Kommunikation (migration 0020)", () => {
     // Lister → Virksomheder: the caseworker indented under the municipality, and a contact can be added under one.
     renderAt("/lister?liste=contact");
     await settle("Lister");
-    expect(await screen.findByText("└ Sagsbehandler Test", { selector: "td, td span.text" })).toBeInTheDocument();
+    const worker = await screen.findByText("Sagsbehandler Test", { selector: "td span.text" });
+    expect((worker.closest(".tree-cell") as HTMLElement).style.paddingLeft).toBe("1.25rem");
+    expect(screen.getByRole("button", { name: "Fold sammen: Kommune Test" })).toBeInTheDocument();
     fireEvent.click(screen.getByText("Kommune Test", { selector: "td, td span.text" }));
     expect(await screen.findByRole("button", { name: "+ Ny under Kommune Test" })).toBeInTheDocument();
     cleanup();

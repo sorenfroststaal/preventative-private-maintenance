@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createEntity, masterListRows, treeOrder } from "../src";
+import { createEntity, hideFolded, masterListRows, treeOrder } from "../src";
 import { ctxFor, newArchive } from "./helpers";
 
 const rows = [
@@ -36,6 +36,18 @@ describe("tree order", () => {
     const desc = treeOrder(rows, { compare: (a, b) => -byName(a, b) }).map((r) => r.name);
     expect(desc.slice(0, 7)).toEqual(["Orphan", "Løn", "Bolig", "Forbrug", "Bil", "S-Max", "Skat"]);
     expect(desc.indexOf("Service")).toBe(desc.indexOf("Skat") + 1);
+  });
+
+  it("folding a row hides everything below it, but not the row itself or its siblings", () => {
+    const ordered = treeOrder(rows, { compare: byName });
+    const names = (folded: string[]) => hideFolded(ordered, new Set(folded)).map((r) => r.name);
+    expect(names([])).toHaveLength(ordered.length);
+    expect(names(["1"]).slice(0, 3)).toEqual(["Bil", "Bolig", "Forbrug"]);
+    // Folding S-Max hides its children; Bil's other rows stay.
+    expect(names(["2"]).slice(0, 3)).toEqual(["Bil", "S-Max", "Bolig"]);
+    // A folded row inside a folded row stays hidden with its parent, and comes back folded.
+    expect(names(["1", "2"]).slice(0, 2)).toEqual(["Bil", "Bolig"]);
+    expect(names(["1", "3"])).toEqual(["Bil", "Bolig", "Løn", "Orphan", "X", "Y"]);
   });
 
   it("a filter keeps the parents of a match, marked as context", () => {

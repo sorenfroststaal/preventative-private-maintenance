@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { BookUser, CreditCard, House, Landmark, MapPin, Pencil, Plus, Tag, Trash2, User, Users, UserRound, type LucideIcon } from "lucide-react";
-import { addTextListValue, companyIdsOfPerson, setPersonCompanies, fields, treeOrder, HOUSEHOLD_KINDS, masterListRows, PAYMENT_KINDS, personBirthText, personContactText, removeTextListValue, renameTextListValue, TEXT_LISTS, textListValues, type EntityType, type Row } from "@ppm/core";
+import { BookUser, CreditCard, House, Landmark, MapPin, Minus, Pencil, Plus, Tag, Trash2, User, Users, UserRound, type LucideIcon } from "lucide-react";
+import { addTextListValue, companyIdsOfPerson, setPersonCompanies, fields, hideFolded, treeOrder, HOUSEHOLD_KINDS, masterListRows, PAYMENT_KINDS, personBirthText, personContactText, removeTextListValue, renameTextListValue, TEXT_LISTS, textListValues, type EntityType, type Row } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { EntityForm, newLabel, TYPE_SINGULAR } from "../components/EntityForm";
@@ -44,7 +44,7 @@ interface EntityList {
   search: string[];
   /** Show the record's photo (first image document) at the left of each row, with this icon as fallback. */
   thumb?: LucideIcon;
-  /** Rows have parent_id and depth: shown as a tree (children indented under their parent). */
+  /** Rows have parent_id: shown as a tree (children indented under their parent, folded with + and −). */
   tree?: boolean;
 }
 
@@ -72,6 +72,7 @@ const ENTITY_LISTS: EntityList[] = [
       { key: "parent_name", label: "Del af" },
     ],
     search: ["name", "property_name"],
+    tree: true,
   },
   { id: "property", label: "Boliger", type: "property", columns: [{ key: "name", label: "Navn" }, { key: "address", label: "Adresse" }], search: ["name", "address"] },
   {
@@ -145,6 +146,45 @@ const ENTITY_LISTS: EntityList[] = [
   },
 ];
 
+const FOLD_KEY = (list: string) => `ppm.lists.folded.${list}`;
+function readFolded(list: string): Set<string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FOLD_KEY(list)) ?? "[]") as unknown;
+    return new Set(Array.isArray(raw) ? raw.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+function writeFolded(list: string, ids: Set<string>) {
+  try {
+    localStorage.setItem(FOLD_KEY(list), JSON.stringify([...ids]));
+  } catch {
+    // Storage full or blocked: folding still works for this visit.
+  }
+}
+
+/** The + / − in front of a row with children: folds its children out and in. */
+function TreeToggle({ open, label, disabled, onToggle }: { open: boolean; label: string; disabled?: boolean; onToggle(): void }) {
+  const what = open ? "Fold sammen" : "Fold ud";
+  return (
+    <button
+      type="button"
+      className="tree-toggle tree-plus"
+      aria-expanded={open}
+      aria-label={`${what}: ${label}`}
+      title={disabled ? "Alt er foldet ud, mens du søger eller filtrerer" : what}
+      disabled={disabled}
+      onClick={(e) => {
+        // Folding does not select the row.
+        e.stopPropagation();
+        onToggle();
+      }}
+    >
+      {open ? <Minus size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
+    </button>
+  );
+}
+
 /** The text a cell shows (also what the column menu sorts and filters on). */
 const cellText = (c: Column, r: Row, today: string) => (c.render ? c.render(r, today) : String(r[c.key] ?? "–"));
 
@@ -180,6 +220,12 @@ function EntityListTab({ list }: { list: EntityList }) {
   // Tree lists keep the hierarchy by default: sorting orders siblings, filtering keeps the parents of a match.
   const [asTree, setAsTree] = useState(true);
   const tree = !!list.tree && asTree;
+  // Folded rows (their children are hidden). Remembered per list on this computer, like the column layout.
+  const [folded, setFolded] = useState<Set<string>>(() => readFolded(list.id));
+  const fold = (ids: Set<string>) => {
+    setFolded(ids);
+    writeFolded(list.id, ids);
+  };
   const rows = useQuery({ queryKey: [list.type, "lists", list.id], queryFn: () => masterListRows(archive.db, list.id) });
   const data = useMemo(() => rows.data ?? [], [rows.data]);
   // The shared Excel-style menu in each column header (sort, text filter, checklist, clear filter).
@@ -188,7 +234,10 @@ function EntityListTab({ list }: { list: EntityList }) {
     [list, today],
   );
   const table = useColumnTable(data, columns, { id: `list_${list.id}` });
-  const shown = ((): (Row & { depth: number; match: boolean })[] => {
+  // Rows with children get a + / − button in front of the name.
+  const parents = useMemo(() => new Set(data.filter((r) => r.parent_id != null && r.parent_id !== "").map((r) => String(r.parent_id))), [data]);
+  const filtering = !!q || table.filtering;
+  const ordered = ((): (Row & { depth: number; match: boolean })[] => {
     const keep = (r: Row) => includesText(r, list.search, q) && table.keep(r);
     if (tree) return treeOrder(data, { compare: table.compare, keep });
     const flat = data.filter(keep).map((r): Row & { depth: number; match: boolean } => ({ ...r, depth: 0, match: true }));
@@ -196,7 +245,15 @@ function EntityListTab({ list }: { list: EntityList }) {
     const flatCompare = table.compare ?? (list.tree ? comparator(columns[0]!, 1) : undefined);
     return flatCompare ? flat.sort(flatCompare) : flat;
   })();
-  const filtering = !!q || table.filtering;
+  // While searching or filtering every match is shown, so a folded parent never hides a hit.
+  const shown = tree && !filtering ? hideFolded(ordered, folded) : ordered;
+  const canFold = tree && parents.size > 0;
+  const toggle = (id: string) => {
+    const next = new Set(folded);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    fold(next);
+  };
   const sel = shown.find((r) => r.id === selected) ?? null;
   const singular = TYPE_SINGULAR[list.type] ?? list.type;
   const thumbs = useThumbnails(list.thumb ? list.type : "");
@@ -208,7 +265,7 @@ function EntityListTab({ list }: { list: EntityList }) {
         onSearch={setQ}
         table={table}
         total={data.length}
-        shown={shown.filter((r) => r.match).length}
+        shown={ordered.filter((r) => r.match).length}
         noun={list.label.toLowerCase()}
         placeholder={`Søg i ${list.label.toLowerCase()}`}
         actions={
@@ -223,6 +280,16 @@ function EntityListTab({ list }: { list: EntityList }) {
             Vis som træ
           </label>
         )}
+        {canFold && (
+          <>
+            <button type="button" className="link" onClick={() => fold(new Set())} disabled={filtering}>
+              Fold alle ud
+            </button>
+            <button type="button" className="link" onClick={() => fold(new Set(parents))} disabled={filtering}>
+              Fold alle sammen
+            </button>
+          </>
+        )}
       </TableToolbar>
       <div className="split">
         <table className="list">
@@ -234,8 +301,26 @@ function EntityListTab({ list }: { list: EntityList }) {
           </thead>
           <tbody>
             <QueryRow query={rows} what="Listen" span={table.span} />
-            {shown.map((r) => (
-              <tr key={String(r.id)} {...rowProps(r.id === selected, () => setSelected(String(r.id)))} className={[r.id === selected ? "selected" : "", r.match ? "" : "tree-context"].filter(Boolean).join(" ")}>
+            {shown.map((r) => {
+              const id = String(r.id);
+              const hasChildren = tree && parents.has(id);
+              const open = filtering || !folded.has(id);
+              const row = rowProps(r.id === selected, () => setSelected(id));
+              return (
+              <tr
+                key={id}
+                {...row}
+                onKeyDown={(e) => {
+                  // Arrow right / left fold out and in, as in a file tree.
+                  if (hasChildren && !filtering && e.target === e.currentTarget && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+                    e.preventDefault();
+                    if ((e.key === "ArrowRight") !== open) toggle(id);
+                    return;
+                  }
+                  row.onKeyDown(e);
+                }}
+                className={[r.id === selected ? "selected" : "", r.match ? "" : "tree-context"].filter(Boolean).join(" ")}
+              >
                 {list.thumb && (
                   <td>
                     <RowThumb doc={thumbs?.get(String(r.id))} icon={list.thumb} custom={icons?.get(String(r.id))} />
@@ -243,27 +328,36 @@ function EntityListTab({ list }: { list: EntityList }) {
                 )}
                 <Cells table={table}>
                   {list.columns.map((c, i) => {
-                    const plain = cellText(c, r, today);
-                    // In tree view the name is indented under its parent ("└ S-Max" under "Bil").
-                    const nested = tree && i === 0 && r.depth > 0;
-                    const text = nested ? `└ ${plain}` : plain;
-                    // Lists without a photo column get the (chosen or standard) icon in front of the name.
+                    const text = cellText(c, r, today);
+                    // In tree view the name is indented one step per level, after a + / − button (or an
+                    // empty space of the same width), so names on the same level line up in every list.
+                    const treeCell = tree && i === 0;
+                    const name = !list.thumb && i === 0 ? (
+                      <span className="with-thumb">
+                        <RowThumb icon={LIST_ICONS[list.type]} custom={icons?.get(id)} small />
+                        <span className="text">{text}</span>
+                      </span>
+                    ) : (
+                      text
+                    );
+                    if (!treeCell) return <td key={c.key}>{name}</td>;
                     return (
-                      <td key={c.key} style={nested ? { paddingLeft: `calc(0.7rem + ${(r.depth - 1) * 1.5}rem)` } : undefined}>
-                        {i === 0 && !list.thumb ? (
-                          <span className="with-thumb">
-                            <RowThumb icon={LIST_ICONS[list.type]} custom={icons?.get(String(r.id))} small />
-                            <span className="text">{text}</span>
-                          </span>
-                        ) : (
-                          text
-                        )}
+                      <td key={c.key}>
+                        <span className="tree-cell" style={{ paddingLeft: `${r.depth * 1.25}rem` }}>
+                          {hasChildren ? (
+                            <TreeToggle open={open} label={text} disabled={filtering} onToggle={() => toggle(id)} />
+                          ) : (
+                            <span className="tree-toggle" aria-hidden="true" />
+                          )}
+                          {name}
+                        </span>
                       </td>
                     );
                   })}
                 </Cells>
               </tr>
-            ))}
+              );
+            })}
             <NoMatchRow span={table.span + (list.thumb ? 1 : 0)} noun={list.label.toLowerCase()} show={filtering && shown.length === 0} />
             {!filtering && shown.length === 0 && (
               <tr className="no-match">

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  addCustomIcon,
+  checkSvgIcon,
   createEntity,
+  CUSTOM_ICON_MAX_BYTES,
+  customIconId,
+  customIcons,
+  removeCustomIcon,
   deleteItemsPermanently,
   getRecordIcon,
   RECORD_ICON_COLORS,
@@ -91,5 +97,61 @@ describe("record icons", () => {
     expect(searchRecordIcons("bad bruser")).toEqual(["shower-head"]);
     expect(searchRecordIcons("bil")).not.toContain("dog");
     expect(searchRecordIcons("zzqq")).toEqual([]);
+  });
+});
+
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 2h20v20H2z" fill="#16a34a"/></svg>';
+
+describe("custom SVG icons (wish 09.12.2026)", () => {
+  it("accepts plain SVG files from drawing programs, and refuses anything active or linked", () => {
+    expect(checkSvgIcon(`\uFEFF  ${SVG}\n`)).toBe(SVG);
+    const illustrator = `<?xml version="1.0" encoding="utf-8"?>\n<!-- Generator: Adobe Illustrator -->\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n${SVG}`;
+    expect(checkSvgIcon(illustrator)).not.toMatch(/DOCTYPE/);
+    expect(() => checkSvgIcon('<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g"/></defs><use href="#g"/><rect fill="url(#g)"/><image href="data:image/png;base64,AAAA"/></svg>')).not.toThrow();
+    const bad = [
+      "",
+      "<html><body/></html>",
+      "<svg><rect/>",
+      '<svg><script>alert(1)</script></svg>',
+      '<svg onload="alert(1)"><rect/></svg>',
+      '<svg><rect ONCLICK = "x()"/></svg>',
+      '<svg><a href="java\nscript:alert(1)"><rect/></a></svg>',
+      '<svg><foreignObject><div/></foreignObject></svg>',
+      '<!DOCTYPE svg [<!ENTITY x "y">]><svg>&x;</svg>',
+      '<svg><image href="https://example.invalid/a.png"/></svg>',
+      '<svg><use xlink:href="other.svg#a"/></svg>',
+      '<svg><style>@import "x.css";</style></svg>',
+      '<svg><rect style="fill:url(https://example.invalid/x)"/></svg>',
+      `<svg>${"x".repeat(CUSTOM_ICON_MAX_BYTES)}</svg>`,
+    ];
+    for (const b of bad) expect(() => checkSvgIcon(b), b.slice(0, 60)).toThrow(ValidationError);
+  });
+
+  it("uploads an icon, uses it on records, and removing it sends the records back to their standard icon", async () => {
+    const { env, archive } = await newArchive();
+    const ctx = ctxFor(env, archive);
+    const drill = await createEntity(ctx, "item", { name: "Boremaskine" });
+    const lamp = await createEntity(ctx, "item", { name: "Lampe" });
+    const mine = await addCustomIcon(ctx, "Min boremaskine.svg", SVG);
+    expect(mine.name).toBe("Min boremaskine");
+    expect((await customIcons(archive.db)).map((c) => c.name)).toEqual(["Min boremaskine"]);
+
+    await setRecordIcon(ctx, "item", String(drill.id), { icon: `custom:${mine.id}`, color: null });
+    await setRecordIcon(ctx, "item", String(lamp.id), { icon: "lamp" });
+    expect(await getRecordIcon(archive.db, "item", String(drill.id))).toEqual({ icon: `custom:${mine.id}`, color: null });
+    expect(customIconId(`custom:${mine.id}`)).toBe(mine.id);
+    expect(customIconId("lamp")).toBeNull();
+    // An unknown custom icon is refused.
+    await expect(setRecordIcon(ctx, "item", String(lamp.id), { icon: "custom:00000000-0000-0000-0000-000000000000" })).rejects.toThrow(ValidationError);
+    await expect(addCustomIcon(ctx, "Ond", '<svg onload="x()"/>')).rejects.toThrow(ValidationError);
+
+    await removeCustomIcon(ctx, mine.id);
+    expect(await customIcons(archive.db)).toEqual([]);
+    expect(await getRecordIcon(archive.db, "item", String(drill.id))).toBeNull();
+    expect(await getRecordIcon(archive.db, "item", String(lamp.id))).toEqual({ icon: "lamp", color: null });
+    // The SVG is not copied into the audit log.
+    const audit = await archive.db.select<{ diff_json: string | null }>("SELECT diff_json FROM audit_log WHERE entity_id = ?", [`custom_icon:${mine.id}`]);
+    expect(audit).toHaveLength(2);
+    expect(audit.map((a) => a.diff_json ?? "").join("")).not.toContain("<svg");
   });
 });
