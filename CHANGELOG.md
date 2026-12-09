@@ -2,6 +2,10 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.9.1 – 09.12.2026
+
+- **E2E på Windows er stabil igen i CI:** `build-windows` fejlede af og til, fordi appen ikke kom op i et E2E-script: enten kunne WebDriver ikke koble sig på WebView2 ("unable to connect to renderer"), eller vinduet nåede aldrig login-skærmen. Scripts starter nu appen gennem en fælles hjælper, der i CI lukker en app tilbage fra det forrige script, venter op til 45 sekunder på appens første skærm og prøver igen op til tre gange, hvis appen ikke starter. Fejl efter den første skærm prøves aldrig igen, så rigtige fejl stadig fejler jobbet. Appen selv er uændret.
+
 ## 0.9.0 – 09.12.2026
 
 - **Ens trævisning under Lister:** *Rum og placeringer*, *Virksomheder* og *Økonomikategorier* vises nu som træ på samme måde. En post med underposter har en lille **+ / −** foran navnet, som folder underposterne ud og ind (uden at åbne posten). Hvert niveau er rykket lige langt ind, og navne på samme niveau flugter, også når en post ikke har underposter. Tegnet "└" foran underposter er fjernet. *Fold alle ud* og *Fold alle sammen* står i værktøjslinjen, og piletasterne højre/venstre folder den markerede række ud og ind. Hvad der er foldet sammen, huskes for hver liste på computeren. Mens du søger eller filtrerer, er alt foldet ud, så et fund aldrig gemmer sig. *Rum og placeringer* har også fået "Vis som træ".
