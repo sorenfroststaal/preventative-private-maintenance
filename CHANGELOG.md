@@ -2,6 +2,12 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.8.0 – 09.12.2026
+
+- **Indlæsningsindikator ved eksport og import:** *Indstillinger › Eksport* (CSV, JSON, *Alt som JSON* og ICS), *Tag backup…* og *Gendan fra backup…* viser nu en snurrende indikator med en tekst som "Eksporterer hele databasen som JSON…", mens arbejdet kører, og knapperne er låst imens. Det samme gælder *Økonomi › Importér kontoudtog*, både når forhåndsvisningen bygges ("Læser kontoudtoget og finder dubletter…") og når posteringerne importeres ("Importerer 42 posteringer…").
+- **Biler under Bolig og inventar:** biler står nu i listen *Genstande* sammen med genstandene, mærket "Bil" og med nummerplade, købsdato og pris. Et klik åbner bilen under *Bil*. Bilerne er ikke med i trævisningen og massevalget, og de vises ikke, når modulet *Bil* er slået fra.
+- **En bil som komponent på en postering:** kolonnen *Komponent* under *Økonomi › Posteringer* kan nu også knyttes til en bil ("Bil: Familiebil"). Udgiften tæller med under bilens *Koblede posteringer*. En postering har stadig én komponent: vælger du en bil, erstatter den en genstand og omvendt.
+
 ## 0.7.1 – 05.12.2026
 
 - **E2E på Windows virker igen i CI:** WebDriver kunne ikke koble sig på appen ("DevToolsActivePort file doesn't exist"), fordi WebView2 ignorerer `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, når appen selv sender browserargumenter. Appen lægger nu variablen til sine egne argumenter, når den er sat. Uden variablen er appen uændret. Trinnet i `build-windows` blokerer nu jobbet, når det fejler, så fejlen ikke længere skjules.

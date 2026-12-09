@@ -7,7 +7,6 @@ import { DocumentsTab } from "../components/DetailTabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   acceptCategorySuggestions,
-  itemOptions,
   partiesLabel,
   counterpartyOf,
   counterpartyOptions,
@@ -15,7 +14,9 @@ import {
   type CounterpartyRole,
   setTransactionItem,
   setTransactionParties,
+  transactionItemOptions,
   transactionItems,
+  type TransactionItemType,
   transactionParties,
   type TransactionParties,
   personLinks,
@@ -87,7 +88,8 @@ import { TableToolbar } from "../components/TableToolbar";
 import { Archive } from "lucide-react";
 import { Pensions, Testaments } from "./FinancePension";
 import { askConfirm } from "../components/Confirm";
-import { QueryRow } from "../components/QueryState";
+import { BusyIndicator, nextPaint, QueryRow } from "../components/QueryState";
+import { useModuleOn } from "../lib/moduleSwitches";
 import { ALL_LABEL, CHOOSE_LABEL, NONE_LABEL } from "../lib/choices";
 
 export function Finance() {
@@ -406,7 +408,7 @@ function Transactions() {
       {noteTx && <TransactionNote tx={noteTx} onClose={() => setNoteTx(null)} />}
       {partyTx && <TransactionPartiesDialog tx={partyTx} current={partiesOf(partyTx)} onClose={() => setPartyTx(null)} />}
       {counterTx && <CounterpartyDialog tx={counterTx.tx} role={counterTx.role} onClose={() => setCounterTx(null)} />}
-      {itemTx && <TransactionItemDialog tx={itemTx} current={itemsQ.data?.get(String(itemTx.id))?.[0]?.id ?? null} onClose={() => setItemTx(null)} />}
+      {itemTx && <TransactionItemDialog tx={itemTx} current={itemKey(itemsQ.data?.get(String(itemTx.id))?.[0])} onClose={() => setItemTx(null)} />}
     </div>
   );
 }
@@ -555,19 +557,28 @@ function CounterpartyDialog({ tx, role, onClose }: { tx: Row; role: Counterparty
   );
 }
 
+/** "item:<id>" or "vehicle:<id>": one value for the picker, which offers items, components and cars. */
+const itemKey = (t: { type: TransactionItemType; id: string } | undefined): string | null => (t ? `${t.type}:${t.id}` : null);
+
 function TransactionItemDialog({ tx, current, onClose }: { tx: Row; current: string | null; onClose(): void }) {
   const session = useSession();
   const qc = useQueryClient();
   const toast = useToast();
-  const items = useQuery({ queryKey: ["item", "options"], queryFn: () => itemOptions(session.archive.db) });
+  const moduleOn = useModuleOn();
+  const vehicles = moduleOn("vehicle");
+  const items = useQuery({ queryKey: ["item", "options", "transaction", vehicles], queryFn: () => transactionItemOptions(session.archive.db, { vehicles }) });
   const [itemId, setItemId] = useState(current ?? "");
   const [match, setMatch] = useState("");
-  const options = (items.data ?? []).filter((o) => o.id === itemId || o.label.toLocaleLowerCase("da").includes(match.trim().toLocaleLowerCase("da")));
+  const options = (items.data ?? []).filter((o) => itemKey(o) === itemId || o.label.toLocaleLowerCase("da").includes(match.trim().toLocaleLowerCase("da")));
   const save = useMutation({
-    mutationFn: (id: string | null) => setTransactionItem(session.ctx(), String(tx.id), id),
+    mutationFn: (key: string | null) => {
+      const [type, id] = key ? (key.split(":") as [TransactionItemType, string]) : ["item" as const, null];
+      return setTransactionItem(session.ctx(), String(tx.id), id, type);
+    },
     onSuccess: async (_r, id) => {
       await qc.invalidateQueries({ queryKey: ["bank_transaction"] });
       await qc.invalidateQueries({ queryKey: ["item"] });
+      await qc.invalidateQueries({ queryKey: ["vehicle"] });
       toast(id ? "Posteringen er knyttet til komponenten" : "Komponenten er fjernet fra posteringen");
       onClose();
     },
@@ -579,19 +590,19 @@ function TransactionItemDialog({ tx, current, onClose }: { tx: Row; current: str
         {formatDate(tx.booking_date as string)} · {String(tx.text)} · {formatMoney(tx.amount_minor as number)}
       </p>
       {items.data && items.data.length === 0 ? (
-        <p className="small muted">Der er ingen genstande eller komponenter endnu. Opret dem under Bolig og inventar.</p>
+        <p className="small muted">Der er ingen genstande, komponenter eller biler endnu. Opret dem under Bolig og inventar eller Bil.</p>
       ) : (
         <>
           <label>
             Søg
-            <input value={match} autoFocus onChange={(e) => setMatch(e.target.value)} placeholder="Navn på genstand eller komponent" />
+            <input value={match} autoFocus onChange={(e) => setMatch(e.target.value)} placeholder={vehicles ? "Navn på genstand, komponent eller bil" : "Navn på genstand eller komponent"} />
           </label>
           <label>
-            Genstand eller komponent
+            {vehicles ? "Genstand, komponent eller bil" : "Genstand eller komponent"}
             <select value={itemId} onChange={(e) => setItemId(e.target.value)} size={Math.min(10, Math.max(4, options.length + 1))}>
               <option value="">{NONE_LABEL}</option>
               {options.map((o) => (
-                <option key={o.id} value={o.id}>
+                <option key={itemKey(o)} value={itemKey(o)!}>
                   {o.label}
                 </option>
               ))}
@@ -728,7 +739,8 @@ function ImportWizard() {
   const [parsed, setParsed] = useState<ParseResult | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+  // The running step ("Læser kontoudtog…", "Importerer …"), shown with a spinner.
+  const [busy, setBusy] = useState<string | null>(null);
   const sampleTable = useColumnTable(preview?.sample ?? [], SAMPLE_COLUMNS, { id: "import_preview" });
 
   async function choose() {
@@ -746,7 +758,18 @@ function ImportWizard() {
   }
 
   async function doPreview() {
-    if (!file || !accountId) return;
+    if (!file || !accountId || busy) return;
+    setBusy("Læser kontoudtoget og finder dubletter…");
+    setPreview(null);
+    try {
+      await nextPaint();
+      await buildPreview(file);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function buildPreview(file: { path: string; text: string }) {
     const result = mode === "sparkron" ? parseSparkron(file.text) : mode === "preset" && detected ? { ...parseGeneric(file.text, detected.profile), profile: `preset:${detected.preset.id}` } : parseGeneric(file.text, generic);
     setParsed(result);
     try {
@@ -759,9 +782,10 @@ function ImportWizard() {
   }
 
   async function commit() {
-    if (!file || !parsed || !accountId) return;
-    setBusy(true);
+    if (!file || !parsed || !accountId || busy) return;
+    setBusy(`Importerer ${preview?.newRows ?? 0} posteringer…`);
     try {
+      await nextPaint();
       if (mode === "generic" && generic.name.trim()) {
         const others = (profiles.data ?? []).filter((p) => p.name !== generic.name);
         await setSetting(session.ctx(), PROFILES_KEY, [...others, generic]);
@@ -775,7 +799,7 @@ function ImportWizard() {
     } catch (e) {
       toast(errorText(e), "error");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -791,7 +815,7 @@ function ImportWizard() {
           Konto
           <RefSelect type="account" labelCol="name" value={accountId} onChange={setAccountId} emptyLabel={CHOOSE_LABEL} />
         </label>
-        <button onClick={choose} disabled={session.archive.readOnly}>
+        <button onClick={choose} disabled={session.archive.readOnly || !!busy}>
           Vælg CSV-fil…
         </button>
       </div>
@@ -935,11 +959,12 @@ function ImportWizard() {
               ))}
             </div>
           )}
-          <button onClick={doPreview} disabled={!accountId}>
+          <button onClick={doPreview} disabled={!accountId || !!busy}>
             Vis forhåndsvisning
           </button>
         </div>
       )}
+      {busy && !preview && <BusyIndicator text={busy} />}
       {errors.length > 0 && (
         <div className="warning" role="alert">
           <p>Filen kan ikke importeres. Intet er gemt.</p>
@@ -974,9 +999,10 @@ function ImportWizard() {
               ))}
             </tbody>
           </table>
-          <button className="primary" onClick={commit} disabled={busy || preview.newRows === 0}>
+          <button className="primary" onClick={commit} disabled={!!busy || preview.newRows === 0}>
             Importér {preview.newRows} posteringer
           </button>
+          {busy && <BusyIndicator text={busy} />}
         </div>
       )}
     </div>

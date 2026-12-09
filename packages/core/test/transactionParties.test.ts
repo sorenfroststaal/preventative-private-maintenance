@@ -12,7 +12,9 @@ import {
   setTransactionItem,
   setTransactionParties,
   timelineData,
+  transactionItemOptions,
   transactionItems,
+  vehicleCostsByYear,
   transactionParties,
   ValidationError,
 } from "../src";
@@ -136,26 +138,49 @@ describe("persons and household on transactions (migration 0025)", () => {
   });
 });
 
-describe("item or component on a transaction", () => {
-  it("links one item or component and replaces it, leaving other links alone", async () => {
+describe("item, component or car on a transaction", () => {
+  it("links one item or component and replaces it, leaving work order links alone", async () => {
     const { archive, ctx } = await setup();
     const printer = String((await createEntity(ctx, "item", { name: "Printer" })).id);
     const hotend = String((await createEntity(ctx, "item", { name: "Hotend", parent_item_id: printer, component_role: "part" })).id);
-    const car = String((await createEntity(ctx, "vehicle", { name: "Familiebil" })).id);
-    await createEntity(ctx, "transaction_link", { transaction_id: T("t2"), target_type: "vehicle", target_id: car });
+    const wo = String((await createEntity(ctx, "work_order", { title: "Service", kind: "repair", status: "registered", reported_date: "2026-01-01" })).id);
+    await createEntity(ctx, "transaction_link", { transaction_id: T("t2"), target_type: "work_order", target_id: wo });
 
     await setTransactionItem(ctx, T("t2"), hotend);
-    expect((await transactionItems(archive.db)).get(T("t2"))).toEqual([{ id: hotend, label: "Printer › Hotend" }]);
+    expect((await transactionItems(archive.db)).get(T("t2"))).toEqual([{ type: "item", id: hotend, label: "Printer › Hotend" }]);
 
     await setTransactionItem(ctx, T("t2"), printer);
-    expect((await transactionItems(archive.db)).get(T("t2"))).toEqual([{ id: printer, label: "Printer" }]);
+    expect((await transactionItems(archive.db)).get(T("t2"))).toEqual([{ type: "item", id: printer, label: "Printer" }]);
 
     await setTransactionItem(ctx, T("t2"), null);
     expect((await transactionItems(archive.db)).has(T("t2"))).toBe(false);
     const rest = await archive.db.select<{ target_type: string }>("SELECT target_type FROM transaction_link WHERE transaction_id = ?", [T("t2")]);
-    expect(rest).toEqual([{ target_type: "vehicle" }]);
+    expect(rest).toEqual([{ target_type: "work_order" }]);
 
     await archiveEntity(ctx, "item", hotend);
     await expect(setTransactionItem(ctx, T("t2"), hotend)).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("books a cost on a car, which then counts in the car's costs, and swaps it for an item", async () => {
+    const { archive, ctx } = await setup();
+    const printer = String((await createEntity(ctx, "item", { name: "Printer" })).id);
+    const car = String((await createEntity(ctx, "vehicle", { name: "Familiebil" })).id);
+
+    const opts = await transactionItemOptions(archive.db);
+    expect(opts.map((o) => o.label)).toEqual(["Printer", "Bil: Familiebil"]);
+    expect(opts[1]).toEqual({ type: "vehicle", id: car, label: "Bil: Familiebil" });
+    expect((await transactionItemOptions(archive.db, { vehicles: false })).map((o) => o.label)).toEqual(["Printer"]);
+
+    await setTransactionItem(ctx, T("t2"), car, "vehicle");
+    expect((await transactionItems(archive.db)).get(T("t2"))).toEqual([{ type: "vehicle", id: car, label: "Bil: Familiebil" }]);
+    const costs = await vehicleCostsByYear(archive.db, car);
+    expect(costs.reduce((s, y) => s + Math.abs(y.transactions_minor), 0)).toBeGreaterThan(0);
+
+    await setTransactionItem(ctx, T("t2"), printer);
+    expect((await transactionItems(archive.db)).get(T("t2"))).toEqual([{ type: "item", id: printer, label: "Printer" }]);
+
+    await archiveEntity(ctx, "vehicle", car);
+    expect((await transactionItemOptions(archive.db)).map((o) => o.label)).toEqual(["Printer"]);
+    await expect(setTransactionItem(ctx, T("t2"), car, "vehicle")).rejects.toBeInstanceOf(ValidationError);
   });
 });
