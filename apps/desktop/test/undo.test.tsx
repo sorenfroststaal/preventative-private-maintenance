@@ -26,7 +26,7 @@ beforeAll(async () => {
   env = nodeEnv();
   archive = await createArchive(env, join(mkdtempSync(join(tmpdir(), "ppm-undo-")), "arkiv"), { appVersion: "test" });
   const { user: u } = await createUser(makeCtx(env, archive.db, null, "ui"), { name: "Anne", isAdmin: true });
-  user = { id: String(u.id), name: "Anne", is_admin: 1, has_pin: false };
+  user = { id: String(u.id), name: "Anne", is_admin: 1, has_pin: false, pin_length: null };
 });
 
 afterEach(cleanup);

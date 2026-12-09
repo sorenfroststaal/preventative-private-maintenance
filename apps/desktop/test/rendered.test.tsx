@@ -98,7 +98,7 @@ beforeAll(async () => {
   });
   const ctx = makeCtx(env, archive.db, null, "ui");
   const { user: u } = await createUser(ctx, { name: "Anne", isAdmin: true });
-  user = { id: String(u.id), name: "Anne", is_admin: 1, has_pin: false };
+  user = { id: String(u.id), name: "Anne", is_admin: 1, has_pin: false, pin_length: null };
   const ida = await createEntity(ctx, "person", { name: "Ida" });
   await createEntity(ctx, "health_allergy", { person_id: String(ida.id), substance: "Rejer" });
   const shrimp = await createRecipe(ctx, { name: "Rejer med ris", estimated_cost_minor: 9000 }, [
@@ -310,7 +310,7 @@ describe("phase 2b.9 – rendered components", () => {
   });
 
   it("settings: AI access with modules, channels and the access log", async () => {
-    renderAt("/indstillinger");
+    renderAt("/indstillinger?tab=ai");
     await settle("Indstillinger");
     expect(await screen.findByRole("heading", { name: "AI-adgang" })).toBeInTheDocument();
     const modules = screen.getByRole("group", { name: "Moduler, AI må læse" });
@@ -323,9 +323,9 @@ describe("phase 2b.9 – rendered components", () => {
 
   it("settings: Udseende switches light/dark mode and sets custom colours per user, saved in the archive", async () => {
     const root = document.documentElement;
-    renderAt("/indstillinger");
+    renderAt("/indstillinger?tab=moduler");
     await settle("Indstillinger");
-    expect(screen.getByRole("heading", { name: "Udseende" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Moduler og udseende" })).toBeInTheDocument();
     const modes = screen.getByRole("group", { name: "Tema" });
     expect(within(modes).getByRole("button", { name: "Følg Windows" })).toHaveAttribute("aria-pressed", "true");
     expect(root.hasAttribute("data-theme")).toBe(false);
@@ -686,8 +686,8 @@ describe("phase 2b.9 – rendered components", () => {
   });
 
   it("export: a spinner shows while the database is exported, and the buttons wait for it", async () => {
-    renderAt("/indstillinger");
-    await settle("Indstillinger");
+    renderAt("/eksport");
+    await settle("Eksport");
     fireEvent.click(await screen.findByRole("button", { name: "Alt som JSON" }));
     const busy = await screen.findByText("Eksporterer hele databasen som JSON…");
     expect(busy.closest('[role="status"]')?.querySelector(".spinner")).not.toBeNull();
@@ -697,6 +697,31 @@ describe("phase 2b.9 – rendered components", () => {
     expect(screen.getByRole("button", { name: "Alt som JSON" })).not.toBeDisabled();
     expect(await env.fs.exists(archive.path("eksport", `ppm-export-${TODAY.replace(/-/g, "")}.json`))).toBe(true);
   });
+
+  it("Eksport (own module, wish 09.12.2026): the whole program as one Excel file with the documents in a folder, or one list", async () => {
+    renderAt("/eksport");
+    await settle("Eksport");
+    const nav = screen.getByRole("navigation", { name: "Hovedmenu" });
+    const labels = within(nav).getAllByRole("link").map((a) => a.textContent?.trim());
+    expect(labels.indexOf("Eksport")).toBe(labels.indexOf("Indstillinger") - 1);
+    expect(screen.getByLabelText("Mappe til dokumenterne")).toHaveValue(env.fs.join(archive.path("eksport"), "Dokumenter"));
+    fireEvent.click(screen.getByRole("button", { name: "Eksportér hele PPM til Excel" }));
+    expect(await screen.findByText("Eksporterer hele PPM og kopierer dokumenterne…")).toBeInTheDocument();
+    const done = await screen.findByText(/^Gemt: .*PPM-\d{8}\.xlsx\. \d+ dokumenter er kopieret/, {}, { timeout: 15000 });
+    expect(done).toBeInTheDocument();
+    const stamp = TODAY.replace(/-/g, "");
+    expect(await env.fs.exists(archive.path("eksport", `PPM-${stamp}.xlsx`))).toBe(true);
+    // One list on its own, with Danish names in the picker.
+    fireEvent.change(screen.getByLabelText("Liste"), { target: { value: "bank_transaction" } });
+    fireEvent.click(screen.getByRole("button", { name: "Excel" }));
+    await screen.findByText(/^Gemt: .*Posteringer-\d{8}\.xlsx/, {}, { timeout: 15000 });
+    expect(await env.fs.exists(archive.path("eksport", `Posteringer-${stamp}.xlsx`))).toBe(true);
+    cleanup();
+    // Indstillinger points to the new module.
+    renderAt("/indstillinger");
+    await settle("Indstillinger");
+    expect(within(screen.getByRole("main")).getByRole("link", { name: "Eksport" }).getAttribute("href")).toContain("/eksport");
+  }, 30000);
 
   it("inventory: cars are listed among the items under Bolig og inventar and open on the Bil page", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
@@ -2030,7 +2055,8 @@ describe("phase 2b.9 – rendered components", () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const { code } = await createPairingCode(ctx);
     await redeemPairingCode(ctx, code, "Annas iPhone");
-    const { container } = renderAt("/indstillinger");
+    // The old anchor still opens the tab with the mobile panel.
+    const { container } = renderAt("/indstillinger#mobil");
     await settle("Indstillinger");
     expect(
       await screen.findByRole("img", { name: /certifikat: http:\/\/192\.168\.1\.20:4731\// }),
@@ -2410,12 +2436,13 @@ describe("phase 2b.9 – rendered components", () => {
     );
   });
   it("C1: persons and finance categories are created in one place (Lister); Settings links there", async () => {
-    renderAt("/indstillinger");
+    renderAt("/indstillinger?tab=brugere");
     await settle("Indstillinger");
     expect(screen.queryByRole("button", { name: "Tilføj person" })).toBeNull();
     expect(screen.getByRole("link", { name: "Lister → Personer" }).getAttribute("href")).toContain(
       "tab=person",
     );
+    fireEvent.click(screen.getByRole("tab", { name: "Moduler og udseende" }));
     expect(
       screen.getByRole("link", { name: "Lister → Økonomikategorier" }).getAttribute("href"),
     ).toContain("tab=category");
@@ -2427,7 +2454,7 @@ describe("phase 2b.9 – rendered components", () => {
     await setSetting(ctx, "mobile.networks", ["router:aa:bb:cc:dd:ee:ff"]);
     picked.network = "router:11:22:33:44:55:66";
     picked.calls.length = 0;
-    renderAt("/indstillinger");
+    renderAt("/indstillinger?tab=ai");
     await settle("Indstillinger");
     expect(await screen.findByText(/blev ikke startet automatisk/)).toBeInTheDocument();
     expect(picked.calls).toContain("mobile_network");

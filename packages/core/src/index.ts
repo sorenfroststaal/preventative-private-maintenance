@@ -53,6 +53,7 @@ export * from "./repo/lists";
 export * from "./repo/codeLists";
 export * from "./repo/communication";
 export * from "./report/insurance";
+export * from "./report/xlsx";
 export * from "./food";
 export * from "./ai";
 export { closeExpiredDeadlines, deadlineState, DERIVED_RULES, syncSystemTask } from "./domain/derived";

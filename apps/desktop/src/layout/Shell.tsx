@@ -13,6 +13,7 @@ import { Tasks } from "../pages/Tasks";
 import { Calendar } from "../pages/Calendar";
 import { Documents } from "../pages/Documents";
 import { Settings } from "../pages/Settings";
+import { Export } from "../pages/Export";
 import { AiInbox } from "../pages/AiInbox";
 import { Home } from "../pages/Home";
 import { WorkOrders } from "../pages/WorkOrders";
@@ -314,6 +315,7 @@ export function Shell() {
                 <Route path="/dokumenter" element={<ModuleGate id="documents"><Documents onImport={importFiles} /></ModuleGate>} />
                 <Route path="/kommunikation" element={<ModuleGate id="communication"><Communication /></ModuleGate>} />
                 <Route path="/lister" element={<Lists />} />
+                <Route path="/eksport" element={<Export />} />
                 <Route path="/indstillinger" element={<Settings />} />
                 <Route path="/ai" element={<ModuleGate id="ai"><AiInbox /></ModuleGate>} />
               </Routes>

@@ -94,13 +94,23 @@ export async function startApp({ archive, shots }) {
     }
     return false;
   }
+  /**
+   * Signs in on the Windows-like sign-in screen: the other accounts are listed in the corner, and an
+   * account without PIN signs in with "Log på". (A PIN account would sign in when its last digit is typed.)
+   */
+  async function login(name) {
+    await find("//form[@aria-label='Log på']", 15000);
+    const shown = await js("return document.querySelector('.login-main h1')?.textContent ?? ''");
+    if (shown !== name) await click(`//ul[@aria-label='Andre brugere']//button[contains(., '${name}')]`);
+    await click("//button[normalize-space()='Log på']");
+  }
   async function finish() {
     await wd("DELETE", S("")).catch(() => undefined);
     const failed = results.filter((r) => !r.ok);
     console.log(`${results.length - failed.length}/${results.length} trin OK`);
     process.exit(failed.length ? 1 : 0);
   }
-  return { wd, S, find, click, type, js, bodyText, shot, has, waitText, step, sleep, results, configDir, finish };
+  return { wd, S, find, click, type, js, bodyText, shot, has, waitText, step, sleep, results, configDir, login, finish };
 }
 
 // The text the app shows while it opens the archive (App.tsx, step "loading").

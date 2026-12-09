@@ -3,7 +3,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   colorWarnings,
   effectiveColor,
+  MODULE_DESCRIPTIONS,
   setAppearance,
+  setModuleEnabled,
+  TOGGLEABLE_MODULES,
+  type ToggleableModule,
   THEME_MODE_LABELS,
   THEME_MODES,
   type Appearance,
@@ -15,12 +19,18 @@ import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 import { appearanceQueryKey, currentTheme, useAppearance } from "../lib/theme";
 import { MODULES } from "../lib/modules";
+import { enabledModulesKey, useEnabledModules } from "../lib/moduleSwitches";
 import { ModuleIcon } from "./visual";
 
 const THEME_LABELS: Record<ResolvedTheme, string> = { light: "Lyst tema", dark: "Mørkt tema" };
 const SAVE_DELAY_MS = 500;
 
-/** Settings panel "Udseende": light/dark mode and custom colours, per user. */
+const isToggleable = (id: string): id is ToggleableModule => (TOGGLEABLE_MODULES as readonly string[]).includes(id);
+
+/**
+ * Indstillinger › "Moduler og udseende" (wish 09.12.2026): theme, and one row per module with its
+ * icon, whether it is shown (household-wide, admin only) and its colour (per user).
+ */
 export function AppearancePanel() {
   const session = useSession();
   const qc = useQueryClient();
@@ -29,6 +39,20 @@ export function AppearancePanel() {
   const [editTheme, setEditTheme] = useState<ResolvedTheme>(() => currentTheme(appearance));
   const pending = useRef<{ timer: ReturnType<typeof setTimeout>; value: Appearance } | null>(null);
   const key = appearanceQueryKey(session.user.id);
+  const enabled = useEnabledModules();
+  const canToggle = session.user.is_admin === 1 && !session.archive.readOnly;
+
+  const toggle = async (m: ToggleableModule, on: boolean) => {
+    qc.setQueryData(enabledModulesKey, { ...enabled, [m]: on });
+    try {
+      qc.setQueryData(enabledModulesKey, await setModuleEnabled(session.ctx(), m, on));
+      // Overblik, kalender, søgning and the task list follow the switches.
+      for (const k of ["dashboard", "calendar", "timeline", "search"]) await qc.invalidateQueries({ queryKey: [k] });
+    } catch (e) {
+      toast(errorText(e), "error");
+      await qc.invalidateQueries({ queryKey: enabledModulesKey });
+    }
+  };
 
   const persist = (value: Appearance) => {
     if (session.archive.readOnly) return;
@@ -90,93 +114,78 @@ export function AppearancePanel() {
   const showing = currentTheme(appearance);
 
   return (
-    <div className="panel appearance">
-      <h2>Udseende</h2>
-      <p className="small muted">
-        Valgene gælder for dig ({session.user.name}) og huskes i arkivet.
-      </p>
-      <h3>Tema</h3>
-      <div className="segmented" role="group" aria-label="Tema">
-        {THEME_MODES.map((m) => (
-          <button
-            key={m}
-            type="button"
-            aria-pressed={appearance.mode === m}
-            onClick={() => setMode(m)}
-          >
-            {THEME_MODE_LABELS[m]}
-          </button>
-        ))}
-      </div>
-
-      <h3>Farver</h3>
-      <p className="small muted">
-        Lyst og mørkt tema har hver sine farver. Teksten og ikonerne på en farve bliver automatisk
-        hvide eller mørke, så de kan læses.
-      </p>
-      <div className="row">
+    <div className="panel appearance" id="moduler">
+      <h2>Moduler og udseende</h2>
+      <div className="row appearance-head">
+        <div className="segmented" role="group" aria-label="Tema">
+          {THEME_MODES.map((m) => (
+            <button key={m} type="button" aria-pressed={appearance.mode === m} onClick={() => setMode(m)}>
+              {THEME_MODE_LABELS[m]}
+            </button>
+          ))}
+        </div>
         <div className="segmented" role="group" aria-label="Rediger farver for">
           {(["light", "dark"] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              aria-pressed={editTheme === t}
-              onClick={() => setEditTheme(t)}
-            >
+            <button key={t} type="button" aria-pressed={editTheme === t} onClick={() => setEditTheme(t)}>
               {THEME_LABELS[t]}
             </button>
           ))}
         </div>
         <button type="button" onClick={resetAll} disabled={Object.keys(overrides).length === 0}>
-          Nulstil farver for {THEME_LABELS[editTheme].toLowerCase()}
+          Nulstil farver
         </button>
       </div>
-      {editTheme !== showing && (
-        <p className="small muted">
-          Du ser {THEME_LABELS[showing].toLowerCase()} nu. Ændringerne ses, når appen viser{" "}
-          {THEME_LABELS[editTheme].toLowerCase()}.
-        </p>
-      )}
+      <p className="small muted">
+        Et modul, der er slået fra, forsvinder fra menuen, overblikket, kalenderen og søgningen for hele husstanden; data bliver liggende.
+        {canToggle ? "" : " Kun en administrator kan slå moduler til og fra."} Farverne gælder for dig ({session.user.name}), og lyst og mørkt
+        tema har hver sine.
+        {editTheme !== showing && ` Du ser ${THEME_LABELS[showing].toLowerCase()} nu, så ændringerne ses, når appen viser ${THEME_LABELS[editTheme].toLowerCase()}.`}
+      </p>
       <ul className="plain color-list">
         {rows.map(({ token, label, icon }) => {
           const value = effectiveColor(appearance, editTheme, token);
           const custom = token in overrides;
           const warning = warnings.get(token);
           const id = `color-${token}`;
+          const toggleable = icon && isToggleable(icon) ? icon : null;
           return (
-            <li key={token} className="color-row">
+            <li key={token} className={`color-row${toggleable && !enabled[toggleable] ? " off" : ""}`}>
+              {toggleable ? (
+                <input
+                  id={`module-switch-${toggleable}`}
+                  type="checkbox"
+                  role="switch"
+                  aria-label={`Vis ${label}`}
+                  title={enabled[toggleable] ? "Vises – klik for at skjule" : "Skjult – klik for at vise"}
+                  checked={enabled[toggleable]}
+                  disabled={!canToggle}
+                  onChange={(e) => void toggle(toggleable, e.target.checked)}
+                />
+              ) : (
+                <span className="small muted" title={icon ? "Altid vist" : undefined}>
+                  {icon ? "Altid" : ""}
+                </span>
+              )}
               <span className="color-name">
                 {icon ? (
                   <ModuleIcon id={icon} />
                 ) : (
-                  <span
-                    className="color-dot"
-                    style={{ background: "var(--accent)" }}
-                    aria-hidden="true"
-                  />
+                  <span className="color-dot" style={{ background: "var(--accent)" }} aria-hidden="true" />
                 )}
-                <label htmlFor={id} className="inline">
-                  {label}
-                </label>
+                <span>
+                  <label htmlFor={id} className="inline">
+                    {label}
+                  </label>
+                  {toggleable && <span className="small muted color-desc">{MODULE_DESCRIPTIONS[toggleable]}</span>}
+                </span>
               </span>
-              <input
-                id={id}
-                type="color"
-                value={value}
-                onChange={(e) => setColor(token, e.target.value)}
-              />
-              <span className="small muted">{custom ? "Egen farve" : "Standard"}</span>
+              <input id={id} type="color" value={value} onChange={(e) => setColor(token, e.target.value)} />
               {custom ? (
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => setColor(token, null)}
-                  aria-label={`Nulstil ${label}`}
-                >
+                <button type="button" className="link" onClick={() => setColor(token, null)} aria-label={`Nulstil ${label}`}>
                   Nulstil
                 </button>
               ) : (
-                <span />
+                <span className="small muted">Standard</span>
               )}
               {warning && (
                 <p className="warning small color-warning" role="status">

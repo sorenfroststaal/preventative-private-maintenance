@@ -31,7 +31,7 @@ beforeAll(async () => {
   archive = await createArchive(env, join(mkdtempSync(join(tmpdir(), "ppm-fd-")), "arkiv"), { appVersion: "test" });
   const ctx = makeCtx(env, archive.db, null, "ui");
   const { user: u } = await createUser(ctx, { name: "Anne", isAdmin: true });
-  user = { id: String(u.id), name: "Anne", is_admin: 1, has_pin: false };
+  user = { id: String(u.id), name: "Anne", is_admin: 1, has_pin: false, pin_length: null };
   const acc = String((await createEntity(ctx, "account", { name: "Lønkonto" })).id);
   const cat = async (name: string, kind: "expense" | "income", parent_id?: string) => String((await createEntity(ctx, "category", { name, kind, ...(parent_id ? { parent_id } : {}) })).id);
   const ins = await cat("Sikringer", "expense");

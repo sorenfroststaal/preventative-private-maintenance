@@ -10,8 +10,25 @@ Opdateret: 09.12.2026, version 0.12.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (ska
 | Vælges en kategori på en postering, mens flere er valgt, spørges der om kun denne eller alle valgte | Opfyldt **[T]** | `setTransactionsCategory` (core), dialogen *Skift kategori* i `Finance.tsx`; `finance.test.ts` ("one category can be set on several chosen transactions …"), `rendered.test.tsx` (samme test som ovenfor) |
 | Shift-klik efterlader ikke en tidligere enkeltvalgt række som valgt (alle tabeller med massevalg) | Opfyldt **[T]** | `nextChosen` i `Selection.tsx`, brugt i `useRowSelection` og `Home.tsx`; `selection.test.ts`, `rendered.test.tsx` |
 
-- Afvigelser og fortolkninger: AFVIGELSER F72. Ingen migration.
+- Afvigelser og fortolkninger: AFVIGELSER F73. Ingen migration.
 - Ikke kontrolleret i et rigtigt Tauri-vindue fra udviklingsmiljøet; dækket af de renderede tests.
+
+## Simpelt login, enklere indstillinger og eksport til Excel (ønske 09.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Login-skærmen viser ikke arkivets mappe og har ikke *Skift arkiv* (det ligger under *Indstillinger › Generelt*) | Opfyldt **[T]** | `screens/Login.tsx`, `Settings.tsx` (`ArchivePanel`); `login.test.tsx` |
+| Login som Windows: én konto i midten, de andre i hjørnet; en PIN logger på, når dens antal cifre er tastet, og en forkert PIN ryddes med en besked | Opfyldt **[T]** | `Login.tsx`, `login.pin_lengths` i `repo/users.ts` (core); `login.test.tsx`, `repo.test.ts` |
+| Man kan vælge en konto, der logges automatisk på ved opstart (med PIN vises den klar til koden) | Opfyldt **[T]** | `startScreen` i `App.tsx`, `autoLoginUserId` i `config.json`, `UsersPanel` i `Settings.tsx`; `login.test.tsx` |
+| Man kan slå PIN-kode til og fra med én kontakt | Opfyldt **[T]** | `UsersPanel` i `Settings.tsx`; `login.test.tsx` |
+| Indstillinger er forenklet: fire faner, og moduler, ikoner, farver og om et modul vises er samlet i én tabel | Opfyldt **[T]** | `Settings.tsx`, `AppearancePanel.tsx`; `modulesAndLists.test.tsx`, `rendered.test.tsx` ("Udseende", "Mobil", "C1") |
+| Eget modul *Eksport*: hele PPM som én Excel-fil med et ark pr. tabel og links på kryds af tabeller og poster | Opfyldt **[T]** | `exportXlsx`, `exportWorkbook` (core), `report/xlsx.ts`, `pages/Export.tsx`; `xlsxExport.test.ts`, `rendered.test.tsx` ("Eksport …") |
+| Valgfri mappe til alle dokumenter, som Excel-filen linker til | Opfyldt **[T]** | `exportWorkbook` (`documentsFolder`); `xlsxExport.test.ts` |
+| Én bestemt liste kan eksporteres (Excel, CSV, JSON) | Opfyldt **[T]** | `Export.tsx`, `exportXlsx({ tables })`; `xlsxExport.test.ts`, `rendered.test.tsx` |
+| Lister, posteringer og andre tabeller kan eksporteres til Excel, som de vises | Opfyldt **[T]** | `view.sheet()` i `ColumnMenu.tsx`, `TableViews.tsx`, `tableXlsx` (core); `tableViews.test.tsx` |
+
+- Afvigelser og fortolkninger: AFVIGELSER F72. Ingen migration.
+- Excel-filen er åbnet med openpyxl og LibreOffice fra udviklingsmiljøet (62 ark fra demoarkivet, links og datoer virker). Ikke kontrolleret i Microsoft Excel eller i et rigtigt Tauri-vindue; E2E-scripts er opdateret til det nye login og fanerne i Indstillinger.
 
 ## Ens trævisning under Lister og egne SVG-ikoner (ønske 09.12.2026)
 

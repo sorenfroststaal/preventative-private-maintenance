@@ -15,6 +15,8 @@ export interface Session {
   closeArchive(): Promise<void>;
   /** Closes the archive, restores the backup into its folder and re-opens it. */
   restoreFrom(zipPath: string): Promise<void>;
+  /** Automatic sign-in on this computer (kept in the app's config.json, not in the archive). */
+  autoLogin?: { userId: string | null; set(userId: string | null): Promise<void> };
 }
 
 export const SessionContext = createContext<Session | null>(null);

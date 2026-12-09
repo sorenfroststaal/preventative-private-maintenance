@@ -32,7 +32,7 @@ beforeAll(async () => {
   env = nodeEnv({ clock: { nowIso: () => now.toISOString(), today: () => localDate(now), now: () => new Date(now) } });
   archive = await createArchive(env, join(mkdtempSync(join(tmpdir(), "ppm-modules-")), "arkiv"), { appVersion: "test" });
   const { user: u } = await createUser(makeCtx(env, archive.db, null, "ui"), { name: "Anne", isAdmin: true });
-  user = { id: String(u.id), name: "Anne", is_admin: 1, has_pin: false };
+  user = { id: String(u.id), name: "Anne", is_admin: 1, has_pin: false, pin_length: null };
 });
 
 afterEach(async () => {
@@ -67,7 +67,7 @@ function renderAt(path: string) {
 
 describe("Indstillinger › Moduler", () => {
   it("switching a module off removes it from the menu and its page says it is off; switching it on brings it back", async () => {
-    renderAt("/indstillinger");
+    renderAt("/indstillinger?tab=moduler");
     const nav = screen.getByRole("navigation", { name: "Hovedmenu" });
     expect(within(nav).getByRole("link", { name: /Bil/ })).toBeInTheDocument();
     const sw = await screen.findByRole("switch", { name: /Bil/ });

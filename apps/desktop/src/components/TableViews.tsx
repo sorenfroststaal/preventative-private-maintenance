@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, Columns3 } from "lucide-react";
-import { STANDARD_VIEW_NAME } from "@ppm/core";
+import { STANDARD_VIEW_NAME, tableXlsx } from "@ppm/core";
+import { errorText, SessionContext } from "../app/session";
 import type { TableViewControl } from "./ColumnMenu";
 
 /**
@@ -37,6 +38,8 @@ export function ViewMenu({ anchor, view, onClose }: { anchor: HTMLElement | null
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  const session = useContext(SessionContext);
   const close = useRef(onClose);
   close.current = onClose;
   const labels = new Map(view.columns.map((c) => [c.key, c.label]));
@@ -155,6 +158,39 @@ export function ViewMenu({ anchor, view, onClose }: { anchor: HTMLElement | null
       <button type="button" className="col-menu-item" disabled={!hasWidths} onClick={view.resetWidths}>
         Automatisk bredde på alle kolonner
       </button>
+      {session && (
+        <button
+          type="button"
+          className="col-menu-item"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            try {
+              // Named after the page (and the view), e.g. "Økonomi – Åbne poster-20261209.xlsx".
+              const page = document.querySelector(".page-header h1")?.textContent?.trim() || "Tabel";
+              const title = view.active ? `${page} – ${view.active}` : page;
+              const { columns, rows } = view.sheet();
+              const dir = session.archive.path("eksport");
+              await session.env.fs.mkdirp(dir);
+              const path = session.env.fs.join(dir, `${title}-${session.env.clock.today().replace(/-/g, "")}.xlsx`.replace(/[<>:"/\\|?*]/g, "_"));
+              await session.env.fs.writeFile(path, tableXlsx(title, columns, rows));
+              setSaved(`${rows.length} rækker er gemt i ${path}`);
+            } catch (e) {
+              setError(errorText(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Eksportér til Excel
+        </button>
+      )}
+      {saved && (
+        <p className="small" role="status">
+          {saved}
+        </p>
+      )}
       <hr />
       {view.canSave ? (
         <>

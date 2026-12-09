@@ -1,6 +1,7 @@
 import { createEntity, listEntities, mustGet, updateEntity, ValidationError, type Ctx } from "./entities";
 import type { DbAdapter } from "../db/adapter";
 import type { Row } from "../domain/registry";
+import { getSetting, setSetting } from "./settings";
 
 const PBKDF2_ITERATIONS = 210_000;
 
@@ -67,11 +68,32 @@ export async function createUser(ctx: Ctx, u: NewUser): Promise<{ user: Row; per
       });
     }
     return { user, person };
+  }).then(async (r) => {
+    if (u.pin) await setPinLength(ctx, String(r.user.id), u.pin.length);
+    return r;
   });
 }
 
 export async function setPin(ctx: Ctx, userId: string, pin: string | null): Promise<void> {
   await updateEntity(ctx, "app_user", userId, { pin_hash: pin ? await hashPin(pin) : null });
+  await setPinLength(ctx, userId, pin ? pin.length : null);
+}
+
+/**
+ * Number of digits in each user's PIN (setting `login.pin_lengths`), so the login screen can sign in
+ * as soon as that many digits are typed, like Windows. PINs set before 0.10.0 have no entry.
+ */
+const PIN_LENGTHS_KEY = "login.pin_lengths";
+
+async function pinLengths(db: DbAdapter): Promise<Record<string, number>> {
+  return (await getSetting<Record<string, number>>(db, PIN_LENGTHS_KEY)) ?? {};
+}
+
+async function setPinLength(ctx: Ctx, userId: string, length: number | null): Promise<void> {
+  const all = { ...(await pinLengths(ctx.db)) };
+  if (length) all[userId] = length;
+  else delete all[userId];
+  await setSetting(ctx, PIN_LENGTHS_KEY, all);
 }
 
 export interface PublicUser {
@@ -79,16 +101,20 @@ export interface PublicUser {
   name: string;
   is_admin: number;
   has_pin: boolean;
+  /** Digits in the PIN when known (null: no PIN, or a PIN set before the length was saved). */
+  pin_length: number | null;
 }
 
 /** User info for the login screen (never exposes the hash). */
 export async function listUsers(db: DbAdapter): Promise<PublicUser[]> {
   const rows = await listEntities(db, "app_user", { orderBy: "name" });
+  const lengths = await pinLengths(db);
   return rows.map((r) => ({
     id: String(r.id),
     name: String(r.name),
     is_admin: Number(r.is_admin),
     has_pin: Boolean(r.pin_hash),
+    pin_length: r.pin_hash ? (lengths[String(r.id)] ?? null) : null,
   }));
 }
 

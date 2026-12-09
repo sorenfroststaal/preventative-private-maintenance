@@ -15,6 +15,7 @@ import {
   login,
   restoreEntity,
   search,
+  setPin,
   updateEntity,
   ValidationError,
 } from "../src";
@@ -124,14 +125,29 @@ describe("phase 1.5 – users and persons", () => {
     expect(person?.app_user_id).toBe(user.id);
     const users = await listUsers(archive.db);
     expect(users).toEqual([
-      { id: user.id, name: "Anna", is_admin: 1, has_pin: true },
-      expect.objectContaining({ name: "Bo", has_pin: false }),
+      { id: user.id, name: "Anna", is_admin: 1, has_pin: true, pin_length: 4 },
+      expect.objectContaining({ name: "Bo", has_pin: false, pin_length: null }),
     ]);
     expect(JSON.stringify(users)).not.toContain("pbkdf2");
     expect(await login(archive.db, String(user.id), "1234")).toBe(true);
     expect(await login(archive.db, String(user.id), "9999")).toBe(false);
     expect(await login(archive.db, String(user.id), null)).toBe(false);
     expect(await login(archive.db, users[1]!.id, null)).toBe(true);
+  });
+
+  it("remembers the PIN's number of digits (for sign-in when the last digit is typed) and forgets it with the PIN", async () => {
+    const { env, archive } = await newArchive();
+    const ctx = ctxFor(env, archive);
+    const { user } = await createUser(ctx, { name: "Anna", isAdmin: true });
+    const id = String(user.id);
+    const lengthOf = async () => (await listUsers(archive.db)).find((u) => u.id === id)!.pin_length;
+    expect(await lengthOf()).toBeNull();
+    await setPin(ctx, id, "123456");
+    expect(await lengthOf()).toBe(6);
+    expect(await login(archive.db, id, "123456")).toBe(true);
+    await setPin(ctx, id, null);
+    expect(await lengthOf()).toBeNull();
+    expect(await login(archive.db, id, null)).toBe(true);
   });
 
   it("rejects bad PINs and duplicate user names", async () => {

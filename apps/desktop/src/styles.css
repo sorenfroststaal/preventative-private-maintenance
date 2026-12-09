@@ -26,6 +26,7 @@
   --c-ai: #7a3f9a;
   --c-settings: #4d5754;
   --c-lists: #4f5a1f;
+  --c-export: #2e6b2a;
   --c-communication: #0e6e6e;
   --c-on: #ffffff;
   color-scheme: light dark;
@@ -82,6 +83,7 @@
     --c-ai: #d6a8ee;
     --c-settings: #b8c2be;
     --c-lists: #cdd68f;
+    --c-export: #9fd69a;
     --c-communication: #7fd6d2;
     --c-on: #111816;
   }
@@ -112,6 +114,7 @@
   --c-ai: #d6a8ee;
   --c-settings: #b8c2be;
   --c-lists: #cdd68f;
+  --c-export: #9fd69a;
   --c-communication: #7fd6d2;
   --c-on: #111816;
 }
@@ -447,25 +450,84 @@ table.list tbody tr:hover {
   word-break: break-all;
 }
 
-.user-list {
+/* ---------- Sign-in (Login.tsx): like Windows, one account in the middle, the others in the corner ---------- */
+.login-screen {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 22%, var(--bg)), var(--bg) 70%);
+}
+.login-main {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  margin-bottom: 1rem;
+  align-items: center;
+  gap: 0.9rem;
+  width: min(340px, 100%);
+  text-align: center;
 }
-.user-choice {
-  flex-direction: row;
+.login-main h1 {
+  margin: 0;
+  font-size: var(--fs-xl);
+}
+.login-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 7rem;
+  height: 7rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: var(--fs-xxl);
+  font-weight: 600;
+  box-shadow: var(--shadow-md);
+  flex-shrink: 0;
+}
+.login-avatar.small {
+  width: 2.2rem;
+  height: 2.2rem;
+  font-size: var(--fs-sm);
+  box-shadow: none;
+}
+.login-pin {
+  display: flex;
+  gap: 0.4rem;
+  width: 100%;
+}
+.login-pin input {
+  flex: 1;
+  text-align: center;
+  letter-spacing: 0.3em;
+  font-size: var(--fs-lg);
+}
+.login-pin input:placeholder-shown {
+  letter-spacing: normal;
+}
+.login-go {
+  min-width: 10rem;
+}
+.login-users {
+  position: absolute;
+  left: 1.5rem;
+  bottom: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.login-user {
+  display: flex;
   align-items: center;
   gap: 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.6rem 0.8rem;
-  margin: 0;
-  cursor: pointer;
+  background: transparent;
+  border-color: transparent;
+  padding: 0.3rem 0.8rem 0.3rem 0.3rem;
 }
-.user-choice.selected {
-  border-color: var(--accent);
-  background: var(--selected);
+.login-user:hover {
+  background: var(--surface);
+  border-color: var(--border);
 }
 
 .toasts {
@@ -2139,11 +2201,12 @@ body.tree-dragging * {
 /* ---------- Settings: appearance (theme and custom colours) ---------- */
 .appearance .color-list {
   margin-top: 0.8rem;
-  max-width: 40rem;
+  max-width: 52rem;
 }
 .appearance .color-row {
   display: grid;
-  grid-template-columns: minmax(12rem, 1fr) 3.2rem 6rem 4.5rem;
+  /* Shown (switch) · icon and name · colour · Nulstil/Standard */
+  grid-template-columns: 3rem minmax(14rem, 1fr) 3.2rem 5rem;
   align-items: center;
   gap: 0.6rem;
   padding: 0.3rem 0;
@@ -2156,6 +2219,20 @@ body.tree-dragging * {
 }
 .appearance .color-name label {
   margin: 0;
+}
+.appearance .color-desc {
+  display: block;
+}
+.appearance .color-row input[role="switch"] {
+  width: auto;
+  margin: 0;
+}
+.appearance .color-row.off .color-name {
+  opacity: 0.55;
+}
+.appearance-head {
+  align-items: center;
+  margin-bottom: 0.4rem;
 }
 .appearance .color-dot {
   width: 1.7rem;
@@ -2921,28 +2998,6 @@ table.list tbody tr.no-match:hover {
   background: none;
 }
 
-/* ---------- Indstillinger › Moduler (ModulesPanel.tsx) ---------- */
-.module-switches li {
-  display: grid;
-  grid-template-columns: auto 14rem 1fr;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.35rem 0;
-  border-bottom: 1px solid var(--border);
-}
-.module-switches li:last-child {
-  border-bottom: none;
-}
-.module-switches input {
-  width: auto;
-  margin: 0;
-}
-.module-switches label {
-  flex-direction: row;
-  align-items: center;
-  margin: 0;
-}
-
 /* ---------- Lister › Faste værdier (CodeListsTab.tsx) ---------- */
 .code-lists-body {
   display: grid;
@@ -2996,4 +3051,18 @@ table.list tbody tr.no-match:hover {
   .spinner {
     animation-duration: 2.4s;
   }
+}
+
+/* ---------- Eksport (Export.tsx) ---------- */
+.export-folder {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.export-folder input {
+  flex: 1;
+  min-width: 0;
+  max-width: 42rem;
+}
+.export-result {
+  margin-top: 0.6rem;
 }
