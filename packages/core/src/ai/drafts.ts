@@ -94,6 +94,8 @@ export interface DraftPayload {
   data: Record<string, unknown>;
   /** recipe: structured ingredient rows. */
   ingredients?: unknown[];
+  /** Links set together with the record (persons, companies, component); ids or "$n". */
+  links?: DraftLinks;
   /** attach_document: archive-relative path of the copied file, or the document id. */
   file?: string;
   document_id?: string;
@@ -164,6 +166,9 @@ export function describeFields(type: string): string {
     parts.push(`${key}${required ? "*" : ""}${hint}`);
   }
   if (type === "recipe") parts.push("ingredients:[tekstlinjer]");
+  if (LINK_FIELDS[type]?.includes("person_ids")) parts.push("person_ids:[ref] (sætter præcis disse personer)");
+  if (LINK_FIELDS[type]?.includes("company_ids")) parts.push("company_ids:[ref] (sætter præcis disse virksomheder)");
+  if (LINK_FIELDS[type]?.includes("component_id")) parts.push("component_id:ref (genstand, komponent eller bil; null fjerner)");
   if (type === "task") parts.push('recurrence:{kind=fixed|interval,unit=day|week|month|year,every,month?,day?}', "first_due_date:ÅÅÅÅ-MM-DD (create)", "due_date:ÅÅÅÅ-MM-DD (update, næste forekomst)");
   if (type === "attach_document") {
     return `Gyldige felter for attach_document (* = påkrævet): document:ref ELLER file_path, target*:ref (eller ref på operationen), role*=${fields.document_link.role.options.join("|")}, title, doc_date:ÅÅÅÅ-MM-DD`;
@@ -213,8 +218,83 @@ async function findDuplicate(db: DbAdapter, type: string, data: Record<string, u
   return null;
 }
 
+/** Links a proposal may set on a record, outside the table columns (same rules as the app's pickers). */
+export interface DraftLinks {
+  /** bank_transaction: persons on the transaction; item, recurring_expense: household members it belongs to. */
+  person_ids?: string[];
+  /** person: the companies the person is linked to. */
+  company_ids?: string[];
+  /** bank_transaction: the item, component or car in the Komponent column (null = none). */
+  component?: { type: "item" | "vehicle"; id: string } | null;
+}
+
+/** Which link fields each type accepts in `data`. */
+const LINK_FIELDS: Record<string, string[]> = {
+  bank_transaction: ["person_ids", "component_id"],
+  item: ["person_ids"],
+  recurring_expense: ["person_ids"],
+  person: ["company_ids"],
+};
+
+/** Resolves one ref (or "$n" to an earlier create of one of `tables`) to a full, active id. */
+async function linkTarget(db: DbAdapter, group: string, index: number, key: string, v: unknown, tables: string[]): Promise<{ type: string; id: string }> {
+  if (typeof v !== "string") throw new ProposeError(index, `${key}: skal være en ref.`);
+  const m = DOLLAR.exec(v);
+  if (m) {
+    const t = createdTypes(group).get(Number(m[1]));
+    if (!t || !tables.includes(t)) throw new ProposeError(index, `${key}: "$${m[1]}" skal pege på en ${tables.join(" eller ")}, der oprettes tidligere i samme forslag.`);
+    return { type: t, id: v };
+  }
+  let r: { type: string; id: string };
+  try {
+    r = await resolveRef(db, v, tables);
+  } catch (e) {
+    throw new ProposeError(index, `${key}: ${issues(e)}`);
+  }
+  const [row] = await db.select<{ archived_at: string | null }>(`SELECT archived_at FROM ${r.type} WHERE id = ?`, [r.id]);
+  if (row?.archived_at) throw new ProposeError(index, `${key}: ${r.type} ${refOf(r.id)} er arkiveret.`);
+  return r;
+}
+
+/** Takes the link fields out of `data` (mutates it) and checks them. */
+async function takeLinks(db: DbAdapter, access: AiAccess, group: string, index: number, type: string, data: Record<string, unknown>): Promise<DraftLinks | undefined> {
+  const allowed = LINK_FIELDS[type] ?? [];
+  const links: DraftLinks = {};
+  let any = false;
+  for (const key of ["person_ids", "company_ids", "component_id"]) {
+    if (!(key in data)) continue;
+    if (!allowed.includes(key)) throw new ProposeError(index, `${key} bruges ikke ved ${type}.`);
+    const v = data[key];
+    delete data[key];
+    any = true;
+    if (key === "component_id") {
+      if (v === null) links.component = null;
+      else {
+        const t = await linkTarget(db, group, index, key, v, ["item", "vehicle"]);
+        if (t.type === "vehicle") assertModule(access, "vehicle");
+        links.component = { type: t.type as "item" | "vehicle", id: t.id };
+      }
+      continue;
+    }
+    if (!Array.isArray(v)) throw new ProposeError(index, `${key}: skal være en liste af refs (tom liste fjerner alle).`);
+    const table = key === "person_ids" ? "person" : "contact";
+    const ids: string[] = [];
+    for (const x of v) ids.push((await linkTarget(db, group, index, key, x, [table])).id);
+    if (key === "person_ids" && type !== "bank_transaction") {
+      const real = ids.filter((id) => !DOLLAR.test(id));
+      if (real.length) {
+        const outside = await db.select<{ name: string }>(`SELECT name FROM person WHERE household = 0 AND id IN (${real.map(() => "?").join(",")})`, real);
+        if (outside.length) throw new ProposeError(index, `person_ids: ${outside.map((p) => p.name).join(", ")} er ikke med i husstanden.`);
+      }
+    }
+    links[key as "person_ids" | "company_ids"] = [...new Set(ids)];
+  }
+  return any ? links : undefined;
+}
+
 /** Fields AI may change on an imported bank transaction (it never creates one). */
 const TRANSACTION_AI_FIELDS = ["category_id", "note", "household_id", "debtor_contact_id", "debtor_person_id", "creditor_contact_id", "creditor_person_id"];
+const TRANSACTION_AI_ALL = [...TRANSACTION_AI_FIELDS, "person_ids", "component_id"];
 const COUNTERPARTY_TABLE: Record<string, "contact" | "person"> = {
   debtor_contact_id: "contact",
   debtor_person_id: "person",
@@ -342,6 +422,7 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
         if (extra.length) throw new ProposeError(index, `document: kun title og doc_date kan ændres (ikke ${extra.join(", ")}).`);
       }
       if (ingredients !== undefined && type !== "recipe") throw new ProposeError(index, "ingredients bruges kun ved recipe.");
+      const links = await takeLinks(db, access, group, index, type, rest);
       const expanded = await expandRefs(db, rest);
       const withPh = placeholders(expanded, index, creates);
       // Health records must belong to a person the AI user may see.
@@ -363,7 +444,7 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
         if (type === "meal_plan_entry" && !expanded.recipe_id && !String(expanded.title ?? "").trim()) {
           throw new ProposeError(index, "meal_plan_entry kræver recipe_id eller title.");
         }
-        if (type === "bank_transaction") throw new ProposeError(index, `bank_transaction kan kun opdateres (${TRANSACTION_AI_FIELDS.join(", ")}).`);
+        if (type === "bank_transaction") throw new ProposeError(index, `bank_transaction kan kun opdateres (${TRANSACTION_AI_ALL.join(", ")}).`);
         if (type === "policy_coverage") {
           // Polymorphic target: check that it exists (unless it is created in the same group).
           const target = String(expanded.target_id ?? "");
@@ -376,7 +457,7 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
         }
         const dup = await findDuplicate(db, type, expanded);
         return {
-          payload: { group, index, op: op.op, type, data: { ...expanded, ...taskExtras }, ...(rows ? { ingredients: rows } : {}), ...(dup ? { duplicate_of: dup.id } : {}) },
+          payload: { group, index, op: op.op, type, data: { ...expanded, ...taskExtras }, ...(rows ? { ingredients: rows } : {}), ...(links ? { links } : {}), ...(dup ? { duplicate_of: dup.id } : {}) },
           warning: dup ? `${type} "${dup.label}" findes allerede (ref ${refOf(dup.id)}). Brug update i stedet for at oprette en dublet.` : undefined,
           action: "create",
           entity_type: type,
@@ -390,12 +471,12 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
       if (!(await canSee(db, access, type, row, hidden))) throw new ProposeError(index, "Posten er ikke tilgængelig for AI.");
       if (type === "bank_transaction") {
         const extra = Object.keys(expanded).filter((k) => !TRANSACTION_AI_FIELDS.includes(k));
-        if (extra.length) throw new ProposeError(index, `bank_transaction: kun ${TRANSACTION_AI_FIELDS.join(", ")} kan ændres (ikke ${extra.join(", ")}).`);
+        if (extra.length) throw new ProposeError(index, `bank_transaction: kun ${TRANSACTION_AI_ALL.join(", ")} kan ændres (ikke ${extra.join(", ")}).`);
         await checkTransactionParties(db, group, index, rest, expanded);
       }
       validate(updateSchema(type as EntityType), withPh, index, type);
       return {
-        payload: { group, index, op: op.op, type, target_id: target.id, data: { ...expanded, ...taskExtras }, ...(rows ? { ingredients: rows } : {}) },
+        payload: { group, index, op: op.op, type, target_id: target.id, data: { ...expanded, ...taskExtras }, ...(rows ? { ingredients: rows } : {}), ...(links ? { links } : {}) },
         action: "update",
         entity_type: type,
         entity_id: target.id,

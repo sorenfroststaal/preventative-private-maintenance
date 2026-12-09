@@ -626,6 +626,56 @@ describe("propose: debtor, creditor and household on transactions; spare parts",
     expect(errText(viaPerson)).toMatch(/skal pege på en contact/);
   });
 
+  it("persons and component on a transaction, also via $n, keeping the household; links-only update", async () => {
+    const { env, app, deps, ctx, tx } = await setup();
+    const person = (await app.db.select<{ id: string }>("SELECT id FROM person WHERE archived_at IS NULL LIMIT 1"))[0]!.id;
+    const car = (await app.db.select<{ id: string }>("SELECT id FROM vehicle WHERE archived_at IS NULL LIMIT 1"))[0]!.id;
+    const r = json(
+      await runTool(deps, "propose", {
+        rationale: "Komponent og personer",
+        ops: [
+          { op: "create", type: "item", data: { name: "Synthetic Cykel" } },
+          { op: "update", type: "bank_transaction", ref: refOf(tx), data: { person_ids: [refOf(person)], component_id: "$1" } },
+        ],
+      }),
+    );
+    await approveGroup(env, app, ctx, r.group);
+    const bike = (await app.db.select<{ id: string }>("SELECT id FROM item WHERE name = 'Synthetic Cykel'"))[0]!.id;
+    expect(await app.db.select("SELECT person_id FROM transaction_person WHERE transaction_id = ?", [tx])).toEqual([{ person_id: person }]);
+    expect(await app.db.select("SELECT target_type, target_id FROM transaction_link WHERE transaction_id = ?", [tx])).toEqual([{ target_type: "item", target_id: bike }]);
+    const r2 = json(await runTool(deps, "propose", { rationale: "Bil", ops: [{ op: "update", type: "bank_transaction", ref: refOf(tx), data: { component_id: refOf(car), person_ids: [] } }] }));
+    await approveGroup(env, app, ctx, r2.group);
+    expect(await app.db.select("SELECT target_type, target_id FROM transaction_link WHERE transaction_id = ?", [tx])).toEqual([{ target_type: "vehicle", target_id: car }]);
+    expect(await app.db.select("SELECT * FROM transaction_person WHERE transaction_id = ?", [tx])).toEqual([]);
+  });
+
+  it("persons on items and recurring expenses (household only) and companies on persons", async () => {
+    const { env, app, deps, ctx } = await setup();
+    const member = (await app.db.select<{ id: string }>("SELECT id FROM person WHERE household = 1 AND archived_at IS NULL LIMIT 1"))[0]!.id;
+    const item = (await app.db.select<{ id: string }>("SELECT id FROM item WHERE archived_at IS NULL LIMIT 1"))[0]!.id;
+    const company = (await app.db.select<{ id: string }>("SELECT id FROM contact WHERE archived_at IS NULL LIMIT 1"))[0]!.id;
+    const r = json(
+      await runTool(deps, "propose", {
+        rationale: "Koblinger",
+        ops: [
+          { op: "update", type: "item", ref: refOf(item), data: { person_ids: [refOf(member)] } },
+          { op: "create", type: "recurring_expense", data: { name: "Synthetic Abonnement", amount_minor: 9900, period: "month", person_ids: [refOf(member)] } },
+          { op: "create", type: "person", data: { name: "Synthetic Kontaktperson", household: 0, company_ids: [refOf(company)] } },
+        ],
+      }),
+    );
+    await approveGroup(env, app, ctx, r.group);
+    expect(await app.db.select("SELECT person_id FROM person_link WHERE target_type = 'item' AND target_id = ?", [item])).toEqual([{ person_id: member }]);
+    const exp = (await app.db.select<{ id: string }>("SELECT id FROM recurring_expense WHERE name = 'Synthetic Abonnement'"))[0]!.id;
+    expect(await app.db.select("SELECT person_id FROM person_link WHERE target_type = 'recurring_expense' AND target_id = ?", [exp])).toEqual([{ person_id: member }]);
+    const kp = (await app.db.select<{ id: string }>("SELECT id FROM person WHERE name = 'Synthetic Kontaktperson'"))[0]!.id;
+    expect(await app.db.select("SELECT contact_id FROM person_company WHERE person_id = ?", [kp])).toEqual([{ contact_id: company }]);
+    const outsider = await runTool(deps, "propose", { rationale: "x", ops: [{ op: "update", type: "item", ref: refOf(item), data: { person_ids: [refOf(kp)] } }] });
+    expect(errText(outsider)).toMatch(/ikke med i husstanden/);
+    expect(errText(await runTool(deps, "propose", { rationale: "x", ops: [{ op: "update", type: "item", ref: refOf(item), data: { company_ids: [] } }] }))).toMatch(/company_ids bruges ikke ved item/);
+    expect(errText(await runTool(deps, "propose", { rationale: "x", ops: [{ op: "update", type: "item", ref: refOf(item), data: { person_ids: refOf(member) } }] }))).toMatch(/liste af refs/);
+  });
+
   it("item_part can be proposed (spec 06)", async () => {
     const { env, app, deps, ctx } = await setup();
     const item = (await app.db.select<{ id: string }>("SELECT id FROM item LIMIT 1"))[0]!.id;

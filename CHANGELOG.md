@@ -5,6 +5,8 @@ Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`
 ## 0.10.0 – 09.12.2026
 
 - **AI kan foreslå kreditor og debitor på posteringer:** et forslag fra Claude, Codex eller en anden AI-forbindelse kan nu sætte kreditor (den, der modtager pengene), debitor (den, der betaler) og husstand på en postering, ikke kun kategori og note. Kreditor og debitor kan være en virksomhed eller en person, også en virksomhed, der oprettes i samme forslag. Vælges en person, fjernes en tidligere virksomhed og omvendt, ligesom i appen. Forslaget skal stadig godkendes i AI-indbakken.
+- **AI kan foreslå personer og komponent på posteringer:** et forslag kan sætte, hvilke personer en postering hører til, og hvilken genstand, komponent eller bil den er en udgift til (kolonnen *Komponent*), også en genstand, der oprettes i samme forslag.
+- **AI kan foreslå personkoblinger:** et forslag kan knytte husstandens personer til en genstand eller en fast udgift og knytte en person til en eller flere virksomheder. En liste i forslaget sætter præcis de personer eller virksomheder, ligesom vælgerne i appen. Koblingerne vises under *Koblinger*, når du folder en operation ud i AI-indbakken.
 - **Reservedele kan foreslås:** AI kan nu oprette og rette reservedele på en genstand. Typen stod i specifikationen, men manglede i programmet.
 
 ## 0.9.0 – 09.12.2026
