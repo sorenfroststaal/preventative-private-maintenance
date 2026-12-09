@@ -141,6 +141,12 @@ function GroupCard({ group }: { group: DraftGroup }) {
               {isOpen && (
                 <div className="draft-details">
                   <pre className="mailtext">{JSON.stringify(d.payload.data, null, 2)}</pre>
+                  {d.payload.links && (
+                    <>
+                      <div className="small">Koblinger</div>
+                      <pre className="mailtext">{JSON.stringify(d.payload.links, null, 2)}</pre>
+                    </>
+                  )}
                   {d.payload.ingredients && (
                     <>
                       <div className="small">Ingredienser</div>

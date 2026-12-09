@@ -2,9 +2,16 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
-## 0.9.1 – 09.12.2026
+## 0.10.1 – 09.12.2026
 
 - **E2E på Windows er stabil igen i CI:** `build-windows` fejlede af og til, fordi appen ikke kom op i et E2E-script: enten kunne WebDriver ikke koble sig på WebView2 ("unable to connect to renderer"), eller vinduet nåede aldrig login-skærmen. Scripts starter nu appen gennem en fælles hjælper, der i CI lukker en app tilbage fra det forrige script, venter op til 45 sekunder på appens første skærm og prøver igen op til tre gange, hvis appen ikke starter. Fejl efter den første skærm prøves aldrig igen, så rigtige fejl stadig fejler jobbet. Appen selv er uændret.
+
+## 0.10.0 – 09.12.2026
+
+- **AI kan foreslå kreditor og debitor på posteringer:** et forslag fra Claude, Codex eller en anden AI-forbindelse kan nu sætte kreditor (den, der modtager pengene), debitor (den, der betaler) og husstand på en postering, ikke kun kategori og note. Kreditor og debitor kan være en virksomhed eller en person, også en virksomhed, der oprettes i samme forslag. Vælges en person, fjernes en tidligere virksomhed og omvendt, ligesom i appen. Forslaget skal stadig godkendes i AI-indbakken.
+- **AI kan foreslå personer og komponent på posteringer:** et forslag kan sætte, hvilke personer en postering hører til, og hvilken genstand, komponent eller bil den er en udgift til (kolonnen *Komponent*), også en genstand, der oprettes i samme forslag.
+- **AI kan foreslå personkoblinger:** et forslag kan knytte husstandens personer til en genstand eller en fast udgift og knytte en person til en eller flere virksomheder. En liste i forslaget sætter præcis de personer eller virksomheder, ligesom vælgerne i appen. Koblingerne vises under *Koblinger*, når du folder en operation ud i AI-indbakken.
+- **Reservedele kan foreslås:** AI kan nu oprette og rette reservedele på en genstand. Typen stod i specifikationen, men manglede i programmet.
 
 ## 0.9.0 – 09.12.2026
 
