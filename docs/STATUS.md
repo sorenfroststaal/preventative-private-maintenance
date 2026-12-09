@@ -1,6 +1,6 @@
 # Status (branch `claude/app`)
 
-Opdateret: 09.12.2026, version 0.13.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 09.12.2026, version 0.14.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
 ## Rullelister i posteringstabellen, manuelle posteringer, Åbn mappe og tidslinjen (ønske 09.12.2026)
 
@@ -20,8 +20,19 @@ Opdateret: 09.12.2026, version 0.13.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (ska
 | Tidslinjen: fra/til-dato i toppen | Opfyldt **[T]** | `TimelinePanel.tsx` (`range.kind = "custom"`); `timeline.test.tsx` ("from/to dates …") |
 | *Økonomi › Overblik*: fra/til-dato for graferne | Opfyldt **[T]** | `monthSpan` (core), `FinanceOverview` i `Finance.tsx`; `timelineChart.test.ts`, `rendered.test.tsx` ("Økonomi …") |
 
-- Afvigelser og fortolkninger: AFVIGELSER F74. Ingen migration.
+- Afvigelser og fortolkninger: AFVIGELSER F75. Ingen migration.
 - Ikke kontrolleret i et rigtigt Tauri-vindue fra udviklingsmiljøet; dækket af de renderede tests.
+
+## Loft over posteringslisten og afstemning (ønske 09.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Loftet over posteringslisten sættes under Indstillinger (standard 5000, eller ingen grænse) | Opfyldt **[T]** | `getTransactionLimit`/`setTransactionLimit` i `repo/finance.ts` (core), `TransactionLimitPanel` i `Settings.tsx`; `finance.test.ts` ("the transaction list limit is a setting …"), `rendered.test.tsx` ("posteringer: the list limit …") |
+| En måned eller et år kan afstemmes; totaler fryses pr. kategori og pr. kreditor/debitor | Opfyldt **[T]** | `reconcilePeriod`, `reconciledMonths` i `repo/reconciliation.ts` (core); `reconciliation.test.ts` |
+| Afstemte måneder vises som totaler, og deres posteringer tæller ikke med i loftet | Opfyldt **[T]** | `listTransactions({ excludeMonths })`, `Reconciliation` i `Finance.tsx`; `reconciliation.test.ts`, `rendered.test.tsx` |
+| En afstemt måned, der ændres bagefter, markeres og kan afstemmes igen | Opfyldt **[T]** | `reconciledMonths` (`changed`); `reconciliation.test.ts` |
+
+- Afvigelser og fortolkninger: AFVIGELSER F74. Ingen migration (gemt som indstillingerne `finance.transaction_limit` og `finance.reconciled`).
 
 ## Vælg flere posteringer og skift kategori på alle (ønske 09.12.2026)
 

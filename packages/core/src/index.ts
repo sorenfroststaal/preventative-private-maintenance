@@ -20,6 +20,7 @@ export * from "./recurrence/next";
 export * from "./backup/backup";
 export * from "./repo/modules";
 export * from "./repo/finance";
+export * from "./repo/reconciliation";
 export * from "./repo/financeHistory";
 export * from "./repo/financeBreakdown";
 export * from "./repo/transactionParties";

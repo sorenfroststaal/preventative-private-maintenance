@@ -38,6 +38,10 @@ import {
   setTransactionCategory,
   setTransactionsCategory,
   setTransactionNote,
+  getTransactionLimit,
+  setTransactionLimit,
+  DEFAULT_TRANSACTION_LIMIT,
+  TRANSACTION_LIMIT_SETTING,
   suggestPattern,
   ValidationError,
 } from "../src";
@@ -209,6 +213,26 @@ describe("categories, learned rules, budget and recurring expenses", () => {
     expect(await archive.db.select("SELECT id FROM category_rule")).toEqual([]);
     await setTransactionsCategory(ctx, ids, cats["Transport"]!, { learnPattern: "Bulk" });
     expect(await archive.db.select("SELECT pattern, created_from FROM category_rule")).toEqual([{ pattern: "Bulk", created_from: "learned" }]);
+  });
+
+  it("the transaction list limit is a setting: 5000 by default, any whole number, or no limit", async () => {
+    const { env, archive } = await newArchive();
+    const ctx = ctxFor(env, archive);
+    const acc = await createEntity(ctx, "account", { name: "K" });
+    for (const i of [1, 2, 3])
+      await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: `2026-11-0${i}`, text: `Lim ${i}`, amount_minor: -100, dedupe_hash: `lim${i}` });
+    expect(await getTransactionLimit(archive.db)).toBe(DEFAULT_TRANSACTION_LIMIT);
+    await setTransactionLimit(ctx, 2);
+    const limit = await getTransactionLimit(archive.db);
+    expect(limit).toBe(2);
+    expect((await listTransactions(archive.db, { limit })).map((t) => t.text)).toEqual(["Lim 3", "Lim 2"]);
+    await setTransactionLimit(ctx, null);
+    expect(await getTransactionLimit(archive.db)).toBeNull();
+    expect(await listTransactions(archive.db, { limit: null })).toHaveLength(3);
+    await expect(setTransactionLimit(ctx, 0)).rejects.toBeInstanceOf(ValidationError);
+    await expect(setTransactionLimit(ctx, 2.5)).rejects.toBeInstanceOf(ValidationError);
+    await setSetting(ctx, TRANSACTION_LIMIT_SETTING, "damaged");
+    expect(await getTransactionLimit(archive.db)).toBe(DEFAULT_TRANSACTION_LIMIT);
   });
 
   it("a note on a transaction is saved, searchable, audited and cleared when blank", async () => {

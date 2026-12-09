@@ -2,7 +2,7 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
-## 0.13.0 – 09.12.2026
+## 0.14.0 – 09.12.2026
 
 - **Rullelister i posteringstabellen:** i *Økonomi › Posteringer* vælges Debitor/Kreditor, Personer og Komponent nu direkte i rækken, ligesom Kategori, i stedet for via understregede links og en dialog.
 - **Én kolonne for debitor og kreditor:** *Debitor* og *Kreditor* er slået sammen til kolonnen *Debitor/Kreditor* med én rulleliste med virksomheder og personer. De værdier, der stod under Kreditor, er bevaret. Om posteringen er en indtægt eller en udgift, ser du i kolonnen *Type*.
@@ -16,6 +16,11 @@ Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`
 - **Mærke i genstandstabellen:** *Bolig og inventar › Genstande* har fået kolonnen *Mærke* lige efter *Navn* (for biler vises bilens mærke). Den kan sorteres og filtreres som de andre kolonner.
 - **Posteringer på genstanden:** en genstand har fået fanen *Posteringer*, som automatisk viser alle posteringer, hvor genstanden (eller en af dens komponenter) er valgt i kolonnen *Komponent* under *Økonomi › Posteringer*, med summen nederst.
 - **Åbn mappe i Eksport:** ved eksportmappen og dokumentmappen er der en knap *Åbn mappe*, som åbner mappen i Stifinder (Finder på Mac).
+
+## 0.13.0 – 09.12.2026
+
+- **Loft over posteringslisten i Indstillinger:** under *Indstillinger › Moduler og udseende › Posteringer* bestemmer du, hvor mange posteringer listen under *Økonomi › Posteringer* højst henter. Standard er stadig 5.000. Du kan skrive et andet tal eller sætte flueben i *Ingen grænse*. Rammer listen loftet, står der under tabellen, at den kun viser de seneste posteringer, med et link til indstillingen.
+- **Afstemning af måneder og år:** under *Økonomi › Posteringer › Afstemning* afstemmer du en måned eller et helt år. Afstemte måneder vises øverst som én række med antal, indtægter, udgifter og i alt, og et klik folder totalerne ud pr. kategori og pr. kreditor/debitor. Deres posteringer hentes ikke ind i listen, så loftet tæller kun de åbne måneder. Ændres en postering i en afstemt måned bagefter, står der *ændret efter afstemning* med knappen *Afstem igen*. *Fjern afstemning* åbner måneden igen. Med *Vis afstemte måneder som enkeltposteringer* (eller når loftet er *Ingen grænse*) ser du de rigtige posteringer i stedet, og søgning og filtre viser altid enkeltposteringer.
 
 ## 0.12.0 – 09.12.2026
 
