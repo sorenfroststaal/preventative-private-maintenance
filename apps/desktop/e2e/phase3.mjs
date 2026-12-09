@@ -12,7 +12,7 @@ import { startApp } from "./lib.mjs";
 
 const archive = resolve(process.argv[2] ?? "./local-data/e2e3");
 const shots = resolve(process.argv[3] ?? "./local-data/screens");
-const { wd, S, click, js, shot, has, waitText, step, sleep, finish } = await startApp({ archive, shots });
+const { wd, S, click, js, shot, has, waitText, step, sleep, finish, login } = await startApp({ archive, shots });
 const mcpBin = resolve("apps/desktop/src-tauri/target/release/resources/mcp/ppm-mcp");
 const sdk = createRequire(resolve("packages/mcp-server/package.json"));
 const { Client } = await import(sdk.resolve("@modelcontextprotocol/sdk/client/index.js"));
@@ -22,8 +22,7 @@ try {
   await wd("POST", S("/window/rect"), { width: 1440, height: 1000 }).catch(() => undefined);
   await sleep(1500);
   if (await has("Fjern låsen og åbn")) await click("//button[normalize-space()='Fjern låsen og åbn']");
-  await click("//label[contains(., 'Anna Eksempel')]");
-  await click("//button[normalize-space()='Fortsæt']");
+  await login("Anna Eksempel");
   step("Login", await waitText("Se ugens madplan"));
 
   // A real MCP client uses the built binary while the app has the archive open.
@@ -78,6 +77,8 @@ try {
   step("Retten står på søndag", await waitText("Kyllingesalat"));
 
   await click("//nav//a[contains(., 'Indstillinger')]");
+  // AI-adgang and Mobil are on the tab "AI og mobil".
+  await click("//button[@role='tab' and normalize-space()='AI og mobil']");
   step("AI-adgang i indstillinger", await waitText("Forbind en AI-klient"));
   step("Log over AI-adgang viser MCP-kald", (await waitText("e2e-klient")) && (await has("propose")));
   await js("document.querySelector('h2') && [...document.querySelectorAll('h2')].find(h => h.textContent === 'AI-adgang')?.scrollIntoView()");

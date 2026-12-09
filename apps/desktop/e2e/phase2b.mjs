@@ -13,16 +13,15 @@ import { startApp } from "./lib.mjs";
 
 const archive = resolve(process.argv[2] ?? "./local-data/e2e");
 const shots = resolve(process.argv[3] ?? "./local-data/screens");
-const { wd, S, find, click, type, js, shot, has, waitText, step, sleep, finish } = await startApp({ archive, shots });
+const { wd, S, find, click, type, js, shot, has, waitText, step, sleep, finish, login } = await startApp({ archive, shots });
 
 try {
   await wd("POST", S("/window/rect"), { width: 1440, height: 1000 }).catch(() => undefined);
   // A previous run killed by WebDriver leaves a stale lock; the app offers to remove it.
   await sleep(1500);
   if (await has("Fjern låsen og åbn")) await click("//button[normalize-space()='Fjern låsen og åbn']");
-  // Login as the admin seed user (no PIN).
-  await click("//label[contains(., 'Anna Eksempel')]");
-  await click("//button[normalize-space()='Fortsæt']");
+  // Sign in as the admin seed user (no PIN).
+  await login("Anna Eksempel");
   step("Login", await waitText("Overblik"));
 
   // Menu order with Madplan between Økonomi and Forsikring, each with an icon.

@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   Car,
+  FileSpreadsheet,
   FileText,
   HeartPulse,
   House,
@@ -42,6 +43,7 @@ export type ModuleId =
   | "communication"
   | "ai"
   | "lists"
+  | "export"
   | "settings";
 
 export const MODULES: ModuleDef[] = [
@@ -59,6 +61,7 @@ export const MODULES: ModuleDef[] = [
   { id: "communication", to: "/kommunikation", label: "Kommunikation", Icon: MessagesSquare, token: "--c-communication" },
   { id: "ai", to: "/ai", label: "AI-indbakke", Icon: Sparkles, token: "--c-ai" },
   { id: "lists", to: "/lister", label: "Lister", Icon: ListTree, token: "--c-lists" },
+  { id: "export", to: "/eksport", label: "Eksport", Icon: FileSpreadsheet, token: "--c-export" },
   { id: "settings", to: "/indstillinger", label: "Indstillinger", Icon: Settings, token: "--c-settings" },
 ];
 

@@ -1,9 +1,9 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useState, type FormEvent } from "react";
 import { MobilePanel } from "../components/MobilePanel";
 import { OnboardingDialog } from "../components/Onboarding";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AI_MODULE_LABELS, AI_MODULES, aiAccessLog, categoryRulesWithNames, createBackup, createUser, detectCloudFolder, exportableTables, exportAllJson, exportIcs, exportTableCsv, exportTableJson, foodSettings, getSetting, isTempFolder, listEntities, listUsers, MEAL_LABELS, MEALS, personBirthText, readAiAccess, setPin, setSetting, updateEntity, type AiModule, type Meal } from "@ppm/core";
+import { AI_MODULE_LABELS, AI_MODULES, aiAccessLog, categoryRulesWithNames, createBackup, createUser, detectCloudFolder, foodSettings, getSetting, isTempFolder, listEntities, listUsers, MEAL_LABELS, MEALS, personBirthText, readAiAccess, setPin, setSetting, updateEntity, type AiModule, type Meal } from "@ppm/core";
 import { claudeDesktopAdd, mcpInfo, mcpSelftest, openMcpBundle } from "../platform/tauri";
 import { errorText, useSession } from "../app/session";
 import { pickDirectory, pickFiles } from "../platform/tauri";
@@ -14,7 +14,7 @@ import { PinFields, validatePin } from "../components/PinFields";
 import { EntityForm } from "../components/EntityForm";
 import { PageHeader } from "../components/visual";
 import { AppearancePanel } from "../components/AppearancePanel";
-import { ModulesPanel } from "../components/ModulesPanel";
+import { Tabs } from "../components/ui";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { askConfirm } from "../components/Confirm";
 import { BusyIndicator, nextPaint } from "../components/QueryState";
@@ -30,23 +30,79 @@ const LOG_COLUMNS: ColumnDef<AccessLogRow>[] = [
   { key: "denied", label: "Afvist", text: (l) => l.denied_reason ?? "" },
 ];
 
+/** Old anchors (#moduler, #mobil) open the tab that now holds the panel. */
+const HASH_TABS: Record<string, string> = { "#moduler": "moduler", "#mobil": "ai" };
+
+/** Indstillinger in four tabs (wish 09.12.2026: simpler settings). */
 export function Settings() {
+  const [params, setParams] = useSearchParams();
+  const { hash } = useLocation();
+  const active = params.get("tab") ?? HASH_TABS[hash] ?? "generelt";
   return (
     <section>
       <PageHeader module="settings" />
-      <ArchivePanel />
-      <ModulesPanel />
-      <AppearancePanel />
-      <OnboardingPanel />
-      <BackupPanel />
-      <UsersPanel />
-      <PersonsPanel />
-      <ExportPanel />
-      <CategoriesPanel />
-      <FoodPanel />
-      <AiAccessPanel />
-      <MobilePanel />
+      <Tabs
+        active={active}
+        onChange={(tab) => setParams((p) => ({ ...Object.fromEntries(p), tab }))}
+        tabs={[
+          {
+            id: "generelt",
+            label: "Generelt",
+            content: () => (
+              <>
+                <ArchivePanel />
+                <BackupPanel />
+                <ExportLinkPanel />
+                <OnboardingPanel />
+              </>
+            ),
+          },
+          {
+            id: "brugere",
+            label: "Brugere og login",
+            content: () => (
+              <>
+                <UsersPanel />
+                <PersonsPanel />
+              </>
+            ),
+          },
+          {
+            id: "moduler",
+            label: "Moduler og udseende",
+            content: () => (
+              <>
+                <AppearancePanel />
+                <FoodPanel />
+                <CategoriesPanel />
+              </>
+            ),
+          },
+          {
+            id: "ai",
+            label: "AI og mobil",
+            content: () => (
+              <>
+                <AiAccessPanel />
+                <MobilePanel />
+              </>
+            ),
+          },
+        ]}
+      />
     </section>
+  );
+}
+
+/** Export moved to its own module (wish 09.12.2026); Settings points there. */
+function ExportLinkPanel() {
+  return (
+    <div className="panel">
+      <h2>Eksport</h2>
+      <p className="small">
+        Eksport til Excel, CSV, JSON og kalender ligger nu i sit eget modul: <Link to="/eksport">Eksport</Link>.
+      </p>
+    </div>
   );
 }
 
@@ -66,7 +122,7 @@ function OnboardingPanel() {
 }
 
 function ArchivePanel() {
-  const { archive, info } = useSession();
+  const { archive, info, closeArchive } = useSession();
   const cloud = detectCloudFolder(archive.root, info.oneDriveEnv);
   const temp = isTempFolder(archive.root);
   const nested = /[\\/]PPM-arkiv[\\/]?$/i.test(archive.root);
@@ -100,6 +156,7 @@ function ArchivePanel() {
           ? "Arkivet er ikke krypteret. Alle med adgang til din Mac-bruger kan læse det. Brug FileVault."
           : "Arkivet er ikke krypteret. Alle med adgang til din Windows-bruger kan læse det. Brug BitLocker."}
       </p>
+      <button onClick={() => void closeArchive()}>Skift arkiv…</button>
     </div>
   );
 }
@@ -166,6 +223,7 @@ function BackupPanel() {
   );
 }
 
+/** Brugere og login: automatic sign-in on this computer, my PIN on/off, the users and a new user. */
 function UsersPanel() {
   const session = useSession();
   const qc = useQueryClient();
@@ -176,8 +234,14 @@ function UsersPanel() {
   const [pin2, setPin2] = useState("");
   const [myPin, setMyPin] = useState("");
   const [myPin2, setMyPin2] = useState("");
+  const [editPin, setEditPin] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [autoUser, setAutoUser] = useState(session.autoLogin?.userId ?? null);
   const isAdmin = session.user.is_admin === 1;
+  const ro = session.archive.readOnly;
+  const me = users.data?.find((u) => u.id === session.user.id);
+  const hasPin = me?.has_pin ?? session.user.has_pin;
 
   const add = useMutation({
     mutationFn: async () => {
@@ -190,6 +254,7 @@ function UsersPanel() {
       setPinValue("");
       setPin2("");
       setError(null);
+      setAdding(false);
       toast("Brugeren er oprettet");
       await qc.invalidateQueries({ queryKey: ["users"] });
       await qc.invalidateQueries({ queryKey: ["persons"] });
@@ -198,23 +263,102 @@ function UsersPanel() {
   });
 
   const changePin = useMutation({
-    mutationFn: async () => {
-      const pe = validatePin(myPin, myPin2);
-      if (pe) throw new Error(pe);
-      await setPin(session.ctx(), session.user.id, myPin || null);
+    mutationFn: async (value: string | null) => {
+      if (value !== null) {
+        const pe = validatePin(myPin, myPin2);
+        if (pe) throw new Error(pe);
+        if (!value) throw new Error("Skriv en PIN-kode på 4-8 cifre");
+      }
+      await setPin(session.ctx(), session.user.id, value);
+      return value;
     },
-    onSuccess: () => {
+    onSuccess: (value) => {
       setMyPin("");
       setMyPin2("");
-      toast("PIN er gemt");
+      setEditPin(false);
+      toast(value ? "PIN-koden er gemt" : "PIN-koden er fjernet. Du logger på uden kode.");
       void qc.invalidateQueries({ queryKey: ["users"] });
     },
     onError: (e) => toast(errorText(e), "error"),
   });
 
+  const chooseAuto = async (id: string | null) => {
+    setAutoUser(id);
+    try {
+      await session.autoLogin?.set(id);
+      toast(id ? "Gemt. Kontoen logges på, når appen starter på denne computer." : "Gemt. Appen viser login-skærmen, når den starter.");
+    } catch (e) {
+      toast(errorText(e), "error");
+    }
+  };
+  const autoTarget = users.data?.find((u) => u.id === autoUser);
+
   return (
-    <div className="panel">
-      <h2>Brugere</h2>
+    <div className="panel" id="login">
+      <h2>Brugere og login</h2>
+      {session.autoLogin && (
+        <label>
+          Log automatisk på som
+          <select value={autoUser ?? ""} onChange={(e) => void chooseAuto(e.target.value || null)}>
+            <option value="">Ingen – vis login-skærmen</option>
+            {(users.data ?? []).map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </select>
+          <span className="small muted">
+            Gælder denne computer.{" "}
+            {autoTarget?.has_pin ? `${autoTarget.name} har en PIN-kode, så appen starter med at spørge efter den.` : "Kontoen logges på uden at spørge, når appen starter."} Du kan altid skifte
+            bruger nederst i menuen.
+          </span>
+        </label>
+      )}
+
+      <h3>Min PIN-kode</h3>
+      <label className="inline">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={hasPin || editPin}
+          disabled={ro || changePin.isPending}
+          onChange={(e) => {
+            if (e.target.checked) setEditPin(true);
+            else if (hasPin) changePin.mutate(null);
+            else setEditPin(false);
+          }}
+        />{" "}
+        Brug PIN-kode, når jeg logger på
+      </label>
+      <p className="small muted">
+        Når det sidste ciffer er tastet, logger appen på med det samme. En PIN forhindrer, at andre i husstanden kommer til at bruge din profil. Den er ikke en
+        sikkerhedsgrænse, fordi arkivet ikke er krypteret.
+      </p>
+      {hasPin && !editPin && (
+        <button type="button" onClick={() => setEditPin(true)} disabled={ro}>
+          Skift PIN-kode…
+        </button>
+      )}
+      {editPin && (
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            changePin.mutate(myPin);
+          }}
+        >
+          <PinFields pin={myPin} pin2={myPin2} onPin={setMyPin} onPin2={setMyPin2} />
+          <div className="row">
+            <button className="primary" type="submit" disabled={ro || changePin.isPending}>
+              Gem PIN-kode
+            </button>
+            <button type="button" onClick={() => setEditPin(false)}>
+              Annullér
+            </button>
+          </div>
+        </form>
+      )}
+
+      <h3>Brugere</h3>
       <ul className="plain">
         {(users.data ?? []).map((u) => (
           <li key={u.id} className="line">
@@ -224,17 +368,12 @@ function UsersPanel() {
           </li>
         ))}
       </ul>
-      <form
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          changePin.mutate();
-        }}
-      >
-        <h3>Min PIN</h3>
-        <PinFields pin={myPin} pin2={myPin2} onPin={setMyPin} onPin2={setMyPin2} />
-        <button type="submit">{myPin ? "Gem PIN" : "Fjern PIN"}</button>
-      </form>
-      {isAdmin && (
+      {isAdmin && !adding && (
+        <button type="button" onClick={() => setAdding(true)} disabled={ro}>
+          + Ny bruger
+        </button>
+      )}
+      {isAdmin && adding && (
         <form
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
@@ -244,13 +383,18 @@ function UsersPanel() {
           <h3>Ny bruger</h3>
           <label>
             Navn
-            <input required value={name} onChange={(e) => setName(e.target.value)} />
+            <input required autoFocus value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <PinFields pin={pin} pin2={pin2} onPin={setPinValue} onPin2={setPin2} />
           {error && <p className="error" role="alert">{error}</p>}
-          <button className="primary" type="submit" disabled={!name.trim() || session.archive.readOnly}>
-            Opret bruger
-          </button>
+          <div className="row">
+            <button className="primary" type="submit" disabled={!name.trim() || ro}>
+              Opret bruger
+            </button>
+            <button type="button" onClick={() => setAdding(false)}>
+              Annullér
+            </button>
+          </div>
         </form>
       )}
     </div>
@@ -299,75 +443,6 @@ function PersonsPanel() {
       <p className="small">
         Personer oprettes og rettes ét sted: <Link to="/lister?tab=person">Lister → Personer</Link>. Her vælger du kun, om en persons helbredsdata er private.
       </p>
-    </div>
-  );
-}
-
-function ExportPanel() {
-  const session = useSession();
-  const toast = useToast();
-  const tables = useQuery({ queryKey: ["export", "tables"], queryFn: () => exportableTables(session.archive.db) });
-  const [table, setTable] = useState("item");
-  const [fullHealth, setFullHealth] = useState(false);
-  // The running export, shown with a spinner; the buttons are disabled meanwhile.
-  const [busy, setBusy] = useState<string | null>(null);
-
-  async function save(name: string, text: string) {
-    const path = session.archive.path("eksport", name);
-    await session.env.fs.writeText(path, text);
-    toast(`Gemt: ${path}`);
-  }
-  const run = async (what: string, f: () => Promise<void>) => {
-    if (busy) return;
-    setBusy(what);
-    try {
-      await nextPaint();
-      await f();
-    } catch (e) {
-      toast(errorText(e), "error");
-    } finally {
-      setBusy(null);
-    }
-  };
-  const stamp = session.env.clock.today().replace(/-/g, "");
-
-  return (
-    <div className="panel">
-      <h2>Eksport</h2>
-      <p className="small muted">Filerne gemmes i arkivets mappe <code>eksport</code>. Dine data er aldrig låst til programmet.</p>
-      <div className="row">
-        <label>
-          Tabel
-          <select value={table} onChange={(e) => setTable(e.target.value)}>
-            {(tables.data ?? []).map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </label>
-        <button disabled={!!busy} onClick={() => run(`Eksporterer ${table} som CSV…`, async () => save(`${table}-${stamp}.csv`, await exportTableCsv(session.archive.db, table)))}>CSV</button>
-        <button disabled={!!busy} onClick={() => run(`Eksporterer ${table} som JSON…`, async () => save(`${table}-${stamp}.json`, await exportTableJson(session.archive.db, table)))}>JSON</button>
-        <button disabled={!!busy} onClick={() => run("Eksporterer hele databasen som JSON…", async () => save(`ppm-export-${stamp}.json`, await exportAllJson(session.archive.db, session.env.clock.nowIso())))}>
-          Alt som JSON
-        </button>
-      </div>
-      {busy && <BusyIndicator text={busy} />}
-      <h3>Kalender (ICS)</h3>
-      <p className="small muted">
-        Opgaver med dato eksporteres som heldagsbegivenheder uden noter og bilag. Helbredsopgaver får titlen "Helbred: påmindelse", medmindre du vælger andet.
-      </p>
-      <div className="row">
-        <label className="inline">
-          <input type="checkbox" checked={fullHealth} onChange={(e) => setFullHealth(e.target.checked)} /> Brug fulde titler på helbredsopgaver
-        </label>
-        <button
-          disabled={!!busy}
-          onClick={() =>
-            run("Eksporterer kalenderen…", async () => save(`ppm-opgaver-${stamp}.ics`, await exportIcs(session.archive.db, { nowIso: session.env.clock.nowIso(), fullHealthTitles: fullHealth })))
-          }
-        >
-          Eksportér ICS
-        </button>
-      </div>
     </div>
   );
 }

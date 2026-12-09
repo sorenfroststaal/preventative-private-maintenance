@@ -2,6 +2,15 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.11.0 – 09.12.2026
+
+- **Simpelt login som i Windows:** login-skærmen viser kun den valgte konto i midten og de andre brugere nederst i hjørnet. Arkivets mappe og *Skift arkiv* er væk fra skærmen (arkivet skiftes nu under *Indstillinger › Generelt*). Har kontoen en PIN-kode, logger appen på, så snart det sidste ciffer er tastet; en forkert kode ryddes med beskeden "PIN-koden er forkert". Uden PIN er det bare *Log på* (eller Enter). PIN-koder fra før denne version virker stadig; her logger appen på, så snart koden er rigtig, og Enter siger, hvis den er forkert.
+- **Automatisk login:** under *Indstillinger › Brugere og login* vælger du, hvilken konto der logges på, når appen starter på denne computer. Uden PIN går appen direkte ind; med PIN starter den med at spørge efter koden. *Skift bruger* viser altid login-skærmen.
+- **PIN-kode til og fra:** én kontakt, *Brug PIN-kode, når jeg logger på*. Slås den fra, fjernes koden; slås den til, vælger du en ny.
+- **Enklere indstillinger:** *Indstillinger* er delt i fanerne *Generelt*, *Brugere og login*, *Moduler og udseende* og *AI og mobil*. Moduler og farver er samlet i én tabel med ikon, navn, kontakten *Vis* og farven for hvert modul.
+- **Nyt modul Eksport:** et nyt punkt i menuen. *Eksportér hele PPM til Excel* laver én Excel-fil med et oversigtsark og et ark for hver tabel. Når en række henviser til en anden tabel (fx en genstands rum, en posterings kategori eller et dokuments genstand), står der navnet, og du kan klikke dig hen til rækken. Beløb står i kroner og datoer som datoer. Du kan få alle dokumenter kopieret med til en mappe, du selv vælger, og Excel-filen linker til dem. Du kan også eksportere én bestemt liste som Excel, CSV eller JSON, og *Alt som JSON* og kalenderen (ICS) er flyttet hertil.
+- **Eksportér til Excel fra en tabel:** hver tabels visningsmenu har *Eksportér til Excel*, som gemmer tabellen præcis som du ser den (de viste kolonner, sorteret og filtreret) i arkivets mappe *eksport*. Det gælder fx posteringer og listerne under *Lister*.
+
 ## 0.10.1 – 09.12.2026
 
 - **E2E på Windows er stabil igen i CI:** `build-windows` fejlede af og til, fordi appen ikke kom op i et E2E-script: enten kunne WebDriver ikke koble sig på WebView2 ("unable to connect to renderer"), eller vinduet nåede aldrig login-skærmen. Scripts starter nu appen gennem en fælles hjælper, der i CI lukker en app tilbage fra det forrige script, venter op til 45 sekunder på appens første skærm og prøver igen op til tre gange, hvis appen ikke starter. Fejl efter den første skærm prøves aldrig igen, så rigtige fejl stadig fejler jobbet. Appen selv er uændret.

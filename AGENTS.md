@@ -12,7 +12,7 @@ Filen gælder alle AI-kodeagenter (Claude Code, Codex og andre) og menneskelige 
 
 - Byg på din egen implementeringsbranch (`claude/app`, `codex/app` …), oprettet fra `main`.
 - Ændr ikke `docs/spec/`, `AGENTS.md` eller `CLAUDE.md` på en implementeringsbranch. Er specifikationen uklar eller forkert, så vælg den mest konservative fortolkning. Skriv den i `docs/AFVIGELSER.md` med en henvisning til afsnittet, og foreslå rettelsen i din afsluttende rapport.
-- Merge aldrig til `main`, og push aldrig direkte til `main`.
+- Push aldrig direkte til `main`. Kodeagenter merger selv deres egen pull request til `main`, når CI er grøn, og der ikke er konflikter (aftalt med ejeren 09.12.2026).
 
 ## Under arbejdet
 

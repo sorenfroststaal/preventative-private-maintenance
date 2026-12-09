@@ -32,6 +32,7 @@ export const COLOR_TOKENS = [
   "communication",
   "ai",
   "lists",
+  "export",
   "settings",
 ] as const;
 export type ColorToken = (typeof COLOR_TOKENS)[number];
@@ -64,6 +65,7 @@ export const DEFAULT_THEME_COLORS: Record<ResolvedTheme, Record<ColorToken, stri
     communication: "#0e6e6e",
     ai: "#7a3f9a",
     lists: "#4f5a1f",
+    export: "#2e6b2a",
     settings: "#4d5754",
   },
   dark: {
@@ -82,6 +84,7 @@ export const DEFAULT_THEME_COLORS: Record<ResolvedTheme, Record<ColorToken, stri
     communication: "#7fd6d2",
     ai: "#d6a8ee",
     lists: "#cdd68f",
+    export: "#9fd69a",
     settings: "#b8c2be",
   },
 };

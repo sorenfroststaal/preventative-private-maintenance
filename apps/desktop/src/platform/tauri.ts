@@ -23,6 +23,8 @@ export interface AppInfo {
 export interface AppConfig {
   archivePath?: string | null;
   lastUserId?: string | null;
+  /** Account signed in automatically when the app starts on this computer (asks for its PIN if it has one). */
+  autoLoginUserId?: string | null;
 }
 
 /** Path helpers that work for both Windows (\) and POSIX (/) paths. */
