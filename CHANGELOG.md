@@ -2,6 +2,10 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.10.1 – 09.12.2026
+
+- **E2E på Windows er stabil igen i CI:** `build-windows` fejlede af og til, fordi appen ikke kom op i et E2E-script: enten kunne WebDriver ikke koble sig på WebView2 ("unable to connect to renderer"), eller vinduet nåede aldrig login-skærmen. Scripts starter nu appen gennem en fælles hjælper, der i CI lukker en app tilbage fra det forrige script, venter op til 45 sekunder på appens første skærm og prøver igen op til tre gange, hvis appen ikke starter. Fejl efter den første skærm prøves aldrig igen, så rigtige fejl stadig fejler jobbet. Appen selv er uændret.
+
 ## 0.10.0 – 09.12.2026
 
 - **AI kan foreslå kreditor og debitor på posteringer:** et forslag fra Claude, Codex eller en anden AI-forbindelse kan nu sætte kreditor (den, der modtager pengene), debitor (den, der betaler) og husstand på en postering, ikke kun kategori og note. Kreditor og debitor kan være en virksomhed eller en person, også en virksomhed, der oprettes i samme forslag. Vælges en person, fjernes en tidligere virksomhed og omvendt, ligesom i appen. Forslaget skal stadig godkendes i AI-indbakken.
