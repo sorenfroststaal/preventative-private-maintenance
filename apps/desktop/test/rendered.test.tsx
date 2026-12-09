@@ -1778,7 +1778,8 @@ describe("phase 2b.9 – rendered components", () => {
     await settle("Økonomi");
     fireEvent.change(screen.getByPlaceholderText("Søg i posteringstekst og noter"), { target: { value: "Txtest" } });
     const table = await screen.findByRole("table", { name: "Posteringer" });
-    const texts = () => [...table.querySelectorAll("tbody tr td:nth-child(2)")].map((td) => td.textContent?.replace("Txtest ", ""));
+    // Column 1 is the checkbox for choosing rows, column 2 the date.
+    const texts = () => [...table.querySelectorAll("tbody tr td:nth-child(3)")].map((td) => td.textContent?.replace("Txtest ", ""));
     await waitFor(() => expect(texts()).toHaveLength(4));
     // Money out offers expense categories first, money in income categories first.
     const groups = (label: string) => [...(screen.getByLabelText(`Kategori for ${label}`) as HTMLSelectElement).querySelectorAll("optgroup")].map((g) => g.label);
@@ -2789,6 +2790,58 @@ describe("phase 2b.9 – rendered components", () => {
     } catch {
       // ignore
     }
+  });
+  it("posteringer: Shift-click chooses only the range, and a category picked with several chosen asks for one or all (09.12.2026)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const acc = await createEntity(ctx, "account", { name: "Multikonto" });
+    const catA = await createEntity(ctx, "category", { name: "Multi-kat A", kind: "expense" });
+    const catB = await createEntity(ctx, "category", { name: "Multi-kat B", kind: "expense" });
+    const today = env.clock.today();
+    const ids: string[] = [];
+    for (const i of [1, 2, 3, 4, 5])
+      ids.push(String((await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: addDays(today, -i), text: `Multi-tx ${i}`, amount_minor: -1000 * i, dedupe_hash: `multitx${i}` })).id));
+    const catsOf = async () =>
+      (await archive.db.select<{ c: string | null }>(`SELECT category_id AS c FROM bank_transaction WHERE id IN (?, ?, ?, ?, ?) ORDER BY booking_date DESC`, ids)).map((r) =>
+        r.c === String(catA.id) ? "A" : r.c === String(catB.id) ? "B" : null,
+      );
+    renderAt("/okonomi?tab=tx");
+    await settle("Økonomi");
+    fireEvent.change(screen.getByPlaceholderText("Søg i posteringstekst og noter"), { target: { value: "Multi-tx" } });
+    const box = (n: number) => screen.getByRole("checkbox", { name: `Vælg Multi-tx ${n}` }) as HTMLInputElement;
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Vælg Multi-tx 1" }));
+    fireEvent.click(box(3));
+    fireEvent.click(box(5), { shiftKey: true });
+    // The earlier single choice (1) does not stay chosen: only 3–5.
+    const bar = await screen.findByRole("toolbar", { name: "Handlinger for valgte posteringer" });
+    expect(within(bar).getByText("3 valgt")).toBeInTheDocument();
+    expect([1, 2, 3, 4, 5].map((n) => box(n).checked)).toEqual([false, false, true, true, true]);
+    // A second Shift-click moves the end of the range.
+    fireEvent.click(box(4), { shiftKey: true });
+    expect([1, 2, 3, 4, 5].map((n) => box(n).checked)).toEqual([false, false, true, true, false]);
+    fireEvent.click(box(5), { shiftKey: true });
+
+    // Picking a category on a chosen row asks; "Alle 3 valgte" sets it on all three.
+    fireEvent.change(screen.getByLabelText("Kategori for Multi-tx 4"), { target: { value: String(catA.id) } });
+    let dialog = await screen.findByRole("dialog", { name: "Skift kategori" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Alle 3 valgte" }));
+    await waitFor(async () => expect(await catsOf()).toEqual([null, null, "A", "A", "A"]));
+
+    // On a row outside the choice, "Kun denne postering" changes only that row.
+    fireEvent.change(screen.getByLabelText("Kategori for Multi-tx 2"), { target: { value: String(catB.id) } });
+    dialog = await screen.findByRole("dialog", { name: "Skift kategori" });
+    expect(within(dialog).getByRole("button", { name: "Alle 4 valgte" })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kun denne postering" }));
+    await waitFor(async () => expect(await catsOf()).toEqual([null, "B", "A", "A", "A"]));
+
+    // The bar's own picker changes all chosen rows without asking.
+    fireEvent.change(within(bar).getByLabelText("Sæt kategori på valgte"), { target: { value: "__none" } });
+    await waitFor(async () => expect(await catsOf()).toEqual([null, "B", null, null, null]));
+
+    // Ctrl-click and Shift-click on the row itself choose too.
+    fireEvent.click(within(bar).getByRole("button", { name: "Ryd valg" }));
+    fireEvent.click(screen.getByText("Multi-tx 1"), { ctrlKey: true });
+    fireEvent.click(screen.getByText("Multi-tx 2"), { shiftKey: true });
+    expect([1, 2, 3, 4, 5].map((n) => box(n).checked)).toEqual([true, true, false, false, false]);
   });
   it("multi-select: choose several items (checkbox and Shift-click), move them to a room, set a role and undo; drag a selection in the tree", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");

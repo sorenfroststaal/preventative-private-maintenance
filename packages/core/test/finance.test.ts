@@ -33,6 +33,7 @@ import {
   previewBankImport,
   recurringSummary,
   setTransactionCategory,
+  setTransactionsCategory,
   setTransactionNote,
   suggestPattern,
   ValidationError,
@@ -186,6 +187,25 @@ describe("categories, learned rules, budget and recurring expenses", () => {
     const p2 = await writeTempFile("b.csv", "Dato;Posteringstekst;Beløb\n20-11-2026;Q8 Benzin 9999;-450,00\n");
     const r = await commitBankImport(env, archive, ctx, { accountId: String(acc.id), parsed: parseSparkron(readFileSync(p2, "utf8")), filePath: p2 });
     expect(r.categorized).toBe(1);
+  });
+
+  it("one category can be set on several chosen transactions at once, and cleared again", async () => {
+    const { env, archive } = await newArchive();
+    const ctx = ctxFor(env, archive);
+    const acc = await createEntity(ctx, "account", { name: "K" });
+    const cats = Object.fromEntries((await archive.db.select<{ id: string; name: string }>("SELECT id, name FROM category")).map((c) => [c.name, c.id]));
+    const ids: string[] = [];
+    for (const [i, text] of ["Bulk A", "Bulk B", "Bulk C"].entries())
+      ids.push(String((await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: `2026-11-0${i + 1}`, text, amount_minor: -1000, dedupe_hash: `bulk${i}` })).id));
+    expect(await setTransactionsCategory(ctx, [ids[0]!, ids[2]!, ids[0]!], cats["Transport"]!)).toBe(2);
+    const byText = async () => Object.fromEntries((await listTransactions(archive.db)).map((t) => [t.text, [t.category_name ?? null, t.category_source ?? null]]));
+    expect(await byText()).toEqual({ "Bulk A": ["Transport", "user"], "Bulk B": [null, null], "Bulk C": ["Transport", "user"] });
+    expect(await setTransactionsCategory(ctx, [ids[0]!, ids[2]!], null)).toBe(2);
+    expect(await byText()).toEqual({ "Bulk A": [null, null], "Bulk B": [null, null], "Bulk C": [null, null] });
+    expect(await setTransactionsCategory(ctx, [], cats["Transport"]!)).toBe(0);
+    expect(await archive.db.select("SELECT id FROM category_rule")).toEqual([]);
+    await setTransactionsCategory(ctx, ids, cats["Transport"]!, { learnPattern: "Bulk" });
+    expect(await archive.db.select("SELECT pattern, created_from FROM category_rule")).toEqual([{ pattern: "Bulk", created_from: "learned" }]);
   });
 
   it("a note on a transaction is saved, searchable, audited and cleared when blank", async () => {

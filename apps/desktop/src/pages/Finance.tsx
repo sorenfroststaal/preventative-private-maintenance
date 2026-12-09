@@ -64,6 +64,7 @@ import {
   recurringLoanOverlaps,
   setSetting,
   setTransactionCategory,
+  setTransactionsCategory,
   setTransactionNote,
   suggestPattern,
   ValidationError,
@@ -76,6 +77,7 @@ import { errorText, useSession } from "../app/session";
 import { pickFiles } from "../platform/tauri";
 import { EntityForm, RefSelect } from "../components/EntityForm";
 import { Empty, includesText, Modal, rowProps, SearchBox, Tabs } from "../components/ui";
+import { SelectionBar, useRowSelection } from "../components/Selection";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { formatDate, formatMoney, MONTH_NAMES } from "../lib/format";
 import { optionLabel, PERIODS } from "../lib/entityFields";
@@ -127,6 +129,9 @@ const TX_TYPE_LABEL = { expense: "Udgift", income: "Indtægt", transfer: "Overf�
  * Category choices for a transaction: expense categories first for money out, income categories first
  * for money in, then transfers, then the rest (a refund can belong to an expense category).
  */
+/** The "– ingen –" choice in the bulk category picker (the empty value means nothing picked yet). */
+const NO_CATEGORY = "__none";
+
 function CategoryOptions({ options, negative }: { options: { id: string; kind: string; label: string }[]; negative: boolean }) {
   const main = negative ? "expense" : "income";
   const group = (kinds: string[]) => options.filter((o) => kinds.includes(o.kind));
@@ -155,6 +160,8 @@ function Transactions() {
   const [period, setPeriod] = useState<{ from: string; to: string }>({ from: periods[0]!.from!, to: periods[0]!.to! });
   const presetId = periods.find((p) => (p.from ?? "") === period.from && (p.to ?? "") === period.to)?.id ?? "custom";
   const [learn, setLearn] = useState<{ tx: Row; categoryId: string; pattern: string } | null>(null);
+  /** A category picked on one row while several rows are chosen: change only that row, or all chosen? */
+  const [askMany, setAskMany] = useState<{ tx: Row; categoryId: string | null; ids: string[]; pattern: string; rule: boolean } | null>(null);
   const [linkTx, setLinkTx] = useState<Row | null>(null);
   const [noteTx, setNoteTx] = useState<Row | null>(null);
   const [partyTx, setPartyTx] = useState<Row | null>(null);
@@ -179,6 +186,17 @@ function Transactions() {
       await qc.invalidateQueries({ queryKey: ["bank_transaction"] });
       await qc.invalidateQueries({ queryKey: ["dashboard"] });
       await qc.invalidateQueries({ queryKey: ["budget"] });
+    },
+    onError: (e) => toast(errorText(e), "error"),
+  });
+  const setCats = useMutation({
+    mutationFn: (v: { ids: string[]; categoryId: string | null; learnPattern?: string }) =>
+      setTransactionsCategory(session.ctx(), v.ids, v.categoryId, { learnPattern: v.learnPattern }),
+    onSuccess: async (n, v) => {
+      await qc.invalidateQueries({ queryKey: ["bank_transaction"] });
+      await qc.invalidateQueries({ queryKey: ["dashboard"] });
+      await qc.invalidateQueries({ queryKey: ["budget"] });
+      toast(v.categoryId ? `Kategorien er sat på ${n} posteringer` : `Kategorien er fjernet fra ${n} posteringer`);
     },
     onError: (e) => toast(errorText(e), "error"),
   });
@@ -220,6 +238,14 @@ function Transactions() {
   const income = rows.filter((t) => typeOf(t) === "income").reduce((a, t) => a + Number(t.amount_minor), 0);
   const expense = rows.filter((t) => typeOf(t) === "expense").reduce((a, t) => a + Number(t.amount_minor), 0);
   const filtering = Boolean(table.filtering || parties.length);
+  const choose = useRowSelection(rows.map((t) => ({ id: String(t.id), name: String(t.text ?? "") })));
+  /** A category picked in a row's dropdown: with other rows chosen, ask whether to change only this one. */
+  const pickCategory = (t: Row, categoryId: string | null) => {
+    const ids = [...new Set([...choose.ids, String(t.id)])];
+    if (ids.length > 1) setAskMany({ tx: t, categoryId, ids, pattern: suggestPattern(String(t.text)), rule: false });
+    else if (categoryId) setLearn({ tx: t, categoryId, pattern: suggestPattern(String(t.text)) });
+    else setCat.mutate({ id: String(t.id), categoryId: null });
+  };
 
   return (
     <div>
@@ -267,17 +293,36 @@ function Transactions() {
           </button>
         )}
       </div>
+      <SelectionBar count={choose.ids.length} noun="posteringer" onClear={choose.clear}>
+        <label className="inline-label">
+          Sæt kategori
+          <select
+            aria-label="Sæt kategori på valgte"
+            value=""
+            disabled={session.archive.readOnly || setCats.isPending}
+            onChange={(e) => {
+              if (e.target.value) setCats.mutate({ ids: choose.ids, categoryId: e.target.value === NO_CATEGORY ? null : e.target.value });
+            }}
+          >
+            <option value="">Vælg…</option>
+            <option value={NO_CATEGORY}>{NONE_LABEL}</option>
+            <CategoryOptions options={catOptions} negative={rows.filter((t) => choose.isChosen(String(t.id))).every((t) => Number(t.amount_minor) < 0)} />
+          </select>
+        </label>
+      </SelectionBar>
       <table className="list" aria-label="Posteringer">
         <thead>
           <tr>
+            {choose.head()}
             {table.heads()}
             <th />
           </tr>
         </thead>
         <tbody>
-          <QueryRow query={list} what="Posteringerne" span={table.span} />
+          <QueryRow query={list} what="Posteringerne" span={table.span + 1} />
           {rows.map((t) => (
-            <tr key={String(t.id)}>
+            <tr key={String(t.id)} className={choose.rowClass(String(t.id), false) || undefined} {...choose.rowChoose(String(t.id))}>
+              {choose.cell(String(t.id), String(t.text ?? ""))}
               <Cells table={table}>
                 <td>{formatDate(t.booking_date as string)}</td>
                 <td>
@@ -294,11 +339,7 @@ function Transactions() {
                     aria-label={`Kategori for ${t.text}`}
                     value={String(t.category_id ?? "")}
                     disabled={session.archive.readOnly}
-                    onChange={(e) => {
-                      const categoryId = e.target.value || null;
-                      if (categoryId) setLearn({ tx: t, categoryId, pattern: suggestPattern(String(t.text)) });
-                      else setCat.mutate({ id: String(t.id), categoryId: null });
-                    }}
+                    onChange={(e) => pickCategory(t, e.target.value || null)}
                   >
                     <option value="">{NONE_LABEL}</option>
                     <CategoryOptions options={catOptions} negative={Number(t.amount_minor) < 0} />
@@ -349,7 +390,7 @@ function Transactions() {
           ))}
           {list.data && rows.length === 0 && (
             <tr>
-              <td colSpan={table.span + 1} className="muted">
+              <td colSpan={table.span + 2} className="muted">
                 {list.data.length === 0 ? "Ingen posteringer i perioden. Importér et kontoudtog, eller vælg en anden periode." : "Ingen posteringer passer til filtrene."}
               </td>
             </tr>
@@ -357,6 +398,7 @@ function Transactions() {
         </tbody>
         <tfoot>
           <tr>
+            <td />
             {table.foot(
               <>
                 I alt ({rows.length})
@@ -400,6 +442,59 @@ function Transactions() {
               }}
             >
               Kun denne postering
+            </button>
+          </div>
+        </Modal>
+      )}
+      {askMany && (
+        <Modal title="Skift kategori" onClose={() => setAskMany(null)}>
+          <p>
+            Du har {askMany.ids.length} posteringer valgt.{" "}
+            {askMany.categoryId ? (
+              <>
+                Skal <strong>{catLabel(askMany.categoryId)}</strong> sættes på kun <strong>{String(askMany.tx.text)}</strong> eller på alle {askMany.ids.length} valgte posteringer?
+              </>
+            ) : (
+              <>
+                Skal kategorien fjernes fra kun <strong>{String(askMany.tx.text)}</strong> eller fra alle {askMany.ids.length} valgte posteringer?
+              </>
+            )}
+          </p>
+          {askMany.categoryId && (
+            <>
+              <label className="inline">
+                <input type="checkbox" checked={askMany.rule} onChange={(e) => setAskMany({ ...askMany, rule: e.target.checked })} /> Lav også en regel
+              </label>
+              {askMany.rule && (
+                <label>
+                  Brug altid for tekster der indeholder…
+                  <input value={askMany.pattern} onChange={(e) => setAskMany({ ...askMany, pattern: e.target.value })} />
+                </label>
+              )}
+            </>
+          )}
+          <div className="row">
+            <button
+              className="primary"
+              disabled={askMany.rule && !askMany.pattern.trim()}
+              onClick={() => {
+                setCats.mutate({ ids: askMany.ids, categoryId: askMany.categoryId, learnPattern: askMany.rule ? askMany.pattern : undefined });
+                setAskMany(null);
+              }}
+            >
+              Alle {askMany.ids.length} valgte
+            </button>
+            <button
+              disabled={askMany.rule && !askMany.pattern.trim()}
+              onClick={() => {
+                setCat.mutate({ id: String(askMany.tx.id), categoryId: askMany.categoryId, learnPattern: askMany.rule ? askMany.pattern : undefined });
+                setAskMany(null);
+              }}
+            >
+              Kun denne postering
+            </button>
+            <button className="link" onClick={() => setAskMany(null)}>
+              Annuller
             </button>
           </div>
         </Modal>

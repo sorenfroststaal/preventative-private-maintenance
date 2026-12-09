@@ -617,7 +617,7 @@ export function ItemTree({
   /** Items chosen with the checkboxes (dragging one of them moves all of them). */
   selection?: Set<string>;
   /** `shown`: the visible items in tree order, for Shift-click ranges. */
-  onToggle?(id: string, e: { shiftKey: boolean }, shown: string[]): void;
+  onToggle?(id: string, e: { shiftKey: boolean; ctrlKey?: boolean; metaKey?: boolean }, shown: string[]): void;
 }) {
   const session = useSession();
   const { archive } = session;

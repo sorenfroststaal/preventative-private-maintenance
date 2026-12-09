@@ -31,6 +31,7 @@ import { moduleDef } from "../lib/modules";
 import { useModuleOn } from "../lib/moduleSwitches";
 import { QueryRow } from "../components/QueryState";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
+import { nextChosen, type ChooseKeys } from "../components/Selection";
 
 export function Home() {
   const [params, setParams] = useSearchParams();
@@ -144,18 +145,11 @@ function Items() {
   const selected = items.data?.find((i) => i.id === selectedId) ?? null;
   // Shift-click selects everything from the anchor (the last clicked or the open item) to the clicked one,
   // in the order shown (the list, or the visible rows of the tree).
-  const toggle = (id: string, e: { shiftKey: boolean }, shown?: string[]) => {
+  const toggle = (id: string, e: ChooseKeys, shown?: string[]) => {
     const from = anchor ?? selectedId;
-    setChosen((cur) => {
-      const next = new Set(cur);
-      const order = shown ?? rows.map((r) => String(r.id));
-      if (e.shiftKey && from && order.includes(from) && order.includes(id)) {
-        const [a, b] = [order.indexOf(from), order.indexOf(id)].sort((x, y) => x - y);
-        for (const x of order.slice(a!, b! + 1)) next.add(x);
-      } else if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    const order = shown ?? rows.map((r) => String(r.id));
+    // A Shift-click chooses only the range (a row chosen earlier on its own does not stay chosen).
+    setChosen((cur) => nextChosen(cur, order, from, id, e));
     if (!e.shiftKey) setAnchor(id);
     else if (!anchor && from) setAnchor(from);
   };

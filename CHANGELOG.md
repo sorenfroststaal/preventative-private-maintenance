@@ -2,6 +2,12 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.10.0 – 09.12.2026
+
+- **Vælg flere posteringer:** *Økonomi › Posteringer* har fået en afkrydsningsboks foran hver postering og én i overskriften til alle viste, ligesom de andre tabeller. Shift-klik vælger et område, og Ctrl-klik (Cmd på Mac) på rækken vælger eller fravælger den. Mens der er valgt posteringer, viser linjen over tabellen "<n> valgt" og **Sæt kategori**, som sætter (eller fjerner) kategorien på alle de valgte på én gang.
+- **Skift kategori på én eller alle valgte:** vælger du en kategori i rullelisten på en postering, mens flere er valgt, spørger appen, om kategorien skal sættes på **kun denne postering** eller på **alle valgte**. Du kan samtidig lave en regel ("Brug altid for tekster der indeholder…"). Ændringen på alle valgte sker på én gang og kan fortrydes med Ctrl+Z.
+- **Rettelse af Shift-klik i alle tabeller:** Shift-klik vælger nu kun området fra den sidst klikkede række til den, du klikker på. Før blev en række, du havde valgt for sig selv tidligere, ved med at være valgt. Et nyt Shift-klik flytter enden af området i stedet for at lægge til. Hold Ctrl (Cmd) nede sammen med Shift for at lægge området til det, der allerede er valgt. Gælder genstande (liste og træ), arbejdsordrer, dokumenter og posteringer.
+
 ## 0.9.0 – 09.12.2026
 
 - **Ens trævisning under Lister:** *Rum og placeringer*, *Virksomheder* og *Økonomikategorier* vises nu som træ på samme måde. En post med underposter har en lille **+ / −** foran navnet, som folder underposterne ud og ind (uden at åbne posten). Hvert niveau er rykket lige langt ind, og navne på samme niveau flugter, også når en post ikke har underposter. Tegnet "└" foran underposter er fjernet. *Fold alle ud* og *Fold alle sammen* står i værktøjslinjen, og piletasterne højre/venstre folder den markerede række ud og ind. Hvad der er foldet sammen, huskes for hver liste på computeren. Mens du søger eller filtrerer, er alt foldet ud, så et fund aldrig gemmer sig. *Rum og placeringer* har også fået "Vis som træ".
