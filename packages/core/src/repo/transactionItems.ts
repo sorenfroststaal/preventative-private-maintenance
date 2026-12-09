@@ -1,24 +1,35 @@
 /**
- * The item or component a transaction is a cost of (or income from), shown and chosen in its own
- * column on Posteringer. Stored as `transaction_link` rows with target_type 'item' (schemaVersion 1);
- * components are items with a parent (0012), so the same link covers both.
+ * The item, component or car a transaction is a cost of (or income from), shown and chosen in the
+ * Komponent column on Posteringer. Stored as one `transaction_link` row with target_type 'item'
+ * (schemaVersion 1; components are items with a parent, 0012) or 'vehicle' (cars are shown under
+ * Bolig og inventar too, so their costs can be booked the same way).
  */
 import type { DbAdapter } from "../db/adapter";
 import { createEntity, deleteLink, ValidationError, type Ctx } from "./entities";
+import { itemOptions } from "./components";
+
+export type TransactionItemType = "item" | "vehicle";
 
 export interface TransactionItem {
+  type: TransactionItemType;
   id: string;
-  /** "Printer › Hotend" for a component. */
+  /** "Printer › Hotend" for a component, "Bil: Familiebil" for a car. */
   label: string;
 }
 
-/** Linked items per transaction id (all transactions), labelled with their path, sorted by label. */
+/** The label of a car in the Komponent column and its picker. */
+export const vehicleItemLabel = (name: string) => `Bil: ${name}`;
+
+/** Linked items, components and cars per transaction id (all transactions), sorted by label. */
 export async function transactionItems(db: DbAdapter): Promise<Map<string, TransactionItem[]>> {
-  const rows = await db.select<{ transaction_id: string; item_id: string }>("SELECT transaction_id, target_id AS item_id FROM transaction_link WHERE target_type = 'item'");
+  const rows = await db.select<{ transaction_id: string; target_type: TransactionItemType; target_id: string }>(
+    "SELECT transaction_id, target_type, target_id FROM transaction_link WHERE target_type IN ('item','vehicle')",
+  );
   const out = new Map<string, TransactionItem[]>();
   if (!rows.length) return out;
   const items = await db.select<{ id: string; name: string; parent_item_id: string | null }>("SELECT id, name, parent_item_id FROM item");
   const byId = new Map(items.map((i) => [i.id, i]));
+  const vehicles = new Map((await db.select<{ id: string; name: string }>("SELECT id, name FROM vehicle")).map((v) => [v.id, v.name]));
   const label = (id: string) => {
     const parts: string[] = [];
     const seen = new Set<string>();
@@ -31,26 +42,54 @@ export async function transactionItems(db: DbAdapter): Promise<Map<string, Trans
     return parts.join(" › ");
   };
   for (const r of rows) {
-    if (!byId.has(r.item_id)) continue;
-    out.set(r.transaction_id, [...(out.get(r.transaction_id) ?? []), { id: r.item_id, label: label(r.item_id) }]);
+    let entry: TransactionItem;
+    if (r.target_type === "vehicle") {
+      const name = vehicles.get(r.target_id);
+      if (name === undefined) continue;
+      entry = { type: "vehicle", id: r.target_id, label: vehicleItemLabel(name) };
+    } else {
+      if (!byId.has(r.target_id)) continue;
+      entry = { type: "item", id: r.target_id, label: label(r.target_id) };
+    }
+    out.set(r.transaction_id, [...(out.get(r.transaction_id) ?? []), entry]);
   }
   for (const list of out.values()) list.sort((a, b) => a.label.localeCompare(b.label, "da"));
   return out;
 }
 
 /**
- * Sets the one item or component a transaction belongs to (null = none), replacing earlier item links
- * of the transaction. Links to vehicles, work orders, policies and the like are left alone.
+ * Choices for the Komponent picker: active items and components, then active cars ("Bil: …") unless
+ * `vehicles` is false (the Bil module is switched off), each group sorted by label.
  */
-export async function setTransactionItem(ctx: Ctx, transactionId: string, itemId: string | null): Promise<void> {
+export async function transactionItemOptions(db: DbAdapter, opts: { vehicles?: boolean } = {}): Promise<TransactionItem[]> {
+  const items = (await itemOptions(db)).map((o) => ({ type: "item" as const, ...o }));
+  if (opts.vehicles === false) return items;
+  const cars = await db.select<{ id: string; name: string }>("SELECT id, name FROM vehicle WHERE archived_at IS NULL");
+  const carOptions = cars.map((v) => ({ type: "vehicle" as const, id: v.id, label: vehicleItemLabel(v.name) })).sort((a, b) => a.label.localeCompare(b.label, "da"));
+  return [...items, ...carOptions];
+}
+
+/**
+ * Sets the one item, component or car a transaction belongs to (null = none), replacing earlier item
+ * and car links of the transaction. Links to work orders, policies and the like are left alone.
+ */
+export async function setTransactionItem(ctx: Ctx, transactionId: string, itemId: string | null, type: TransactionItemType = "item"): Promise<void> {
   await ctx.db.transaction(async (tx) => {
     const c = { ...ctx, db: tx };
     if (itemId) {
-      const [i] = await tx.select<{ archived_at: string | null }>("SELECT archived_at FROM item WHERE id = ?", [itemId]);
-      if (!i || i.archived_at) throw new ValidationError([{ path: "target_id", message: "Genstanden findes ikke eller er arkiveret" }], "transaction_link");
+      const table = type === "vehicle" ? "vehicle" : "item";
+      const [i] = await tx.select<{ archived_at: string | null }>(`SELECT archived_at FROM ${table} WHERE id = ?`, [itemId]);
+      if (!i || i.archived_at) {
+        const what = type === "vehicle" ? "Bilen" : "Genstanden";
+        throw new ValidationError([{ path: "target_id", message: `${what} findes ikke eller er arkiveret` }], "transaction_link");
+      }
     }
-    const now = (await tx.select<{ target_id: string }>("SELECT target_id FROM transaction_link WHERE transaction_id = ? AND target_type = 'item'", [transactionId])).map((r) => r.target_id);
-    for (const id of now) if (id !== itemId) await deleteLink(c, "transaction_link", { transaction_id: transactionId, target_type: "item", target_id: id });
-    if (itemId && !now.includes(itemId)) await createEntity(c, "transaction_link", { transaction_id: transactionId, target_type: "item", target_id: itemId });
+    const now = await tx.select<{ target_type: TransactionItemType; target_id: string }>(
+      "SELECT target_type, target_id FROM transaction_link WHERE transaction_id = ? AND target_type IN ('item','vehicle')",
+      [transactionId],
+    );
+    const same = (r: { target_type: string; target_id: string }) => r.target_type === type && r.target_id === itemId;
+    for (const r of now) if (!same(r)) await deleteLink(c, "transaction_link", { transaction_id: transactionId, target_type: r.target_type, target_id: r.target_id });
+    if (itemId && !now.some(same)) await createEntity(c, "transaction_link", { transaction_id: transactionId, target_type: type, target_id: itemId });
   });
 }

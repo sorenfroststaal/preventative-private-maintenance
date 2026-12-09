@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { useRecordIcons } from "../components/RecordIcon";
 import { RowThumb, useThumbnails } from "../components/RowThumb";
-import { Hammer, Package, PawPrint } from "lucide-react";
+import { Car, Hammer, Package, PawPrint } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { addMonths, itemHouseholds, itemPropertyNames, itemsWithReceipt, listEntities, locationsWithProperty, personLinks, petsWithNames, policiesForItem, policiesForPet, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
 import { PersonPicker } from "../components/PersonPicker";
 import { HouseholdPicker } from "../components/HouseholdPicker";
@@ -28,6 +28,7 @@ import { ArchiveTab, DisposeButton } from "../components/Disposal";
 import { BulkBar, ComponentPath, ComponentsTab, DeadlineBadges, DeadlinePanel, ItemTree, ItemWorkOrders } from "../components/Components";
 import { ItemDefects } from "../components/Defects";
 import { moduleDef } from "../lib/modules";
+import { useModuleOn } from "../lib/moduleSwitches";
 import { QueryRow } from "../components/QueryState";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 
@@ -53,6 +54,9 @@ export function Home() {
     </section>
   );
 }
+
+/** Marks a car shown among the items (Bolig og inventar › Genstande). */
+const VEHICLE_ROW = "__vehicle";
 
 function useLocations() {
   const { archive } = useSession();
@@ -87,6 +91,13 @@ function Items() {
     }
   };
   const items = useQuery({ queryKey: ["item", "list"], queryFn: () => listEntities(archive.db, "item", { orderBy: "name" }) });
+  // Cars are part of the inventory too: shown in the list (marked "Bil") and opened on the Bil page.
+  const navigate = useNavigate();
+  const moduleOn = useModuleOn();
+  const showVehicles = moduleOn("vehicle");
+  const vehicles = useQuery({ queryKey: ["vehicle", "list", "inventory"], queryFn: () => listEntities(archive.db, "vehicle", { orderBy: "name" }), enabled: showVehicles });
+  const vehicleThumbs = useThumbnails("vehicle");
+  const vehicleIcons = useRecordIcons("vehicle");
   const owners = useQuery({ queryKey: ["person_link", "item"], queryFn: () => personLinks(archive.db, "item") });
   const ownerHouseholds = useQuery({ queryKey: ["item", "households"], queryFn: () => itemHouseholds(archive.db) });
   // The owners of an item as checklist entries: "Husstand: <navn>" and each person (review 3: columns, not dropdowns).
@@ -107,19 +118,24 @@ function Items() {
     return m;
   }, [items.data]);
   // Sort and filter in every column header, as in all tables (Excel-style).
+  const isCar = (i: Row) => i[VEHICLE_ROW] === true;
   const columns: ColumnDef<Row>[] = [
     { key: "name", label: "Navn", text: (i) => String(i.name ?? "") },
-    { key: "owners", label: "Ejere", text: (i) => ownerNames(i).join(", "), group: (i) => ownerNames(i) },
-    { key: "property", label: "Bolig", text: (i) => propertyOf.data?.get(String(i.id)) ?? "" },
-    { key: "location", label: "Placering", text: (i) => locName.get(String(i.location_id)) ?? "" },
+    { key: "owners", label: "Ejere", text: (i) => (isCar(i) ? "" : ownerNames(i).join(", ")), group: (i) => (isCar(i) ? [] : ownerNames(i)) },
+    { key: "property", label: "Bolig", text: (i) => (isCar(i) ? "" : (propertyOf.data?.get(String(i.id)) ?? "")) },
+    { key: "location", label: "Placering", text: (i) => (isCar(i) ? "" : (locName.get(String(i.location_id)) ?? "")) },
     { key: "purchased", label: "Købt", type: "date", text: (i) => formatDate(i.purchase_date as string), value: (i) => (i.purchase_date as string) ?? null },
     { key: "price", label: "Pris", type: "number", text: (i) => formatMoney(i.purchase_price_minor as number), value: (i) => (i.purchase_price_minor as number) ?? null },
-    { key: "receipt", label: "Kvittering", text: (i) => (hasReceipt.has(String(i.id)) ? "Ja" : "Nej") },
+    { key: "receipt", label: "Kvittering", text: (i) => (isCar(i) ? "" : hasReceipt.has(String(i.id)) ? "Ja" : "Nej") },
   ];
+  const cars: Row[] = showVehicles
+    ? (vehicles.data ?? []).filter((v) => includesText(v, ["name", "registration", "make", "model", "notes"], q)).map((v) => ({ ...v, [VEHICLE_ROW]: true }))
+    : [];
   const table = useColumnTable(
-    (items.data ?? []).filter(
-    (i) => (showComponents || q || !i.parent_item_id) && includesText(i, ["name", "brand", "model", "serial_number", "category"], q),
-    ),
+    [
+      ...(items.data ?? []).filter((i) => (showComponents || q || !i.parent_item_id) && includesText(i, ["name", "brand", "model", "serial_number", "category"], q)),
+      ...cars,
+    ],
     columns,
     { id: "items" },
   );
@@ -184,8 +200,8 @@ function Items() {
                 <input
                   type="checkbox"
                   aria-label="Vælg alle viste"
-                  checked={rows.length > 0 && rows.every((r) => chosen.has(String(r.id)))}
-                  onChange={(e) => setChosen(e.target.checked ? new Set(rows.map((r) => String(r.id))) : new Set())}
+                  checked={rows.some((r) => !isCar(r)) && rows.every((r) => isCar(r) || chosen.has(String(r.id)))}
+                  onChange={(e) => setChosen(e.target.checked ? new Set(rows.filter((r) => !isCar(r)).map((r) => String(r.id))) : new Set())}
                 />
               </th>
               {table.heads()}
@@ -193,7 +209,27 @@ function Items() {
           </thead>
           <tbody>
             <QueryRow query={items} what="Genstandene" span={table.span} />
-            {rows.map((i) => (
+            {rows.map((i) =>
+              isCar(i) ? (
+                <tr key={`vehicle:${String(i.id)}`} {...rowProps(false, () => navigate(`/bil?id=${String(i.id)}`))} className="inventory-vehicle" title="Åbn bilen under Bil">
+                  <td className="check-col" />
+                  <Cells table={table}>
+                    <td>
+                      <span className="with-thumb">
+                        <RowThumb doc={vehicleThumbs?.get(String(i.id))} icon={Car} custom={vehicleIcons?.get(String(i.id))} />
+                        <span className="text">{String(i.name)}</span>
+                        <span className="small muted">Bil{i.registration ? ` · ${String(i.registration)}` : ""}</span>
+                      </span>
+                    </td>
+                    <td />
+                    <td />
+                    <td />
+                    <td>{formatDate(i.purchase_date as string)}</td>
+                    <td>{formatMoney(i.purchase_price_minor as number)}</td>
+                    <td />
+                  </Cells>
+                </tr>
+              ) : (
               <tr
                 key={String(i.id)}
                 {...rowProps(i.id === selectedId, () => open(String(i.id)))}
@@ -236,7 +272,8 @@ function Items() {
                   <td>{hasReceipt.has(String(i.id)) ? "Ja" : <span className="muted">Nej</span>}</td>
                 </Cells>
               </tr>
-            ))}
+              ),
+            )}
             {rows.length === 0 && table.filtering && (
               <tr>
                 <td colSpan={table.span + 1} className="muted">

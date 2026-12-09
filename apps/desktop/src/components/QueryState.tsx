@@ -17,6 +17,27 @@ export function Loading({ text = "Indlæser…" }: { text?: string }) {
   );
 }
 
+/**
+ * A spinner with a text ("Eksporterer…", "Importerer…") while a long job runs, so the user can see
+ * that something happens. Announced to screen readers (role="status").
+ */
+export function BusyIndicator({ text }: { text: string }) {
+  return (
+    <p className="busy-indicator" role="status" aria-live="polite">
+      <span className="spinner" aria-hidden="true" />
+      {text}
+    </p>
+  );
+}
+
+/** Resolves after the browser has had a chance to paint, so a BusyIndicator shows before heavy work starts. */
+export function nextPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => setTimeout(resolve, 0));
+    else setTimeout(resolve, 0);
+  });
+}
+
 /** "<What> kunne ikke hentes: <reason>" with Prøv igen, instead of an empty table. */
 export function LoadError({ what, error, onRetry }: { what: string; error: unknown; onRetry?(): void }) {
   return (

@@ -636,6 +636,60 @@ describe("phase 2b.9 – rendered components", () => {
     checkButtons(container, "Import");
   });
 
+  it("bank import: a spinner shows while the preview is built and while the transactions are imported", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    await createEntity(ctx, "account", { name: "Busykonto" });
+    picked.files = [join(__dirname, "../../../fixtures/bank/arbejdernes-landsbank-eksempel.csv")];
+    renderAt("/okonomi?tab=import");
+    await settle("Økonomi");
+    const account = await screen.findByRole("combobox", { name: "Konto" });
+    fireEvent.change(account, { target: { value: (within(account).getByRole("option", { name: "Busykonto" }) as HTMLOptionElement).value } });
+    fireEvent.click(screen.getByRole("button", { name: "Vælg CSV-fil…" }));
+    await screen.findByRole("radio", { name: "Arbejdernes Landsbank" });
+    fireEvent.click(screen.getByRole("button", { name: "Vis forhåndsvisning" }));
+    const reading = await screen.findByRole("status");
+    expect(reading.textContent).toBe("Læser kontoudtoget og finder dubletter…");
+    expect(reading.querySelector(".spinner")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Vis forhåndsvisning" })).toBeDisabled();
+    const importButton = await screen.findByRole("button", { name: /^Importér \d+ posteringer$/ });
+    const n = /\d+/.exec(importButton.textContent ?? "")![0];
+    fireEvent.click(importButton);
+    expect((await screen.findByRole("status")).textContent).toBe(`Importerer ${n} posteringer…`);
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    const [row] = await archive.db.select<{ n: number }>("SELECT COUNT(*) AS n FROM bank_transaction t JOIN account a ON a.id = t.account_id WHERE a.name = 'Busykonto'");
+    expect(row!.n).toBe(Number(n));
+  });
+
+  it("export: a spinner shows while the database is exported, and the buttons wait for it", async () => {
+    renderAt("/indstillinger");
+    await settle("Indstillinger");
+    fireEvent.click(await screen.findByRole("button", { name: "Alt som JSON" }));
+    const busy = await screen.findByText("Eksporterer hele databasen som JSON…");
+    expect(busy.closest('[role="status"]')?.querySelector(".spinner")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Alt som JSON" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "CSV" })).toBeDisabled();
+    await waitFor(() => expect(screen.queryByText("Eksporterer hele databasen som JSON…")).toBeNull());
+    expect(screen.getByRole("button", { name: "Alt som JSON" })).not.toBeDisabled();
+    expect(await env.fs.exists(archive.path("eksport", `ppm-export-${TODAY.replace(/-/g, "")}.json`))).toBe(true);
+  });
+
+  it("inventory: cars are listed among the items under Bolig og inventar and open on the Bil page", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const car = await createEntity(ctx, "vehicle", { name: "Inventarbil", registration: "AB12345", purchase_price_minor: 15_000_000 });
+    renderAt("/bolig");
+    await settle("Bolig og inventar");
+    const cell = await screen.findByText("Inventarbil");
+    const row = cell.closest("tr")!;
+    expect(within(row).getByText("Bil · AB12345")).toBeInTheDocument();
+    expect(within(row).getByText("150.000,00 kr.")).toBeInTheDocument();
+    // No checkbox: bulk actions on items do not apply to cars.
+    expect(within(row).queryByRole("checkbox")).toBeNull();
+    fireEvent.click(row);
+    await screen.findByRole("heading", { level: 1, name: "Bil" });
+    expect(await screen.findByDisplayValue("AB12345")).toBeInTheDocument();
+    await archive.db.execute("UPDATE vehicle SET archived_at = ? WHERE id = ?", [env.clock.nowIso(), String(car.id)]);
+  });
+
   it("phase 4.4: an item with a receipt that has text shows a banner; confirming fills price, date and vendor", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const item = await createEntity(ctx, "item", { name: "Kaffemaskine" });
@@ -1755,6 +1809,7 @@ describe("phase 2b.9 – rendered components", () => {
     await createEntity(ctx, "person", { name: "Ptest Kalle", household_id: String(hh.id) });
     const printer = await createEntity(ctx, "item", { name: "Ptest-printer" });
     const hotend = await createEntity(ctx, "item", { name: "Dyse", parent_item_id: String(printer.id), component_role: "part" });
+    const car = await createEntity(ctx, "vehicle", { name: "Ptest-bil" });
     const today = env.clock.today();
     const t1 = await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: today, text: "Ptest tøj til Kalle", amount_minor: -40_000, dedupe_hash: "ptest1" });
     await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: today, text: "Ptest husleje", amount_minor: -900_000, dedupe_hash: "ptest2" });
@@ -1782,10 +1837,20 @@ describe("phase 2b.9 – rendered components", () => {
     fireEvent.click(within(table).getByRole("button", { name: "Komponent for Ptest tøj til Kalle" }));
     dialog = await screen.findByRole("dialog", { name: "Komponent på postering" });
     fireEvent.change(within(dialog).getByLabelText("Søg"), { target: { value: "dyse" } });
-    fireEvent.change(await within(dialog).findByLabelText("Genstand eller komponent"), { target: { value: String(hotend.id) } });
+    fireEvent.change(await within(dialog).findByLabelText("Genstand, komponent eller bil"), { target: { value: `item:${String(hotend.id)}` } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
     await waitFor(() => expect(within(table).getByRole("button", { name: "Komponent for Ptest tøj til Kalle" }).textContent).toBe("Ptest-printer › Dyse"));
     expect(await archive.db.select("SELECT target_type, target_id FROM transaction_link WHERE transaction_id = ?", [String(t1.id)])).toEqual([{ target_type: "item", target_id: String(hotend.id) }]);
+
+    // A car is a component too: the cost is booked on it and shows as "Bil: …".
+    fireEvent.click(within(table).getByRole("button", { name: "Komponent for Ptest tøj til Kalle" }));
+    dialog = await screen.findByRole("dialog", { name: "Komponent på postering" });
+    const picker = await within(dialog).findByLabelText("Genstand, komponent eller bil");
+    await waitFor(() => expect(within(picker).getByRole("option", { name: "Bil: Ptest-bil" })).toBeInTheDocument());
+    fireEvent.change(picker, { target: { value: `vehicle:${String(car.id)}` } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gem" }));
+    await waitFor(() => expect(within(table).getByRole("button", { name: "Komponent for Ptest tøj til Kalle" }).textContent).toBe("Bil: Ptest-bil"));
+    expect(await archive.db.select("SELECT target_type, target_id FROM transaction_link WHERE transaction_id = ?", [String(t1.id)])).toEqual([{ target_type: "vehicle", target_id: String(car.id) }]);
 
     // Filter on the household: only the rent is left.
     fireEvent.click(screen.getByText("Alle personer"));

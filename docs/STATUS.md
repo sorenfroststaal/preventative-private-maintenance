@@ -1,6 +1,18 @@
 # Status (branch `claude/app`)
 
-Opdateret: 05.12.2026, version 0.7.1. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 09.12.2026, version 0.8.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+
+## Indlæsningsindikator og biler i inventaret (ønske 09.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| En indlæsningsindikator, mens databasen eksporteres (CSV, JSON, alt som JSON, ICS) og ved backup og gendannelse; knapperne er låst imens | Opfyldt **[T]** | `BusyIndicator` og `nextPaint` i `QueryState.tsx`, `Settings.tsx`; `rendered.test.tsx` ("export: a spinner …") |
+| En indlæsningsindikator, mens et kontoudtog læses (forhåndsvisning) og posteringerne importeres | Opfyldt **[T]** | `ImportWizard` i `Finance.tsx`; `rendered.test.tsx` ("bank import: a spinner …") |
+| Biler vises under *Bolig og inventar › Genstande* og åbnes på siden *Bil* | Opfyldt **[T]** | `Home.tsx` (`VEHICLE_ROW`); `rendered.test.tsx` ("inventory: cars …") |
+| En bil kan vælges som komponent på en postering, og udgiften tæller med i bilens omkostninger | Opfyldt **[T]** | `transactionItemOptions`, `setTransactionItem(…, "vehicle")` (core); `transactionParties.test.ts`, `rendered.test.tsx` (posteringer: komponent) |
+
+- Afvigelser og fortolkninger: AFVIGELSER F69. Ingen migration.
+- Ikke kontrolleret i et rigtigt Tauri-vindue fra udviklingsmiljøet; dækket af de renderede tests.
 
 ## Moduler, lister og afstand (ønske og gennemgang 05.12.2026)
 

@@ -17,6 +17,7 @@ import { AppearancePanel } from "../components/AppearancePanel";
 import { ModulesPanel } from "../components/ModulesPanel";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { askConfirm } from "../components/Confirm";
+import { BusyIndicator, nextPaint } from "../components/QueryState";
 
 type AccessLogRow = Awaited<ReturnType<typeof aiAccessLog>>[number];
 const refCount = (l: AccessLogRow) => (JSON.parse(l.returned_refs) as unknown[]).length;
@@ -107,7 +108,7 @@ function BackupPanel() {
   const session = useSession();
   const qc = useQueryClient();
   const toast = useToast();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const last = useQuery({
     queryKey: ["setting", "backup.last_at"],
     queryFn: async () => (await getSetting<string>(session.archive.db, "backup.last_at")) ?? null,
@@ -116,15 +117,16 @@ function BackupPanel() {
   async function backup() {
     const dir = await pickDirectory("Vælg hvor backuppen skal gemmes");
     if (!dir) return;
-    setBusy(true);
+    setBusy("Tager backup af database og bilag…");
     try {
+      await nextPaint();
       const r = await createBackup(session.env, session.archive, session.ctx(), dir);
       toast(`Backup gemt: ${r.path}`);
       await qc.invalidateQueries({ queryKey: ["setting"] });
     } catch (e) {
       toast(errorText(e), "error");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -137,7 +139,8 @@ function BackupPanel() {
       confirmLabel: "Gendan",
     });
     if (!ok) return;
-    setBusy(true);
+    setBusy("Gendanner fra backup…");
+    await nextPaint();
     await session.restoreFrom(zip);
   }
 
@@ -148,13 +151,14 @@ function BackupPanel() {
         Sidste backup: <strong>{last.data ? formatDateTime(last.data) : "aldrig"}</strong>
       </p>
       <div className="row">
-        <button className="primary" onClick={backup} disabled={busy}>
+        <button className="primary" onClick={backup} disabled={!!busy}>
           Tag backup…
         </button>
-        <button onClick={restore} disabled={busy || session.archive.readOnly}>
+        <button onClick={restore} disabled={!!busy || session.archive.readOnly}>
           Gendan fra backup…
         </button>
       </div>
+      {busy && <BusyIndicator text={busy} />}
       <p className="small muted">
         Backuppen er én zip-fil med database, bilag og kontrolsummer. Gem den gerne på en ekstern disk.
       </p>
@@ -305,13 +309,26 @@ function ExportPanel() {
   const tables = useQuery({ queryKey: ["export", "tables"], queryFn: () => exportableTables(session.archive.db) });
   const [table, setTable] = useState("item");
   const [fullHealth, setFullHealth] = useState(false);
+  // The running export, shown with a spinner; the buttons are disabled meanwhile.
+  const [busy, setBusy] = useState<string | null>(null);
 
   async function save(name: string, text: string) {
     const path = session.archive.path("eksport", name);
     await session.env.fs.writeText(path, text);
     toast(`Gemt: ${path}`);
   }
-  const run = (f: () => Promise<void>) => f().catch((e) => toast(errorText(e), "error"));
+  const run = async (what: string, f: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(what);
+    try {
+      await nextPaint();
+      await f();
+    } catch (e) {
+      toast(errorText(e), "error");
+    } finally {
+      setBusy(null);
+    }
+  };
   const stamp = session.env.clock.today().replace(/-/g, "");
 
   return (
@@ -327,12 +344,13 @@ function ExportPanel() {
             ))}
           </select>
         </label>
-        <button onClick={() => run(async () => save(`${table}-${stamp}.csv`, await exportTableCsv(session.archive.db, table)))}>CSV</button>
-        <button onClick={() => run(async () => save(`${table}-${stamp}.json`, await exportTableJson(session.archive.db, table)))}>JSON</button>
-        <button onClick={() => run(async () => save(`ppm-export-${stamp}.json`, await exportAllJson(session.archive.db, session.env.clock.nowIso())))}>
+        <button disabled={!!busy} onClick={() => run(`Eksporterer ${table} som CSV…`, async () => save(`${table}-${stamp}.csv`, await exportTableCsv(session.archive.db, table)))}>CSV</button>
+        <button disabled={!!busy} onClick={() => run(`Eksporterer ${table} som JSON…`, async () => save(`${table}-${stamp}.json`, await exportTableJson(session.archive.db, table)))}>JSON</button>
+        <button disabled={!!busy} onClick={() => run("Eksporterer hele databasen som JSON…", async () => save(`ppm-export-${stamp}.json`, await exportAllJson(session.archive.db, session.env.clock.nowIso())))}>
           Alt som JSON
         </button>
       </div>
+      {busy && <BusyIndicator text={busy} />}
       <h3>Kalender (ICS)</h3>
       <p className="small muted">
         Opgaver med dato eksporteres som heldagsbegivenheder uden noter og bilag. Helbredsopgaver får titlen "Helbred: påmindelse", medmindre du vælger andet.
@@ -342,8 +360,9 @@ function ExportPanel() {
           <input type="checkbox" checked={fullHealth} onChange={(e) => setFullHealth(e.target.checked)} /> Brug fulde titler på helbredsopgaver
         </label>
         <button
+          disabled={!!busy}
           onClick={() =>
-            run(async () => save(`ppm-opgaver-${stamp}.ics`, await exportIcs(session.archive.db, { nowIso: session.env.clock.nowIso(), fullHealthTitles: fullHealth })))
+            run("Eksporterer kalenderen…", async () => save(`ppm-opgaver-${stamp}.ics`, await exportIcs(session.archive.db, { nowIso: session.env.clock.nowIso(), fullHealthTitles: fullHealth })))
           }
         >
           Eksportér ICS
