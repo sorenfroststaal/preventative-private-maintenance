@@ -177,6 +177,17 @@ describe("mobile web app server (iPhone, local network)", () => {
     const detail = (await call("GET", `/api/people/${friend.id}`, { token })).body;
     expect(detail.gifts.map((g: { title: string }) => g.title)).toEqual(["Brætspillet Eksempel"]);
     expect(detail.lendings.map((l: { thing: string; due: string }) => [l.thing, l.due])).toEqual([["Mobil-stige", "2026-12-01"]]);
+
+    // The phone edits a person outside the household (name, relation, notes only), not the household.
+    expect((await call("PATCH", `/api/people/${friend.id}`, { token, body: { name: " Karl Eksempel ", relation: "nabo", notes: "Str. L", household: 1 } })).status).toBe(200);
+    expect(await archive.db.select("SELECT name, relation, notes, household FROM person WHERE id = ?", [friend.id])).toEqual([{ name: "Karl Eksempel", relation: "nabo", notes: "Str. L", household: 0 }]);
+    expect((await call("GET", `/api/people/${friend.id}`, { token })).body.person).toMatchObject({ name: "Karl Eksempel", notes: "Str. L" });
+    expect((await call("PATCH", `/api/people/${friend.id}`, { token, body: { name: "" } })).status).toBe(400);
+    const own = await createEntity(ctx, "person", { name: "Husstand Eksempel", household: 1 });
+    const refused = await call("PATCH", `/api/people/${own.id}`, { token, body: { name: "Andet navn" } });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toMatch(/husstanden/);
+    expect((await call("PATCH", "/api/people/00000000-0000-4000-8000-000000000999", { token, body: { name: "x" } })).status).toBe(404);
   });
 
   it("a busy database answers 503 and constraint errors answer 400 in Danish", async () => {

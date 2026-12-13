@@ -4,6 +4,7 @@ import {
   createEntity,
   createGift,
   createOutsidePerson,
+  updateOutsidePerson,
   getSchemaVersion,
   giftSummary,
   healthPersons,
@@ -55,6 +56,17 @@ describe("persons outside the household", () => {
 
     await lendItem(ctx, { item_id: String(item.id), borrower_person_id: String(friend.id), lent_date: "2026-11-20" });
     expect((await listLendings(db, "2026-11-24", { active: true })).map((l) => l.borrower)).toEqual(["Karl Ven"]);
+  });
+
+  it("edits name, relation and notes of a person outside the household, never the household", async () => {
+    const { env, archive } = await newArchive();
+    const ctx = ctxFor(env, archive);
+    const me = await createEntity(ctx, "person", { name: "Anna Eksempel" });
+    const friend = await createOutsidePerson(ctx, "Karl Ven", "ven");
+    expect(await updateOutsidePerson(ctx, String(friend.id), { name: " Karl Eksempel ", relation: " ", notes: "Str. L" })).toMatchObject({ name: "Karl Eksempel", relation: null, notes: "Str. L", household: 0 });
+    await expect(updateOutsidePerson(ctx, String(friend.id), { name: "" })).rejects.toThrow(/navn/);
+    await expect(updateOutsidePerson(ctx, String(me.id), { name: "Andet" })).rejects.toThrow(/husstanden/);
+    expect(await updateOutsidePerson(ctx, "00000000-0000-4000-8000-000000000999", { name: "x" })).toBeNull();
   });
 });
 

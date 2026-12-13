@@ -1,7 +1,7 @@
 /** Gifts given and received (migration 0011), and persons in and outside the household. */
 import type { DbAdapter } from "../db/adapter";
 import type { Row } from "../domain/registry";
-import { createEntity, ValidationError, type Ctx } from "./entities";
+import { createEntity, getEntity, updateEntity, ValidationError, type Ctx } from "./entities";
 
 export interface PersonRow extends Row {
   id: string;
@@ -19,6 +19,25 @@ export async function listPersons(db: DbAdapter, opts: { household?: boolean } =
 /** Creates a person outside the household (family, friends, neighbours), e.g. while lending or giving. */
 export async function createOutsidePerson(ctx: Ctx, name: string, relation?: string | null): Promise<Row> {
   return createEntity(ctx, "person", { name: name.trim(), relation: relation?.trim() || null, household: 0 });
+}
+
+/**
+ * Edits a person outside the household (name, relation, notes), e.g. from the phone.
+ * Persons in the household are edited on the computer only.
+ */
+export async function updateOutsidePerson(ctx: Ctx, id: string, changes: { name?: string | null; relation?: string | null; notes?: string | null }): Promise<Row | null> {
+  const person = await getEntity<PersonRow>(ctx.db, "person", id);
+  if (!person || person.archived_at) return null;
+  if (person.household) throw new ValidationError([{ path: "", message: "Personer i husstanden rettes på computeren." }], "person");
+  const patch: Record<string, unknown> = {};
+  if (changes.name !== undefined) {
+    const name = (changes.name ?? "").trim();
+    if (!name) throw new ValidationError([{ path: "", message: "Skriv personens navn." }], "person");
+    patch.name = name;
+  }
+  if (changes.relation !== undefined) patch.relation = changes.relation?.trim() || null;
+  if (changes.notes !== undefined) patch.notes = changes.notes?.trim() || null;
+  return updateEntity(ctx, "person", id, patch as never);
 }
 
 export interface GiftInput {

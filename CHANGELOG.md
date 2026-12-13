@@ -2,6 +2,11 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.17.0 – 13.12.2026
+
+- **Tag billede, når du opretter en genstand på telefonen:** formularen *Ny genstand* under *Ting* har fået *Tag billede* lige under navnet. iPhone tilbyder kamera eller fotobibliotek, og du kan tage flere billeder og fjerne dem igen med krydset, før du gemmer. Billederne sendes til genstanden, når den er oprettet (*Opret genstand med 2 billeder*). Kommer billederne ikke med, er genstanden stadig oprettet, og du kan åbne den og tilføje dem derfra.
+- **Ret personer på telefonen:** under *Folk* har en person uden for husstanden fået knappen *Ret*, hvor du kan rette navn, relation og noter (fx tøjstørrelse eller ønsker). Noterne vises på personen. Personer i husstanden rettes stadig på computeren.
+
 ## 0.16.0 – 13.12.2026
 
 - **Kolonnefiltre søger i alle posteringer:** i *Økonomi › Posteringer* finder et filter i en kolonne (fx én debitor, en kategori eller en tekst) nu alle posteringer i den valgte periode, ikke kun dem under loftet. Databasen filtrerer selv på Dato (år), Konto, Kategori, Debitor/Kreditor og Personer, så kun de matchende posteringer hentes. Afstemte måneder vises som enkeltposteringer, mens et filter er slået til.

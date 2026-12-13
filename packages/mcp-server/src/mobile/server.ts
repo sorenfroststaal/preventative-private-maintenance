@@ -17,6 +17,7 @@ import {
   createEntity,
   createGift,
   createOutsidePerson,
+  updateOutsidePerson,
   getEntity,
   giftSummary,
   lendItem,
@@ -302,10 +303,16 @@ export async function startMobileServer(o: MobileServerOptions) {
       if (!p) throw new HttpError(404, "Personen findes ikke.");
       const lendings = (await listLendings(archive.db, today())).filter((l) => l.borrower_person_id === p.id);
       return send(res, 200, {
-        person: { id: p.id, name: p.name, relation: p.relation, household: p.household },
+        person: { id: p.id, name: p.name, relation: p.relation, notes: (p.notes as string | null) ?? null, household: p.household },
         gifts: (await listGifts(archive.db, { personId: p.id })).map((g) => ({ id: g.id, direction: g.direction, title: g.title, occasion: g.occasion, date: g.gift_date, amount_minor: g.amount_minor, notes: g.notes })),
         lendings: lendings.map((l) => ({ id: l.id, thing: l.thing, since: l.lent_date, due: l.due_date, returned: l.returned_date, overdue: l.overdue })),
       });
+    }
+    if (m === "PATCH" && person) {
+      const b = pick(await json<Record<string, unknown>>(req), ["name", "relation", "notes"]) as { name?: string; relation?: string | null; notes?: string | null };
+      const row = await updateOutsidePerson(ctx, person[1]!, b);
+      if (!row) throw new HttpError(404, "Personen findes ikke.");
+      return send(res, 200, { id: row.id });
     }
     if (m === "POST" && path === "/api/gifts") {
       const row = await createGift(ctx, pick(await json<Record<string, unknown>>(req), GIFT_FIELDS) as never);
