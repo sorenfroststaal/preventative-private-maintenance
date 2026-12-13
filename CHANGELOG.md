@@ -2,6 +2,11 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.18.0 – 13.12.2026
+
+- **Vis alle i filtermenuen:** når en kolonne har mange værdier (fx 705 debitorer), viser listen med afkrydsningsfelter i filtermenuen stadig de første 300, men nu med knappen *Vis alle* nederst, så du kan få resten frem uden at søge.
+- **Ny indstilling:** *Vis altid alle værdier i filtermenuer* under *Indstillinger › Moduler og udseende › Filtre i tabeller*. Slået til viser filtermenuerne i alle tabeller alle værdier med det samme. Standard er fra.
+
 ## 0.17.1 – 13.12.2026
 
 - **Posteringer er meget hurtigere:** *Økonomi › Posteringer* tegnede alle hentede posteringer på én gang, og hver række havde rullelister med alle kategorier, firmaer, personer og komponenter. Med 3.000 posteringer blev det over en million elementer på siden, så listen var længe om at åbne, hvert klik tog sekunder, og resten af programmet blev langsomt bagefter. Nu:

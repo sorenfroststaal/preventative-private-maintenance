@@ -1,6 +1,15 @@
 # Status (branch `claude/app`)
 
-Opdateret: 13.12.2026, version 0.17.1. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 13.12.2026, version 0.18.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+
+## Vis alle værdier i filtermenuer (ønske 13.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Filtermenuens liste viser de første 300 værdier og knappen *Vis alle* | Opfyldt **[T]** | `ColumnMenu` i `ColumnMenu.tsx`, `FILTER_LIST_PAGE` (core); `tableViews.test.tsx` ("list the first 300 with Vis alle …") |
+| Indstilling *Vis altid alle værdier i filtermenuer* (standard fra, gælder alle tabeller) | Opfyldt **[T]** | `getFilterShowAllValues`/`setFilterShowAllValues` (core `tableViews.ts`), `FilterMenuPanel.tsx`, `Settings.tsx`; `tableViews.test.tsx` |
+
+- Indstillingen gemmes i arkivet som `tables.filter_show_all_values`. Ingen migration.
 
 ## Hurtigere posteringsliste (ønske 13.12.2026)
 

@@ -3,7 +3,7 @@
  * columns, headers can be dragged and resized, and the table (columns, sort, filters) is saved as a
  * named view per user in the archive.
  */
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -11,12 +11,12 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { strFromU8, unzipSync } from "fflate";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createArchive, createEntity, createUser, getTableViews, localDate, makeCtx, type Archive, type Env, type PublicUser } from "@ppm/core";
+import { createArchive, createEntity, createUser, getFilterShowAllValues, getTableViews, localDate, makeCtx, setFilterShowAllValues, type Archive, type Env, type PublicUser } from "@ppm/core";
 import { nodeEnv } from "@ppm/core/node";
 import { createQueryClient } from "../src/app/queryClient";
 import { SessionContext, type Session } from "../src/app/session";
 import { Shell } from "../src/layout/Shell";
-import { checkOnly } from "./columnMenu";
+import { checkOnly, openColumn } from "./columnMenu";
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => undefined }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: async () => [] }));
@@ -217,4 +217,42 @@ describe("table views", () => {
     // The price is a number in Excel, not the text "500,00 kr.".
     expect(xml).toMatch(/<c r="[A-Z]+\d+"><v>500<\/v><\/c>/);
   });
+});
+
+describe("filter checklists with many values (wish 13.12.2026)", () => {
+  it("list the first 300 with Vis alle, or every value when the setting is on", async () => {
+    const c = makeCtx(env, archive.db, user.id, "ui");
+    for (let i = 0; i < 320; i++) await createEntity(c, "work_order", { title: `Mange ${String(i).padStart(3, "0")}`, kind: "service", reported_date: "2026-02-01", status: "registered" });
+    onTestFinished(async () => {
+      await archive.db.execute("DELETE FROM work_order WHERE title LIKE 'Mange %'");
+      await setFilterShowAllValues(c, false);
+    });
+    renderAt("/arbejdsordrer");
+    const table = await screen.findByRole("table", { name: "Arbejdsordrer" });
+    await waitFor(() => expect(table.querySelectorAll("tbody tr").length).toBe(322));
+    const values = (menu: HTMLElement) => within(menu).getAllByRole("checkbox").length - 1;
+    let menu = openColumn(table, "Titel");
+    expect(values(menu)).toBe(300);
+    expect(within(menu).getByText(/Viser 300 af 322/)).toBeInTheDocument();
+    fireEvent.click(within(menu).getByRole("button", { name: "Vis alle" }));
+    expect(values(menu)).toBe(322);
+    expect(within(menu).queryByRole("button", { name: "Vis alle" })).toBeNull();
+    fireEvent.click(within(menu).getByRole("button", { name: "Annullér" }));
+    cleanup();
+
+    // The setting under Indstillinger › Moduler og udseende lists every value at once.
+    renderAt("/indstillinger?tab=moduler");
+    const box = await screen.findByRole("checkbox", { name: "Vis altid alle værdier i filtermenuer" });
+    await waitFor(() => expect(box).not.toBeDisabled());
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
+    await waitFor(async () => expect(await getFilterShowAllValues(archive.db)).toBe(true));
+    cleanup();
+    renderAt("/arbejdsordrer");
+    const again = await screen.findByRole("table", { name: "Arbejdsordrer" });
+    await waitFor(() => expect(again.querySelectorAll("tbody tr").length).toBe(322));
+    menu = openColumn(again, "Titel");
+    await waitFor(() => expect(values(menu)).toBe(322));
+    expect(within(menu).queryByRole("button", { name: "Vis alle" })).toBeNull();
+  }, 30_000);
 });
