@@ -3,7 +3,29 @@ import { useState, type FormEvent } from "react";
 import { MobilePanel } from "../components/MobilePanel";
 import { OnboardingDialog } from "../components/Onboarding";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AI_MODULE_LABELS, AI_MODULES, aiAccessLog, categoryRulesWithNames, createBackup, createUser, detectCloudFolder, foodSettings, getSetting, isTempFolder, listEntities, listUsers, MEAL_LABELS, MEALS, personBirthText, readAiAccess, setPin, setSetting, updateEntity, type AiModule, type Meal } from "@ppm/core";
+import {
+  AI_MODULE_LABELS,
+  AI_MODULES,
+  aiAccessLog,
+  categoryRulesWithNames,
+  createBackup,
+  createUser,
+  detectCloudFolder,
+  foodSettings,
+  getSetting,
+  isTempFolder,
+  listEntities,
+  listUsers,
+  MEAL_LABELS,
+  MEALS,
+  personBirthText,
+  readAiAccess,
+  setPin,
+  setSetting,
+  updateEntity,
+  type AiModule,
+  type Meal,
+} from "@ppm/core";
 import { claudeDesktopAdd, mcpInfo, mcpSelftest, openMcpBundle } from "../platform/tauri";
 import { errorText, useSession } from "../app/session";
 import { pickDirectory, pickFiles } from "../platform/tauri";
@@ -15,6 +37,7 @@ import { EntityForm } from "../components/EntityForm";
 import { PageHeader } from "../components/visual";
 import { AppearancePanel } from "../components/AppearancePanel";
 import { TransactionLimitPanel } from "../components/TransactionLimitPanel";
+import { FilterMenuPanel } from "../components/FilterMenuPanel";
 import { Tabs } from "../components/ui";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { askConfirm } from "../components/Confirm";
@@ -24,10 +47,23 @@ type AccessLogRow = Awaited<ReturnType<typeof aiAccessLog>>[number];
 const refCount = (l: AccessLogRow) => (JSON.parse(l.returned_refs) as unknown[]).length;
 /** The AI access log's columns, with the shared sort and filter menu (Excel-style). */
 const LOG_COLUMNS: ColumnDef<AccessLogRow>[] = [
-  { key: "at", label: "Tidspunkt", type: "date", text: (l) => formatDateTime(l.at), value: (l) => l.at },
+  {
+    key: "at",
+    label: "Tidspunkt",
+    type: "date",
+    text: (l) => formatDateTime(l.at),
+    value: (l) => l.at,
+  },
   { key: "client", label: "Klient", text: (l) => l.client_name ?? "" },
   { key: "tool", label: "Værktøj", text: (l) => l.tool },
-  { key: "refs", label: "Poster", type: "number", num: true, text: (l) => String(refCount(l)), value: refCount },
+  {
+    key: "refs",
+    label: "Poster",
+    type: "number",
+    num: true,
+    text: (l) => String(refCount(l)),
+    value: refCount,
+  },
   { key: "denied", label: "Afvist", text: (l) => l.denied_reason ?? "" },
 ];
 
@@ -76,6 +112,7 @@ export function Settings() {
                 <AppearancePanel />
                 <FoodPanel />
                 <TransactionLimitPanel />
+                <FilterMenuPanel />
                 <CategoriesPanel />
               </>
             ),
@@ -102,7 +139,8 @@ function ExportLinkPanel() {
     <div className="panel">
       <h2>Eksport</h2>
       <p className="small">
-        Eksport til Excel, CSV, JSON og kalender ligger nu i sit eget modul: <Link to="/eksport">Eksport</Link>.
+        Eksport til Excel, CSV, JSON og kalender ligger nu i sit eget modul:{" "}
+        <Link to="/eksport">Eksport</Link>.
       </p>
     </div>
   );
@@ -114,7 +152,10 @@ function OnboardingPanel() {
   return (
     <div className="panel">
       <h2>Opstartsguide</h2>
-      <p className="small muted">Spørgsmål om bolig, bil og børn, der giver forslag til opgaver. Opgaver, der allerede findes, oprettes ikke igen.</p>
+      <p className="small muted">
+        Spørgsmål om bolig, bil og børn, der giver forslag til opgaver. Opgaver, der allerede
+        findes, oprettes ikke igen.
+      </p>
       <button onClick={() => setOpen(true)} disabled={archive.readOnly}>
         Åbn opstartsguiden
       </button>
@@ -133,11 +174,16 @@ function ArchivePanel() {
       <h2>Arkiv</h2>
       {temp && (
         <p className="warning" role="alert">
-          Arkivet ligger i en midlertidig mappe ({archive.root}). Den kan blive tømt og kommer sjældent med i backup. Flyt arkivet: tag en backup, og gendan den i en fast mappe, fx under Dokumenter.
+          Arkivet ligger i en midlertidig mappe ({archive.root}). Den kan blive tømt og kommer
+          sjældent med i backup. Flyt arkivet: tag en backup, og gendan den i en fast mappe, fx
+          under Dokumenter.
         </p>
       )}
       {nested && (
-        <p className="small muted">Arkivet ligger i undermappen PPM-arkiv, fordi den valgte mappe ikke var tom, da arkivet blev oprettet.</p>
+        <p className="small muted">
+          Arkivet ligger i undermappen PPM-arkiv, fordi den valgte mappe ikke var tom, da arkivet
+          blev oprettet.
+        </p>
       )}
       <dl className="kv">
         <dt>Placering</dt>
@@ -149,8 +195,8 @@ function ArchivePanel() {
       </dl>
       {cloud && (
         <p className="warning">
-          Arkivet ligger i en {cloud}-mappe og synkroniseres derfor til skyen. Flyt det til en lokal mappe, hvis data
-          ikke må forlade computeren.
+          Arkivet ligger i en {cloud}-mappe og synkroniseres derfor til skyen. Flyt det til en lokal
+          mappe, hvis data ikke må forlade computeren.
         </p>
       )}
       <p className="small muted">
@@ -190,11 +236,15 @@ function BackupPanel() {
   }
 
   async function restore() {
-    const [zip] = await pickFiles("Vælg backupfil", { filterName: "PPM-backup", extensions: ["zip"] });
+    const [zip] = await pickFiles("Vælg backupfil", {
+      filterName: "PPM-backup",
+      extensions: ["zip"],
+    });
     if (!zip) return;
     const ok = await askConfirm({
       title: "Gendan fra backup?",
-      message: "Arkivet erstattes af indholdet i backuppen. Det nuværende arkiv flyttes til en mappe ved siden af (…old-…).",
+      message:
+        "Arkivet erstattes af indholdet i backuppen. Det nuværende arkiv flyttes til en mappe ved siden af (…old-…).",
       confirmLabel: "Gendan",
     });
     if (!ok) return;
@@ -219,7 +269,8 @@ function BackupPanel() {
       </div>
       {busy && <BusyIndicator text={busy} />}
       <p className="small muted">
-        Backuppen er én zip-fil med database, bilag og kontrolsummer. Gem den gerne på en ekstern disk.
+        Backuppen er én zip-fil med database, bilag og kontrolsummer. Gem den gerne på en ekstern
+        disk.
       </p>
     </div>
   );
@@ -288,7 +339,11 @@ function UsersPanel() {
     setAutoUser(id);
     try {
       await session.autoLogin?.set(id);
-      toast(id ? "Gemt. Kontoen logges på, når appen starter på denne computer." : "Gemt. Appen viser login-skærmen, når den starter.");
+      toast(
+        id
+          ? "Gemt. Kontoen logges på, når appen starter på denne computer."
+          : "Gemt. Appen viser login-skærmen, når den starter.",
+      );
     } catch (e) {
       toast(errorText(e), "error");
     }
@@ -311,8 +366,10 @@ function UsersPanel() {
           </select>
           <span className="small muted">
             Gælder denne computer.{" "}
-            {autoTarget?.has_pin ? `${autoTarget.name} har en PIN-kode, så appen starter med at spørge efter den.` : "Kontoen logges på uden at spørge, når appen starter."} Du kan altid skifte
-            bruger nederst i menuen.
+            {autoTarget?.has_pin
+              ? `${autoTarget.name} har en PIN-kode, så appen starter med at spørge efter den.`
+              : "Kontoen logges på uden at spørge, når appen starter."}{" "}
+            Du kan altid skifte bruger nederst i menuen.
           </span>
         </label>
       )}
@@ -333,8 +390,9 @@ function UsersPanel() {
         Brug PIN-kode, når jeg logger på
       </label>
       <p className="small muted">
-        Når det sidste ciffer er tastet, logger appen på med det samme. En PIN forhindrer, at andre i husstanden kommer til at bruge din profil. Den er ikke en
-        sikkerhedsgrænse, fordi arkivet ikke er krypteret.
+        Når det sidste ciffer er tastet, logger appen på med det samme. En PIN forhindrer, at andre
+        i husstanden kommer til at bruge din profil. Den er ikke en sikkerhedsgrænse, fordi arkivet
+        ikke er krypteret.
       </p>
       {hasPin && !editPin && (
         <button type="button" onClick={() => setEditPin(true)} disabled={ro}>
@@ -388,7 +446,11 @@ function UsersPanel() {
             <input required autoFocus value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <PinFields pin={pin} pin2={pin2} onPin={setPinValue} onPin2={setPin2} />
-          {error && <p className="error" role="alert">{error}</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
           <div className="row">
             <button className="primary" type="submit" disabled={!name.trim() || ro}>
               Opret bruger
@@ -407,12 +469,17 @@ function PersonsPanel() {
   const session = useSession();
   const qc = useQueryClient();
   const toast = useToast();
-  const persons = useQuery({ queryKey: ["persons"], queryFn: () => listEntities(session.archive.db, "person", { where: { household: 1 }, orderBy: "name" }) });
+  const persons = useQuery({
+    queryKey: ["persons"],
+    queryFn: () =>
+      listEntities(session.archive.db, "person", { where: { household: 1 }, orderBy: "name" }),
+  });
   return (
     <div className="panel">
       <h2>Personer i husstanden</h2>
       <p className="small muted">
-        Personer kan fx være børn. De har ikke eget login, men helbred og opgaver kan knyttes til dem.
+        Personer kan fx være børn. De har ikke eget login, men helbred og opgaver kan knyttes til
+        dem.
       </p>
       <ul className="plain">
         {(persons.data ?? []).map((p) => (
@@ -425,10 +492,17 @@ function PersonsPanel() {
                 <input
                   type="checkbox"
                   checked={p.health_private_user_id === session.user.id}
-                  disabled={session.archive.readOnly || Boolean(p.health_private_user_id && p.health_private_user_id !== session.user.id)}
+                  disabled={
+                    session.archive.readOnly ||
+                    Boolean(
+                      p.health_private_user_id && p.health_private_user_id !== session.user.id,
+                    )
+                  }
                   onChange={async (e) => {
                     try {
-                      await updateEntity(session.ctx(), "person", String(p.id), { health_private_user_id: e.target.checked ? session.user.id : null });
+                      await updateEntity(session.ctx(), "person", String(p.id), {
+                        health_private_user_id: e.target.checked ? session.user.id : null,
+                      });
                       await qc.invalidateQueries({ queryKey: ["person"] });
                       await qc.invalidateQueries({ queryKey: ["persons"] });
                     } catch (err) {
@@ -443,7 +517,8 @@ function PersonsPanel() {
         ))}
       </ul>
       <p className="small">
-        Personer oprettes og rettes ét sted: <Link to="/lister?tab=person">Lister → Personer</Link>. Her vælger du kun, om en persons helbredsdata er private.
+        Personer oprettes og rettes ét sted: <Link to="/lister?tab=person">Lister → Personer</Link>.
+        Her vælger du kun, om en persons helbredsdata er private.
       </p>
     </div>
   );
@@ -456,13 +531,21 @@ function CategoriesPanel() {
     queryKey: ["category_rule", "list"],
     queryFn: () => categoryRulesWithNames(session.archive.db),
   });
-  const cats = useQuery({ queryKey: ["category", "list"], queryFn: () => listEntities(session.archive.db, "category", { orderBy: "name" }) });
-  const MATCH: Record<string, string> = { contains: "indeholder", starts_with: "starter med", regex: "regex" };
+  const cats = useQuery({
+    queryKey: ["category", "list"],
+    queryFn: () => listEntities(session.archive.db, "category", { orderBy: "name" }),
+  });
+  const MATCH: Record<string, string> = {
+    contains: "indeholder",
+    starts_with: "starter med",
+    regex: "regex",
+  };
   return (
     <div className="panel">
       <h2>Regler for automatisk kategorisering</h2>
       <p className="small">
-        Kategorierne selv ({(cats.data ?? []).length}) oprettes og rettes under <Link to="/lister?tab=category">Lister → Økonomikategorier</Link>.
+        Kategorierne selv ({(cats.data ?? []).length}) oprettes og rettes under{" "}
+        <Link to="/lister?tab=category">Lister → Økonomikategorier</Link>.
       </p>
       <ul className="plain">
         {(rules.data ?? []).map((r) => (
@@ -477,7 +560,15 @@ function CategoriesPanel() {
           </li>
         ))}
       </ul>
-      <EntityForm key={ruleKey} type="category_rule" title="Ny regel" submitLabel="Tilføj" defaults={{ priority: 100 }} invalidate={[["category_rule"]]} onSaved={() => setRuleKey((k) => k + 1)} />
+      <EntityForm
+        key={ruleKey}
+        type="category_rule"
+        title="Ny regel"
+        submitLabel="Tilføj"
+        defaults={{ priority: 100 }}
+        invalidate={[["category_rule"]]}
+        onSaved={() => setRuleKey((k) => k + 1)}
+      />
     </div>
   );
 }
@@ -487,7 +578,10 @@ function FoodPanel() {
   const session = useSession();
   const qc = useQueryClient();
   const toast = useToast();
-  const q = useQuery({ queryKey: ["setting", "food"], queryFn: () => foodSettings(session.archive.db) });
+  const q = useQuery({
+    queryKey: ["setting", "food"],
+    queryFn: () => foodSettings(session.archive.db),
+  });
   const [servings, setServings] = useState<string | null>(null);
   const save = async (key: string, value: unknown) => {
     try {
@@ -512,7 +606,13 @@ function FoodPanel() {
         <legend>Måltider i ugeplanen</legend>
         {MEALS.map((m) => (
           <label key={m} className="inline">
-            <input type="checkbox" checked={meals.includes(m)} disabled={session.archive.readOnly} onChange={(e) => toggle(m, e.target.checked)} /> {MEAL_LABELS[m]}
+            <input
+              type="checkbox"
+              checked={meals.includes(m)}
+              disabled={session.archive.readOnly}
+              onChange={(e) => toggle(m, e.target.checked)}
+            />{" "}
+            {MEAL_LABELS[m]}
           </label>
         ))}
       </fieldset>
@@ -528,7 +628,11 @@ function FoodPanel() {
         </label>
         <button
           disabled={session.archive.readOnly || servings === null || !(Number(servings) >= 1)}
-          onClick={() => void save("food.default_servings", Math.round(Number(servings))).then(() => setServings(null))}
+          onClick={() =>
+            void save("food.default_servings", Math.round(Number(servings))).then(() =>
+              setServings(null),
+            )
+          }
         >
           Gem
         </button>
@@ -570,9 +674,18 @@ function AiAccessPanel() {
   const session = useSession();
   const qc = useQueryClient();
   const toast = useToast();
-  const access = useQuery({ queryKey: ["setting", "ai"], queryFn: () => readAiAccess(session.archive.db) });
-  const users = useQuery({ queryKey: ["app_user", "public"], queryFn: () => listUsers(session.archive.db) });
-  const info = useQuery({ queryKey: ["mcp-info"], queryFn: () => mcpInfo().catch(() => ({ binaryPath: null, bundlePath: null })) });
+  const access = useQuery({
+    queryKey: ["setting", "ai"],
+    queryFn: () => readAiAccess(session.archive.db),
+  });
+  const users = useQuery({
+    queryKey: ["app_user", "public"],
+    queryFn: () => listUsers(session.archive.db),
+  });
+  const info = useQuery({
+    queryKey: ["mcp-info"],
+    queryFn: () => mcpInfo().catch(() => ({ binaryPath: null, bundlePath: null })),
+  });
   const log = useQuery({
     queryKey: ["ai_access_log"],
     queryFn: () => aiAccessLog(session.archive.db),
@@ -592,12 +705,18 @@ function AiAccessPanel() {
   const [claudeResult, setClaudeResult] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const desktopConfig = JSON.stringify({ mcpServers: { ppm: { command: info.data?.binaryPath ?? "ppm-mcp" } } }, null, 2);
+  const desktopConfig = JSON.stringify(
+    { mcpServers: { ppm: { command: info.data?.binaryPath ?? "ppm-mcp" } } },
+    null,
+    2,
+  );
   return (
     <div className="panel">
       <h2>AI-adgang</h2>
       <p className="small muted">
-        AI-klienter forbinder sig til arkivet lokalt med <code>ppm-mcp</code>. Der sendes intet over nettet af programmet selv. AI kan kun læse de moduler, du deler, og kan kun foreslå ændringer, som du godkender i AI-indbakken. Alle kald logges.
+        AI-klienter forbinder sig til arkivet lokalt med <code>ppm-mcp</code>. Der sendes intet over
+        nettet af programmet selv. AI kan kun læse de moduler, du deler, og kan kun foreslå
+        ændringer, som du godkender i AI-indbakken. Alle kald logges.
       </p>
       {a && (
         <>
@@ -605,15 +724,34 @@ function AiAccessPanel() {
             <legend>Moduler, AI må læse</legend>
             {AI_MODULES.map((m) => (
               <label key={m} className="inline">
-                <input type="checkbox" checked={a.modules[m]} disabled={ro} onChange={(e) => void save("ai.modules", { ...a.modules, [m]: e.target.checked } as Record<AiModule, boolean>)} />{" "}
+                <input
+                  type="checkbox"
+                  checked={a.modules[m]}
+                  disabled={ro}
+                  onChange={(e) =>
+                    void save("ai.modules", { ...a.modules, [m]: e.target.checked } as Record<
+                      AiModule,
+                      boolean
+                    >)
+                  }
+                />{" "}
                 {AI_MODULE_LABELS[m]}
-                {m === "health" && <span className="small muted"> – følsomme oplysninger, slået fra som standard</span>}
+                {m === "health" && (
+                  <span className="small muted">
+                    {" "}
+                    – følsomme oplysninger, slået fra som standard
+                  </span>
+                )}
               </label>
             ))}
           </fieldset>
           <label>
             AI agerer som
-            <select value={a.asUserId ?? ""} disabled={ro} onChange={(e) => void save("ai.as_user_id", e.target.value || null)}>
+            <select
+              value={a.asUserId ?? ""}
+              disabled={ro}
+              onChange={(e) => void save("ai.as_user_id", e.target.value || null)}
+            >
               <option value="">Ingen bestemt bruger (private helbredsdata skjules)</option>
               {(users.data ?? []).map((u) => (
                 <option key={u.id} value={u.id}>
@@ -627,7 +765,15 @@ function AiAccessPanel() {
 
       <h3>Forbind en AI-klient</h3>
       <p className="small muted">
-        Formaterne er senest kontrolleret mod udbydernes dokumentation {CHANNELS_VERIFIED}. {info.data?.binaryPath ? <>Binæren ligger i <code>{info.data.binaryPath}</code> og er lagt i din PATH ved installationen.</> : "Binæren følger med installationen af appen."}
+        Formaterne er senest kontrolleret mod udbydernes dokumentation {CHANNELS_VERIFIED}.{" "}
+        {info.data?.binaryPath ? (
+          <>
+            Binæren ligger i <code>{info.data.binaryPath}</code> og er lagt i din PATH ved
+            installationen.
+          </>
+        ) : (
+          "Binæren følger med installationen af appen."
+        )}
       </p>
       <h4>Claude Desktop</h4>
       <div className="row">
@@ -657,7 +803,10 @@ function AiAccessPanel() {
             setBusy(true);
             try {
               const r = await mcpSelftest();
-              setTestResult({ ok: true, text: `Forbindelsen virker: serveren "${r.server}" svarer med ${r.tools} værktøjer.` });
+              setTestResult({
+                ok: true,
+                text: `Forbindelsen virker: serveren "${r.server}" svarer med ${r.tools} værktøjer.`,
+              });
             } catch (e) {
               setTestResult({ ok: false, text: `Forbindelsen virker ikke: ${errorText(e)}` });
             } finally {
@@ -680,7 +829,8 @@ function AiAccessPanel() {
         </p>
       )}
       <p className="small muted">
-        Spørg derefter Claude fx: "Hvad står der på mit overblik i PPM?" Claude beder om lov første gang, et værktøj bruges.
+        Spørg derefter Claude fx: "Hvad står der på mit overblik i PPM?" Claude beder om lov første
+        gang, et værktøj bruges.
       </p>
       <details className="small">
         <summary>Andre måder: udvidelse (.mcpb) eller manuel konfiguration</summary>
@@ -700,19 +850,30 @@ function AiAccessPanel() {
         </div>
         {mcpbPath && (
           <p role="status">
-            Filen ligger i <code>{mcpbPath}</code> og er vist i {isMac() ? "Finder" : "Stifinder"}. Træk den ind i Claude Desktop under indstillingerne for udvidelser.
+            Filen ligger i <code>{mcpbPath}</code> og er vist i {isMac() ? "Finder" : "Stifinder"}.
+            Træk den ind i Claude Desktop under indstillingerne for udvidelser.
           </p>
         )}
-        <CopyBlock label="Konfiguration til claude_desktop_config.json (Claude Desktop → Indstillinger → Developer → Edit Config):" text={desktopConfig} />
+        <CopyBlock
+          label="Konfiguration til claude_desktop_config.json (Claude Desktop → Indstillinger → Developer → Edit Config):"
+          text={desktopConfig}
+        />
       </details>
       <h4>Claude Code</h4>
-      <CopyBlock label="Kør i Claude Code:" text={`/plugin marketplace add ${MARKETPLACE_REPO}\n/plugin install ppm@ppm`} />
+      <CopyBlock
+        label="Kør i Claude Code:"
+        text={`/plugin marketplace add ${MARKETPLACE_REPO}\n/plugin install ppm@ppm`}
+      />
       <h4>Codex og ChatGPT desktop</h4>
       <CopyBlock label="Kør i en terminal:" text="codex mcp add ppm -- ppm-mcp" />
-      <p className="small muted">Kommandoen kunne ikke kontrolleres mod OpenAIs dokumentation {CHANNELS_VERIFIED} og er ikke afprøvet.</p>
+      <p className="small muted">
+        Kommandoen kunne ikke kontrolleres mod OpenAIs dokumentation {CHANNELS_VERIFIED} og er ikke
+        afprøvet.
+      </p>
       <h4>Lokal AI</h4>
       <p className="small muted">
-        En MCP-kompatibel klient med en lokal model (fx via Ollama) kan starte <code>ppm-mcp</code> over stdio. Projektet garanterer ikke en bestemt klient.
+        En MCP-kompatibel klient med en lokal model (fx via Ollama) kan starte <code>ppm-mcp</code>{" "}
+        over stdio. Projektet garanterer ikke en bestemt klient.
       </p>
 
       <h3>Log over AI-adgang</h3>
@@ -721,9 +882,7 @@ function AiAccessPanel() {
       ) : (
         <table className="list compact">
           <thead>
-            <tr>
-              {logTable.heads()}
-            </tr>
+            <tr>{logTable.heads()}</tr>
           </thead>
           <tbody>
             {logTable.rows.map((l) => (
