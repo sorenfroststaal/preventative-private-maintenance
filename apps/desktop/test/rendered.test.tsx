@@ -4,7 +4,7 @@
  * icon-only buttons have aria-label and tooltip, charts have a text summary, decorative
  * icons are hidden, and the meal plan shows warnings and the dashboard today's dish.
  */
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { createQueryClient } from "../src/app/queryClient";
@@ -171,6 +171,24 @@ function renderAt(path: string) {
       </QueryClientProvider>
     </SessionContext.Provider>,
   );
+}
+
+/**
+ * Types in the search box of Økonomi › Posteringer and waits until the list shows only matches (the
+ * search runs once typing pauses, wish 13.12.2026).
+ */
+async function searchTransactions(term: string) {
+  fireEvent.change(screen.getByPlaceholderText("Søg i posteringstekst og noter"), { target: { value: term } });
+  const table = await screen.findByRole("table", { name: "Posteringer" });
+  const needle = term.toLowerCase();
+  await waitFor(() => {
+    const rows = [...table.querySelectorAll("tbody tr")].filter((r) => r.querySelector("td.check-col"));
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      const notes = [...r.querySelectorAll("textarea")].map((t) => t.value).join(" ");
+      expect(`${r.textContent ?? ""} ${notes}`.toLowerCase()).toContain(needle);
+    }
+  });
 }
 
 /** Every button needs an accessible name; buttons without visible text need aria-label and title. */
@@ -1857,16 +1875,22 @@ describe("phase 2b.9 – rendered components", () => {
     await tx("Txtest husleje", -800_000, String(exp.id));
     renderAt("/okonomi?tab=tx");
     await settle("Økonomi");
-    fireEvent.change(screen.getByPlaceholderText("Søg i posteringstekst og noter"), { target: { value: "Txtest" } });
+    await searchTransactions("Txtest");
     const table = await screen.findByRole("table", { name: "Posteringer" });
     // Column 1 is the checkbox for choosing rows, column 2 the date.
     const texts = () => [...table.querySelectorAll("tbody tr td:nth-child(3)")].map((td) => td.textContent?.replace("Txtest ", ""));
     await waitFor(() => expect(texts()).toHaveLength(4));
     // Money out offers expense categories first, money in income categories first.
-    const groups = (label: string) => [...(screen.getByLabelText(`Kategori for ${label}`) as HTMLSelectElement).querySelectorAll("optgroup")].map((g) => g.label);
+    // A row's dropdowns hold every choice only once they are used (wish 13.12.2026).
+    const opened = (label: string) => {
+      const el = screen.getByLabelText(`Kategori for ${label}`) as HTMLSelectElement;
+      fireEvent.focus(el);
+      return el;
+    };
+    const groups = (label: string) => [...opened(label).querySelectorAll("optgroup")].map((g) => g.label);
     expect(groups("Txtest supermarked")[0]).toBe("Udgifter");
     expect(groups("Txtest refusion")[0]).toBe("Indtægter");
-    const firstGroup = (screen.getByLabelText("Kategori for Txtest supermarked") as HTMLSelectElement).querySelector("optgroup")!;
+    const firstGroup = opened("Txtest supermarked").querySelector("optgroup")!;
     expect([...firstGroup.querySelectorAll("option")].map((o) => o.textContent)).toContain("Tx-udgiftskat");
     expect([...firstGroup.querySelectorAll("option")].map((o) => o.textContent)).not.toContain("Tx-indtægtskat");
     // The type column: the category's kind, or the sign without a category.
@@ -1938,7 +1962,7 @@ describe("phase 2b.9 – rendered components", () => {
       const [row] = await archive.db.select<{ note: string | null }>("SELECT note FROM bank_transaction WHERE id = ?", [String(tx.id)]);
       expect(row!.note).toBe("Maling til carporten\nog til skuret");
     });
-    fireEvent.change(screen.getByPlaceholderText("Søg i posteringstekst og noter"), { target: { value: "carporten" } });
+    await searchTransactions("carporten");
     await waitFor(() => expect(screen.getByText("Notetest byggemarked")).toBeInTheDocument());
     const again = within(screen.getByRole("table", { name: "Posteringer" })).getByLabelText("Note for Notetest byggemarked");
     expect(again).toHaveValue("Maling til carporten\nog til skuret");
@@ -1993,6 +2017,7 @@ describe("phase 2b.9 – rendered components", () => {
     // Component: a dropdown with items, components and cars.
     const picker = (await within(table).findByLabelText("Komponent for Ptest tøj til børnene")) as HTMLSelectElement;
     expect(picker.tagName).toBe("SELECT");
+    fireEvent.focus(picker);
     await waitFor(() => expect(within(picker).getByRole("option", { name: "Ptest-printer › Dyse" })).toBeInTheDocument());
     fireEvent.change(picker, { target: { value: `item:${String(hotend.id)}` } });
     await waitFor(async () =>
@@ -2030,6 +2055,7 @@ describe("phase 2b.9 – rendered components", () => {
     await waitFor(() => expect(within(table).getByLabelText<HTMLSelectElement>("Debitor/Kreditor for Dtest løn").value).toBe(`person:${String(me.id)}`));
 
     const select = (await within(table).findByLabelText("Debitor/Kreditor for Dtest maling")) as HTMLSelectElement;
+    fireEvent.focus(select);
     expect(within(select).getByRole("group", { name: "Virksomheder" })).toBeInTheDocument();
     expect(within(select).getByRole("group", { name: "Personer" })).toBeInTheDocument();
     fireEvent.change(select, { target: { value: `contact:${String(shop.id)}` } });
@@ -2057,13 +2083,14 @@ describe("phase 2b.9 – rendered components", () => {
       ids.push(String((await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: env.clock.today(), text: `Ask-tx ${i}`, amount_minor: -1000 * i, dedupe_hash: `asktx${i}` })).id));
     renderAt("/okonomi?tab=tx");
     await settle("Økonomi");
-    fireEvent.change(screen.getByPlaceholderText("Søg i posteringstekst og noter"), { target: { value: "Ask-tx" } });
+    await searchTransactions("Ask-tx");
     fireEvent.click(await screen.findByRole("checkbox", { name: "Vælg Ask-tx 1" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Vælg Ask-tx 2" }));
     const table = screen.getByRole("table", { name: "Posteringer" });
 
     // Debitor/Kreditor: "Alle 2 valgte".
     const counter = within(table).getByLabelText("Debitor/Kreditor for Ask-tx 1");
+    fireEvent.focus(counter);
     await waitFor(() => expect(within(counter).getByRole("option", { name: "Ask Butik" })).toBeInTheDocument());
     fireEvent.change(counter, { target: { value: `contact:${String(shop.id)}` } });
     let dialog = await screen.findByRole("dialog", { name: "Skift debitor/kreditor" });
@@ -2078,6 +2105,7 @@ describe("phase 2b.9 – rendered components", () => {
 
     // Komponent: "Kun denne postering".
     const item = within(table).getByLabelText("Komponent for Ask-tx 2");
+    fireEvent.focus(item);
     await waitFor(() => expect(within(item).getByRole("option", { name: "Ask-lampe" })).toBeInTheDocument());
     fireEvent.change(item, { target: { value: `item:${String(lamp.id)}` } });
     dialog = await screen.findByRole("dialog", { name: "Skift komponent" });
@@ -2960,6 +2988,53 @@ describe("phase 2b.9 – rendered components", () => {
       // ignore
     }
   });
+  it("posteringer: a long list draws rows in portions and fills a row's dropdowns only when used (13.12.2026)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const acc = await createEntity(ctx, "account", { name: "Langkonto" });
+    await createEntity(ctx, "category", { name: "Lang-kat", kind: "expense" });
+    const today = env.clock.today();
+    await archive.db.transaction(async (db) => {
+      for (let i = 0; i < 320; i++)
+        await db.execute("INSERT INTO bank_transaction (id, account_id, booking_date, text, amount_minor, dedupe_hash) VALUES (?, ?, ?, ?, ?, ?)", [
+          `langtx-${i}`,
+          String(acc.id),
+          addDays(today, -(i % 30)),
+          `Lang-tx ${i}`,
+          -100,
+          `langtx${i}`,
+        ]);
+    });
+    // The rows are removed again, so they do not push other tests' rows out of the first portion.
+    onTestFinished(() => archive.db.execute("DELETE FROM bank_transaction WHERE id LIKE 'langtx-%'").then(() => undefined));
+    renderAt("/okonomi?tab=tx");
+    await settle("Økonomi");
+    await searchTransactions("Lang-tx");
+    const table = screen.getByRole("table", { name: "Posteringer" });
+    const drawn = () => [...table.querySelectorAll("tbody tr")].filter((r) => r.querySelector("td.check-col")).length;
+    // Only the first portion is drawn, but the total and "Vælg alle viste" cover every row.
+    await waitFor(() => expect(drawn()).toBe(150));
+    expect(within(table).getByText(/Viser 150 af 320 rækker/)).toBeInTheDocument();
+    expect(table.querySelector("tfoot")!.textContent).toContain("I alt (320)");
+    fireEvent.click(within(table).getByRole("checkbox", { name: "Vælg alle viste" }));
+    expect(within(await screen.findByRole("toolbar", { name: "Handlinger for valgte posteringer" })).getByText("320 valgt")).toBeInTheDocument();
+    fireEvent.click(within(table).getByRole("checkbox", { name: "Vælg alle viste" }));
+    fireEvent.click(within(table).getByRole("button", { name: "Vis flere" }));
+    expect(drawn()).toBe(300);
+    fireEvent.click(within(table).getByRole("button", { name: "Vis flere" }));
+    expect(drawn()).toBe(320);
+    expect(within(table).queryByRole("button", { name: "Vis flere" })).toBeNull();
+    // A row's dropdowns hold only the current value until they are used.
+    const cat = within(table).getByLabelText<HTMLSelectElement>("Kategori for Lang-tx 0");
+    const counter = within(table).getByLabelText<HTMLSelectElement>("Debitor/Kreditor for Lang-tx 0");
+    const item = within(table).getByLabelText<HTMLSelectElement>("Komponent for Lang-tx 0");
+    for (const el of [cat, counter, item]) expect(el.options.length).toBe(1);
+    fireEvent.focus(cat);
+    expect([...cat.options].map((o) => o.textContent)).toContain("Lang-kat");
+    fireEvent.mouseDown(counter);
+    await waitFor(() => expect(counter.options.length).toBeGreaterThan(1));
+    fireEvent.keyDown(item);
+    await waitFor(() => expect(item.options.length).toBeGreaterThan(1));
+  }, 20_000);
   it("posteringer: Shift-click chooses only the range, and a category picked with several chosen asks for one or all (09.12.2026)", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const acc = await createEntity(ctx, "account", { name: "Multikonto" });
@@ -2975,7 +3050,7 @@ describe("phase 2b.9 – rendered components", () => {
       );
     renderAt("/okonomi?tab=tx");
     await settle("Økonomi");
-    fireEvent.change(screen.getByPlaceholderText("Søg i posteringstekst og noter"), { target: { value: "Multi-tx" } });
+    await searchTransactions("Multi-tx");
     const box = (n: number) => screen.getByRole("checkbox", { name: `Vælg Multi-tx ${n}` }) as HTMLInputElement;
     fireEvent.click(await screen.findByRole("checkbox", { name: "Vælg Multi-tx 1" }));
     fireEvent.click(box(3));
@@ -2990,12 +3065,14 @@ describe("phase 2b.9 – rendered components", () => {
     fireEvent.click(box(5), { shiftKey: true });
 
     // Picking a category on a chosen row asks; "Alle 3 valgte" sets it on all three.
+    fireEvent.focus(screen.getByLabelText("Kategori for Multi-tx 4"));
     fireEvent.change(screen.getByLabelText("Kategori for Multi-tx 4"), { target: { value: String(catA.id) } });
     let dialog = await screen.findByRole("dialog", { name: "Skift kategori" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Alle 3 valgte" }));
     await waitFor(async () => expect(await catsOf()).toEqual([null, null, "A", "A", "A"]));
 
     // On a row outside the choice, "Kun denne postering" changes only that row.
+    fireEvent.focus(screen.getByLabelText("Kategori for Multi-tx 2"));
     fireEvent.change(screen.getByLabelText("Kategori for Multi-tx 2"), { target: { value: String(catB.id) } });
     dialog = await screen.findByRole("dialog", { name: "Skift kategori" });
     expect(within(dialog).getByRole("button", { name: "Alle 4 valgte" })).toBeInTheDocument();

@@ -1,6 +1,17 @@
 # Status (branch `claude/app`)
 
-Opdateret: 13.12.2026, version 0.16.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 13.12.2026, version 0.17.1. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+
+## Hurtigere posteringsliste (ønske 13.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Rækkernes rullelister (Kategori, Debitor/Kreditor, Komponent) fyldes først, når de bruges | Opfyldt **[T]** | `useOpenOnFirstUse` i `lib/lazyRender.ts`, `CategorySelect`, `CounterpartySelect`, `ItemSelect` i `Finance.tsx`; `rendered.test.tsx` ("a long list draws rows in portions …") |
+| Listen tegner rækker i portioner (150 ad gangen, flere ved rulning eller *Vis flere*); total, *Vælg alle viste* og filtre gælder alle rækker | Opfyldt **[T]** | `useProgressiveCount` i `lib/lazyRender.ts`, `Transactions` i `Finance.tsx`; `rendered.test.tsx` ("a long list draws rows in portions …") |
+| Søgningen kører, når der holdes pause i skrivningen | Opfyldt | `useDebounced` i `lib/lazyRender.ts`; `searchTransactions` i `rendered.test.tsx` venter på den |
+| Kolonnerne bygges kun, når deres data ændres (tabellen sorterer og filtrerer ikke igen ved hvert klik); listens cache frigives efter 30 s | Opfyldt | `transactionColumns`, `useMemo` og `gcTime` i `Finance.tsx` |
+
+- Målt i jsdom med 3.000 posteringer, 80 kategorier, 200 firmaer og 40 genstande: 1,09 mio. → 4.100 DOM-elementer, første visning 45 s → 1 s, valg af en række 17,7 s → 0,13 s. Ingen migration.
 
 ## Kolonnefiltre søger i alle posteringer (ønske 13.12.2026)
 

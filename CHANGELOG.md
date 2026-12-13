@@ -2,6 +2,15 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.17.1 – 13.12.2026
+
+- **Posteringer er meget hurtigere:** *Økonomi › Posteringer* tegnede alle hentede posteringer på én gang, og hver række havde rullelister med alle kategorier, firmaer, personer og komponenter. Med 3.000 posteringer blev det over en million elementer på siden, så listen var længe om at åbne, hvert klik tog sekunder, og resten af programmet blev langsomt bagefter. Nu:
+  - Rullelisterne i en række (Kategori, Debitor/Kreditor og Komponent) fyldes først, når du klikker eller tabber ind i dem. Indtil da viser de bare den valgte værdi.
+  - Listen tegner de første 150 rækker og flere, efterhånden som du ruller ned (eller klikker *Vis flere*). Totalen i bunden, *Vælg alle viste* og kolonnefiltrene gælder stadig alle posteringer.
+  - Søgningen venter, til du holder en kort pause i skrivningen, i stedet for at søge på hvert tastetryk.
+  - Store søgeresultater bliver ikke længere liggende i hukommelsen i fem minutter, efter du har forladt siden.
+- I en test med 3.000 posteringer faldt antallet af elementer fra ca. 1,1 mio. til ca. 4.000, og første visning gik fra 45 til 1 sekund (målt i testmiljøet, ikke i appen).
+
 ## 0.17.0 – 13.12.2026
 
 - **Tag billede, når du opretter en genstand på telefonen:** formularen *Ny genstand* under *Ting* har fået *Tag billede* lige under navnet. iPhone tilbyder kamera eller fotobibliotek, og du kan tage flere billeder og fjerne dem igen med krydset, før du gemmer. Billederne sendes til genstanden, når den er oprettet (*Opret genstand med 2 billeder*). Kommer billederne ikke med, er genstanden stadig oprettet, og du kan åbne den og tilføje dem derfra.
