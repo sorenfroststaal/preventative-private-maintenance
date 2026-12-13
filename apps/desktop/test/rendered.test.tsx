@@ -3061,6 +3061,16 @@ describe("phase 2b.9 – rendered components", () => {
     const [, shown, total] = within(bar).getByRole("status").textContent!.match(/Viser (\d+) af (\d+)/)!;
     expect(Number(shown)).toBe(2);
     expect(Number(total)).toBeGreaterThanOrEqual(3);
+    // Clicking the count opens the list's settings above the status bar; raising the limit shows more.
+    fireEvent.click(within(bar).getByRole("button", { name: /Viser 2 af/ }));
+    const menu = await screen.findByRole("dialog", { name: "Indstillinger for posteringer" });
+    const field = within(menu).getByLabelText("Højst antal posteringer") as HTMLInputElement;
+    expect(field.value).toBe("2");
+    fireEvent.change(field, { target: { value: "3" } });
+    fireEvent.click(within(menu).getByRole("button", { name: "Gem" }));
+    await waitFor(() => expect(within(bar).getByRole("status").textContent).toMatch(/^Viser 3 af \d+ posteringer$|^Viser 3 posteringer$/));
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Indstillinger for posteringer" })).toBeNull());
     cleanup();
     await setTransactionLimit(ctx, 5000);
     expect(document.querySelector(".statusbar-info")).toBeNull();

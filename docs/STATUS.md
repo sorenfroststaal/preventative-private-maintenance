@@ -7,6 +7,8 @@ Opdateret: 09.12.2026, version 0.15.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (ska
 | Krav | Status | Bevis |
 | --- | --- | --- |
 | Statuslinjen viser *Viser X af Y posteringer*, mens posteringslisten er åben; Y følger periode og søgning, men ikke loftet | Opfyldt **[T]** | `countTransactions` (core), `lib/statusInfo.ts`, `StatusBar.tsx`, `Finance.tsx`; `finance.test.ts`, `statusBar.test.tsx`, `rendered.test.tsx` ("the status bar shows how many …") |
+| Klik på tallet åbner loftets indstilling over statuslinjen (samme panel som under Indstillinger) | Opfyldt **[T]** | `StatusInfoArea` i `StatusBar.tsx`, `TransactionLimitPanel.tsx`; `rendered.test.tsx` ("the status bar shows how many …") |
+| Filterlinjen med labels ved siden af felterne står på én linje (knapper får ikke labels' bundmargen) | Opfyldt **[T]** | `styles.css`; `stylesheet.test.ts` ("lines up a filter row …") |
 
 ## Rullelister i posteringstabellen, manuelle posteringer, Åbn mappe og tidslinjen (ønske 09.12.2026)
 

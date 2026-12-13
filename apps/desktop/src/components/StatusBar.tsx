@@ -1,4 +1,6 @@
-import { FileText, Minus, Monitor, Plus, Printer } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { FileText, Minus, Monitor, Plus, Printer, X } from "lucide-react";
 import { printPage, setPage, usePage, type Orientation } from "../lib/printing";
 import {
   setZoom,
@@ -10,7 +12,7 @@ import {
   ZOOM_MIN,
   ZOOM_STEPS,
 } from "../lib/zoom";
-import { useStatusInfo } from "../lib/statusInfo";
+import { useStatusInfo, type StatusInfo } from "../lib/statusInfo";
 
 /**
  * The status bar at the bottom of the window, as in Office: version on the left, then a page's
@@ -29,11 +31,7 @@ export function StatusBar({ version }: { version: string }) {
       <span className="statusbar-version" title="Programversion">
         PPM version {version}
       </span>
-      {info && (
-        <span className="statusbar-info" role="status" title="Antal posteringer, der vises, ud af alle, der passer til perioden og søgningen">
-          {info}
-        </span>
-      )}
+      {info && <StatusInfoArea info={info} />}
       <div className="statusbar-tools">
         <div className="statusbar-group" role="group" aria-label="Visning">
           <button
@@ -120,5 +118,72 @@ export function StatusBar({ version }: { version: string }) {
         </div>
       </div>
     </footer>
+  );
+}
+
+/**
+ * A page's info in the status bar. With a menu it is a button that opens the menu above the
+ * status bar (wish 13.12.2026: click "Viser X af Y posteringer" to change the list's limit).
+ * Escape, the close button or a click outside closes it.
+ */
+function StatusInfoArea({ info }: { info: StatusInfo }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const Menu = info.menu;
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!box.current?.contains(t) && !menu.current?.contains(t)) setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDown);
+    };
+  }, [open]);
+  if (!Menu) {
+    return (
+      <span className="statusbar-info" role="status">
+        {info.text}
+      </span>
+    );
+  }
+  const title = info.menuTitle ?? "Indstillinger";
+  return (
+    <div className="statusbar-info" ref={box}>
+      <button
+        type="button"
+        className="statusbar-info-button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        title={`${title}: klik for at ændre`}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span role="status">{info.text}</span>
+      </button>
+      {/* In a portal, so the status bar's compact button styles don't reach the menu. */}
+      {open &&
+        createPortal(
+          <div className="statusbar-menu" role="dialog" aria-label={title} ref={menu}>
+            <button
+              type="button"
+              className="statusbar-menu-close"
+              aria-label="Luk"
+              title="Luk (Escape)"
+              onClick={() => setOpen(false)}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+            <Menu />
+          </div>,
+          document.body,
+        )}
+    </div>
   );
 }

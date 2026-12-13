@@ -98,6 +98,7 @@ import { HBar, MultiLineChart, Sparkline, monthShort } from "../components/chart
 import { ArchiveButton } from "../components/ArchiveButton";
 import { DetailPanel } from "../components/DetailPanel";
 import { TableToolbar } from "../components/TableToolbar";
+import { TransactionLimitPanel } from "../components/TransactionLimitPanel";
 import { Archive } from "lucide-react";
 import { Pensions, Testaments } from "./FinancePension";
 import { askConfirm } from "../components/Confirm";
@@ -201,7 +202,9 @@ function Transactions() {
     queryFn: () => countTransactions(session.archive.db, { text: text || undefined, from, to, excludeMonths }),
     enabled: reconQ.isSuccess,
   });
-  usePublishStatusInfo(list.data ? transactionCountText(list.data.length, countQ.data) : null);
+  usePublishStatusInfo(
+    list.data ? { text: transactionCountText(list.data.length, countQ.data), menu: TransactionLimitPanel, menuTitle: "Indstillinger for posteringer" } : null,
+  );
   const partiesQ = useQuery({ queryKey: ["bank_transaction", "parties"], queryFn: () => transactionParties(session.archive.db) });
   const itemsQ = useQuery({ queryKey: ["bank_transaction", "items"], queryFn: () => transactionItems(session.archive.db) });
   const partiesOf = (t: Row) => partiesQ.data?.get(String(t.id));
