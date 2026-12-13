@@ -1,6 +1,16 @@
 # Status (branch `claude/app`)
 
-Opdateret: 09.12.2026, version 0.15.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 13.12.2026, version 0.16.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+
+## Kolonnefiltre søger i alle posteringer (ønske 13.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Et kolonnefilter finder alle posteringer i perioden, ikke kun dem under loftet | Opfyldt **[T]** | `listTransactions({ columns })` (core), `transactionQueryFilters` i `lib/transactionFilters.ts`, `Transactions` i `Finance.tsx`; `finance.test.ts` ("column filters run in the query …"), `rendered.test.tsx` ("column filters search every transaction …") |
+| Filterlisterne viser alle periodens værdier (fx alle debitorer) | Opfyldt **[T]** | `transactionColumnValues` (core), `ColumnDef.options` i `columnFilter.ts`; `finance.test.ts`, `columnFilter.test.ts`, `rendered.test.tsx` |
+| Indstilling til at slå det fra (standard til) | Opfyldt **[T]** | `getFilterAllTransactions`/`setFilterAllTransactions` (core), `TransactionLimitPanel.tsx`; `finance.test.ts`, `rendered.test.tsx` |
+
+- Afvigelser og fortolkninger: AFVIGELSER F76. Ingen migration.
 
 ## Antal posteringer i statuslinjen (ønske 13.12.2026)
 
@@ -387,7 +397,7 @@ PPM kan bruges fra iPhone som en app på hjemmeskærmen, når telefonen er på s
 - **HTTPS med egen CA:** computeren laver sin egen lille certifikatudsteder (node-forge 1.4.3, BSD-3-Clause) og et servercertifikat for sine LAN-adresser (SHA-256, RSA 2048, SAN, serverAuth, 800 dage, som iOS kræver). CA'en installeres én gang på iPhone via en QR-kode og en vejledningsside på en HTTP-port, der kun udleverer CA'en. Nøglerne ligger i appens konfigurationsmappe (`ppm/mobile`), ikke i arkivet. Et nyt servercertifikat laves, når IP-adressen skifter; CA'en bevares.
 - **Parring:** en 6-tegns kode (gyldig 10 minutter, annulleres efter 5 forkerte forsøg) giver telefonen en nøgle. Kun SHA-256-hashes gemmes (`mobile.pairing`, `mobile.devices`). Telefonen handler som den bruger, der lavede koden; parrede telefoner kan fjernes.
 - **Mobilappen** (React, 64 KB gzip, `apps/desktop/mobile`, bygges til `resources/mobile`): Overblik (forfaldne og kommende opgaver med *udført*, udløber snart, dagens og morgendagens ret, udlånt med *afleveret*), Kalender (dagsliste), Mad (ugens madplan og indkøbsliste med afkrydsning), Ting (genstande med fotos, fakta og bilag), Søg, og kameraknap til kvitteringer og fotos (lander i Dokumenter eller på genstanden). Fuld skærm fra hjemmeskærmen, iOS-ikon, mørk tilstand, safe areas.
-- **Billeder ved ny genstand og ret personer (0.16.0, F76):** *Ny genstand* kan tage billeder (kamera eller fotobibliotek), som sendes til genstanden, når den er oprettet. Personer uden for husstanden kan rettes (navn, relation, noter) fra *Folk*. Tests: `gifts.test.ts` (`updateOutsidePerson`), `mobile.test.ts` i mcp-server (PATCH, husstanden afvises) og `e2e/mobile.ts` (15/15, bl.a. *Person rettet fra telefonen* og *Ny genstand oprettet med billede*).
+- **Billeder ved ny genstand og ret personer (0.17.0, F77):** *Ny genstand* kan tage billeder (kamera eller fotobibliotek), som sendes til genstanden, når den er oprettet. Personer uden for husstanden kan rettes (navn, relation, noter) fra *Folk*. Tests: `gifts.test.ts` (`updateOutsidePerson`), `mobile.test.ts` i mcp-server (PATCH, husstanden afvises) og `e2e/mobile.ts` (15/15, bl.a. *Person rettet fra telefonen* og *Ny genstand oprettet med billede*).
 - **Privatliv:** helbred vises ikke på telefonen (kalender, opgaver, søgning), og dokumenter koblet til helbredsdata kan ikke hentes.
 - **Tests:** `mobile.test.ts` i core (parring, nøgler, LAN-adresser), `mobile.test.ts` i mcp-server (rigtig HTTPS mod demoarkivet: certifikatets egenskaber, parring, overblik, udført, kalender, indkøb, madplan, søgning, upload, helbredsspærring, HTTP-porten), `rendered.test.tsx` (Indstillinger → Mobil). E2E: `e2e/mobile.ts` (iPhone-visning i Chromium mod rigtig server, 9/9) og `e2e/mobile-desktop.mjs` (den rigtige app starter og stopper serveren, 6/6). Selve iPhone (Safari, certifikatinstallation, hjemmeskærm) er **ikke** afprøvet; det kræver en rigtig iPhone.
 

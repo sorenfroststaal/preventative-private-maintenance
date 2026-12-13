@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { PersonPicker } from "../components/PersonPicker";
 import { Link, useSearchParams } from "react-router-dom";
 import { DocumentsTab } from "../components/DetailTabs";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   acceptCategorySuggestions,
   partiesLabel,
@@ -71,6 +71,8 @@ import {
   setTransactionsCategory,
   setTransactionNote,
   getTransactionLimit,
+  getFilterAllTransactions,
+  transactionColumnValues,
   countTransactions,
   reconcilePeriod,
   reconciledMonths,
@@ -83,6 +85,8 @@ import {
   type ParseResult,
   type Row,
 } from "@ppm/core";
+import { anyActive, type ColumnFilter } from "../lib/columnFilter";
+import { transactionQueryFilters } from "../lib/transactionFilters";
 import { errorText, useSession } from "../app/session";
 import { pickFiles } from "../platform/tauri";
 import { EntityForm, RefSelect } from "../components/EntityForm";
@@ -182,20 +186,42 @@ function Transactions() {
   /** The most transactions the list fetches, set under Indstillinger (null = no limit). */
   const limitQ = useQuery({ queryKey: ["setting", "finance.transaction_limit"], queryFn: () => getTransactionLimit(session.archive.db) });
   const limit = limitQ.data;
+  /** Column filters search every transaction in the period, not only the rows under the limit (wish 13.12.2026). */
+  const filterAllQ = useQuery({ queryKey: ["setting", "finance.filter_all_transactions"], queryFn: () => getFilterAllTransactions(session.archive.db) });
+  const filterAll = filterAllQ.data ?? true;
+  // The table owns its column filters and is made from the fetched rows, so the query reads them from the last render.
+  const [colFilters, setColFilters] = useState<Record<string, ColumnFilter>>({});
+  const columnFiltering = filterAll && anyActive({ sort: null, filters: colFilters });
+  const catPaths = categoryPathMap((cats.data ?? []).map((c) => ({ id: String(c.id), name: String(c.name), parent_id: c.parent_id ? String(c.parent_id) : null })));
+  const catIdsByPath = new Map<string, string[]>();
+  for (const [id, path] of catPaths) catIdsByPath.set(path, [...(catIdsByPath.get(path) ?? []), id]);
+  const queryFilters = columnFiltering ? transactionQueryFilters(colFilters, catIdsByPath) : undefined;
   /** Reconciled months in the period (wish 09.12.2026): shown as frozen totals instead of every transaction. */
   const reconQ = useQuery({ queryKey: ["bank_transaction", "reconciled", from ?? "", to ?? ""], queryFn: () => reconciledMonths(session.archive.db, { from, to }) });
   const [showReconciledRows, setShowReconciledRows] = useState<boolean | null>(null);
   // With no limit the real transactions are cheap enough, so they replace the totals by default.
   const expandReconciled = showReconciledRows ?? limit === null;
-  const useTotals = !expandReconciled && !text;
+  const useTotals = !expandReconciled && !text && !columnFiltering;
   const totalsMonths = useTotals ? (reconQ.data ?? []) : [];
   const excludeMonths = totalsMonths.map((m) => m.month);
+  // While a column filter is on, every matching transaction is fetched (the database applies what it can),
+  // so the filters see all of them; the limit then only caps how many rows are drawn.
   const list = useQuery({
-    queryKey: ["bank_transaction", text, from ?? "", to ?? "", limit ?? "all", excludeMonths],
-    queryFn: () => listTransactions(session.archive.db, { text: text || undefined, from, to, limit: limit ?? null, excludeMonths }),
-    enabled: limitQ.isSuccess && reconQ.isSuccess,
+    queryKey: ["bank_transaction", text, from ?? "", to ?? "", columnFiltering ? "filtered" : (limit ?? "all"), excludeMonths, queryFilters ?? null],
+    queryFn: () =>
+      listTransactions(session.archive.db, { text: text || undefined, from, to, limit: columnFiltering ? null : (limit ?? null), excludeMonths, columns: queryFilters }),
+    enabled: limitQ.isSuccess && reconQ.isSuccess && filterAllQ.isSuccess,
+    // A new filter narrows the rows shown at once while the full fetch runs.
+    placeholderData: keepPreviousData,
   });
-  const capped = limit != null && (list.data?.length ?? 0) >= limit;
+  const capped = !columnFiltering && limit != null && (list.data?.length ?? 0) >= limit;
+  /** Every value of the filterable columns in the period, for the checklists while the list is capped. */
+  const valuesQ = useQuery({
+    queryKey: ["bank_transaction", "column-values", from ?? "", to ?? ""],
+    queryFn: () => transactionColumnValues(session.archive.db, { from, to }),
+    enabled: filterAll && (capped || totalsMonths.length > 0),
+  });
+  const allValues = filterAll && (capped || totalsMonths.length > 0) ? valuesQ.data : undefined;
   // "Viser X af Y posteringer" in the status bar (wish 13.12.2026), so the user can judge the limit.
   const countQ = useQuery({
     queryKey: ["bank_transaction", "count", text, from ?? "", to ?? "", excludeMonths],
@@ -245,7 +271,6 @@ function Transactions() {
     onError: (e) => toast(errorText(e), "error"),
   });
   const catById = new Map((cats.data ?? []).map((c) => [String(c.id), c]));
-  const catPaths = categoryPathMap((cats.data ?? []).map((c) => ({ id: String(c.id), name: String(c.name), parent_id: c.parent_id ? String(c.parent_id) : null })));
   const catLabel = (id: unknown) => (id ? (catPaths.get(String(id)) ?? null) : null);
   /** Udgift/Indtægt/Overførsel: the category's kind, or the sign when there is no category. */
   const typeOf = (t: Row): "expense" | "income" | "transfer" => {
@@ -256,14 +281,14 @@ function Transactions() {
   const catOptions = [...(cats.data ?? [])].map((c) => ({ id: String(c.id), kind: String(c.kind), label: catLabel(c.id)! })).sort((x, y) => x.label.localeCompare(y.label, "da"));
   // Sort and filter in every column header, the same way as in all other tables (Excel-style).
   const txColumns: ColumnDef<Row>[] = [
-    { key: "date", label: "Dato", type: "date", text: (t) => formatDate(t.booking_date as string), value: (t) => String(t.booking_date) },
+    { key: "date", label: "Dato", type: "date", text: (t) => formatDate(t.booking_date as string), value: (t) => String(t.booking_date), options: allValues?.years },
     { key: "text", label: "Tekst", text: (t) => String(t.text ?? "") },
-    { key: "account", label: "Konto", text: (t) => String(t.account_name ?? "") },
+    { key: "account", label: "Konto", text: (t) => String(t.account_name ?? ""), options: allValues?.accounts },
     { key: "type", label: "Type", text: (t) => TX_TYPE_LABEL[typeOf(t)] },
     { key: "amount", label: "Beløb", type: "number", num: true, text: (t) => formatMoney(t.amount_minor as number), value: (t) => Number(t.amount_minor) },
-    { key: "category", label: "Kategori", text: (t) => catLabel(t.category_id) ?? "" },
+    { key: "category", label: "Kategori", text: (t) => catLabel(t.category_id) ?? "", options: allValues?.categoryIds.map((id) => catLabel(id) ?? "") },
     // One counterparty column (ønske 09.12.2026): the creditor, or an older debtor (migration 0026).
-    { key: "counterparty", label: "Debitor/Kreditor", text: (t) => shownCounterpartyName(t) },
+    { key: "counterparty", label: "Debitor/Kreditor", text: (t) => shownCounterpartyName(t), options: allValues?.counterparties },
     {
       key: "persons",
       label: "Personer",
@@ -272,20 +297,29 @@ function Transactions() {
         const p = partiesOf(t);
         return p ? [...(p.household ? [p.household.name] : []), ...p.persons.map((x) => x.name)] : [];
       },
+      options: allValues?.persons,
     },
     {
       key: "item",
       label: "Komponent",
       text: (t) => itemLabel(t),
       group: (t) => (itemsQ.data?.get(String(t.id)) ?? []).map((i) => i.label),
+      options: allValues?.items,
     },
     { key: "note", label: "Note", text: (t) => String(t.note ?? "") },
   ];
   const table = useColumnTable(list.data ?? [], txColumns, { id: "transactions", sort: { key: "date", dir: -1 } });
-  const rows = table.rows;
-  const sum = rows.reduce((a, t) => a + Number(t.amount_minor), 0);
-  const income = rows.filter((t) => typeOf(t) === "income").reduce((a, t) => a + Number(t.amount_minor), 0);
-  const expense = rows.filter((t) => typeOf(t) === "expense").reduce((a, t) => a + Number(t.amount_minor), 0);
+  const filtersKey = JSON.stringify(table.state.filters);
+  useEffect(() => {
+    setColFilters(JSON.parse(filtersKey) as Record<string, ColumnFilter>);
+  }, [filtersKey]);
+  /** Every row that passes the filters counts in the totals; only the first ones under the limit are drawn. */
+  const matched = table.rows;
+  const drawCapped = columnFiltering && limit != null && matched.length > limit;
+  const rows = drawCapped ? matched.slice(0, limit) : matched;
+  const sum = matched.reduce((a, t) => a + Number(t.amount_minor), 0);
+  const income = matched.filter((t) => typeOf(t) === "income").reduce((a, t) => a + Number(t.amount_minor), 0);
+  const expense = matched.filter((t) => typeOf(t) === "expense").reduce((a, t) => a + Number(t.amount_minor), 0);
   const filtering = Boolean(table.filtering);
   const choose = useRowSelection(rows.map((t) => ({ id: String(t.id), name: String(t.text ?? "") })));
   /** A category picked in a row's dropdown: with other rows chosen, ask whether to change only this one. */
@@ -386,7 +420,7 @@ function Transactions() {
         anyReconciled={(reconQ.data ?? []).length > 0}
         showRows={expandReconciled}
         onShowRows={setShowReconciledRows}
-        filtered={Boolean(text)}
+        filtered={Boolean(text) || columnFiltering}
       />
       <SelectionBar count={choose.ids.length} noun="posteringer" onClear={choose.clear}>
         <label className="inline-label">
@@ -477,7 +511,7 @@ function Transactions() {
             <td />
             {table.foot(
               <>
-                I alt ({rows.length})
+                I alt ({matched.length})
                 {(income !== 0 || expense !== 0) && (
                   <span className="small muted">
                     {" "}
@@ -490,6 +524,11 @@ function Transactions() {
           </tr>
         </tfoot>
       </table>
+      {drawCapped && (
+        <p className="small muted">
+          {matched.length.toLocaleString("da-DK")} posteringer passer til filtrene. Viser de første {limit.toLocaleString("da-DK")}; totalen gælder dem alle.
+        </p>
+      )}
       {capped && (
         <p className="small muted">
           Viser kun de seneste {limit.toLocaleString("da-DK")} posteringer. Vælg en kortere periode, eller hæv loftet under{" "}

@@ -28,6 +28,12 @@ export interface ColumnDef<T> {
   menu?: boolean;
   /** The first click on a sort in this column is descending in the default sort (amounts, dates). */
   descFirst?: boolean;
+  /**
+   * More checklist entries than the rows hold ("" = blank), e.g. every value in the database when the
+   * rows are only the newest under a limit. Used while no other column is filtered, so the checklist
+   * still only lists what the other filters leave.
+   */
+  options?: string[];
 }
 
 export interface ColumnFilter {
@@ -142,6 +148,8 @@ export function checklist<T>(rows: T[], col: ColumnDef<T>, columns: ColumnDef<T>
     if (!passes(r, columns, filters, col.key)) continue;
     for (const g of groupsOf(col, r)) if (!seen.has(g)) seen.set(g, g === "" ? null : byValue ? (col.value ?? col.text)(r) : g);
   }
+  const othersFiltered = columns.some((c) => c.key !== col.key && isActive(filters[c.key]));
+  if (!othersFiltered) for (const v of col.options ?? []) if (!seen.has(v)) seen.set(v, v === "" ? null : v);
   for (const v of filters[col.key]?.values ?? []) if (!seen.has(v)) seen.set(v, v === "" ? null : v);
   const dir = col.type === "date" ? -1 : 1;
   return [...seen.entries()]

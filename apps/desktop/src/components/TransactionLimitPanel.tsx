@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DEFAULT_TRANSACTION_LIMIT, getTransactionLimit, setTransactionLimit } from "@ppm/core";
+import { DEFAULT_TRANSACTION_LIMIT, getFilterAllTransactions, getTransactionLimit, setFilterAllTransactions, setTransactionLimit } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { useToast } from "../layout/Shell";
 
@@ -15,7 +15,17 @@ export function TransactionLimitPanel() {
   const qc = useQueryClient();
   const toast = useToast();
   const q = useQuery({ queryKey: ["setting", "finance.transaction_limit"], queryFn: () => getTransactionLimit(session.archive.db) });
+  const allQ = useQuery({ queryKey: ["setting", "finance.filter_all_transactions"], queryFn: () => getFilterAllTransactions(session.archive.db) });
   const [draft, setDraft] = useState<string | null>(null);
+  const saveFilterAll = async (on: boolean) => {
+    try {
+      await setFilterAllTransactions(session.ctx(), on);
+      await qc.invalidateQueries({ queryKey: ["setting"] });
+      toast("Gemt");
+    } catch (e) {
+      toast(errorText(e), "error");
+    }
+  };
   const save = async (limit: number | null) => {
     try {
       await setTransactionLimit(session.ctx(), limit);
@@ -52,6 +62,12 @@ export function TransactionLimitPanel() {
           </button>
         </div>
       )}
+      <label className="inline">
+        <input type="checkbox" checked={allQ.data ?? true} disabled={ro || allQ.data === undefined} onChange={(e) => void saveFilterAll(e.target.checked)} /> Kolonnefiltre søger i alle posteringer
+      </label>
+      <p className="small muted">
+        Et filter i en kolonne (fx én debitor) finder alle posteringer i perioden, ikke kun dem under loftet, og listerne i filtrene viser alle værdier. Med mange posteringer kan et filter tage lidt længere tid. Slå det fra, hvis filtrene kun skal virke på de hentede posteringer.
+      </p>
     </div>
   );
 }
