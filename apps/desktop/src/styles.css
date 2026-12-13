@@ -266,8 +266,14 @@ ul.plain + :is(button, .row),
 }
 /* Labels carry a bottom margin; give bare buttons in the same row
    the same margin, so they line up with the inputs instead of hanging below. */
-.row:has(> label) > button {
+.row:has(> label:not(.inline-label)) > button {
   margin-bottom: 0.7rem;
+}
+/* A row whose labels all sit beside their field (Økonomi › Posteringer: Periode, Fra, Til) has no
+   label margin to match: center everything on one line, so "Ny postering" and "Nulstil filtre"
+   no longer hang above the fields (wish 13.12.2026). */
+.row:has(> .inline-label):not(:has(> label:not(.inline-label))) {
+  align-items: center;
 }
 .grid2 {
   display: grid;
@@ -2692,6 +2698,44 @@ body.col-resizing * {
 .statusbar-version {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.statusbar-info {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.statusbar .statusbar-info-button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+.statusbar .statusbar-info-button:hover,
+.statusbar .statusbar-info-button[aria-expanded="true"] {
+  color: var(--text);
+  border-color: var(--border);
+}
+/* The menu opens above the status bar, at its left edge (wish 13.12.2026). */
+.statusbar-menu {
+  position: fixed;
+  left: 1rem;
+  bottom: calc(var(--statusbar-h) + 0.4rem);
+  z-index: 6;
+  width: min(26rem, calc(100vw - 2rem));
+}
+.statusbar-menu > .panel {
+  margin: 0;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
+}
+.statusbar-menu-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.2rem;
+  line-height: 0;
+  background: transparent;
+  border-color: transparent;
 }
 .statusbar-tools {
   display: flex;

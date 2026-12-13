@@ -71,6 +71,7 @@ import {
   setTransactionsCategory,
   setTransactionNote,
   getTransactionLimit,
+  countTransactions,
   reconcilePeriod,
   reconciledMonths,
   unreconcilePeriod,
@@ -89,6 +90,7 @@ import { Empty, includesText, Modal, rowProps, SearchBox, Tabs } from "../compon
 import { SelectionBar, useRowSelection } from "../components/Selection";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { formatDate, formatMoney, MONTH_NAMES } from "../lib/format";
+import { transactionCountText, usePublishStatusInfo } from "../lib/statusInfo";
 import { optionLabel, PERIODS } from "../lib/entityFields";
 import { useToast } from "../layout/Shell";
 import { IconButton, PageHeader, PriorityDots, StatusBadge, NewButton } from "../components/visual";
@@ -96,6 +98,7 @@ import { HBar, MultiLineChart, Sparkline, monthShort } from "../components/chart
 import { ArchiveButton } from "../components/ArchiveButton";
 import { DetailPanel } from "../components/DetailPanel";
 import { TableToolbar } from "../components/TableToolbar";
+import { TransactionLimitPanel } from "../components/TransactionLimitPanel";
 import { Archive } from "lucide-react";
 import { Pensions, Testaments } from "./FinancePension";
 import { askConfirm } from "../components/Confirm";
@@ -193,6 +196,15 @@ function Transactions() {
     enabled: limitQ.isSuccess && reconQ.isSuccess,
   });
   const capped = limit != null && (list.data?.length ?? 0) >= limit;
+  // "Viser X af Y posteringer" in the status bar (wish 13.12.2026), so the user can judge the limit.
+  const countQ = useQuery({
+    queryKey: ["bank_transaction", "count", text, from ?? "", to ?? "", excludeMonths],
+    queryFn: () => countTransactions(session.archive.db, { text: text || undefined, from, to, excludeMonths }),
+    enabled: reconQ.isSuccess,
+  });
+  usePublishStatusInfo(
+    list.data ? { text: transactionCountText(list.data.length, countQ.data), menu: TransactionLimitPanel, menuTitle: "Indstillinger for posteringer" } : null,
+  );
   const partiesQ = useQuery({ queryKey: ["bank_transaction", "parties"], queryFn: () => transactionParties(session.archive.db) });
   const itemsQ = useQuery({ queryKey: ["bank_transaction", "items"], queryFn: () => transactionItems(session.archive.db) });
   const partiesOf = (t: Row) => partiesQ.data?.get(String(t.id));
