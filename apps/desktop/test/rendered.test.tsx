@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   addDays,
+  addMonths,
   createArchive,
   createEntity,
   setTransactionsItem,
@@ -3045,6 +3046,67 @@ describe("phase 2b.9 – rendered components", () => {
     fireEvent.click(within(await screen.findByRole("table", { name: "Afstemte måneder" })).getAllByRole("button", { name: "Fjern afstemning" })[0]!);
     await waitFor(() => expect(screen.queryByRole("table", { name: "Afstemte måneder" })).toBeNull());
     expect(await screen.findByText("Recon-tx 1")).toBeInTheDocument();
+  });
+  it("posteringer: column filters search every transaction in the period, not only those under the limit, unless turned off (13.12.2026)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const acc = await createEntity(ctx, "account", { name: "Filterkonto" });
+    const shop = await createEntity(ctx, "contact", { name: "Filter-Butik", kind: "shop" });
+    const today = env.clock.today();
+    // The list's default period is the last 12 months; Filter-tx 3 is on its first day, the oldest of all.
+    const first = addDays(addMonths(today, -12), 1);
+    for (const i of [1, 2, 3])
+      await createEntity(ctx, "bank_transaction", {
+        account_id: String(acc.id),
+        booking_date: i === 3 ? first : addDays(today, -10 * i),
+        text: `Filter-tx ${i}`,
+        amount_minor: -1000 * i,
+        dedupe_hash: `filtertx${i}`,
+        // Only the oldest has the shop, and the limit (one less than the period holds) never fetches it.
+        ...(i === 3 ? { creditor_contact_id: String(shop.id) } : {}),
+      });
+    const [inPeriod] = await archive.db.select<{ n: number }>("SELECT COUNT(*) AS n FROM bank_transaction WHERE booking_date BETWEEN ? AND ?", [first, today]);
+    await setSetting(ctx, "finance.transaction_limit", inPeriod!.n - 1);
+
+    renderAt("/okonomi?tab=tx");
+    await settle("Økonomi");
+    const table = await screen.findByRole("table", { name: "Posteringer" });
+    expect(await within(table).findByText("Filter-tx 1")).toBeInTheDocument();
+    expect(within(table).queryByText("Filter-tx 3")).toBeNull();
+    // The checklist lists every counterparty in the period, and picking one finds the old transaction.
+    await waitFor(() => expect(checklistOf(table, "Debitor/Kreditor")).toContain("Filter-Butik"));
+    checkOnly(table, "Debitor/Kreditor", ["Filter-Butik"]);
+    expect(await within(table).findByText("Filter-tx 3")).toBeInTheDocument();
+    expect(within(table).queryByText("Filter-tx 1")).toBeNull();
+    clearColumn(table, "Debitor/Kreditor");
+    cleanup();
+
+    // A text filter finds all three; only the limit's 2 are drawn, the total counts all of them.
+    await setSetting(ctx, "finance.transaction_limit", 2);
+    renderAt("/okonomi?tab=tx");
+    await settle("Økonomi");
+    const small = await screen.findByRole("table", { name: "Posteringer" });
+    await waitFor(() => expect(within(small).getAllByRole("row").length).toBeGreaterThan(2));
+    textFilter(small, "Tekst", "Filter-tx");
+    expect(await screen.findByText(/^3 posteringer passer til filtrene\. Viser de første 2/)).toBeInTheDocument();
+    expect(within(small).getByText(/I alt \(3\)/)).toBeInTheDocument();
+    cleanup();
+
+    renderAt("/indstillinger?tab=moduler");
+    await settle("Indstillinger");
+    const box = await screen.findByRole("checkbox", { name: "Kolonnefiltre søger i alle posteringer" });
+    expect(box).toBeChecked();
+    fireEvent.click(box);
+    await waitFor(async () => expect(await getSetting(archive.db, "finance.filter_all_transactions")).toBe(false));
+    cleanup();
+
+    await setSetting(ctx, "finance.transaction_limit", inPeriod!.n - 1);
+    renderAt("/okonomi?tab=tx");
+    await settle("Økonomi");
+    const again = await screen.findByRole("table", { name: "Posteringer" });
+    expect(await within(again).findByText("Filter-tx 1")).toBeInTheDocument();
+    expect(checklistOf(again, "Debitor/Kreditor")).not.toContain("Filter-Butik");
+    textFilter(again, "Tekst", "Filter-tx 3");
+    expect(await within(again).findByText("Ingen posteringer passer til filtrene.")).toBeInTheDocument();
   });
   it("multi-select: choose several items (checkbox and Shift-click), move them to a room, set a role and undo; drag a selection in the tree", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");

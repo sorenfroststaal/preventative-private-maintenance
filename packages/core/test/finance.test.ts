@@ -27,6 +27,12 @@ import {
   createUser,
   decodeBankFile,
   listTransactions,
+  transactionColumnValues,
+  type TransactionColumnFilter,
+  getFilterAllTransactions,
+  setFilterAllTransactions,
+  setTransactionsCounterparty,
+  setTransactionParties,
   monthFinance,
   parseBankDate,
   parseCsv,
@@ -233,6 +239,55 @@ describe("categories, learned rules, budget and recurring expenses", () => {
     await expect(setTransactionLimit(ctx, 2.5)).rejects.toBeInstanceOf(ValidationError);
     await setSetting(ctx, TRANSACTION_LIMIT_SETTING, "damaged");
     expect(await getTransactionLimit(archive.db)).toBe(DEFAULT_TRANSACTION_LIMIT);
+  });
+
+  it("column filters run in the query before the limit, and the checklist values cover every transaction (13.12.2026)", async () => {
+    const { env, archive } = await newArchive();
+    const ctx = ctxFor(env, archive);
+    const acc = String((await createEntity(ctx, "account", { name: "Lønkonto" })).id);
+    const other = String((await createEntity(ctx, "account", { name: "Budget" })).id);
+    const shop = String((await createEntity(ctx, "contact", { name: "Kolonne-Butik", kind: "shop" })).id);
+    const food = String((await createEntity(ctx, "category", { name: "Mad", kind: "expense" })).id);
+    const bo = String((await createEntity(ctx, "person", { name: "Bo" })).id);
+    const ids: string[] = [];
+    for (let i = 1; i <= 6; i++) {
+      const t = await createEntity(ctx, "bank_transaction", {
+        account_id: i === 6 ? other : acc,
+        booking_date: `${i === 1 ? "2025" : "2026"}-11-0${i}`,
+        text: `Kol ${i}`,
+        amount_minor: -100 * i,
+        dedupe_hash: `kol${i}`,
+        category_id: i <= 2 ? food : null,
+      });
+      ids.push(String(t.id));
+    }
+    // The oldest transaction is the only one with the shop and Bo; a limit of 2 would never fetch it.
+    await setTransactionsCounterparty(ctx, [ids[0]!], { kind: "contact", id: shop });
+    await setTransactionParties(ctx, ids[0]!, { personIds: [bo], householdId: null });
+    const texts = async (columns: TransactionColumnFilter | undefined) =>
+      (await listTransactions(archive.db, { limit: 2, columns })).map((t) => t.text);
+    expect(await texts(undefined)).toEqual(["Kol 6", "Kol 5"]);
+    expect(await texts({ counterparties: ["Kolonne-Butik"] })).toEqual(["Kol 1"]);
+    expect(await texts({ persons: ["Bo"] })).toEqual(["Kol 1"]);
+    expect(await texts({ years: ["2025"] })).toEqual(["Kol 1"]);
+    expect(await texts({ categoryIds: [food] })).toEqual(["Kol 2", "Kol 1"]);
+    expect(await texts({ categoryIds: [null], accounts: ["Lønkonto"] })).toEqual(["Kol 5", "Kol 4"]);
+    expect(await texts({ counterparties: [""], persons: [""], years: ["2026"] })).toEqual(["Kol 6", "Kol 5"]);
+    expect(await texts({ accounts: [] })).toEqual([]);
+
+    const values = await transactionColumnValues(archive.db, { from: "2025-01-01" });
+    expect(values.counterparties.sort()).toEqual(["", "Kolonne-Butik"]);
+    expect(values.persons.sort()).toEqual(["", "Bo"]);
+    expect(values.years.sort()).toEqual(["2025", "2026"]);
+    expect(values.accounts.sort()).toEqual(["Budget", "Lønkonto"]);
+    expect(values.categoryIds).toEqual(expect.arrayContaining([food, null]));
+    expect(values.items).toEqual([""]);
+    // The period limits the values too.
+    expect((await transactionColumnValues(archive.db, { from: "2026-01-01" })).counterparties).toEqual([""]);
+
+    expect(await getFilterAllTransactions(archive.db)).toBe(true);
+    await setFilterAllTransactions(ctx, false);
+    expect(await getFilterAllTransactions(archive.db)).toBe(false);
   });
 
   it("a note on a transaction is saved, searchable, audited and cleared when blank", async () => {

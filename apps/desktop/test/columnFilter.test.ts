@@ -51,6 +51,12 @@ describe("column sort and filter (Excel-style)", () => {
     expect(names(applyTable(rows, cols, { sort: null, filters: { date: { values: ["2026"] } } }))).toEqual(["Æbler", "Abonnement 9"]);
   });
 
+  it("adds a column's extra options (values beyond the rows) only while no other column is filtered", () => {
+    const withOptions = cols.map((c) => (c.key === "kind" ? { ...c, options: ["Hus", "Mad", ""] } : c));
+    const kind = withOptions[1]!;
+    expect(checklist(rows, kind, withOptions, {}).map((e) => e.value)).toEqual(["Bil", "Fast", "Hus", "Mad", ""]);
+    expect(checklist(rows, kind, withOptions, { name: { text: "abon" } }).map((e) => e.value)).toEqual(["Fast"]);
+  });
   it("uses Excel's wording for the sort commands", () => {
     expect(sortLabels()).toEqual(["Sortér fra A til Å", "Sortér fra Å til A"]);
     expect(sortLabels("number")[0]).toBe("Sortér fra mindste til største");

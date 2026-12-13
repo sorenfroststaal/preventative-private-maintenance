@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { MobilePanel } from "../components/MobilePanel";
 import { OnboardingDialog } from "../components/Onboarding";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AI_MODULE_LABELS, AI_MODULES, aiAccessLog, categoryRulesWithNames, createBackup, createUser, detectCloudFolder, foodSettings, getSetting, getTransactionLimit, setTransactionLimit, DEFAULT_TRANSACTION_LIMIT, isTempFolder, listEntities, listUsers, MEAL_LABELS, MEALS, personBirthText, readAiAccess, setPin, setSetting, updateEntity, type AiModule, type Meal } from "@ppm/core";
+import { AI_MODULE_LABELS, AI_MODULES, aiAccessLog, categoryRulesWithNames, createBackup, createUser, detectCloudFolder, foodSettings, getSetting, getTransactionLimit, setTransactionLimit, getFilterAllTransactions, setFilterAllTransactions, DEFAULT_TRANSACTION_LIMIT, isTempFolder, listEntities, listUsers, MEAL_LABELS, MEALS, personBirthText, readAiAccess, setPin, setSetting, updateEntity, type AiModule, type Meal } from "@ppm/core";
 import { claudeDesktopAdd, mcpInfo, mcpSelftest, openMcpBundle } from "../platform/tauri";
 import { errorText, useSession } from "../app/session";
 import { pickDirectory, pickFiles } from "../platform/tauri";
@@ -487,7 +487,17 @@ function TransactionLimitPanel() {
   const qc = useQueryClient();
   const toast = useToast();
   const q = useQuery({ queryKey: ["setting", "finance.transaction_limit"], queryFn: () => getTransactionLimit(session.archive.db) });
+  const allQ = useQuery({ queryKey: ["setting", "finance.filter_all_transactions"], queryFn: () => getFilterAllTransactions(session.archive.db) });
   const [draft, setDraft] = useState<string | null>(null);
+  const saveFilterAll = async (on: boolean) => {
+    try {
+      await setFilterAllTransactions(session.ctx(), on);
+      await qc.invalidateQueries({ queryKey: ["setting"] });
+      toast("Gemt");
+    } catch (e) {
+      toast(errorText(e), "error");
+    }
+  };
   const save = async (limit: number | null) => {
     try {
       await setTransactionLimit(session.ctx(), limit);
@@ -524,6 +534,12 @@ function TransactionLimitPanel() {
           </button>
         </div>
       )}
+      <label className="inline">
+        <input type="checkbox" checked={allQ.data ?? true} disabled={ro || allQ.data === undefined} onChange={(e) => void saveFilterAll(e.target.checked)} /> Kolonnefiltre søger i alle posteringer
+      </label>
+      <p className="small muted">
+        Et filter i en kolonne (fx én debitor) finder alle posteringer i perioden, ikke kun dem under loftet, og listerne i filtrene viser alle værdier. Med mange posteringer kan et filter tage lidt længere tid. Slå det fra, hvis filtrene kun skal virke på de hentede posteringer.
+      </p>
     </div>
   );
 }
