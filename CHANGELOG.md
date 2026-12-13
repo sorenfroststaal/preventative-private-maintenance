@@ -2,6 +2,10 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.15.0 – 13.12.2026
+
+- **Antal posteringer i statuslinjen:** når *Økonomi › Posteringer* er åben, viser statuslinjen nederst, hvor mange posteringer listen viser, og hvor mange der i alt passer til perioden og søgningen, fx *Viser 5.000 af 12.345 posteringer*. Så kan du se, om loftet under *Indstillinger* skal sættes op. Afstemte måneder, der vises som totaler, tælles ikke med.
+
 ## 0.14.0 – 09.12.2026
 
 - **Rullelister i posteringstabellen:** i *Økonomi › Posteringer* vælges Debitor/Kreditor, Personer og Komponent nu direkte i rækken, ligesom Kategori, i stedet for via understregede links og en dialog.

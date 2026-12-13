@@ -10,14 +10,17 @@ import {
   ZOOM_MIN,
   ZOOM_STEPS,
 } from "../lib/zoom";
+import { useStatusInfo } from "../lib/statusInfo";
 
 /**
- * The status bar at the bottom of the window, as in Office: version on the left; view
+ * The status bar at the bottom of the window, as in Office: version on the left, then a page's
+ * own info (e.g. "Viser X af Y posteringer"); view
  * (Normal/Sidelayout), orientation, print and zoom on the right.
  */
 export function StatusBar({ version }: { version: string }) {
   const zoom = useZoom();
   const page = usePage();
+  const info = useStatusInfo();
   const steps: number[] = ZOOM_STEPS.includes(zoom as (typeof ZOOM_STEPS)[number])
     ? [...ZOOM_STEPS]
     : [...ZOOM_STEPS, zoom].sort((a, b) => a - b);
@@ -26,6 +29,11 @@ export function StatusBar({ version }: { version: string }) {
       <span className="statusbar-version" title="Programversion">
         PPM version {version}
       </span>
+      {info && (
+        <span className="statusbar-info" role="status" title="Antal posteringer, der vises, ud af alle, der passer til perioden og søgningen">
+          {info}
+        </span>
+      )}
       <div className="statusbar-tools">
         <div className="statusbar-group" role="group" aria-label="Visning">
           <button

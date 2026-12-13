@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   archiveEntity,
+  countTransactions,
   loanSummary,
   budgetVsActual,
   afterDeduction,
@@ -229,6 +230,11 @@ describe("categories, learned rules, budget and recurring expenses", () => {
     await setTransactionLimit(ctx, null);
     expect(await getTransactionLimit(archive.db)).toBeNull();
     expect(await listTransactions(archive.db, { limit: null })).toHaveLength(3);
+    // The count ignores the limit but follows the other filters (status bar "Viser X af Y").
+    expect(await countTransactions(archive.db)).toBe(3);
+    expect(await countTransactions(archive.db, { from: "2026-11-02" })).toBe(2);
+    expect(await countTransactions(archive.db, { text: "Lim 1" })).toBe(1);
+    expect(await countTransactions(archive.db, { excludeMonths: ["2026-11"] })).toBe(0);
     await expect(setTransactionLimit(ctx, 0)).rejects.toBeInstanceOf(ValidationError);
     await expect(setTransactionLimit(ctx, 2.5)).rejects.toBeInstanceOf(ValidationError);
     await setSetting(ctx, TRANSACTION_LIMIT_SETTING, "damaged");

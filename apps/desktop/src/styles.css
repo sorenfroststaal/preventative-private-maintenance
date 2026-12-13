@@ -2693,6 +2693,11 @@ body.col-resizing * {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.statusbar-info {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .statusbar-tools {
   display: flex;
   align-items: center;
