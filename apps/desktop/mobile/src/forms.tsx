@@ -1,7 +1,9 @@
 /** Forms on the phone: items, gifts, lending and persons outside the household. Saved on the computer through core. */
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Camera, X } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
+import { uploadToItem } from "./upload";
 import { errorText, Field, formatKr, Header, parseKr } from "./ui";
 
 export interface Options {
@@ -74,6 +76,11 @@ export function ItemForm({
     complaint_until: str(item?.complaint_until),
     notes: str(item?.notes),
   });
+  // Pictures taken while creating the item; they are sent once the item exists.
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  /** Set when the item was saved but its pictures were not; the form then only offers to open the item. */
+  const [savedId, setSavedId] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: async () => {
       const price = parseKr(f.v.price!);
@@ -88,11 +95,24 @@ export function ItemForm({
         ...(isComponent ? { component_role: component_role || null, part_number, quantity: qty, stock_status: stock_status || null } : {}),
         ...(parent ? { parent_item_id: parent.id } : {}),
       };
-      return item ? api<{ id: string }>(`/api/items/${String(item.id)}`, { method: "PATCH", body }) : api<{ id: string }>("/api/items", { body });
+      const r = item ? await api<{ id: string }>(`/api/items/${String(item.id)}`, { method: "PATCH", body }) : await api<{ id: string }>("/api/items", { body });
+      let photoFailed: string | null = null;
+      if (photos.length) {
+        try {
+          await uploadToItem(String(r.id), photos, "photo");
+        } catch (e) {
+          photoFailed = errorText(e);
+        }
+      }
+      return { id: String(r.id), photoFailed };
     },
     onSuccess: async (r) => {
       await qc.invalidateQueries();
-      onDone(String(r.id));
+      if (r.photoFailed) {
+        // The item exists; saving again would make a second one. The pictures can be added on the item.
+        setSavedId(r.id);
+        setPhotoError(`Genstanden er oprettet, men billederne kom ikke med (${r.photoFailed}). Åbn genstanden, og tilføj dem med Tilføj billede.`);
+      } else onDone(r.id);
     },
   });
   const submit = (e: FormEvent) => {
@@ -107,6 +127,7 @@ export function ItemForm({
         <Field label="Navn">
           <input {...f.bind("name")} required autoFocus={!item} placeholder={parent ? "Fx Termistor" : "Fx Opvaskemaskine"} />
         </Field>
+        {!item && !savedId && <PhotoPicker files={photos} onChange={setPhotos} />}
         {(parent || Boolean(item?.parent_item_id)) && (
           <>
             <Field label="Rolle">
@@ -186,9 +207,73 @@ export function ItemForm({
         <Field label="Noter">
           <textarea rows={3} {...f.bind("notes")} />
         </Field>
-        <Actions busy={save.isPending} label={item ? "Gem ændringer" : "Opret genstand"} error={save.error} onCancel={onCancel} />
+        {photoError && (
+          <p className="banner error" role="alert">
+            {photoError}
+          </p>
+        )}
+        {savedId ? (
+          <button type="button" className="primary big" onClick={() => onDone(savedId)}>
+            Åbn genstanden
+          </button>
+        ) : (
+        <Actions busy={save.isPending} label={item ? "Gem ændringer" : photos.length ? `Opret genstand med ${photos.length === 1 ? "1 billede" : `${photos.length} billeder`}` : "Opret genstand"} error={save.error} onCancel={onCancel} />
+        )}
       </form>
     </>
+  );
+}
+
+/** A thumbnail of a picture that is not sent yet. */
+function Preview({ file, onRemove }: { file: File; onRemove(): void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const u = URL.createObjectURL(file);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  return (
+    <span className="pending-photo">
+      {url && file.type.startsWith("image/") ? <img src={url} alt="" /> : <span className="small muted">{file.name}</span>}
+      <button type="button" className="remove" onClick={onRemove} aria-label="Fjern billedet">
+        <X size={16} aria-hidden="true" />
+      </button>
+    </span>
+  );
+}
+
+/**
+ * Pictures for a new item. iOS offers "Tag billede" and "Fotobibliotek", because the input has no
+ * `capture` attribute; several can be added, one after the other.
+ */
+function PhotoPicker({ files, onChange }: { files: File[]; onChange(files: File[]): void }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="field">
+      <span>Billeder</span>
+      {files.length > 0 && (
+        <div className="pending-photos">
+          {files.map((f, n) => (
+            <Preview key={`${f.name}-${f.lastModified}-${n}`} file={f} onRemove={() => onChange(files.filter((_, i) => i !== n))} />
+          ))}
+        </div>
+      )}
+      <button type="button" className="pill big-pill" onClick={() => input.current?.click()}>
+        <Camera size={18} aria-hidden="true" /> {files.length ? "Tag et billede mere" : "Tag billede"}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          const picked = [...(e.target.files ?? [])];
+          e.target.value = "";
+          if (picked.length) onChange([...files, ...picked]);
+        }}
+      />
+    </div>
   );
 }
 
@@ -249,11 +334,19 @@ function PersonSelect({ value, onChange, label }: { value: string; onChange(id: 
   );
 }
 
-export function NewPersonForm({ onDone, onCancel }: { onDone(id: string): void; onCancel(): void }) {
+export interface PersonValue {
+  id: string;
+  name: string;
+  relation: string | null;
+  notes: string | null;
+}
+
+/** Creates a person outside the household, or edits one (`person`). */
+export function PersonForm({ person, onDone, onCancel }: { person?: PersonValue; onDone(id: string): void; onCancel(): void }) {
   const qc = useQueryClient();
-  const f = useForm({ name: "", relation: "" });
+  const f = useForm({ name: person?.name ?? "", relation: person?.relation ?? "", notes: person?.notes ?? "" });
   const save = useMutation({
-    mutationFn: () => api<{ id: string }>("/api/people", { body: f.v }),
+    mutationFn: () => (person ? api<{ id: string }>(`/api/people/${person.id}`, { method: "PATCH", body: f.v }) : api<{ id: string }>("/api/people", { body: f.v })),
     onSuccess: async (r) => {
       await qc.invalidateQueries();
       onDone(r.id);
@@ -261,7 +354,7 @@ export function NewPersonForm({ onDone, onCancel }: { onDone(id: string): void; 
   });
   return (
     <>
-      <Header title="Ny person" onBack={onCancel} backLabel="Annullér" />
+      <Header title={person ? "Ret person" : "Ny person"} onBack={onCancel} backLabel="Annullér" />
       <form
         className="card form"
         onSubmit={(e) => {
@@ -269,14 +362,17 @@ export function NewPersonForm({ onDone, onCancel }: { onDone(id: string): void; 
           save.mutate();
         }}
       >
-        <p className="small muted">Fx familie, venner eller naboer, som du låner ting ud til eller giver gaver. Personer i husstanden oprettes på computeren.</p>
+        {!person && <p className="small muted">Fx familie, venner eller naboer, som du låner ting ud til eller giver gaver. Personer i husstanden oprettes på computeren.</p>}
         <Field label="Navn">
-          <input {...f.bind("name")} required autoFocus />
+          <input {...f.bind("name")} required autoFocus={!person} />
         </Field>
         <Field label="Relation" hint="Fx mor, ven, nabo, kollega">
           <input {...f.bind("relation")} />
         </Field>
-        <Actions busy={save.isPending} label="Opret person" error={save.error} onCancel={onCancel} />
+        <Field label="Noter" hint="Fx tøjstørrelse, ønsker eller allergier">
+          <textarea rows={3} {...f.bind("notes")} />
+        </Field>
+        <Actions busy={save.isPending} label={person ? "Gem ændringer" : "Opret person"} error={save.error} onCancel={onCancel} />
       </form>
     </>
   );

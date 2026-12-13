@@ -1,8 +1,8 @@
 /** "Folk": the household and people outside it, with gifts and lending per person. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Gift, HandHelping, UserPlus } from "lucide-react";
+import { Gift, HandHelping, Pencil, UserPlus } from "lucide-react";
 import { api } from "./api";
-import type { GiftValue } from "./forms";
+import type { GiftValue, PersonValue } from "./forms";
 import { errorText, fmtDate, Header, kr } from "./ui";
 
 interface PersonRow {
@@ -77,12 +77,26 @@ export function PeopleScreen({ onOpen, onNew }: { onOpen(id: string): void; onNe
 }
 
 interface PersonDetailData {
-  person: { id: string; name: string; relation: string | null; household: 0 | 1 };
+  person: PersonValue & { household: 0 | 1 };
   gifts: GiftValue[];
   lendings: { id: string; thing: string; since: string; due: string | null; returned: string | null; overdue: boolean }[];
 }
 
-export function PersonDetail({ id, onBack, onGift, onEditGift, onLend }: { id: string; onBack(): void; onGift(): void; onEditGift(g: GiftValue): void; onLend(): void }) {
+export function PersonDetail({
+  id,
+  onBack,
+  onGift,
+  onEditGift,
+  onLend,
+  onEdit,
+}: {
+  id: string;
+  onBack(): void;
+  onGift(): void;
+  onEditGift(g: GiftValue): void;
+  onLend(): void;
+  onEdit(p: PersonValue): void;
+}) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["person", id], queryFn: () => api<PersonDetailData>(`/api/people/${id}`) });
   const ret = useMutation({
@@ -116,8 +130,16 @@ export function PersonDetail({ id, onBack, onGift, onEditGift, onLend }: { id: s
     );
   return (
     <>
-      <Header title={d?.person.name ?? ""} onBack={onBack} />
+      <Header title={d?.person.name ?? ""} onBack={onBack}>
+        {/* Persons in the household are edited on the computer. */}
+        {d && !d.person.household && (
+          <button className="text-btn" onClick={() => onEdit(d.person)}>
+            <Pencil size={17} aria-hidden="true" /> Ret
+          </button>
+        )}
+      </Header>
       {d?.person.relation && <p className="muted greeting">{d.person.relation}{d.person.household ? " · husstanden" : ""}</p>}
+      {d?.person.notes && <p className="card note">{d.person.notes}</p>}
       {q.error && <p className="banner error">{errorText(q.error)}</p>}
       <div className="action-row">
         <button className="pill big-pill" onClick={onGift}>

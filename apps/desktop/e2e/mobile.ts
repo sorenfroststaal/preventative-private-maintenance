@@ -33,7 +33,7 @@ step("Server klar", true, ready.addresses.join(", "));
 const archive = await openArchiveForAi(env, info.root);
 const { code } = await createPairingCode(makeCtx(env, archive.db, info.annaUserId, "ui"));
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Playwright is loaded with require
 let page: any;
 try {
@@ -120,13 +120,29 @@ try {
   await page.waitForTimeout(400);
   step("Gave registreret", (await archive.db.select<{ amount_minor: number }>("SELECT amount_minor FROM gift WHERE title = 'Brætspillet Eksempel'"))[0]?.amount_minor === 29995);
   await page.screenshot({ path: join(shots, "10-person.png") });
+  // Edit the person (outside the household) from the phone.
+  await page.getByRole("button", { name: "Ret", exact: true }).click();
+  await page.getByRole("heading", { name: "Ret person" }).waitFor();
+  await page.getByLabel("Relation").fill("nabo");
+  await page.getByLabel("Noter").fill("Str. L");
+  await page.screenshot({ path: join(shots, "10b-ret-person.png") });
+  await page.getByRole("button", { name: "Gem ændringer" }).click();
+  await page.getByText("Str. L").waitFor();
+  step("Person rettet fra telefonen", (await archive.db.select<{ relation: string }>("SELECT relation FROM person WHERE name = 'Karl Ven'"))[0]?.relation === "nabo");
   // New item from the Ting tab.
   await page.getByRole("button", { name: "Ting" }).click();
   await page.getByRole("button", { name: "Ny genstand" }).click();
   await page.getByLabel("Navn").fill("Mobil-boremaskine");
-  await page.getByRole("button", { name: "Opret genstand" }).click();
+  // Take a picture while creating it; it is sent once the item exists.
+  const newChooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Tag billede" }).click();
+  await (await newChooser).setFiles({ name: "IMG_0002.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });
+  await page.locator(".pending-photo img").waitFor();
+  await page.screenshot({ path: join(shots, "11a-ny-genstand-billede.png") });
+  await page.getByRole("button", { name: "Opret genstand med 1 billede" }).click();
   await page.getByRole("heading", { name: "Mobil-boremaskine" }).waitFor();
-  step("Ny genstand oprettet", true);
+  await page.locator("img.photo").first().waitFor();
+  step("Ny genstand oprettet med billede", (await archive.db.select<{ n: number }>("SELECT count(*) AS n FROM document_link dl JOIN item i ON i.id = dl.target_id WHERE i.name = 'Mobil-boremaskine' AND dl.role = 'photo'"))[0]!.n === 1);
   // Search from the overview.
   await page.getByRole("button", { name: "Overblik" }).click();
   await page.getByRole("button", { name: "Søg i alt" }).click();

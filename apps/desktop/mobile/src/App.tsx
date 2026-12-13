@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Camera, CircleCheck, House, ImagePlus, Pencil, Plus, Search, ShoppingBasket, Package, Users } from "lucide-react";
 import { api, ApiError, getToken, imageUrl, setToken } from "./api";
-import { GiftForm, ItemForm, LendForm, NewPersonForm, type GiftValue } from "./forms";
+import { GiftForm, ItemForm, LendForm, PersonForm, type GiftValue, type PersonValue } from "./forms";
+import { uploadToItem } from "./upload";
 import { PeopleScreen, PersonDetail } from "./people";
 import { Header } from "./ui";
 
@@ -12,7 +13,7 @@ type Screen =
   | { kind: "item"; id: string }
   | { kind: "itemForm"; id: string | null; item: Record<string, unknown> | null; parent?: { id: string; name: string; location_id: string | null } }
   | { kind: "person"; id: string }
-  | { kind: "personForm" }
+  | { kind: "personForm"; person?: PersonValue }
   | { kind: "giftForm"; personId?: string; gift?: GiftValue }
   | { kind: "lendForm"; itemId?: string; personId?: string }
   | { kind: "search" };
@@ -88,9 +89,10 @@ export function App() {
         onGift={() => push({ kind: "giftForm", personId: top.id })}
         onEditGift={(gift) => push({ kind: "giftForm", personId: top.id, gift })}
         onLend={() => push({ kind: "lendForm", personId: top.id })}
+        onEdit={(person) => push({ kind: "personForm", person })}
       />
     );
-  else if (top?.kind === "personForm") body = <NewPersonForm onCancel={back} onDone={(id) => replace({ kind: "person", id })} />;
+  else if (top?.kind === "personForm") body = <PersonForm person={top.person} onCancel={back} onDone={(id) => (top.person ? back() : replace({ kind: "person", id }))} />;
   else if (top?.kind === "giftForm") body = <GiftForm personId={top.personId} gift={top.gift} today={today} onCancel={back} onDone={back} />;
   else if (top?.kind === "lendForm") body = <LendForm itemId={top.itemId} personId={top.personId} today={today} onCancel={back} onDone={back} />;
   else if (top?.kind === "search") body = <SearchScreen onBack={back} onOpenItem={(id) => push({ kind: "item", id })} />;
@@ -716,14 +718,7 @@ function PhotoButton({ itemId }: { itemId: string }) {
   const [msg, setMsg] = useState<string | null>(null);
   const up = useMutation({
     mutationFn: async (files: File[]) => {
-      let saved = 0;
-      for (const [n, f] of files.entries()) {
-        const ext = (f.name.match(/\.\w+$/)?.[0] ?? (f.type === "image/png" ? ".png" : ".jpg")).toLowerCase();
-        const name = `${role === "receipt" ? "kvittering" : "foto"}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "")}-${n + 1}${ext}`;
-        await api(`/api/upload?name=${encodeURIComponent(name)}&item=${itemId}&role=${role}`, { raw: f });
-        saved++;
-      }
-      return saved;
+      return uploadToItem(itemId, files, role);
     },
     onSuccess: async (n) => {
       setMsg(n === 1 ? (role === "receipt" ? "Kvitteringen er gemt på genstanden." : "Billedet er gemt på genstanden.") : `${n} billeder er gemt på genstanden.`);
