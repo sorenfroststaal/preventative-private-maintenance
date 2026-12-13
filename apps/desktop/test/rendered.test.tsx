@@ -49,6 +49,7 @@ import {
   type Archive,
   type Env,
   type PublicUser,
+  setTransactionLimit,
 } from "@ppm/core";
 import { localDate } from "@ppm/core";
 import { checklistOf, checkOnly, clearColumn, sortColumn, textFilter } from "./columnMenu";
@@ -3107,6 +3108,37 @@ describe("phase 2b.9 – rendered components", () => {
     expect(checklistOf(again, "Debitor/Kreditor")).not.toContain("Filter-Butik");
     textFilter(again, "Tekst", "Filter-tx 3");
     expect(await within(again).findByText("Ingen posteringer passer til filtrene.")).toBeInTheDocument();
+    cleanup();
+    await setSetting(ctx, "finance.transaction_limit", 5000);
+    await setSetting(ctx, "finance.filter_all_transactions", true);
+  });
+  it("posteringer: the status bar shows how many transactions are shown out of how many (13.12.2026)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const acc = await createEntity(ctx, "account", { name: "Tællekonto" });
+    const day = env.clock.today();
+    for (const i of [1, 2, 3])
+      await createEntity(ctx, "bank_transaction", { account_id: String(acc.id), booking_date: day, text: `Tælle-tx ${i}`, amount_minor: -100, dedupe_hash: `taelle${i}` });
+    await setTransactionLimit(ctx, 2);
+    const { container } = renderAt("/okonomi?tab=tx");
+    await settle("Økonomi");
+    const bar = container.querySelector(".statusbar") as HTMLElement;
+    await waitFor(() => expect(within(bar).getByRole("status").textContent).toMatch(/^Viser 2 af \d+ posteringer$/));
+    const [, shown, total] = within(bar).getByRole("status").textContent!.match(/Viser (\d+) af (\d+)/)!;
+    expect(Number(shown)).toBe(2);
+    expect(Number(total)).toBeGreaterThanOrEqual(3);
+    // Clicking the count opens the list's settings above the status bar; raising the limit shows more.
+    fireEvent.click(within(bar).getByRole("button", { name: /Viser 2 af/ }));
+    const menu = await screen.findByRole("dialog", { name: "Indstillinger for posteringer" });
+    const field = within(menu).getByLabelText("Højst antal posteringer") as HTMLInputElement;
+    expect(field.value).toBe("2");
+    fireEvent.change(field, { target: { value: "3" } });
+    fireEvent.click(within(menu).getByRole("button", { name: "Gem" }));
+    await waitFor(() => expect(within(bar).getByRole("status").textContent).toMatch(/^Viser 3 af \d+ posteringer$|^Viser 3 posteringer$/));
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Indstillinger for posteringer" })).toBeNull());
+    cleanup();
+    await setTransactionLimit(ctx, 5000);
+    expect(document.querySelector(".statusbar-info")).toBeNull();
   });
   it("multi-select: choose several items (checkbox and Shift-click), move them to a room, set a role and undo; drag a selection in the tree", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");

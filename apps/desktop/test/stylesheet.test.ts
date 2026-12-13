@@ -24,6 +24,12 @@ describe("styles.css", () => {
     // A cell with display: flex loses its place in the row, so its border no longer lines up.
     expect(css).not.toMatch(/td(:first-child)?\s*\{[^}]*display:\s*flex/);
   });
+  it("lines up a filter row with inline labels: buttons get no label margin there (13.12.2026)", () => {
+    const css = readFileSync(join(__dirname, "../src/styles.css"), "utf8");
+    expect(css).toMatch(/\.row:has\(> label:not\(\.inline-label\)\) > button \{\s*margin-bottom: 0\.7rem;/);
+    expect(css).not.toMatch(/\.row:has\(> label\) > button/);
+    expect(css).toMatch(/\.row:has\(> \.inline-label\):not\(:has\(> label:not\(\.inline-label\)\)\) \{\s*align-items: center;/);
+  });
   it("keeps the status bar fixed at the bottom, 50 px high, and the page header out of the normal view", () => {
     const css = readFileSync(join(__dirname, "../src/styles.css"), "utf8");
     expect(css).toMatch(/--statusbar-h:\s*50px/);

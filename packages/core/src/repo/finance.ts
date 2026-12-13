@@ -531,21 +531,19 @@ function columnFilterSql(f: TransactionColumnFilter): { conds: string[]; params:
   return { conds, params };
 }
 
-export async function listTransactions(
-  db: DbAdapter,
-  f: {
-    accountId?: string;
-    from?: string;
-    to?: string;
-    categoryId?: string;
-    text?: string;
-    uncategorized?: boolean;
-    parties?: string[];
-    limit?: number | null;
-    excludeMonths?: string[];
-    columns?: TransactionColumnFilter;
-  } = {},
-): Promise<Row[]> {
+/** Filters shared by `listTransactions` and `countTransactions`. */
+export interface TransactionFilter {
+  accountId?: string;
+  from?: string;
+  to?: string;
+  categoryId?: string;
+  text?: string;
+  uncategorized?: boolean;
+  parties?: string[];
+  excludeMonths?: string[];
+}
+
+function transactionWhere(f: TransactionFilter): { where: string; params: SqlValue[] } {
   const conds: string[] = [];
   const params: SqlValue[] = [];
   const add = (cond: string, value?: SqlValue) => {
@@ -571,12 +569,31 @@ export async function listTransactions(
     conds.push("(t.text LIKE ? OR t.note LIKE ?)");
     params.push(`%${f.text}%`, `%${f.text}%`);
   }
+  return { where: conds.length ? `WHERE ${conds.join(" AND ")}` : "", params };
+}
+
+/**
+ * How many transactions match the filter, regardless of the list limit (wish 13.12.2026: the
+ * status bar shows "Viser X af Y posteringer", so the user can judge whether to raise the limit).
+ */
+export async function countTransactions(db: DbAdapter, f: TransactionFilter = {}): Promise<number> {
+  const { where, params } = transactionWhere(f);
+  const rows = await db.select<{ n: number }>(`SELECT COUNT(*) AS n FROM bank_transaction t ${where}`, params);
+  return Number(rows[0]?.n ?? 0);
+}
+
+export async function listTransactions(
+  db: DbAdapter,
+  f: TransactionFilter & { limit?: number | null; columns?: TransactionColumnFilter } = {},
+): Promise<Row[]> {
+  const base = transactionWhere(f);
+  let where = base.where;
+  const params = base.params;
   if (f.columns) {
     const col = columnFilterSql(f.columns);
-    conds.push(...col.conds);
+    if (col.conds.length) where = `${where ? `${where} AND` : "WHERE"} ${col.conds.join(" AND ")}`;
     params.push(...col.params);
   }
-  const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
   // `limit: null` means no limit (SQLite treats a negative LIMIT as none); the default stays 500.
   params.push(f.limit === null ? -1 : Math.max(1, Math.floor(f.limit ?? 500)));
   const rows = await db.select<Row>(

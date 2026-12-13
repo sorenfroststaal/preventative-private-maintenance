@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { act } from "react";
 import { StatusBar } from "../src/components/StatusBar";
+import { setStatusInfo, transactionCountText } from "../src/lib/statusInfo";
 import {
   _resetZoomForTests,
   clampZoom,
@@ -148,5 +150,22 @@ describe("Page layout and printing", () => {
     expect(css).toMatch(/zoom: var\(--ui-zoom, 1\)/);
     expect(printCss).toMatch(/\.print-header \{\s*display: flex;/);
     expect(css).toMatch(/html\[data-view="page"\] \.sheet \{\s*width: 210mm;/);
+  });
+});
+
+describe("page info in the status bar (13.12.2026)", () => {
+  it("formats the shown count out of the total", () => {
+    expect(transactionCountText(5000, 12345)).toBe("Viser 5.000 af 12.345 posteringer");
+    expect(transactionCountText(120, 120)).toBe("Viser 120 posteringer");
+    expect(transactionCountText(1, undefined)).toBe("Viser 1 postering");
+  });
+
+  it("shows the info a page publishes next to the version, and hides it again", () => {
+    render(<StatusBar version="1.2.3" />);
+    expect(screen.queryByRole("status")).toBeNull();
+    act(() => setStatusInfo("Viser 2 af 3 posteringer"));
+    expect(screen.getByRole("status")).toHaveTextContent("Viser 2 af 3 posteringer");
+    act(() => setStatusInfo(null));
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
