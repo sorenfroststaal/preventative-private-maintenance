@@ -1,6 +1,16 @@
 # Status (branch `claude/app`)
 
-Opdateret: 09.12.2026, version 0.15.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+Opdateret: 13.12.2026, version 0.16.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
+
+## Kolonnefiltre søger i alle posteringer (ønske 13.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Et kolonnefilter finder alle posteringer i perioden, ikke kun dem under loftet | Opfyldt **[T]** | `listTransactions({ columns })` (core), `transactionQueryFilters` i `lib/transactionFilters.ts`, `Transactions` i `Finance.tsx`; `finance.test.ts` ("column filters run in the query …"), `rendered.test.tsx` ("column filters search every transaction …") |
+| Filterlisterne viser alle periodens værdier (fx alle debitorer) | Opfyldt **[T]** | `transactionColumnValues` (core), `ColumnDef.options` i `columnFilter.ts`; `finance.test.ts`, `columnFilter.test.ts`, `rendered.test.tsx` |
+| Indstilling til at slå det fra (standard til) | Opfyldt **[T]** | `getFilterAllTransactions`/`setFilterAllTransactions` (core), `TransactionLimitPanel.tsx`; `finance.test.ts`, `rendered.test.tsx` |
+
+- Afvigelser og fortolkninger: AFVIGELSER F76. Ingen migration.
 
 ## Antal posteringer i statuslinjen (ønske 13.12.2026)
 

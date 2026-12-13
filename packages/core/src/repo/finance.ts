@@ -10,6 +10,7 @@ import { createEntity, mustGet, updateEntity, ValidationError, type Ctx } from "
 import { monthlyAverage } from "./modules";
 import { getSetting, setSetting } from "./settings";
 import { partySql } from "./transactionParties";
+import { transactionItems } from "./transactionItems";
 
 // ---------- Parsing primitives ----------
 
@@ -469,6 +470,67 @@ export function suggestPattern(text: string): string {
     .join(" ");
 }
 
+/**
+ * Column filters of Økonomi › Posteringer that are applied in the query, before the list limit (wish
+ * 13.12.2026), so a filter finds every transaction in the period and not only the rows fetched. Each list
+ * holds the ticked checklist entries as the column shows them; "" is a blank cell, and an empty list
+ * keeps nothing. A missing list does not filter.
+ */
+export interface TransactionColumnFilter {
+  /** Years of the booking date ("2026"). */
+  years?: string[];
+  /** Account names. */
+  accounts?: string[];
+  /** Category ids; null is a transaction without category. */
+  categoryIds?: (string | null)[];
+  /** Names in the Debitor/Kreditor column (`shownCounterpartyName`). */
+  counterparties?: string[];
+  /** Person or household names in the Personer column. */
+  persons?: string[];
+}
+
+/** The name `shownCounterpartyName` gives: the creditor, or the debtor when no creditor is set ("" = none). */
+const SHOWN_COUNTERPARTY_SQL = `COALESCE(trim(CASE WHEN t.creditor_contact_id IS NOT NULL OR t.creditor_person_id IS NOT NULL
+  THEN COALESCE(cc.name, cp.name) ELSE COALESCE(dc.name, dp.name) END), '')`;
+
+function columnFilterSql(f: TransactionColumnFilter): { conds: string[]; params: SqlValue[] } {
+  const conds: string[] = [];
+  const params: SqlValue[] = [];
+  const marks = (n: number) => Array(n).fill("?").join(", ");
+  const inList = (expr: string, values: readonly string[]) => {
+    if (!values.length) return conds.push("0");
+    conds.push(`${expr} IN (${marks(values.length)})`);
+    params.push(...values);
+  };
+  if (f.years) inList("substr(t.booking_date, 1, 4)", f.years);
+  if (f.accounts) inList("trim(a.name)", f.accounts);
+  if (f.counterparties) inList(SHOWN_COUNTERPARTY_SQL, f.counterparties);
+  if (f.categoryIds) {
+    const ids = f.categoryIds.filter((x): x is string => x !== null);
+    const parts: string[] = [];
+    if (ids.length) {
+      parts.push(`t.category_id IN (${marks(ids.length)})`);
+      params.push(...ids);
+    }
+    if (ids.length !== f.categoryIds.length) parts.push("t.category_id IS NULL");
+    conds.push(parts.length ? `(${parts.join(" OR ")})` : "0");
+  }
+  if (f.persons) {
+    const names = f.persons.filter((x) => x !== "");
+    const parts: string[] = [];
+    if (names.length) {
+      parts.push(`EXISTS (SELECT 1 FROM household h WHERE h.id = t.household_id AND h.name IN (${marks(names.length)}))`);
+      parts.push(`EXISTS (SELECT 1 FROM transaction_person tp JOIN person p ON p.id = tp.person_id WHERE tp.transaction_id = t.id AND p.name IN (${marks(names.length)}))`);
+      params.push(...names, ...names);
+    }
+    if (names.length !== f.persons.length) {
+      parts.push("(NOT EXISTS (SELECT 1 FROM household h WHERE h.id = t.household_id) AND NOT EXISTS (SELECT 1 FROM transaction_person tp WHERE tp.transaction_id = t.id))");
+    }
+    conds.push(parts.length ? `(${parts.join(" OR ")})` : "0");
+  }
+  return { conds, params };
+}
+
 /** Filters shared by `listTransactions` and `countTransactions`. */
 export interface TransactionFilter {
   accountId?: string;
@@ -522,9 +584,16 @@ export async function countTransactions(db: DbAdapter, f: TransactionFilter = {}
 
 export async function listTransactions(
   db: DbAdapter,
-  f: TransactionFilter & { limit?: number | null } = {},
+  f: TransactionFilter & { limit?: number | null; columns?: TransactionColumnFilter } = {},
 ): Promise<Row[]> {
-  const { where, params } = transactionWhere(f);
+  const base = transactionWhere(f);
+  let where = base.where;
+  const params = base.params;
+  if (f.columns) {
+    const col = columnFilterSql(f.columns);
+    if (col.conds.length) where = `${where ? `${where} AND` : "WHERE"} ${col.conds.join(" AND ")}`;
+    params.push(...col.params);
+  }
   // `limit: null` means no limit (SQLite treats a negative LIMIT as none); the default stays 500.
   params.push(f.limit === null ? -1 : Math.max(1, Math.floor(f.limit ?? 500)));
   const rows = await db.select<Row>(
@@ -538,6 +607,81 @@ export async function listTransactions(
     params,
   );
   return withCategoryPaths(db, rows);
+}
+
+/** Every value the column checklists of Økonomi › Posteringer can offer for a period ("" = a blank cell). */
+export interface TransactionColumnValues {
+  years: string[];
+  accounts: string[];
+  /** Category ids in use; null when a transaction has no category. */
+  categoryIds: (string | null)[];
+  counterparties: string[];
+  persons: string[];
+  items: string[];
+}
+
+/**
+ * The distinct values of the filterable columns among all transactions in the period (wish 13.12.2026),
+ * so a column's checklist lists e.g. every debtor and not only those among the rows fetched under the
+ * list limit. Cheap: one grouped query per column.
+ */
+export async function transactionColumnValues(db: DbAdapter, f: { from?: string; to?: string } = {}): Promise<TransactionColumnValues> {
+  const conds: string[] = [];
+  const params: SqlValue[] = [];
+  if (f.from) {
+    conds.push("t.booking_date >= ?");
+    params.push(f.from);
+  }
+  if (f.to) {
+    conds.push("t.booking_date <= ?");
+    params.push(f.to);
+  }
+  const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
+  const and = conds.length ? `AND ${conds.join(" AND ")}` : "";
+  const col = async (sql: string) => (await db.select<{ v: string | null }>(sql, params)).map((r) => r.v);
+  const years = await col(`SELECT DISTINCT substr(t.booking_date, 1, 4) AS v FROM bank_transaction t ${where}`);
+  const accounts = await col(`SELECT DISTINCT trim(a.name) AS v FROM bank_transaction t JOIN account a ON a.id = t.account_id ${where}`);
+  const categoryIds = await col(`SELECT DISTINCT t.category_id AS v FROM bank_transaction t ${where}`);
+  const counterparties = await col(
+    `SELECT DISTINCT ${SHOWN_COUNTERPARTY_SQL} AS v FROM bank_transaction t
+       LEFT JOIN contact dc ON dc.id = t.debtor_contact_id LEFT JOIN person dp ON dp.id = t.debtor_person_id
+       LEFT JOIN contact cc ON cc.id = t.creditor_contact_id LEFT JOIN person cp ON cp.id = t.creditor_person_id ${where}`,
+  );
+  const persons = [
+    ...(await col(`SELECT DISTINCT h.name AS v FROM bank_transaction t JOIN household h ON h.id = t.household_id ${where}`)),
+    ...(await col(`SELECT DISTINCT p.name AS v FROM transaction_person tp JOIN bank_transaction t ON t.id = tp.transaction_id JOIN person p ON p.id = tp.person_id ${where}`)),
+  ];
+  const [noParty] = await db.select<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM bank_transaction t WHERE NOT EXISTS (SELECT 1 FROM household h WHERE h.id = t.household_id)
+       AND NOT EXISTS (SELECT 1 FROM transaction_person tp WHERE tp.transaction_id = t.id) ${and} LIMIT 1`,
+    params,
+  );
+  if (noParty && noParty.n > 0) persons.push("");
+  const linked = new Set(
+    await col(`SELECT DISTINCT l.transaction_id AS v FROM transaction_link l JOIN bank_transaction t ON t.id = l.transaction_id WHERE l.target_type IN ('item','vehicle') ${and}`),
+  );
+  const items = new Set<string>();
+  for (const [id, list] of await transactionItems(db)) if (linked.has(id)) for (const i of list) items.add(i.label);
+  const [all] = await db.select<{ n: number }>(`SELECT COUNT(*) AS n FROM bank_transaction t ${where}`, params);
+  if ((all?.n ?? 0) > linked.size) items.add("");
+  const strings = (xs: (string | null)[]) => [...new Set(xs.map((x) => x ?? ""))];
+  return { years: strings(years), accounts: strings(accounts), categoryIds: [...new Set(categoryIds)], counterparties: strings(counterparties), persons: strings(persons), items: [...items] };
+}
+
+// ---------- Column filters over all transactions ----------
+
+/**
+ * Whether the column filters on Økonomi › Posteringer search every transaction in the period (true,
+ * the default) or only the rows fetched under the list limit (wish 13.12.2026). Stored archive-wide.
+ */
+export const FILTER_ALL_TRANSACTIONS_SETTING = "finance.filter_all_transactions";
+
+export async function getFilterAllTransactions(db: DbAdapter): Promise<boolean> {
+  return (await getSetting<unknown>(db, FILTER_ALL_TRANSACTIONS_SETTING, true)) !== false;
+}
+
+export async function setFilterAllTransactions(ctx: Ctx, on: boolean): Promise<void> {
+  await setSetting(ctx, FILTER_ALL_TRANSACTIONS_SETTING, on);
 }
 
 // ---------- Transaction list limit ----------
