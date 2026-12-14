@@ -34,7 +34,9 @@ try {
   await find("//div[@role='dialog']");
   const kindSel = "//div[@role='dialog']//label[starts-with(normalize-space(.), 'Opbevaringstype')]/following-sibling::select";
   await find(kindSel);
-  const r = await setSelect(kindSel, "Skuffe");
+  // The list of storage types loads after the dialog opens.
+  let r = "";
+  for (let i = 0; i < 40 && (r = String(await setSelect(kindSel, "Skuffe"))) !== "ok"; i++) await sleep(250);
   await type("//div[@role='dialog']//label[starts-with(normalize-space(.), 'Navn')]/following-sibling::input", "Bestikskuffe");
   await shot("01-ny-opbevaring");
   await click("//div[@role='dialog']//button[@type='submit']");
