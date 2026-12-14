@@ -76,6 +76,10 @@ describe("private items and gifts (schemaVersion 29)", () => {
     // Search, Overblik, the calendar and the insurance report leave it out for Bo, not for Anna.
     expect((await search(db, "Ur", { hidden: forBo })).map((h) => h.id)).not.toContain(String(watch.id));
     expect((await search(db, "Ur", {})).map((h) => h.id)).toContain(String(watch.id));
+    // A task about the item (e.g. its complaint deadline) is hidden in the search too.
+    const task = await createEntity(asAnna, "task", { title: "Ur til Bo: pak ind", module: "home", target_type: "item", target_id: String(watch.id) } as never);
+    expect((await search(db, "pak", { hidden: forBo })).map((h) => h.id)).not.toContain(String(task.id));
+    expect((await search(db, "pak", {})).map((h) => h.id)).toContain(String(task.id));
     const events = (u: string, today = "2026-12-14") => timelineEvents(db, { from: "2026-12-01", to: "2026-12-31", kinds: ["gift"], today, userId: u });
     expect(await events(bo)).toEqual([]);
     expect((await events(anna)).map((e) => e.ref.id)).toEqual([String(gift.id)]);

@@ -57,7 +57,7 @@ try {
   await type("//input[@aria-label='Søg i hele arkivet']", "Opvask");
   await sleep(1200);
   const hits = String(await js("return document.querySelector('[role=dialog]')?.innerText ?? ''"));
-  step("Bo finder den ikke i søgningen", !hits.includes(ITEM), hits.slice(0, 120));
+  step("Bo finder den ikke i søgningen", !hits.includes(ITEM), hits.split("\n").filter((l) => l.includes(ITEM)).join(" / "));
 } catch (e) {
   step("Uventet fejl", false, e.message);
   await shot("fejl").catch(() => undefined);
