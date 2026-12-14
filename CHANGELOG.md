@@ -7,6 +7,9 @@ Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`
 - **Start forsikringssag:** under *Forsikring › police › Skadesager* opretter *Start forsikringssag* både skadesagen på policen og en sag under *Kommunikation*, hvor forsikringsselskabet er instans. Skadesagen har et link til sagen.
 - **Sager på det, de handler om:** genstande og komponenter samt policer har fået fanen *Sager* med *Ny sag*: forsikring (vælg policen – dem, der dækker genstanden, står først), reklamation, læge eller en anden slags. Sagen vises både på genstanden, på policen og under *Kommunikation*, hvor al korrespondance med selskabet, butikken eller lægen logges. En genstand viser også sager om dens komponenter.
 - **Hører til:** en sag under *Kommunikation* viser øverst, hvad den hører til, med links til genstanden, policen osv.
+## 0.24.0 – 14.12.2026
+
+- **Failsafe ved afinstallation:** sætter du flueben ved *Slet programdata* under afinstallationen, skal du skrive SLET i en lille boks, før noget slettes. Skriver du noget andet, eller trykker du *Annullér*, bevares dataene. Fluebenet hedder nu *Slet programdata (indstillinger og cache – ikke dit arkiv)*: dit arkiv med database og bilag ligger i den mappe, du selv har valgt, og bliver aldrig slettet af installationsprogrammet.
 
 ## 0.23.0 – 14.12.2026
 
