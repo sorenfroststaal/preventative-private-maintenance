@@ -162,6 +162,25 @@ try {
   step("Lagerstatus: træk fra, tjek af og læg til med note", moves.length === 2 && moves[0]!.delta === -1 && moves[1]!.note === "Skiftet i emhætten", JSON.stringify(moves));
   await page.getByRole("button", { name: "Tilbage" }).click();
   await page.getByRole("button", { name: "Ting", exact: true }).first().click();
+  // Dagbog from the overview (schemaVersion 34): a private entry about a person, with a picture.
+  await page.getByRole("button", { name: "Overblik" }).click();
+  await page.getByRole("button", { name: "Skriv i dagbogen" }).click();
+  await page.getByLabel("Titel").fill("Første tur på cyklen");
+  await page.getByLabel("Tekst").fill("Uden støttehjul hele vejen rundt om søen.");
+  const diaryChooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Tag billede" }).click();
+  await (await diaryChooser).setFiles({ name: "IMG_0003.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });
+  await page.locator(".chips .pill").first().click();
+  await page.getByText("Privat – kun synlig for mig").click();
+  await page.screenshot({ path: join(shots, "12a-dagbog-nyt.png") });
+  await page.getByRole("button", { name: "Gem indlæg med 1 billede" }).click();
+  await page.getByRole("heading", { name: "Første tur på cyklen" }).waitFor();
+  await page.screenshot({ path: join(shots, "12b-dagbog.png") });
+  const diary = await archive.db.select<{ private_user_id: string | null; docs: number; links: number }>(
+    "SELECT e.private_user_id, (SELECT count(*) FROM document_link d WHERE d.target_type = 'diary_entry' AND d.target_id = e.id) AS docs, (SELECT count(*) FROM diary_link l WHERE l.entry_id = e.id) AS links FROM diary_entry e",
+  );
+  step("Dagbog: privat indlæg med billede og person", diary.length === 1 && !!diary[0]!.private_user_id && diary[0]!.docs === 1 && diary[0]!.links === 1, JSON.stringify(diary));
+  await page.getByRole("button", { name: "Tilbage" }).click();
   // Search from the overview.
   await page.getByRole("button", { name: "Overblik" }).click();
   await page.getByRole("button", { name: "Søg i alt" }).click();

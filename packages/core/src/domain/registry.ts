@@ -315,6 +315,18 @@ export const registry: Record<EntityType, EntityMeta> = {
     },
   }),
   stock_movement: plain("home", { createdAt: true }),
+  // Dagbog (schemaVersion 34): never shared with AI (module communication); private entries are not indexed.
+  diary_entry: plain("communication", {
+    createdAt: true,
+    updatedAt: true,
+    archivable: true,
+    search: {
+      title: (r) => s(r.title),
+      body: async (r) => s(r.body),
+      hidden: async (r) => !!r.private_user_id,
+    },
+  }),
+  diary_link: link("communication", ["entry_id", "target_type", "target_id"]),
   tag: plain("core"),
   entity_tag: link("core", ["tag_id", "target_type", "target_id"]),
 };

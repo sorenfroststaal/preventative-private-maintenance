@@ -3185,3 +3185,33 @@ table.list tbody tr.no-match:hover {
   align-items: center;
   gap: 0.25rem;
 }
+
+/* Dagbog (schemaVersion 34) */
+.diary-entries {
+  display: grid;
+  gap: 0.8rem;
+}
+.diary-entry {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.7rem;
+}
+.diary-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: left;
+}
+.diary-date {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.diary-body {
+  white-space: pre-wrap;
+  margin: 0.3rem 0;
+}
+.diary-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.3rem 0;
+}

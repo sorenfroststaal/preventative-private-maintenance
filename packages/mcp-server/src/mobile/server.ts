@@ -41,6 +41,9 @@ import {
   listForWeek,
   listLendings,
   makeCtx,
+  createDiaryEntry,
+  listDiary,
+  updateDiaryEntry,
   adjustStock,
   checkStock,
   setStockCount,
@@ -309,6 +312,42 @@ export async function startMobileServer(o: MobileServerOptions) {
       const [row] = (await stockList(archive.db, { all: true })).filter((r) => r.id === id);
       return send(res, 200, row ?? null);
     }
+    // Dagbog (schemaVersion 34): entries the paired user may see; write, edit and link from the phone.
+    if (m === "GET" && path === "/api/diary") {
+      const person = url.searchParams.get("person");
+      const item = url.searchParams.get("item");
+      const target = person ? { type: "person" as const, id: person } : item ? { type: "item" as const, id: item } : undefined;
+      const rows = await listDiary(archive.db, { userId: d?.userId ?? null, target, limit: 100 });
+      // Links to private items of another user are left out.
+      return send(res, 200, rows.map((e) => ({ ...e, links: e.links.filter((l) => !(l.type === "item" && isHidden(hidden, "item", l.id))) })));
+    }
+    const diaryTargets = (b: Record<string, unknown>) =>
+      Array.isArray(b.targets)
+        ? (b.targets as { type: string; id: string }[]).filter((t) => t && typeof t.id === "string" && !(t.type === "item" && isHidden(hidden, "item", t.id))).map((t) => ({ type: t.type, id: t.id }) as never)
+        : undefined;
+    if (m === "POST" && path === "/api/diary") {
+      const b = await json<Record<string, unknown>>(req);
+      const row = await createDiaryEntry(ctx, {
+        entry_date: typeof b.entry_date === "string" && b.entry_date ? b.entry_date : today(),
+        title: String(b.title ?? ""),
+        body: typeof b.body === "string" ? b.body : null,
+        private: b.private === true,
+        targets: diaryTargets(b) ?? [],
+      });
+      return send(res, 200, { id: row.id });
+    }
+    const diary = path.match(/^\/api\/diary\/([\w-]+)$/);
+    if (m === "PATCH" && diary) {
+      const b = await json<Record<string, unknown>>(req);
+      await updateDiaryEntry(ctx, diary[1]!, {
+        ...(typeof b.entry_date === "string" ? { entry_date: b.entry_date } : {}),
+        ...(typeof b.title === "string" ? { title: b.title } : {}),
+        ...(b.body !== undefined ? { body: (b.body as string | null) ?? null } : {}),
+        ...(typeof b.private === "boolean" ? { private: b.private } : {}),
+        ...(diaryTargets(b) ? { targets: diaryTargets(b) } : {}),
+      });
+      return send(res, 200, { id: diary[1] });
+    }
     if (m === "GET" && path === "/api/options") {
       return send(res, 200, {
         locations: await locationOptions(archive.db),
@@ -407,9 +446,15 @@ export async function startMobileServer(o: MobileServerOptions) {
       try {
         const r = await importDocument(env, archive, ctx, tmp, { source: "drop", filename: name });
         const itemId = url.searchParams.get("item");
+        const diaryId = url.searchParams.get("diary");
         const role = url.searchParams.get("role") === "receipt" ? "receipt" : "photo";
         if (itemId) await linkDocument(ctx, { document_id: String(r.document.id), target_type: "item", target_id: itemId, role });
-        return send(res, 200, { id: r.document.id, duplicate: r.duplicate, linked: Boolean(itemId) });
+        // A picture on a diary entry the user may see (schemaVersion 34).
+        if (diaryId) {
+          if (!(await listDiary(archive.db, { userId: d?.userId ?? null, includeArchived: true })).some((e) => e.id === diaryId)) throw new HttpError(404, "Indlægget findes ikke.");
+          await linkDocument(ctx, { document_id: String(r.document.id), target_type: "diary_entry", target_id: diaryId, role: "photo" });
+        }
+        return send(res, 200, { id: r.document.id, duplicate: r.duplicate, linked: Boolean(itemId || diaryId) });
       } finally {
         await fsp.rm(tmp, { force: true });
       }

@@ -31,6 +31,7 @@ import { QueryRow } from "../components/QueryState";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { CHOOSE_LABEL } from "../lib/choices";
 import { CaseLinksPanel } from "../components/Cases";
+import { DiaryList } from "../components/Diary";
 
 const COMM_ROLES = ["letter", "report", "contract", "certificate", "invoice", "receipt", "photo", "other"];
 const INVALIDATE = [["comm"], ["calendar"], ["dashboard"]];
@@ -82,6 +83,8 @@ export function Communication() {
     void getEntity(db, "comm_entry", entryParam).then((e) => e && setParams({ id: String(e.case_id) }, { replace: true }));
   }, [db, entryParam, setParams]);
 
+  // Kommunikation › Dagbog (schemaVersion 34).
+  const view = params.get("vis") === "dagbog" ? "diary" : "cases";
   const selectedId = params.get("id");
   const searched = useMemo(() => (cases.data ?? []).filter((c) => includesText(c, ["title", "organization", "reference", "person", "notes"], q)), [cases.data, q]);
   // Sort and filter in every column header, as in all tables (Excel-style).
@@ -104,11 +107,23 @@ export function Communication() {
   return (
     <section>
       <PageHeader module="communication">
-        <NewButton onClick={() => setCreating(true)} disabled={ro}>
-          Ny sag
-        </NewButton>
+        {view === "cases" && (
+          <NewButton onClick={() => setCreating(true)} disabled={ro}>
+            Ny sag
+          </NewButton>
+        )}
       </PageHeader>
-      {any.data === false ? (
+      <div className="segmented-control" role="group" aria-label="Sager eller dagbog" style={{ marginBottom: "0.8rem" }}>
+        <button aria-pressed={view === "cases"} onClick={() => setParams({})}>
+          Sager
+        </button>
+        <button aria-pressed={view === "diary"} onClick={() => setParams({ vis: "dagbog" })}>
+          Dagbog
+        </button>
+      </div>
+      {view === "diary" ? (
+        <DiaryList />
+      ) : any.data === false ? (
         <EmptyState
           module="communication"
           text="Saml kommunikationen med kommune, skole, PPR, bank, arbejdsplads og virksomheder i sager med kontakter, frister og en log over hver henvendelse."
@@ -243,6 +258,7 @@ function CaseDetail({ id, onClosed }: { id: string; onClosed(): void }) {
             ),
           },
           { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="comm_case" targetId={id} roles={COMM_ROLES} /> },
+          { id: "diary", label: "Dagbog", content: () => <DiaryList target={{ type: "comm_case", id }} targetName="sagen" /> },
         ]}
       />
     </DetailPanel>

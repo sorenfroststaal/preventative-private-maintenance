@@ -242,6 +242,25 @@ describe("mobile web app server (iPhone, local network)", () => {
     expect(all.length).toBeGreaterThan(list.length);
   });
 
+  it("Dagbog on the phone: writes shared and private entries with links and a picture (schemaVersion 34)", async () => {
+    const { call, ctx, env, archive } = await setup();
+    const bo = (await createUser(ctx, { name: "Dagbogsbruger Bo", createPerson: false })).user;
+    const annaToken = (await call("POST", "/api/pair", { body: { code: (await createPairingCode(ctx)).code, name: "Annas iPhone" } })).body.token as string;
+    const boToken = (await call("POST", "/api/pair", { body: { code: (await createPairingCode(makeCtx(env, archive.db, String(bo.id), "ui"))).code, name: "Bos iPhone" } })).body.token as string;
+    const person = ((await call("GET", "/api/options", { token: annaToken })).body.persons as { id: string }[])[0]!.id;
+    const shared = await call("POST", "/api/diary", { token: annaToken, body: { title: "Juletræet er hentet", body: "Nordmannsgran", targets: [{ type: "person", id: person }] } });
+    expect(shared.status).toBe(200);
+    const priv = await call("POST", "/api/diary", { token: annaToken, body: { title: "Gaveidéer", private: true } });
+    expect((await call("POST", `/api/upload?name=dagbog.png&diary=${shared.body.id}`, { token: annaToken, raw: PNG })).body.linked).toBe(true);
+    const titles = async (token: string, q = "") => ((await call("GET", `/api/diary${q}`, { token })).body as { title: string }[]).map((e) => e.title);
+    expect((await titles(annaToken)).sort()).toEqual(["Gaveidéer", "Juletræet er hentet"]);
+    expect(await titles(boToken)).toEqual(["Juletræet er hentet"]);
+    expect(await titles(boToken, `?person=${person}`)).toEqual(["Juletræet er hentet"]);
+    expect((await call("PATCH", `/api/diary/${priv.body.id}`, { token: boToken, body: { title: "x" } })).status).toBe(400);
+    expect((await call("POST", `/api/upload?name=x.png&diary=${priv.body.id}`, { token: boToken, raw: PNG })).status).toBe(404);
+    expect((await call("GET", "/api/diary", { token: annaToken })).body.find((e: { title: string }) => e.title === "Juletræet er hentet").documents).toBe(1);
+  });
+
   it("a busy database answers 503 and constraint errors answer 400 in Danish", async () => {
     const { call, ctx, archive } = await setup();
     const { code } = await createPairingCode(ctx);
