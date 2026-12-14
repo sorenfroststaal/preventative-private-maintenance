@@ -2,6 +2,10 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.24.0 – 14.12.2026
+
+- **Failsafe ved afinstallation:** sætter du flueben ved *Slet programdata* under afinstallationen, skal du skrive SLET i en lille boks, før noget slettes. Skriver du noget andet, eller trykker du *Annullér*, bevares dataene. Fluebenet hedder nu *Slet programdata (indstillinger og cache – ikke dit arkiv)*: dit arkiv med database og bilag ligger i den mappe, du selv har valgt, og bliver aldrig slettet af installationsprogrammet.
+
 ## 0.23.0 – 14.12.2026
 
 - **Lagerstatus på pc'en:** *Bolig og inventar* har fået fanen *Lagerstatus* med dine forbrugsvarer (eller alle genstande) med rum, opbevaring, antal, status og hvornår de sidst blev tjekket. Du kan filtrere på placering og opbevaring i kolonnerne. Hver række har −, +, ✓ (tjek af ved optælling) og *Skal købes*. Klik på en række for at rette med note og *Brugt på* eller rette til et optalt antal.
