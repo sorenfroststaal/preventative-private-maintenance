@@ -48,6 +48,14 @@ export const TEXT_LISTS: TextListDef[] = [
     defaults: ["Skab", "Reol", "Hylde", "Skuffe", "Kasse", "Flyttekasse", "Bøtte", "Pose", "Andet"],
   },
   {
+    // Units of consumables: stk., m, kg … (item.unit, migration 0031).
+    key: "unit",
+    label: "Enheder",
+    entity: "item",
+    column: "unit",
+    defaults: ["stk.", "m", "cm", "mm", "g", "kg", "l", "ml", "pakke", "rulle", "sæt", "par"],
+  },
+  {
     key: "gift_occasion",
     label: "Anledninger til gaver",
     entity: "gift",

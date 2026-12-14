@@ -1,7 +1,7 @@
 import { BBR_LISTS, DEFECT_SEVERITIES, DEFECT_STATUSES, type EntityType } from "@ppm/core";
 import { customLabel } from "./codeListStore";
 
-export type FieldType = "text" | "textarea" | "date" | "money" | "number" | "select" | "ref" | "datetime" | "list" | "private";
+export type FieldType = "text" | "textarea" | "date" | "money" | "number" | "select" | "ref" | "datetime" | "list" | "private" | "flag";
 
 export interface FieldDef {
   key: string;
@@ -25,8 +25,10 @@ export interface FieldDef {
   hidden?: boolean;
   /** Value in a new record's form when nothing else sets it. */
   defaultValue?: string;
-  /** Shown only when this other field in the form has a value (e.g. the end date of "Privat"). */
+  /** Shown only when this other field in the form has a value that is not "0" (e.g. the end date of "Privat"). */
   showIf?: string;
+  /** Saved as empty while hidden by showIf (otherwise a hidden field is left unchanged). */
+  clearWhenHidden?: boolean;
 }
 
 /**
@@ -40,8 +42,17 @@ const PRIVATE_FIELDS = (what: string): FieldDef[] => [
     type: "private",
     help: `Kun du kan se ${what}. Det er ikke en sikkerhedsgrænse: arkivet er ikke krypteret.`,
   },
-  { key: "private_until", label: "Privat til og med", type: "date", showIf: "private_user_id", help: "Fx 24.12 for en julegave. Fra dagen efter kan alle se den. Tom = indtil du fjerner fluebenet." },
+  { key: "private_until", label: "Privat til og med", type: "date", showIf: "private_user_id", clearWhenHidden: true, help: "Fx 24.12 for en julegave. Fra dagen efter kan alle se den. Tom = indtil du fjerner fluebenet." },
 ];
+
+/** Forbrugsvare and its unit (schemaVersion 31). The unit and the count show when the box is checked. */
+const CONSUMABLE_FIELD: FieldDef = {
+  key: "consumable",
+  label: "Forbrugsvare",
+  type: "flag",
+  help: "Tælles på lager, fx skruer, filtre og filament. Sættes af sig selv for reservedele og forbrugsstoffer.",
+};
+const UNIT_FIELD: FieldDef = { key: "unit", label: "Enhed", type: "list", list: "unit", showIf: "consumable", help: "Rettes og udvides under Lister › Enheder" };
 
 const t = (key: string, label: string, extra: Partial<FieldDef> = {}): FieldDef => ({ key, label, type: "text", ...extra });
 const ta = (key: string, label: string): FieldDef => ({ key, label, type: "textarea" });
@@ -211,6 +222,8 @@ export const COMPONENT_FIELDS: FieldDef[] = [
   t("name", "Navn", { required: true }),
   s("component_role", "Rolle", COMPONENT_ROLE_OPTIONS, { required: true }),
   t("part_number", "Varenummer"),
+  CONSUMABLE_FIELD,
+  UNIT_FIELD,
   n("quantity", "Antal"),
   s("stock_status", "Lagerstatus", STOCK_OPTIONS, { help: "For reservedele og forbrugsstoffer" }),
   r("location_id", "Placering", "location"),
@@ -273,6 +286,9 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     ta("notes", "Noter"),
     r("parent_item_id", "Del af (anden genstand)", "item", "name", { help: "Fx at en hotend hører til 3D-printeren" }),
     s("component_role", "Rolle i den anden genstand", COMPONENT_ROLE_OPTIONS),
+    CONSUMABLE_FIELD,
+    UNIT_FIELD,
+    n("quantity", "Antal på lager", { showIf: "consumable", help: "Ret op og ned med note under fanen Lager." }),
     ...PRIVATE_FIELDS("genstanden, dens komponenter, bilag og posteringer"),
   ],
   person: [

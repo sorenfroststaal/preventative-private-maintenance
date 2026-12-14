@@ -1,4 +1,5 @@
 /** Read models and calculations for the phase 2 modules. */
+import { formatQuantity, stockMovementsFor } from "./stock";
 import type { DbAdapter } from "../db/adapter";
 import type { Row } from "../domain/registry";
 import { createEntity, getEntity, mustGet, reindex, updateEntity, ValidationError, type Ctx } from "./entities";
@@ -42,7 +43,7 @@ export async function workOrderEvents(db: DbAdapter, id: string): Promise<Row[]>
 }
 
 export interface HistoryEntry {
-  kind: "work_order" | "task_occurrence";
+  kind: "work_order" | "task_occurrence" | "stock";
   id: string;
   date: string;
   title: string;
@@ -63,7 +64,20 @@ export async function getHistory(db: DbAdapter, targetType: string, targetId: st
       WHERE t.target_type = ? AND t.target_id = ? AND o.status != 'open'`,
     [targetType, targetId],
   );
-  return [...wo, ...occ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  // Stock adjustments of a consumable, and consumables used on this item (schemaVersion 31).
+  const stock: HistoryEntry[] = [];
+  if (targetType === "item") {
+    for (const m of await stockMovementsFor(db, targetId)) {
+      const amount = formatQuantity(Math.abs(m.delta), m.unit);
+      const note = m.note ? ` – ${m.note}` : "";
+      const title =
+        m.item_id === targetId
+          ? `${m.delta > 0 ? "+" : "−"}${amount}${m.used_on ? ` brugt på ${m.used_on}` : ""} (nu ${formatQuantity(m.quantity_after, m.unit)})${note}`
+          : `Brugt ${amount} ${m.item}${note}`;
+      stock.push({ kind: "stock", id: m.id, date: m.movement_date, title, status: m.delta > 0 ? "in" : "out", cost_minor: null });
+    }
+  }
+  return [...wo, ...occ, ...stock].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 
 // ---------- Vehicle ----------

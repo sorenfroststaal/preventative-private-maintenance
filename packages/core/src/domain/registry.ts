@@ -313,6 +313,7 @@ export const registry: Record<EntityType, EntityMeta> = {
       hidden: async (r, db) => !!(await nameOf(db, "comm_case", r.case_id, "private_user_id")),
     },
   }),
+  stock_movement: plain("home", { createdAt: true }),
   tag: plain("core"),
   entity_tag: link("core", ["tag_id", "target_type", "target_id"]),
 };
