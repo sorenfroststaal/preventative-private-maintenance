@@ -18,7 +18,8 @@ try {
   await click("//nav//a[contains(., 'Bolig og inventar')]");
   await click("//button[@role='tab' and normalize-space()='Lagerstatus']");
   await waitText("Kun forbrugsvarer");
-  const before = String(await rowText("Kulfilter"));
+  let before = "";
+  for (let i = 0; i < 30 && !(before = String(await rowText("Kulfilter"))); i++) await sleep(250);
   step("Lagerstatus viser forbrugsvarer med rum og antal", before.includes("Køkken") && before.includes("2 stk."), before.replace(/\s+/g, " "));
   const allRows = Number(await js("return document.querySelectorAll('table tbody tr').length"));
   await click("//button[@aria-label='Træk 1 fra Kulfilter']");
