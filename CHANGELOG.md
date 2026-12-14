@@ -2,6 +2,12 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.26.0 – 14.12.2026
+
+- **Dagbog:** under *Kommunikation › Dagbog* skriver du indlæg med dato, titel og tekst. Et indlæg kan være privat (kun for dig) eller fælles for alle lokale brugere og kan kobles til personer, ting, sager, policer og andet. Billeder og bilag tilføjes, når indlægget er gemt.
+- **På det, det handler om:** genstande og sager har fået fanen *Dagbog* med de indlæg, der er koblet til dem.
+- **På telefonen:** *Skriv i dagbogen* på *Overblik* med billeder, personer, en ting og *Privat*. *Læs dagbogen* viser de indlæg, du må se.
+
 ## 0.25.0 – 14.12.2026
 
 - **Start forsikringssag:** under *Forsikring › police › Skadesager* opretter *Start forsikringssag* både skadesagen på policen og en sag under *Kommunikation*, hvor forsikringsselskabet er instans. Skadesagen har et link til sagen.

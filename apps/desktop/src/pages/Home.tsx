@@ -35,6 +35,7 @@ import { nextChosen, type ChooseKeys } from "../components/Selection";
 import { useHide } from "../app/privacy";
 import { StockStatus, StockTab } from "../components/Stock";
 import { CasesTab } from "../components/Cases";
+import { DiaryList } from "../components/Diary";
 
 export function Home() {
   const [params, setParams] = useSearchParams();
@@ -405,6 +406,7 @@ function ItemDetail({ item, onArchived }: { item: Row; onArchived(): void }) {
           { id: "components", label: "Komponenter", content: () => <ComponentsTab item={item} /> },
           { id: "wo", label: "Arbejdsordrer", content: () => <ItemWorkOrders item={item} /> },
           { id: "cases", label: "Sager", content: () => <CasesTab type="item" id={id} name={String(item.name)} /> },
+          { id: "diary", label: "Dagbog", content: () => <DiaryList target={{ type: "item", id }} targetName={String(item.name)} /> },
           { id: "defects", label: "Fejl og mangler", content: () => <ItemDefects item={item} /> },
           { id: "ins", label: "Forsikring", content: () => <ItemPolicies itemId={id} /> },
           { id: "tx", label: "Posteringer", content: () => <ItemTransactions itemId={id} /> },

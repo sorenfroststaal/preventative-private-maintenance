@@ -277,7 +277,7 @@ function Preview({ file, onRemove }: { file: File; onRemove(): void }) {
  * Pictures for a new item. iOS offers "Tag billede" and "Fotobibliotek", because the input has no
  * `capture` attribute; several can be added, one after the other.
  */
-function PhotoPicker({ files, onChange }: { files: File[]; onChange(files: File[]): void }) {
+export function PhotoPicker({ files, onChange }: { files: File[]; onChange(files: File[]): void }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className="field">

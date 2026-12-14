@@ -235,3 +235,9 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - [schema-0033.sql](schema-0033.sql) tilføjer `comm_case_link`: en sag under Kommunikation kobles til genstande og komponenter, bygningsdele, biler, boliger, husdyr, personer, policer, skadesager, fejl og mangler, lægebesøg og arbejdsordrer.
 - *Start forsikringssag* (under en police eller fra *Ny sag* på en genstand) opretter i én transaktion en skadesag (`claim`) på policen og en sag med kategorien `insurance`. Sagens instans er forsikringsselskabet, og sagen kobles til policen, skadesagen og det, der er skadet.
 - *Ny sag* på en genstand, en police osv. opretter en reklamation, en sag med lægen eller en anden sag, der er koblet til posten. Sagen og dens log vises under Kommunikation som alle andre sager. Fanen *Sager* på posten viser de koblede sager: på en genstand også sager om dens komponenter, på en police også sager om dens skadesager. Private sager følger reglerne fra schemaVersion 20.
+
+## Dagbog (schemaVersion 34)
+
+- [schema-0034.sql](schema-0034.sql) tilføjer `diary_entry` (dato, titel, tekst, `private_user_id`, `author_user_id`), `diary_link` (personer, genstande, bygningsdele, biler, boliger, husdyr, sager, policer og arbejdsordrer) og `diary_entry` som mål i `document_link`, så billeder og bilag kan kobles til et indlæg.
+- Et indlæg er privat for den, der skrev det, eller synligt for alle lokale brugere. Kun forfatteren kan ændre det. Private indlæg kommer ikke i det fælles søgeindeks. Dagbogen hører til modulet `communication` og deles aldrig med AI.
+- Dagbogen findes under *Kommunikation › Dagbog*. Fanen *Dagbog* på genstande og sager viser indlæg, der er koblet til dem. På telefonen skriver man fra *Overblik › Skriv i dagbogen*, med billeder, personer, ting og *Privat*, og læser under *Læs dagbogen*.

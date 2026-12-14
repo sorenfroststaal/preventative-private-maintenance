@@ -681,6 +681,7 @@ export const fields = {
       "comm_case",
       "comm_entry",
       "defect",
+      "diary_entry",
     ]),
     target_id: zId,
     role: z.enum([
@@ -802,6 +803,19 @@ export const fields = {
   comm_case_link: {
     case_id: zId,
     target_type: z.enum(["item", "building_part", "vehicle", "property", "pet", "person", "policy", "claim", "defect", "health_visit", "work_order"]),
+    target_id: zId,
+  },
+  // Dagbog (schemaVersion 34).
+  diary_entry: {
+    entry_date: zDate,
+    title: zText,
+    body: opt(z.string()),
+    private_user_id: opt(zId),
+    author_user_id: opt(zId),
+  },
+  diary_link: {
+    entry_id: zId,
+    target_type: z.enum(["person", "item", "building_part", "vehicle", "property", "pet", "comm_case", "policy", "work_order"]),
     target_id: zId,
   },
   tag: { name: zText },

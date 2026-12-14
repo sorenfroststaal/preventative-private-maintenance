@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Camera, CircleCheck, House, ImagePlus, Pencil, Plus, Search, ShoppingBasket, Package, Users } from "lucide-react";
+import { CalendarDays, Camera, CircleCheck, House, ImagePlus, NotebookPen, Pencil, Plus, Search, ShoppingBasket, Package, Users } from "lucide-react";
 import { api, ApiError, getToken, imageUrl, setToken } from "./api";
 import { GiftForm, ItemForm, LendForm, PersonForm, type GiftValue, type PersonValue } from "./forms";
 import { uploadToItem } from "./upload";
 import { PeopleScreen, PersonDetail } from "./people";
 import { Header } from "./ui";
 import { StockList, StockSheet, type StockRow } from "./stock";
+import { DiaryForm, DiaryScreen } from "./diary";
 
 type Tab = "overview" | "calendar" | "food" | "items" | "people";
 /** A screen on top of the tabs (a detail or a form); "Tilbage" pops it. */
@@ -18,7 +19,9 @@ type Screen =
   | { kind: "giftForm"; personId?: string; gift?: GiftValue }
   | { kind: "lendForm"; itemId?: string; personId?: string }
   | { kind: "search" }
-  | { kind: "stock"; row: StockRow };
+  | { kind: "stock"; row: StockRow }
+  | { kind: "diary" }
+  | { kind: "diaryForm" };
 
 const MONTHS = ["jan.", "feb.", "mar.", "apr.", "maj", "jun.", "jul.", "aug.", "sep.", "okt.", "nov.", "dec."];
 const WEEKDAYS = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"];
@@ -98,8 +101,11 @@ export function App() {
   else if (top?.kind === "giftForm") body = <GiftForm personId={top.personId} gift={top.gift} today={today} onCancel={back} onDone={back} />;
   else if (top?.kind === "lendForm") body = <LendForm itemId={top.itemId} personId={top.personId} today={today} onCancel={back} onDone={back} />;
   else if (top?.kind === "stock") body = <StockSheet row={top.row} onBack={back} />;
+  else if (top?.kind === "diary") body = <DiaryScreen onBack={back} onNew={() => push({ kind: "diaryForm" })} />;
+  else if (top?.kind === "diaryForm") body = <DiaryForm today={today} onCancel={back} onDone={() => replace({ kind: "diary" })} />;
   else if (top?.kind === "search") body = <SearchScreen onBack={back} onOpenItem={(id) => push({ kind: "item", id })} />;
-  else if (tab === "overview") body = <Overview today={today} user={me.data?.user ?? null} onSearch={() => push({ kind: "search" })} />;
+  else if (tab === "overview")
+    body = <Overview today={today} user={me.data?.user ?? null} onSearch={() => push({ kind: "search" })} onDiary={() => push({ kind: "diary" })} onWrite={() => push({ kind: "diaryForm" })} />;
   else if (tab === "calendar") body = <CalendarList today={today} />;
   else if (tab === "food") body = <Food today={today} />;
   else if (tab === "items")
@@ -211,7 +217,7 @@ interface Overview {
   lending: { id: string; thing: string; borrower: string; due: string | null; overdue: boolean }[];
 }
 
-function Overview({ today, user, onSearch }: { today: string; user: string | null; onSearch(): void }) {
+function Overview({ today, user, onSearch, onDiary, onWrite }: { today: string; user: string | null; onSearch(): void; onDiary(): void; onWrite(): void }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["overview"], queryFn: () => api<Overview>("/api/overview") });
   const done = useMutation({
@@ -255,6 +261,14 @@ function Overview({ today, user, onSearch }: { today: string; user: string | nul
         </div>
       </Header>
       {user && <p className="muted greeting">Hej {user.split(" ")[0]} · {dayLabel(today, today).toLowerCase()} {fmtDate(today)}</p>}
+      <div className="row diary-row">
+        <button className="pill big-pill" onClick={onWrite}>
+          <NotebookPen size={18} aria-hidden="true" /> Skriv i dagbogen
+        </button>
+        <button className="pill" onClick={onDiary}>
+          Læs dagbogen
+        </button>
+      </div>
       {q.isLoading && <p className="muted">Henter …</p>}
       {q.error && <p className="banner error">{errorText(q.error)}</p>}
       {d?.meals && (
