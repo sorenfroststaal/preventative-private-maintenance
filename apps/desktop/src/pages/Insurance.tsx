@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { routeFor } from "../lib/routes";
 import {
   annualAmount,
   coverageSummary,
@@ -11,6 +12,7 @@ import {
   listEntities,
   policyCoverages,
   hiddenFor,
+  caseForClaim,
   type ClaimShare,
   type CoveredTarget,
   type Row,
@@ -34,6 +36,7 @@ import { askConfirm } from "../components/Confirm";
 import { QueryRow } from "../components/QueryState";
 import { ALL_LABEL } from "../lib/choices";
 import { useHideTargets } from "../app/privacy";
+import { CasesTab, StartInsuranceCaseButton } from "../components/Cases";
 
 const TARGET_ICON = { property: House, item: Package, vehicle: Car, pet: PawPrint } as const;
 
@@ -173,7 +176,8 @@ function PolicyDetail({ policy, onClose }: { policy: Row; onClose(): void }) {
           { id: "info", label: "Oplysninger", content: () => <EntityForm type="policy" row={policy} /> },
           { id: "cov", label: "Dækning", content: () => <Coverage policyId={id} /> },
           { id: "deductible", label: "Selvrisiko og dækning", content: () => <DeductiblePanel policyId={id} /> },
-          { id: "claims", label: "Skadesager", content: () => <Claims policyId={id} /> },
+          { id: "claims", label: "Skadesager", content: () => <Claims policyId={id} policyTitle={String(policy.title)} /> },
+          { id: "cases", label: "Sager", content: () => <CasesTab type="policy" id={id} name={String(policy.title)} /> },
           { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="policy" targetId={id} roles={["policy_terms", "contract", "letter", "invoice", "certificate", "other"]} /> },
         ]}
       />
@@ -410,8 +414,21 @@ function ShareText({ share }: { share: ClaimShare }) {
   );
 }
 
-function Claims({ policyId }: { policyId: string }) {
-  const { archive, env } = useSession();
+function Claims({ policyId, policyTitle }: { policyId: string; policyTitle: string }) {
+  const { archive, env, user } = useSession();
+  // The case under Kommunikation for each claim (Start forsikringssag, schemaVersion 33).
+  const cases = useQuery({
+    queryKey: ["claim", "cases", policyId],
+    queryFn: async () => {
+      const claims = await listEntities(archive.db, "claim", { where: { policy_id: policyId } });
+      const m = new Map<string, string>();
+      for (const c of claims) {
+        const k = await caseForClaim(archive.db, String(c.id), user.id);
+        if (k) m.set(String(c.id), k.id);
+      }
+      return m;
+    },
+  });
   const [key, setKey] = useState(0);
   const [editing, setEditing] = useState<Row | null>(null);
   const q = useQuery({ queryKey: ["claim", policyId], queryFn: () => listEntities(archive.db, "claim", { where: { policy_id: policyId }, orderBy: "incident_date", desc: true }) });
@@ -435,7 +452,15 @@ function Claims({ policyId }: { policyId: string }) {
                   </>
                 )}
               </span>
-              <span className="muted">{optionLabel(CLAIM_STATUS, c.status)}</span>
+              <span className="muted">
+                {optionLabel(CLAIM_STATUS, c.status)}
+                {cases.data?.get(String(c.id)) && (
+                  <>
+                    {" · "}
+                    <Link to={routeFor("comm_case", cases.data.get(String(c.id))!)}>Sag</Link>
+                  </>
+                )}
+              </span>
               <span className="num">{formatMoney((c.amount_minor ?? c.payout_minor) as number)}</span>
               <button className="link" onClick={() => setEditing(c)}>
                 Ret
@@ -445,7 +470,14 @@ function Claims({ policyId }: { policyId: string }) {
         })}
       </ul>
       {q.data?.length === 0 && <Empty>Ingen skadesager.</Empty>}
-      <EntityForm key={key} type="claim" fixed={{ policy_id: policyId }} title="Ny skadesag" invalidate={[["claim"]]} onSaved={() => setKey((k) => k + 1)} />
+      <div className="row">
+        <StartInsuranceCaseButton policyId={policyId} policyTitle={policyTitle} />
+        <span className="small muted">Opretter skadesagen her og en sag under Kommunikation til korrespondancen med selskabet.</span>
+      </div>
+      <details>
+        <summary className="small muted">Registrér kun en skadesag (uden sag under Kommunikation)</summary>
+        <EntityForm key={key} type="claim" fixed={{ policy_id: policyId }} title="Ny skadesag" invalidate={[["claim"]]} onSaved={() => setKey((k) => k + 1)} />
+      </details>
       {editing && (
         <Modal title="Ret skadesag" onClose={() => setEditing(null)}>
           <EntityForm type="claim" row={editing} invalidate={[["claim"]]} onSaved={() => setEditing(null)} onCancel={() => setEditing(null)} />

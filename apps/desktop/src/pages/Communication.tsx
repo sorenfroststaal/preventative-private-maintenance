@@ -30,6 +30,7 @@ import { askConfirm } from "../components/Confirm";
 import { QueryRow } from "../components/QueryState";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { CHOOSE_LABEL } from "../lib/choices";
+import { CaseLinksPanel } from "../components/Cases";
 
 const COMM_ROLES = ["letter", "report", "contract", "certificate", "invoice", "receipt", "photo", "other"];
 const INVALIDATE = [["comm"], ["calendar"], ["dashboard"]];
@@ -221,6 +222,7 @@ function CaseDetail({ id, onClosed }: { id: string; onClosed(): void }) {
         {row.organization ? ` · ${row.organization}` : ""}
         {row.reference ? ` · Sagsnr. ${row.reference}` : ""}
       </p>
+      <CaseLinksPanel caseId={id} />
       <Tabs
         active={params.get("tab") ?? "log"}
         onChange={(t) => setParams({ id, tab: t })}

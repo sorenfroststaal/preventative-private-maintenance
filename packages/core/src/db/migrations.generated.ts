@@ -155,5 +155,10 @@ export const migrations: Migration[] = [
     "version": 32,
     "name": "0032_stock_check.sql",
     "sql": "-- Preventative Private Maintenance: normativ migration 0032 (schemaVersion 32) – lagerstatus.\n-- Implementeringer kopierer denne fil uændret til packages/core/migrations/0032_stock_check.sql.\n-- item.stock_checked_date: den dag, varen sidst blev tjekket af under en optælling i Lagerstatus (på pc\n-- eller telefon). NULL = ikke tjekket. Afkrydsningen kan fjernes igen.\n\nALTER TABLE item ADD COLUMN stock_checked_date TEXT CHECK (stock_checked_date IS NULL OR stock_checked_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]');\n"
+  },
+  {
+    "version": 33,
+    "name": "0033_case_links.sql",
+    "sql": "-- Preventative Private Maintenance: normativ migration 0033 (schemaVersion 33) – sager koblet til det, de handler om.\n-- Implementeringer kopierer denne fil uændret til packages/core/migrations/0033_case_links.sql.\n-- comm_case_link: en sag under Kommunikation kobles til det, den handler om: en genstand eller komponent,\n-- en bygningsdel, en bil, en bolig, et husdyr, en person, en police, en skadesag (claim), en fejl eller\n-- mangel (defect), et lægebesøg (health_visit) eller en arbejdsordre. Sagen vises så både under\n-- Kommunikation og på det, den er koblet til. En forsikringssag er en sag med kategorien 'insurance', der\n-- er koblet til policen og til skadesagen; *Start forsikringssag* opretter alle tre på én gang.\n-- Koblingen forsvinder, når sagen slettes (sager arkiveres normalt).\n\nCREATE TABLE comm_case_link (\n  case_id     TEXT NOT NULL REFERENCES comm_case(id) ON DELETE CASCADE,\n  target_type TEXT NOT NULL CHECK (target_type IN ('item','building_part','vehicle','property','pet','person','policy','claim','defect','health_visit','work_order')),\n  target_id   TEXT NOT NULL,\n  PRIMARY KEY (case_id, target_type, target_id)\n);\nCREATE INDEX idx_comm_case_link_target ON comm_case_link(target_type, target_id);\n"
   }
 ];

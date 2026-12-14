@@ -2,6 +2,12 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.25.0 – 14.12.2026
+
+- **Start forsikringssag:** under *Forsikring › police › Skadesager* opretter *Start forsikringssag* både skadesagen på policen og en sag under *Kommunikation*, hvor forsikringsselskabet er instans. Skadesagen har et link til sagen.
+- **Sager på det, de handler om:** genstande og komponenter samt policer har fået fanen *Sager* med *Ny sag*: forsikring (vælg policen – dem, der dækker genstanden, står først), reklamation, læge eller en anden slags. Sagen vises både på genstanden, på policen og under *Kommunikation*, hvor al korrespondance med selskabet, butikken eller lægen logges. En genstand viser også sager om dens komponenter.
+- **Hører til:** en sag under *Kommunikation* viser øverst, hvad den hører til, med links til genstanden, policen osv.
+
 ## 0.23.0 – 14.12.2026
 
 - **Lagerstatus på pc'en:** *Bolig og inventar* har fået fanen *Lagerstatus* med dine forbrugsvarer (eller alle genstande) med rum, opbevaring, antal, status og hvornår de sidst blev tjekket. Du kan filtrere på placering og opbevaring i kolonnerne. Hver række har −, +, ✓ (tjek af ved optælling) og *Skal købes*. Klik på en række for at rette med note og *Brugt på* eller rette til et optalt antal.

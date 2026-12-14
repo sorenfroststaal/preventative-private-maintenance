@@ -229,3 +229,9 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - [schema-0032.sql](schema-0032.sql) tilføjer `item.stock_checked_date`: den dag, varen sidst blev tjekket af under en optælling. NULL = ikke tjekket.
 - *Bolig og inventar › Lagerstatus* (og *Ting › Lagerstatus* på telefonen) viser forbrugsvarer – eller alle genstande – med rum, opbevaring, antal og enhed, status og hvornår de sidst blev tjekket. En komponent uden egen placering står på genstandens.
 - Hver række har − og + (1 ad gangen), ✓ (tjek af i dag, tryk igen for at fjerne) og *Skal købes* (`stock_status = 'to_buy'`). Detaljen har rettelse med antal, note og *Brugt på* samt *Optalt antal* (`adjustStock` og `setStockCount`, 31). Der kan filtreres på rum og opbevaring.
+
+## Sager koblet til det, de handler om (schemaVersion 33)
+
+- [schema-0033.sql](schema-0033.sql) tilføjer `comm_case_link`: en sag under Kommunikation kobles til genstande og komponenter, bygningsdele, biler, boliger, husdyr, personer, policer, skadesager, fejl og mangler, lægebesøg og arbejdsordrer.
+- *Start forsikringssag* (under en police eller fra *Ny sag* på en genstand) opretter i én transaktion en skadesag (`claim`) på policen og en sag med kategorien `insurance`. Sagens instans er forsikringsselskabet, og sagen kobles til policen, skadesagen og det, der er skadet.
+- *Ny sag* på en genstand, en police osv. opretter en reklamation, en sag med lægen eller en anden sag, der er koblet til posten. Sagen og dens log vises under Kommunikation som alle andre sager. Fanen *Sager* på posten viser de koblede sager: på en genstand også sager om dens komponenter, på en police også sager om dens skadesager. Private sager følger reglerne fra schemaVersion 20.
