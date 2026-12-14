@@ -3146,3 +3146,28 @@ table.list tbody tr.no-match:hover {
   border-color: var(--border);
   background: var(--surface);
 }
+
+/* Consumables in stock (schemaVersion 31) */
+.stock-adjuster {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+.stock-now {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+.stock-row {
+  gap: 0.4rem;
+  align-items: center;
+}
+.stock-actions {
+  white-space: nowrap;
+}
+.stock-actions .icon-button + .icon-button {
+  margin-left: 0.2rem;
+}
+.stock-actions .icon-button.on {
+  color: var(--accent);
+  border-color: var(--accent);
+}

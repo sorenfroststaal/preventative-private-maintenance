@@ -1,3 +1,4 @@
+import { checkLocation } from "./locations";
 import { safeParseDanish } from "../domain/messages";
 import { z } from "zod";
 import type { DbAdapter, SqlValue } from "../db/adapter";
@@ -199,6 +200,25 @@ function checkPrivateMark(ctx: Ctx, type: EntityType, parsed: Row, before: Row |
   return out;
 }
 
+/** Roles that make a component a consumable counted in stock (schemaVersion 31). */
+const STOCK_ROLES = new Set(["consumable", "spare_part"]);
+
+/**
+ * Consumables (schemaVersion 31): a component with the role consumable or spare part is checked as a
+ * consumable unless the user chose otherwise in the same change; a new item without the flag gets 0.
+ */
+function withConsumable(type: EntityType, parsed: Row, before: Row | null): Row {
+  if (type !== "item") return parsed;
+  const out = { ...parsed };
+  if (out.consumable === undefined || out.consumable === null) {
+    const roleChanged = out.component_role !== undefined && out.component_role !== (before?.component_role ?? null);
+    if (roleChanged && STOCK_ROLES.has(String(out.component_role))) out.consumable = 1;
+    else if (!before) out.consumable = STOCK_ROLES.has(String(out.component_role)) ? 1 : 0;
+    else delete out.consumable;
+  }
+  return out;
+}
+
 /** Creates an entity: validate, insert, audit, reindex, derived rules (spec 03). */
 /** The fixed company kinds and their Danish names, the defaults of the list "Virksomhedstyper" (schemaVersion 28). */
 export const COMPANY_KIND_NAMES: [string, string][] = [
@@ -236,10 +256,11 @@ export async function createEntity<T extends EntityType>(
   input: EntityInput<T>,
   opts: { id?: string } = {},
 ): Promise<Row> {
-  const parsed = checkPrivateMark(ctx, type, withCompanyKind(type, parseOrThrow(createSchema(type), input, type) as Row, true), null, ctx.clock.today());
+  const parsed = withConsumable(type, checkPrivateMark(ctx, type, withCompanyKind(type, parseOrThrow(createSchema(type), input, type) as Row, true), null, ctx.clock.today()), null);
   const meta = registry[type];
   return ctx.db.transaction(async (tx) => {
     const c = withDb(ctx, tx);
+    if (type === "location") await checkLocation(tx, parsed, null);
     const now = ctx.clock.nowIso();
     const row: Row = {};
     if (meta.pk.length === 1) row.id = opts.id ?? ctx.newId();
@@ -277,7 +298,12 @@ export async function updateEntity<T extends EntityType>(
   return ctx.db.transaction(async (tx) => {
     const c = withDb(ctx, tx);
     const before = await mustGet(tx, type, id);
-    const parsed = checkPrivateMark(ctx, type, raw, before, ctx.clock.today());
+    const parsed = withConsumable(type, checkPrivateMark(ctx, type, raw, before, ctx.clock.today()), before);
+    if (type === "location" && ("parent_id" in parsed || "kind" in parsed || "property_id" in parsed)) {
+      const merged: Row = { ...before };
+      for (const [k, v] of Object.entries(parsed)) if (v !== undefined) merged[k] = v;
+      await checkLocation(tx, merged, id);
+    }
     const diff: Record<string, [unknown, unknown]> = {};
     for (const [k, v] of Object.entries(parsed)) {
       if (v === undefined) continue;

@@ -1226,7 +1226,7 @@ describe("phase 2b.9 – rendered components", () => {
     expect(await screen.findByText("Ophørt 01.11.2026")).toBeInTheDocument();
   });
 
-  it("Nyt rum: the only property is chosen, 'Del af' lists only rooms in that property and is optional", async () => {
+  it("Nyt rum: the only property is chosen, 'Ligger i' lists only rooms in that property and is optional", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const props = await archive.db.select<{ id: string }>(
       "SELECT id FROM property WHERE archived_at IS NULL",
@@ -1244,7 +1244,7 @@ describe("phase 2b.9 – rendered components", () => {
         String(house.id),
       ),
     );
-    const parent = within(dialog).getByLabelText(/^Del af/) as HTMLSelectElement;
+    const parent = within(dialog).getByLabelText(/^Ligger i/) as HTMLSelectElement;
     await waitFor(() =>
       expect([...parent.options].map((o) => o.textContent)).toEqual(["– ingen –", "Rumtest-køkken"]),
     );
@@ -2804,6 +2804,22 @@ describe("phase 2b.9 – rendered components", () => {
     expect(within(detail).queryByText(/Reklamationsret til .*udløbet|udløbet/)).toBeNull();
     expect(within(detail).queryByRole("button", { name: "Meld fejl…" })).toBeNull();
   });
+  it("Lager tab on a consumable: − with a note and 'Brugt på' adjusts the count (schemaVersion 31)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const host = await createEntity(ctx, "item", { name: "Lagertest-emhætte" });
+    const filter = await createEntity(ctx, "item", { name: "Lagertest-filter", parent_item_id: String(host.id), component_role: "spare_part", quantity: 3 });
+    renderAt(`/bolig?id=${String(filter.id)}`);
+    await settle("Bolig og inventar");
+    const detail = await screen.findByRole("complementary", { name: "Genstand" });
+    fireEvent.click(within(detail).getByRole("tab", { name: "Lager" }));
+    await within(detail).findByText(/På lager/);
+    fireEvent.change(within(detail).getByLabelText("Note til rettelsen"), { target: { value: "Skiftet" } });
+    fireEvent.click(within(detail).getByRole("button", { name: "Træk fra Lagertest-filter" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT delta, note FROM stock_movement WHERE item_id = ?", [String(filter.id)])).toEqual([{ delta: -1, note: "Skiftet" }]),
+    );
+  });
+
   it("warranty: 5 years from the purchase date in one click; the item shows time left and 'Meld fejl' creates a work order", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const today = env.clock.today();

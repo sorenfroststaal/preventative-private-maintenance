@@ -221,6 +221,27 @@ describe("mobile web app server (iPhone, local network)", () => {
     expect((await call("GET", `/api/people/${person}`, { token: boToken })).body.gifts.map((g: { title: string }) => g.title)).toEqual(["Ur"]);
   });
 
+  it("Lagerstatus on the phone: lists consumables, adjusts with a note, counts, checks off and marks to buy", async () => {
+    const { call, ctx, archive } = await setup();
+    const token = (await call("POST", "/api/pair", { body: { code: (await createPairingCode(ctx)).code, name: "Annas iPhone" } })).body.token as string;
+    const list = (await call("GET", "/api/stock", { token })).body as { id: string; name: string; quantity: number }[];
+    const filter = list.find((r) => r.name === "Kulfilter")!;
+    expect(filter.quantity).toBe(2);
+    const shelf = (await createEntity(ctx, "item", { name: "Emhætte i sommerhuset" })) as { id: string };
+    const used = await call("POST", `/api/stock/${filter.id}`, { token, body: { delta: -1, note: "Skiftet", used_on_item_id: shelf.id } });
+    expect(used.body).toMatchObject({ quantity: 1 });
+    expect((await call("POST", `/api/stock/${filter.id}`, { token, body: { delta: -5 } })).status).toBe(400);
+    expect((await call("POST", `/api/stock/${filter.id}/count`, { token, body: { count: 4 } })).body).toMatchObject({ quantity: 4 });
+    expect((await call("POST", `/api/stock/${filter.id}/check`, { token, body: { checked: true } })).body.stock_checked_date).toBe("2026-11-24");
+    expect((await call("POST", `/api/stock/${filter.id}/status`, { token, body: { stock_status: "to_buy" } })).body.stock_status).toBe("to_buy");
+    expect(await archive.db.select("SELECT delta, note, used_on_item_id FROM stock_movement ORDER BY rowid")).toEqual([
+      { delta: -1, note: "Skiftet", used_on_item_id: shelf.id },
+      { delta: 3, note: "Optalt", used_on_item_id: null },
+    ]);
+    const all = (await call("GET", "/api/stock?all=1", { token })).body as unknown[];
+    expect(all.length).toBeGreaterThan(list.length);
+  });
+
   it("a busy database answers 503 and constraint errors answer 400 in Danish", async () => {
     const { call, ctx, archive } = await setup();
     const { code } = await createPairingCode(ctx);

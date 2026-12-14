@@ -6,6 +6,22 @@ Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`
 
 - **Failsafe ved afinstallation:** sætter du flueben ved *Slet programdata* under afinstallationen, skal du skrive SLET i en lille boks, før noget slettes. Skriver du noget andet, eller trykker du *Annullér*, bevares dataene. Fluebenet hedder nu *Slet programdata (indstillinger og cache – ikke dit arkiv)*: dit arkiv med database og bilag ligger i den mappe, du selv har valgt, og bliver aldrig slettet af installationsprogrammet.
 
+## 0.23.0 – 14.12.2026
+
+- **Lagerstatus på pc'en:** *Bolig og inventar* har fået fanen *Lagerstatus* med dine forbrugsvarer (eller alle genstande) med rum, opbevaring, antal, status og hvornår de sidst blev tjekket. Du kan filtrere på placering og opbevaring i kolonnerne. Hver række har −, +, ✓ (tjek af ved optælling) og *Skal købes*. Klik på en række for at rette med note og *Brugt på* eller rette til et optalt antal.
+- **Lagerstatus på telefonen:** under *Ting* kan du skifte til *Lagerstatus*. Den har samme liste med filter på rum og søgning samt store −, + og ✓. Tryk på en vare for at rette med note, *Brugt på*, optalt antal og *Skal købes*.
+
+## 0.22.0 – 14.12.2026
+
+- **Forbrugsvarer:** genstande og komponenter har fået fluebenet *Forbrugsvare* med *Enhed* (stk., m, g, kg …) fra listen *Enheder* under *Lister*, som du selv kan udvide. Fluebenet sættes af sig selv, når du vælger rollen *Forbrugsstof* eller *Reservedel*.
+- **Kolonner:** genstandslisten har *Forbrugsvare* (Ja/Nej) og *Antal* med enhed, fx "2,5 kg", så du kan filtrere på kun forbrugsvarer.
+- **Ret antallet op og ned:** en forbrugsvare har fanen *Lager* med − og +, en note og *Brugt på*, hvor du vælger den genstand eller komponent, varen blev brugt på. Du kan også rette til et optalt antal. Rettelsen kommer i *Historik* på varen og på den genstand, den blev brugt på.
+
+## 0.21.0 – 14.12.2026
+
+- **Opbevaring under rum:** under *Bolig og inventar › Boliger og rum* vises rum og opbevaring som et træ med antal genstande. Hvert rum og hver opbevaring har *+ Opbevaring*, så du fx kan oprette en reol i garagen, en hylde på reolen og en bøtte på hylden.
+- **Opbevaringstyper:** typen vælges fra listen *Opbevaringstyper* under *Lister* (Skab, Reol, Hylde, Skuffe, Kasse, Flyttekasse, Bøtte, Pose, Andet), som du selv kan rette og udvide.
+- **Ny kolonne:** genstandslisten har fået kolonnen *Opbevaring* ved siden af *Placering* (rummet). Begge kan sorteres og filtreres. Overalt hvor du vælger en placering, også på telefonen, står stien, fx "Garage › Reol › Bøtte 3".
 ## 0.20.0 – 14.12.2026
 
 - **Detaljepanelet står fast i højre side:** i alle tabeller (fx Forsikring, Bolig og inventar og Økonomi) bliver panelet stående i højre kant, mens tabellen scroller. En bred tabel scroller nu sidelæns under panelet i stedet for at skubbe det ud af vinduet. Panelet har sin egen scroll til lange formularer.

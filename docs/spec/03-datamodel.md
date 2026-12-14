@@ -209,3 +209,23 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - Core beregner, hvad en bruger ikke må se på en given dag (`hiddenFor`). Lister, søgning, Overblik, kalender, tidslinje, forsikringsrapporten, mobilappen og MCP (som `ai.as_user_id`) udelader det. Summer (budget, månedsforbrug, tidslinjens serier) tæller stadig beløbene med, men uden tekst.
 - En bruger kan kun gøre en post privat for sig selv. En post, der er privat for en anden bruger, kan ikke ændres. Fjernes mærket, fjernes datoen også. En udløbsdato kræver mærket.
 - Brugerfladen viser fluebenet *Privat – kun synlig for mig*. Datoen *Privat til og med* vises, når fluebenet er sat. Den skal forklare, at det ikke er en sikkerhedsgrænse, fordi arkivet ikke er krypteret.
+
+## Opbevaring under rum (schemaVersion 30)
+
+- [schema-0030.sql](schema-0030.sql) tilføjer `location.kind`. NULL er et rum eller område som før. Ellers er stedet en opbevaring (skab, reol, hylde, skuffe, kasse, flyttekasse, bøtte …), og `kind` er dens type fra listen *Lister › Opbevaringstyper*, som brugeren selv retter og udvider.
+- En opbevaring ligger i et rum eller en anden opbevaring (`parent_id`) i samme bolig, i så mange niveauer som brugeren vil. Core afviser en opbevaring uden `parent_id`, et sted i en anden bolig end det, det ligger i, og et sted, der ville komme til at ligge i sig selv.
+- Under *Bolig og inventar › Boliger og rum* vises rum og opbevaring som et træ med antal genstande. Hvert sted har *+ Opbevaring* og *Redigér*.
+- Steder vises med deres sti overalt, hvor man vælger dem (fx "Garage › Skab A › Bøtte 3"). Genstandslisten har kolonnerne *Placering* (rummet) og *Opbevaring* (stien under rummet), som kan sorteres og filtreres.
+
+## Forbrugsvarer og lagerbevægelser (schemaVersion 31)
+
+- [schema-0031.sql](schema-0031.sql) tilføjer `item.consumable` (forbrugsvare, 0/1), `item.unit` (enhed fra listen *Lister › Enheder*: stk., m, cm, mm, g, kg, l, ml, pakke, rulle, sæt, par) og tabellen `stock_movement`. `quantity` må have decimaler.
+- Core sætter `consumable = 1`, når en genstand eller komponent får rollen `consumable` eller `spare_part`, medmindre den samme ændring selv angiver `consumable`. En ny genstand uden flaget får 0.
+- `adjustStock` retter antallet op eller ned med dato, note og evt. den genstand, varen blev brugt på (`used_on_item_id`), og skriver en `stock_movement`. Antallet kan ikke blive negativt. `setStockCount` retter til et optalt antal og skriver forskellen.
+- Historik på en genstand viser dens egne lagerbevægelser og de forbrugsvarer, der er brugt på den. Genstandslisten har kolonnerne *Forbrugsvare* (Ja/Nej) og *Antal* med enhed. En forbrugsvare har fanen *Lager*.
+
+## Lagerstatus (schemaVersion 32)
+
+- [schema-0032.sql](schema-0032.sql) tilføjer `item.stock_checked_date`: den dag, varen sidst blev tjekket af under en optælling. NULL = ikke tjekket.
+- *Bolig og inventar › Lagerstatus* (og *Ting › Lagerstatus* på telefonen) viser forbrugsvarer – eller alle genstande – med rum, opbevaring, antal og enhed, status og hvornår de sidst blev tjekket. En komponent uden egen placering står på genstandens.
+- Hver række har − og + (1 ad gangen), ✓ (tjek af i dag, tryk igen for at fjerne) og *Skal købes* (`stock_status = 'to_buy'`). Detaljen har rettelse med antal, note og *Brugt på* samt *Optalt antal* (`adjustStock` og `setStockCount`, 31). Der kan filtreres på rum og opbevaring.

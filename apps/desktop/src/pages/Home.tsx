@@ -4,7 +4,7 @@ import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { Car, Hammer, Lock, Package, PawPrint } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { addMonths, itemHouseholds, itemTransactions, itemPropertyNames, itemsWithReceipt, listEntities, locationsWithProperty, personLinks, petsWithNames, policiesForItem, policiesForPet, privateActive, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
+import { addMonths, itemHouseholds, itemTransactions, itemPropertyNames, itemsWithReceipt, listEntities, personLinks, petsWithNames, policiesForItem, policiesForPet, privateActive, locationTree, locationPaths, itemCountsPerLocation, getEntity, formatQuantity, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
 import { PersonPicker } from "../components/PersonPicker";
 import { HouseholdPicker } from "../components/HouseholdPicker";
 import { errorText, useSession } from "../app/session";
@@ -33,6 +33,7 @@ import { QueryRow } from "../components/QueryState";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { nextChosen, type ChooseKeys } from "../components/Selection";
 import { useHide } from "../app/privacy";
+import { StockStatus, StockTab } from "../components/Stock";
 
 export function Home() {
   const [params, setParams] = useSearchParams();
@@ -45,6 +46,7 @@ export function Home() {
         onChange={(tab) => setParams({ tab })}
         tabs={[
           { id: "items", label: "Genstande", content: () => <Items /> },
+          { id: "stock", label: "Lagerstatus", content: () => <StockStatus /> },
           { id: "property", label: "Boliger og rum", content: () => <Properties /> },
           { id: "parts", label: "Bygningsdele", content: () => <BuildingParts /> },
           { id: "pets", label: "Husdyr", content: () => <Pets /> },
@@ -59,14 +61,6 @@ export function Home() {
 
 /** Marks a car shown among the items (Bolig og inventar › Genstande). */
 const VEHICLE_ROW = "__vehicle";
-
-function useLocations() {
-  const { archive } = useSession();
-  return useQuery({
-    queryKey: ["location", "withProperty"],
-    queryFn: () => locationsWithProperty(archive.db),
-  });
-}
 
 function Items() {
   const { archive, env } = useSession();
@@ -109,8 +103,10 @@ function Items() {
     const h = ownerHouseholds.data?.get(String(i.id));
     return [...(h ? [`Husstand: ${h.name}`] : []), ...(owners.data?.get(String(i.id)) ?? []).map((p) => p.name)];
   };
-  const locations = useLocations();
-  const locName = useMemo(() => new Map((locations.data ?? []).map((l) => [l.id, `${l.name}`])), [locations.data]);
+  // Placering is the room; Opbevaring the storage inside it, e.g. "Skab › Bøtte 3" (migration 0030).
+  const places = useQuery({ queryKey: ["location", "paths"], queryFn: () => locationPaths(archive.db) });
+  const roomOf = (i: Row) => places.data?.get(String(i.location_id))?.room ?? "";
+  const storageOf = (i: Row) => places.data?.get(String(i.location_id))?.storage ?? "";
   const propertyOf = useQuery({ queryKey: ["item", "propertyNames"], queryFn: () => itemPropertyNames(archive.db) });
   const receipts = useQuery({ queryKey: ["documents", "itemReceipts"], queryFn: () => itemsWithReceipt(archive.db) });
   const hasReceipt = receipts.data ?? new Set<string>();
@@ -129,7 +125,11 @@ function Items() {
     { key: "brand", label: "Mærke", text: (i) => String((isCar(i) ? i.make : i.brand) ?? "") },
     { key: "owners", label: "Ejere", text: (i) => (isCar(i) ? "" : ownerNames(i).join(", ")), group: (i) => (isCar(i) ? [] : ownerNames(i)) },
     { key: "property", label: "Bolig", text: (i) => (isCar(i) ? "" : (propertyOf.data?.get(String(i.id)) ?? "")) },
-    { key: "location", label: "Placering", text: (i) => (isCar(i) ? "" : (locName.get(String(i.location_id)) ?? "")) },
+    { key: "location", label: "Placering", text: (i) => (isCar(i) ? "" : roomOf(i)) },
+    { key: "storage", label: "Opbevaring", text: (i) => (isCar(i) ? "" : storageOf(i)) },
+    // Consumables and their count (schemaVersion 31): filter on Ja to see only consumables.
+    { key: "consumable", label: "Forbrugsvare", text: (i) => (isCar(i) ? "" : i.consumable ? "Ja" : "Nej") },
+    { key: "quantity", label: "Antal", type: "number", text: (i) => (i.consumable ? formatQuantity(i.quantity as number, i.unit as string | null) : ""), value: (i) => (i.consumable ? Number(i.quantity ?? 0) : null) },
     { key: "purchased", label: "Købt", type: "date", text: (i) => formatDate(i.purchase_date as string), value: (i) => (i.purchase_date as string) ?? null },
     { key: "price", label: "Pris", type: "number", text: (i) => formatMoney(i.purchase_price_minor as number), value: (i) => (i.purchase_price_minor as number) ?? null },
     { key: "receipt", label: "Kvittering", text: (i) => (isCar(i) ? "" : hasReceipt.has(String(i.id)) ? "Ja" : "Nej") },
@@ -224,6 +224,9 @@ function Items() {
                     <td />
                     <td />
                     <td />
+                    <td />
+                    <td />
+                    <td />
                     <td>{formatDate(i.purchase_date as string)}</td>
                     <td>{formatMoney(i.purchase_price_minor as number)}</td>
                     <td />
@@ -268,7 +271,10 @@ function Items() {
                     )}
                   </td>
                   <td>{propertyOf.data?.get(String(i.id)) ?? "–"}</td>
-                  <td>{locName.get(String(i.location_id)) ?? "–"}</td>
+                  <td>{roomOf(i) || "–"}</td>
+                  <td>{storageOf(i) || <span className="muted">–</span>}</td>
+                  <td>{isCar(i) ? "" : i.consumable ? "Ja" : <span className="muted">Nej</span>}</td>
+                  <td className="num">{i.consumable ? formatQuantity(i.quantity as number, i.unit as string | null) : <span className="muted">–</span>}</td>
                   <td>{formatDate(i.purchase_date as string)}</td>
                   <td>{formatMoney(i.purchase_price_minor as number)}</td>
                   <td>{hasReceipt.has(String(i.id)) ? "Ja" : <span className="muted">Nej</span>}</td>
@@ -393,7 +399,8 @@ function ItemDetail({ item, onArchived }: { item: Row; onArchived(): void }) {
       <Tabs
         initial={params.get("tab") === "components" ? "components" : undefined}
         tabs={[
-          { id: "info", label: "Oplysninger", content: () => <EntityForm key={String(item.updated_at ?? "")} type="item" row={item} fields={item.parent_item_id ? [...fieldsFor("item").filter((f) => !["parent_item_id", "component_role"].includes(f.key)), ...COMPONENT_FIELDS.filter((f) => ["component_role", "part_number", "quantity", "stock_status"].includes(f.key)), ...fieldsFor("item").filter((f) => f.key === "parent_item_id")] : undefined} renderAfter={complaintSuggestion} /> },
+          { id: "info", label: "Oplysninger", content: () => <EntityForm key={String(item.updated_at ?? "")} type="item" row={item} fields={item.parent_item_id ? [...fieldsFor("item").filter((f) => !["parent_item_id", "component_role", "consumable", "unit", "quantity"].includes(f.key)), ...COMPONENT_FIELDS.filter((f) => ["component_role", "part_number", "consumable", "unit", "quantity", "stock_status"].includes(f.key)), ...fieldsFor("item").filter((f) => f.key === "parent_item_id")] : undefined} renderAfter={complaintSuggestion} /> },
+          ...(item.consumable ? [{ id: "stock", label: "Lager", content: () => <StockTab item={item} /> }] : []),
           { id: "components", label: "Komponenter", content: () => <ComponentsTab item={item} /> },
           { id: "wo", label: "Arbejdsordrer", content: () => <ItemWorkOrders item={item} /> },
           { id: "defects", label: "Fejl og mangler", content: () => <ItemDefects item={item} /> },
@@ -479,7 +486,6 @@ function Properties() {
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [newLoc, setNewLoc] = useState<string | null>(null);
   const props = useQuery({ queryKey: ["property", "list"], queryFn: () => listEntities(archive.db, "property", { orderBy: "name" }) });
-  const locations = useLocations();
   return (
     <div>
       <div className="row filters table-toolbar">
@@ -502,18 +508,8 @@ function Properties() {
           </div>
           <p className="muted">{String(p.address ?? "")}</p>
           <PropertyBbr property={p} />
-          <h4>Rum og områder</h4>
-          <ul className="plain">
-            {(locations.data ?? [])
-              .filter((l) => l.property_id === p.id)
-              .map((l) => (
-                <li key={l.id} className="line">
-                  <span>{l.name}</span>
-                  <span />
-                  <span />
-                </li>
-              ))}
-          </ul>
+          <h4>Rum, områder og opbevaring</h4>
+          <PlacesTree propertyId={String(p.id)} />
           <button onClick={() => setNewLoc(String(p.id))} disabled={archive.readOnly}>
             Tilføj rum/område
           </button>
@@ -530,10 +526,86 @@ function Properties() {
       )}
       {newLoc && (
         <Modal title="Nyt rum eller område" onClose={() => setNewLoc(null)}>
-          <EntityForm type="location" fixed={{ property_id: newLoc }} invalidate={[["location"]]} onSaved={() => setNewLoc(null)} onCancel={() => setNewLoc(null)} />
+          <EntityForm
+            type="location"
+            fields={fieldsFor("location").filter((f) => f.key !== "kind")}
+            fixed={{ property_id: newLoc }}
+            invalidate={[["location"]]}
+            onSaved={() => setNewLoc(null)}
+            onCancel={() => setNewLoc(null)}
+          />
         </Modal>
       )}
     </div>
+  );
+}
+
+/**
+ * The rooms of a property as a tree with their storage (migration 0030): each place has
+ * "+ Opbevaring" (a cupboard, shelf, box … inside it) and "Redigér".
+ */
+function PlacesTree({ propertyId }: { propertyId: string }) {
+  const { archive } = useSession();
+  const tree = useQuery({ queryKey: ["location", "tree", propertyId], queryFn: () => locationTree(archive.db, propertyId) });
+  const [adding, setAdding] = useState<{ id: string; path: string } | null>(null);
+  const [editing, setEditing] = useState<Row | null>(null);
+  const counts = useQuery({
+    queryKey: ["item", "per-location"],
+    queryFn: () => itemCountsPerLocation(archive.db),
+  });
+  return (
+    <>
+      <ul className="plain places-tree" aria-label="Rum og opbevaring">
+        {(tree.data ?? []).map((l) => (
+          <li key={l.id} className="line" style={{ paddingLeft: `${l.depth * 1.4}rem` }}>
+            <span>
+              {l.kind ? <span className="chip small">{l.kind}</span> : null} {l.name}
+              {counts.data?.get(l.id) ? <span className="small muted"> · {counts.data.get(l.id)} genstande</span> : null}
+            </span>
+            <span className="row tight">
+              <button
+                type="button"
+                className="link"
+                onClick={() => setAdding({ id: l.id, path: l.path })}
+                disabled={archive.readOnly}
+                aria-label={`Tilføj opbevaring i ${l.path}`}
+              >
+                + Opbevaring
+              </button>
+              <button
+                type="button"
+                className="link"
+                onClick={async () => setEditing(await getEntity(archive.db, "location", l.id))}
+                disabled={archive.readOnly}
+                aria-label={`Redigér ${l.path}`}
+              >
+                Redigér
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {adding && (
+        <Modal title={`Ny opbevaring i ${adding.path}`} onClose={() => setAdding(null)}>
+          <EntityForm
+            type="location"
+            fields={fieldsFor("location").filter((f) => f.key === "kind" || f.key === "name").map((f) => (f.key === "kind" ? { ...f, required: true } : f))}
+            fixed={{ property_id: propertyId, parent_id: adding.id }}
+            defaults={{ kind: "Skab" }}
+            invalidate={[["location"], ["item"]]}
+            submitLabel="Opret opbevaring"
+            onSaved={() => setAdding(null)}
+            onCancel={() => setAdding(null)}
+          />
+        </Modal>
+      )}
+      {editing && (
+        <Modal title={`Redigér ${String(editing.name)}`} onClose={() => setEditing(null)}>
+          <EntityForm type="location" row={editing} invalidate={[["location"], ["item"]]} onSaved={() => setEditing(null)} onCancel={() => setEditing(null)} />
+          <ArchiveButton type="location" id={String(editing.id)} label="Stedet" onDone={() => setEditing(null)} />
+        </Modal>
+      )}
+    </>
   );
 }
 

@@ -620,3 +620,87 @@ li.row:last-child {
 .check-row small {
   display: block;
 }
+
+/* Lagerstatus (ønske 14.12.2026) */
+.stock-filters {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.stock-filters .search {
+  margin: 0;
+}
+.stock-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+}
+.stock-name {
+  flex: 1;
+  overflow-wrap: anywhere;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 4px 0;
+  min-width: 0;
+}
+.stock-qty {
+  min-width: 3.6em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.round {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  flex: none;
+}
+.round.big {
+  width: 48px;
+  height: 48px;
+}
+.round.on,
+.pill.on {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+.round:disabled {
+  opacity: 0.4;
+}
+.tag.warn {
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 600;
+}
+.stock-big {
+  font-size: 32px;
+  font-weight: 700;
+  margin: 4px 0 10px;
+  text-align: center;
+}
+.stock-adjust {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+.stock-adjust input {
+  width: 6em;
+  text-align: center;
+  font-size: 18px;
+}
+.stock-sheet-count .pill {
+  white-space: nowrap;
+}

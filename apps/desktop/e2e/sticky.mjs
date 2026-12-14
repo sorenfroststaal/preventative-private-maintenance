@@ -40,8 +40,12 @@ try {
   await wd("POST", S("/window/rect"), { width: 900, height: 700 }).catch(() => undefined);
   await click("//nav//a[contains(., 'Bolig og inventar')]");
   await waitText("Genstande");
-  await js("document.querySelector('table.list tbody tr td:nth-child(2)')?.click()");
-  await sleep(800);
+  if (await has("Liste")) await click("//button[normalize-space()='Liste']").catch(() => undefined);
+  // The list may still be loading after the page change: try until the panel is open.
+  for (let i = 0; i < 20 && !(await js("return !!document.querySelector('.split > .detail')")); i++) {
+    await js("document.querySelector('table.list tbody tr td:nth-child(2)')?.click()");
+    await sleep(400);
+  }
   await js("const c = document.querySelector('.content'); c.scrollLeft = 0;");
   const edge = await js("const d = document.querySelector('.split > .detail').getBoundingClientRect(); const c = document.querySelector('.content').getBoundingClientRect(); return [Math.round(d.left), Math.round(d.right), Math.round(c.right)];");
   step("Detaljepanelet står helt inde i vinduet ved en bred tabel", edge[1] <= edge[2] + 1 && edge[0] > 0, JSON.stringify(edge));

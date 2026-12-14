@@ -144,7 +144,7 @@ export function HistoryTab({ targetType, targetId }: { targetType: string; targe
           <span>
             {formatDate(h.date)} · {h.title}
           </span>
-          <span className="muted">{h.kind === "work_order" ? "Arbejdsordre" : h.status === "done" ? "Opgave udført" : "Sprunget over"}</span>
+          <span className="muted">{h.kind === "work_order" ? "Arbejdsordre" : h.kind === "stock" ? "Lager" : h.status === "done" ? "Opgave udført" : "Sprunget over"}</span>
           <span>{h.cost_minor ? formatMoney(h.cost_minor) : h.kind === "work_order" ? <Link to={`/arbejdsordrer?id=${h.id}`}>Åbn</Link> : ""}</span>
         </li>
       ))}

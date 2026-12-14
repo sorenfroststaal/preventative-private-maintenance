@@ -212,6 +212,8 @@ export const fields = {
     property_id: zId,
     parent_id: opt(zId),
     name: zText,
+    // Storage type (schemaVersion 30); NULL = a room or area.
+    kind: opt(z.string()),
   },
   item: {
     name: zText,
@@ -232,7 +234,8 @@ export const fields = {
     parent_item_id: opt(zId),
     component_role: opt(z.enum(["part", "accessory", "consumable", "spare_part"])),
     part_number: opt(z.string()),
-    quantity: z.number().int().min(0, { message: "Antallet kan ikke være negativt" }).default(1),
+    // Decimals allowed for e.g. 2,5 m (schemaVersion 31).
+    quantity: z.number().min(0, { message: "Antallet kan ikke være negativt" }).default(1),
     stock_status: opt(z.enum(["in_stock", "used", "to_buy"])),
     used_work_order_id: opt(zId),
     used_date: opt(zDate),
@@ -247,6 +250,11 @@ export const fields = {
     // Private with an end date (schemaVersion 29)
     private_user_id: opt(zId),
     private_until: opt(zDate),
+    // Consumables and their unit (schemaVersion 31); consumable is set by core from the role when not given.
+    consumable: opt(zBool01),
+    unit: opt(z.string()),
+    // Checked off in Lagerstatus (schemaVersion 32).
+    stock_checked_date: opt(zDate),
   },
   item_part: {
     item_id: zId,
@@ -779,6 +787,16 @@ export const fields = {
     contact_id: opt(zId),
     subject: zText,
     summary: opt(z.string()),
+  },
+  // A stock adjustment of a consumable (schemaVersion 31); written by core's adjustStock.
+  stock_movement: {
+    item_id: zId,
+    movement_date: zDate,
+    delta: z.number().refine((n) => n !== 0, { message: "Ændringen kan ikke være 0" }),
+    quantity_after: z.number().min(0, { message: "Antallet kan ikke blive negativt" }),
+    note: opt(z.string()),
+    used_on_item_id: opt(zId),
+    user_id: opt(zId),
   },
   tag: { name: zText },
   entity_tag: { tag_id: zId, target_type: zText, target_id: zId },
