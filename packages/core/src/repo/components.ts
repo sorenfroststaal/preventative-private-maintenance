@@ -2,6 +2,7 @@
  * Components (migration 0012): items under items as built-in parts, accessories, consumables or spare
  * parts, spare parts in stock or used in a repair, and the nested tree by location, owner or category.
  */
+import { NOTHING_HIDDEN, withoutHidden, type HiddenSet } from "./privacy";
 import type { DbAdapter } from "../db/adapter";
 import type { Row } from "../domain/registry";
 import { archiveEntity, createEntity, mustGet, registerAfterWrite, reindex, restoreEntity, updateEntity, ValidationError, type Ctx } from "./entities";
@@ -216,8 +217,9 @@ interface ItemRow extends Row {
  * marked "del af …". `match` limits the tree to items whose name, brand, model or numbers contain it
  * (with their parents, so the path stays visible).
  */
-export async function itemTree(db: DbAdapter, opts: { groupBy: TreeGroupBy; match?: string }): Promise<TreeNode[]> {
-  const items = await db.select<ItemRow>("SELECT * FROM item WHERE archived_at IS NULL ORDER BY name");
+export async function itemTree(db: DbAdapter, opts: { groupBy: TreeGroupBy; match?: string; hidden?: HiddenSet }): Promise<TreeNode[]> {
+  // Private items of another user (and their components) are left out (schemaVersion 29).
+  const items = withoutHidden(opts.hidden ?? NOTHING_HIDDEN, "item", await db.select<ItemRow>("SELECT * FROM item WHERE archived_at IS NULL ORDER BY name"));
   const byId = new Map(items.map((i) => [i.id, i]));
   const kids = new Map<string, ItemRow[]>();
   for (const i of items) if (i.parent_item_id && byId.has(i.parent_item_id)) kids.set(i.parent_item_id, [...(kids.get(i.parent_item_id) ?? []), i]);

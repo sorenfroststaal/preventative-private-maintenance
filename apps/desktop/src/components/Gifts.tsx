@@ -13,6 +13,8 @@ import { EntityForm } from "./EntityForm";
 import { formatDate, formatMoney } from "../lib/format";
 import type { GiftRow } from "@ppm/core";
 import { QueryRow } from "./QueryState";
+import { useHide } from "../app/privacy";
+import { hiddenFor } from "@ppm/core";
 
 type GiftSummaryRow = Awaited<ReturnType<typeof giftSummary>>[number];
 
@@ -40,7 +42,8 @@ export function GiftsTab() {
   const [creating, setCreating] = useState(false);
   const [q, setQ] = useState("");
   const db = session.archive.db;
-  const all = useQuery({ queryKey: ["gift", "list"], queryFn: () => listGifts(db) });
+  const hide = useHide();
+  const all = useQuery({ queryKey: ["gift", "list"], queryFn: async () => hide("gift", await listGifts(db)) });
   const gifts = all.data ?? [];
   const table = useColumnTable(
     gifts.filter((g) => includesText(g as unknown as Record<string, unknown>, ["title", "person", "occasion", "notes", "item"], q)),
@@ -53,7 +56,10 @@ export function GiftsTab() {
   // A click on a person in the summary filters the list on that person (and again clears it).
   const personTicks = table.state.filters.person?.values;
   const onlyPerson = personTicks?.length === 1 ? personTicks[0] : null;
-  const summary = useQuery({ queryKey: ["gift", "summary", year], queryFn: () => giftSummary(db, { year: year ? Number(year) : undefined }) });
+  const summary = useQuery({
+    queryKey: ["gift", "summary", year],
+    queryFn: async () => giftSummary(db, { year: year ? Number(year) : undefined, hidden: await hiddenFor(db, session.user.id, session.env.clock.today()) }),
+  });
   const shown = table.rows;
   const perPerson = useColumnTable(summary.data ?? [], SUMMARY_COLUMNS, { id: "gifts_per_person" });
   const selectedId = params.get("id");

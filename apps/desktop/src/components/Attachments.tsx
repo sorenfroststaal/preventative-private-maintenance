@@ -9,6 +9,7 @@ import { Modal } from "./ui";
 import { DocumentPreview } from "./DocumentPreview";
 import { DocumentFileActions } from "./DocumentFileActions";
 import { IconButton, TextIconButton } from "./visual";
+import { useHide } from "../app/privacy";
 
 type DocTarget = Parameters<typeof linkDocument>[1]["target_type"];
 export interface PendingFile {
@@ -112,7 +113,8 @@ export function PhotoStrip({ targetType, targetId }: { targetType: DocTarget; ta
   const qc = useQueryClient();
   const toast = useToast();
   const [open, setOpen] = useState<Row | null>(null);
-  const docs = useQuery({ queryKey: ["documents", "for", targetType, targetId], queryFn: () => documentsFor(session.archive.db, targetType, targetId) });
+  const hide = useHide();
+  const docs = useQuery({ queryKey: ["documents", "for", targetType, targetId], queryFn: async () => hide("document", await documentsFor(session.archive.db, targetType, targetId)) });
   const photos = (docs.data ?? []).filter((d) => String(d.role).startsWith("photo") && ["jpg", "jpeg", "png"].includes(String(d.ext)));
   const add = async () => {
     const files = await pickFiles("Vælg fotos", { filterName: "Billeder", extensions: IMAGE_EXT, multiple: true });

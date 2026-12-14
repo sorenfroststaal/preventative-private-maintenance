@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { useRecordIcons } from "../components/RecordIcon";
 import { RowThumb, useThumbnails } from "../components/RowThumb";
-import { Car, Hammer, Package, PawPrint } from "lucide-react";
+import { Car, Hammer, Lock, Package, PawPrint } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { addMonths, itemHouseholds, itemTransactions, itemPropertyNames, itemsWithReceipt, listEntities, locationsWithProperty, personLinks, petsWithNames, policiesForItem, policiesForPet, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
+import { addMonths, itemHouseholds, itemTransactions, itemPropertyNames, itemsWithReceipt, listEntities, locationsWithProperty, personLinks, petsWithNames, policiesForItem, policiesForPet, privateActive, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
 import { PersonPicker } from "../components/PersonPicker";
 import { HouseholdPicker } from "../components/HouseholdPicker";
 import { errorText, useSession } from "../app/session";
@@ -32,6 +32,7 @@ import { useModuleOn } from "../lib/moduleSwitches";
 import { QueryRow } from "../components/QueryState";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { nextChosen, type ChooseKeys } from "../components/Selection";
+import { useHide } from "../app/privacy";
 
 export function Home() {
   const [params, setParams] = useSearchParams();
@@ -68,7 +69,8 @@ function useLocations() {
 }
 
 function Items() {
-  const { archive } = useSession();
+  const { archive, env } = useSession();
+  const today = env.clock.today();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState("");
   const [creating, setCreating] = useState(false);
@@ -91,7 +93,8 @@ function Items() {
       // Not remembered in private mode.
     }
   };
-  const items = useQuery({ queryKey: ["item", "list"], queryFn: () => listEntities(archive.db, "item", { orderBy: "name" }) });
+  const hide = useHide();
+  const items = useQuery({ queryKey: ["item", "list"], queryFn: async () => hide("item", await listEntities(archive.db, "item", { orderBy: "name" })) });
   // Cars are part of the inventory too: shown in the list (marked "Bil") and opened on the Bil page.
   const navigate = useNavigate();
   const moduleOn = useModuleOn();
@@ -248,6 +251,7 @@ function Items() {
                     <span className="with-thumb">
                       <RowThumb doc={thumbs?.get(String(i.id))} icon={Package} custom={icons?.get(String(i.id))} />
                       <span className="text">{String(i.name)}</span>
+                      {privateActive(i, today) && <PrivateMark until={i.private_until as string | null} />}
                       {componentCount.get(String(i.id)) ? <span className="small muted">{componentCount.get(String(i.id)) === 1 ? "1 del" : `${componentCount.get(String(i.id))} dele`}</span> : null}
                       <DeadlineBadges item={i} />
                     </span>
@@ -297,6 +301,16 @@ function Items() {
 }
 
 /** "Ny genstand" with photos and receipt chosen before saving (imported after the item exists). */
+/** "Privat" next to the name of an item only the user can see (schemaVersion 29). */
+function PrivateMark({ until }: { until: string | null }) {
+  const text = until ? `Privat til og med ${formatDate(until)}` : "Privat – kun synlig for dig";
+  return (
+    <span className="small muted" title={text} aria-label={text}>
+      <Lock size={12} aria-hidden="true" />
+    </span>
+  );
+}
+
 function NewItem({ onClose, onCreated }: { onClose(): void; onCreated(id: string): void }) {
   const session = useSession();
   const qc = useQueryClient();
@@ -400,7 +414,8 @@ function ItemDetail({ item, onArchived }: { item: Row; onArchived(): void }) {
  */
 function ItemTransactions({ itemId }: { itemId: string }) {
   const { archive } = useSession();
-  const q = useQuery({ queryKey: ["bank_transaction", "forItem", itemId], queryFn: () => itemTransactions(archive.db, itemId) });
+  const hide = useHide();
+  const q = useQuery({ queryKey: ["bank_transaction", "forItem", itemId], queryFn: async () => hide("bank_transaction", await itemTransactions(archive.db, itemId)) });
   if (q.data?.length === 0) return <Empty>Ingen posteringer endnu. Vælg genstanden i kolonnen Komponent under Økonomi › Posteringer, så kommer posteringen med her.</Empty>;
   const rows = q.data ?? [];
   const parts = rows.some((r) => r.component_label);

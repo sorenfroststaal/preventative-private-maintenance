@@ -244,6 +244,9 @@ export const fields = {
     disposal_note: opt(z.string()),
     // Owned by a whole household (schemaVersion 27)
     household_id: opt(zId),
+    // Private with an end date (schemaVersion 29)
+    private_user_id: opt(zId),
+    private_until: opt(zDate),
   },
   item_part: {
     item_id: zId,
@@ -283,6 +286,9 @@ export const fields = {
     amount_minor: opt(zMoney.nonnegative()),
     item_id: opt(zId),
     notes: opt(z.string()),
+    // Private with an end date (schemaVersion 29)
+    private_user_id: opt(zId),
+    private_until: opt(zDate),
   },
   vehicle: {
     name: zText,

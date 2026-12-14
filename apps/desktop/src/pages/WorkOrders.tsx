@@ -18,6 +18,7 @@ import { EmptyState, PageTitle, NewButton } from "../components/visual";
 import { QueryRow } from "../components/QueryState";
 import { CHOOSE_LABEL, NONE_LABEL } from "../lib/choices";
 import { ArchiveChosen, SelectionBar, useRowSelection } from "../components/Selection";
+import { useHide, useHideTargets } from "../app/privacy";
 
 const TARGET_LABEL: Record<string, string> = { property: "Bolig", building_part: "Bygningsdel", item: "Genstand", vehicle: "Bil" };
 const TARGET_LABEL_COL: Record<string, string> = { property: "name", building_part: "name", item: "name", vehicle: "name" };
@@ -39,12 +40,13 @@ const WO_COLUMNS: ColumnDef<Row>[] = [
 /** Work order list: free-text search plus sort and filters in every column header (spec 04). */
 export function WorkOrders() {
   const { archive } = useSession();
+  const hideTargets = useHideTargets();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState("");
   const [creating, setCreating] = useState(false);
   const list = useQuery({
     queryKey: ["work_order", "list"],
-    queryFn: () => workOrdersWithNames(archive.db),
+    queryFn: async () => hideTargets(await workOrdersWithNames(archive.db), (w) => [w.target_type, w.target_id]),
   });
   const all = useMemo(() => list.data ?? [], [list.data]);
   const searched = useMemo(() => all.filter((w) => includesText(w, ["title", "description", "target_name", "contact_name"], q)), [all, q]);
@@ -352,7 +354,8 @@ function ClaimPanel({ wo }: { wo: Row }) {
 /** Items and components for a work order, shown with their path ("Printer › Hotend"). */
 function ItemPathSelect({ value, onChange }: { value: string; onChange(v: string): void }) {
   const { archive } = useSession();
-  const q = useQuery({ queryKey: ["item", "options-with-path"], queryFn: () => itemOptions(archive.db) });
+  const hideOpts = useHide();
+  const q = useQuery({ queryKey: ["item", "options-with-path"], queryFn: async () => hideOpts("item", await itemOptions(archive.db)) });
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{CHOOSE_LABEL}</option>

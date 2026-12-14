@@ -5,7 +5,7 @@ import { request as httpRequest } from "node:http";
 import { X509Certificate } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createEntity, createPairingCode, importDocument, linkDocument, localDate, makeCtx, openArchiveForAi, type Archive } from "@ppm/core";
+import { createEntity, createPairingCode, createUser, importDocument, linkDocument, localDate, makeCtx, openArchiveForAi, type Archive } from "@ppm/core";
 import { nodeEnv } from "@ppm/core/node";
 import { createDemoArchive } from "../../core/scripts/seed";
 import { startMobileServer } from "../src/mobile/server";
@@ -188,6 +188,37 @@ describe("mobile web app server (iPhone, local network)", () => {
     expect(refused.status).toBe(400);
     expect(refused.body.error).toMatch(/husstanden/);
     expect((await call("PATCH", "/api/people/00000000-0000-4000-8000-000000000999", { token, body: { name: "x" } })).status).toBe(404);
+  });
+
+  it("private items and gifts (schemaVersion 29) are only shown on the owner's phone, and the phone can mark its own", async () => {
+    const { call, ctx, env, archive } = await setup();
+    const bo = (await createUser(ctx, { name: "Testbruger Bo", createPerson: false })).user;
+    const boCtx = makeCtx(env, archive.db, String(bo.id), "ui");
+    const annaToken = (await call("POST", "/api/pair", { body: { code: (await createPairingCode(ctx)).code, name: "Annas iPhone" } })).body.token as string;
+    const boToken = (await call("POST", "/api/pair", { body: { code: (await createPairingCode(boCtx)).code, name: "Bos iPhone" } })).body.token as string;
+
+    // Anna buys a present on the go and marks it private until Christmas Eve.
+    const made = await call("POST", "/api/items", { token: annaToken, body: { name: "Hemmeligt ur", private: true, private_until: "2026-12-24" } });
+    expect(made.status).toBe(200);
+    const id = made.body.id as string;
+    expect(await archive.db.select("SELECT private_user_id, private_until FROM item WHERE id = ?", [id])).toEqual([{ private_user_id: ctx.userId, private_until: "2026-12-24" }]);
+    expect((await call("GET", `/api/items/${id}`, { token: annaToken })).body.item.private).toBe(true);
+    const names = async (token: string) => ((await call("GET", "/api/items", { token })).body as { name: string }[]).map((i) => i.name);
+    expect(await names(annaToken)).toContain("Hemmeligt ur");
+    expect(await names(boToken)).not.toContain("Hemmeligt ur");
+    expect((await call("GET", `/api/items/${id}`, { token: boToken })).status).toBe(404);
+    expect((await call("PATCH", `/api/items/${id}`, { token: boToken, body: { name: "Afsløret" } })).status).toBe(404);
+    expect(((await call("GET", "/api/search?q=Hemmeligt", { token: boToken })).body as { id: string }[]).map((h) => h.id)).not.toContain(id);
+    expect(((await call("GET", "/api/options", { token: boToken })).body.items as { id: string }[]).map((i) => i.id)).not.toContain(id);
+
+    // A private gift: hidden on Bo's phone, the end date can be removed again from Anna's.
+    const person = (await call("POST", "/api/people", { token: annaToken, body: { name: "Bo Eksempel" } })).body.id as string;
+    const gift = await call("POST", "/api/gifts", { token: annaToken, body: { person_id: person, title: "Ur", gift_date: "2026-12-24", private: true } });
+    expect(gift.status).toBe(200);
+    expect((await call("GET", `/api/people/${person}`, { token: annaToken })).body.gifts.map((g: { private: boolean }) => g.private)).toEqual([true]);
+    expect((await call("GET", `/api/people/${person}`, { token: boToken })).body.gifts).toEqual([]);
+    expect((await call("PATCH", `/api/gifts/${gift.body.id}`, { token: annaToken, body: { private: false } })).status).toBe(200);
+    expect((await call("GET", `/api/people/${person}`, { token: boToken })).body.gifts.map((g: { title: string }) => g.title)).toEqual(["Ur"]);
   });
 
   it("a busy database answers 503 and constraint errors answer 400 in Danish", async () => {

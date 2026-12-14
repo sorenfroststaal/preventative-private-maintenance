@@ -1,7 +1,7 @@
 import { BBR_LISTS, DEFECT_SEVERITIES, DEFECT_STATUSES, type EntityType } from "@ppm/core";
 import { customLabel } from "./codeListStore";
 
-export type FieldType = "text" | "textarea" | "date" | "money" | "number" | "select" | "ref" | "datetime" | "list";
+export type FieldType = "text" | "textarea" | "date" | "money" | "number" | "select" | "ref" | "datetime" | "list" | "private";
 
 export interface FieldDef {
   key: string;
@@ -25,7 +25,23 @@ export interface FieldDef {
   hidden?: boolean;
   /** Value in a new record's form when nothing else sets it. */
   defaultValue?: string;
+  /** Shown only when this other field in the form has a value (e.g. the end date of "Privat"). */
+  showIf?: string;
 }
+
+/**
+ * "Privat – kun synlig for mig" and the last day it is private (schemaVersion 29). The checkbox makes the
+ * date visible. The help says it is not a security boundary, like private health data (spec 03).
+ */
+const PRIVATE_FIELDS = (what: string): FieldDef[] => [
+  {
+    key: "private_user_id",
+    label: "Privat",
+    type: "private",
+    help: `Kun du kan se ${what}. Det er ikke en sikkerhedsgrænse: arkivet er ikke krypteret.`,
+  },
+  { key: "private_until", label: "Privat til og med", type: "date", showIf: "private_user_id", help: "Fx 24.12 for en julegave. Fra dagen efter kan alle se den. Tom = indtil du fjerner fluebenet." },
+];
 
 const t = (key: string, label: string, extra: Partial<FieldDef> = {}): FieldDef => ({ key, label, type: "text", ...extra });
 const ta = (key: string, label: string): FieldDef => ({ key, label, type: "textarea" });
@@ -250,6 +266,7 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     ta("notes", "Noter"),
     r("parent_item_id", "Del af (anden genstand)", "item", "name", { help: "Fx at en hotend hører til 3D-printeren" }),
     s("component_role", "Rolle i den anden genstand", COMPONENT_ROLE_OPTIONS),
+    ...PRIVATE_FIELDS("genstanden, dens komponenter, bilag og posteringer"),
   ],
   person: [
     t("name", "Navn", { required: true }),
@@ -382,6 +399,7 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     m("amount_minor", "Pris"),
     r("item_id", "Genstand (modtaget gave)", "item"),
     ta("notes", "Noter"),
+    ...PRIVATE_FIELDS("gaven og den genstand, den peger på"),
   ],
   vehicle: [
     t("name", "Navn", { required: true }),

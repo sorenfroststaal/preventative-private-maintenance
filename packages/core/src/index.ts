@@ -33,6 +33,7 @@ export * from "./repo/bankPresets";
 export * from "./repo/receipt";
 export * from "./repo/lending";
 export * from "./repo/gifts";
+export * from "./repo/privacy";
 export * from "./repo/views";
 export * from "./repo/components";
 export * from "./repo/defects";

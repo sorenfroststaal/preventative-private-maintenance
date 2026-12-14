@@ -1,5 +1,6 @@
 import type { DbAdapter, SqlValue } from "../db/adapter";
 import type { Module } from "../domain/registry";
+import { isHidden, type HiddenSet } from "./privacy";
 
 export interface SearchHit {
   type: string;
@@ -22,7 +23,7 @@ export function toFtsQuery(input: string): string | null {
 export async function search(
   db: DbAdapter,
   query: string,
-  opts: { modules?: Module[]; limit?: number } = {},
+  opts: { modules?: Module[]; limit?: number; hidden?: HiddenSet } = {},
 ): Promise<SearchHit[]> {
   const q = toFtsQuery(query);
   if (!q) return [];
@@ -39,6 +40,11 @@ export async function search(
   }
   // A match in the title weighs ten times a match in the body (a dishwasher before its rinse aid).
   sql += " ORDER BY bm25(search_index, 0, 0, 0, 10.0, 1.0) LIMIT ?";
-  params.push(limit);
-  return db.select<SearchHit>(sql, params);
+  // Hits the user may not see (private items and what they spread to, schemaVersion 29) are left out
+  // after the query, so fetch enough extra rows to still fill the limit.
+  const hidden = opts.hidden;
+  const extra = hidden && !hidden.empty ? hidden.items.size + hidden.gifts.size + hidden.documents.size + hidden.transactions.size : 0;
+  params.push(limit + extra);
+  const hits = await db.select<SearchHit>(sql, params);
+  return (hidden ? hits.filter((h) => !isHidden(hidden, h.type, h.id)) : hits).slice(0, limit);
 }

@@ -1,6 +1,7 @@
 /** Gifts given and received (migration 0011), and persons in and outside the household. */
 import type { DbAdapter } from "../db/adapter";
 import type { Row } from "../domain/registry";
+import { NOTHING_HIDDEN, withoutHidden, type HiddenSet } from "./privacy";
 import { createEntity, getEntity, updateEntity, ValidationError, type Ctx } from "./entities";
 
 export interface PersonRow extends Row {
@@ -49,6 +50,8 @@ export interface GiftInput {
   amount_minor?: number | null;
   item_id?: string | null;
   notes?: string | null;
+  private_user_id?: string | null;
+  private_until?: string | null;
 }
 
 export interface GiftRow extends Row {
@@ -63,6 +66,10 @@ export interface GiftRow extends Row {
   amount_minor: number | null;
   item_id: string | null;
   item: string | null;
+  notes: string | null;
+  /** Private with an end date (schemaVersion 29). */
+  private_user_id: string | null;
+  private_until: string | null;
 }
 
 export async function createGift(ctx: Ctx, input: GiftInput): Promise<Row> {
@@ -101,8 +108,8 @@ export interface GiftPersonSummary {
 }
 
 /** Per person: how many gifts were given and received, what was spent, and when the last gift was given. */
-export async function giftSummary(db: DbAdapter, opts: { year?: number } = {}): Promise<GiftPersonSummary[]> {
-  const rows = await listGifts(db, { year: opts.year });
+export async function giftSummary(db: DbAdapter, opts: { year?: number; hidden?: HiddenSet } = {}): Promise<GiftPersonSummary[]> {
+  const rows = withoutHidden(opts.hidden ?? NOTHING_HIDDEN, "gift", await listGifts(db, { year: opts.year }));
   const by = new Map<string, GiftPersonSummary>();
   for (const g of rows) {
     const s = by.get(g.person_id) ?? { person_id: g.person_id, person: g.person, given: 0, received: 0, given_minor: 0, last_given: null };

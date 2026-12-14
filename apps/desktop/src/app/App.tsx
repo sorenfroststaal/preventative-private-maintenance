@@ -184,7 +184,11 @@ export function App() {
         archive,
         user,
         ctx: () => buildCtx(env, archive, user),
-        logout: () => void afterOpen(archive, config, false),
+        // The cache holds what this user may see (private items, schemaVersion 29); the next user starts empty.
+        logout: () => {
+          queryClient.clear();
+          void afterOpen(archive, config, false);
+        },
         autoLogin: {
           userId: config.autoLoginUserId ?? null,
           set: async (userId) => {

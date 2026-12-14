@@ -3,6 +3,7 @@
  * switched on and off. Health events respect private health data (spec 03).
  */
 import type { DbAdapter, SqlValue } from "../db/adapter";
+import { hiddenFor, isHidden, targetHidden } from "./privacy";
 
 export const TIMELINE_KINDS = [
   { id: "task", label: "Opgaver", module: "tasks" },
@@ -60,13 +61,16 @@ export async function timelineEvents(db: DbAdapter, o: Opts): Promise<TimelineEv
   const inRange = (d: string | null) => d !== null && d >= o.from && d <= o.to;
   const overlaps = (s: string, e: string | null) => s <= o.to && (e ?? s) >= o.from;
   const sel = (sql: string, params: SqlValue[] = []) => db.select<Raw>(sql, params);
-  const push = (e: TimelineEvent) => {
+  // Private items, gifts and documents of another user, and events about them, are left out (schemaVersion 29).
+  const hidden = await hiddenFor(db, o.userId, o.today);
+  const push = (e: TimelineEvent, target?: { type: SqlValue | undefined; id: SqlValue | undefined }) => {
+    if (isHidden(hidden, e.ref.type, e.ref.id) || (target && targetHidden(hidden, target.type, target.id))) return;
     if (overlaps(e.start, e.end)) out.push(e);
   };
 
   if (kinds.has("task")) {
     const rows = await sel(
-      `SELECT o.id, o.due_date, o.completed_date, o.status, t.id AS task_id, t.title, t.module FROM task_occurrence o JOIN task t ON t.id = o.task_id
+      `SELECT o.id, o.due_date, o.completed_date, o.status, t.id AS task_id, t.title, t.module, t.target_type, t.target_id FROM task_occurrence o JOIN task t ON t.id = o.task_id
          LEFT JOIN person p ON t.target_type = 'person' AND p.id = t.target_id
         WHERE t.status != 'archived' AND o.status != 'skipped'
           AND NOT (t.module = 'health' AND p.health_private_user_id IS NOT NULL AND p.health_private_user_id IS NOT ?)
@@ -76,18 +80,18 @@ export async function timelineEvents(db: DbAdapter, o: Opts): Promise<TimelineEv
     for (const r of rows) {
       const done = r.status === "done";
       const date = String(done ? r.completed_date : r.due_date);
-      push({ id: `task:${r.id}`, kind: "task", start: date, end: null, title: String(r.title), detail: done ? "Udført" : null, status: done ? "done" : date < o.today ? "overdue" : "open", ref: { type: "task", id: String(r.task_id) } });
+      push({ id: `task:${r.id}`, kind: "task", start: date, end: null, title: String(r.title), detail: done ? "Udført" : null, status: done ? "done" : date < o.today ? "overdue" : "open", ref: { type: "task", id: String(r.task_id) } }, { type: r.target_type, id: r.target_id });
     }
   }
   if (kinds.has("work_order")) {
     const rows = await sel(
-      `SELECT id, title, status, reported_date, completed_date FROM work_order WHERE archived_at IS NULL AND status != 'cancelled' AND reported_date <= ? AND COALESCE(completed_date, ?) >= ?`,
+      `SELECT id, title, status, reported_date, completed_date, target_type, target_id FROM work_order WHERE archived_at IS NULL AND status != 'cancelled' AND reported_date <= ? AND COALESCE(completed_date, ?) >= ?`,
       [o.to, o.today > o.to ? o.to : o.today, o.from],
     );
     for (const r of rows) {
       const done = ["done", "invoiced", "closed"].includes(String(r.status));
       const end = str(r.completed_date) ?? (done ? null : o.today);
-      push({ id: `work_order:${r.id}`, kind: "work_order", start: String(r.reported_date), end, ongoing: !done && !r.completed_date, title: String(r.title), detail: done ? null : "I gang", status: done ? "done" : "open", ref: { type: "work_order", id: String(r.id) } });
+      push({ id: `work_order:${r.id}`, kind: "work_order", start: String(r.reported_date), end, ongoing: !done && !r.completed_date, title: String(r.title), detail: done ? null : "I gang", status: done ? "done" : "open", ref: { type: "work_order", id: String(r.id) } }, { type: r.target_type, id: r.target_id });
     }
   }
   if (kinds.has("purchase")) {
@@ -108,7 +112,7 @@ export async function timelineEvents(db: DbAdapter, o: Opts): Promise<TimelineEv
   }
   if (kinds.has("lending")) {
     const rows = await sel(
-      `SELECT l.id, l.lent_date, l.due_date, l.returned_date, COALESCE(i.name, l.title) AS thing, COALESCE(p.name, c.name, l.borrower_name) AS borrower
+      `SELECT l.id, l.item_id, l.lent_date, l.due_date, l.returned_date, COALESCE(i.name, l.title) AS thing, COALESCE(p.name, c.name, l.borrower_name) AS borrower
          FROM lending l LEFT JOIN item i ON i.id = l.item_id LEFT JOIN person p ON p.id = l.borrower_person_id LEFT JOIN contact c ON c.id = l.borrower_contact_id
         WHERE l.archived_at IS NULL AND l.lent_date <= ?`,
       [o.to],
@@ -118,7 +122,7 @@ export async function timelineEvents(db: DbAdapter, o: Opts): Promise<TimelineEv
       const due = str(r.due_date);
       const end = returned ?? (due && due > o.today ? due : o.today);
       const overdue = !returned && due !== null && due < o.today;
-      push({ id: `lending:${r.id}`, kind: "lending", start: String(r.lent_date), end, ongoing: !returned && end === o.today, title: `${r.thing} lånt ud til ${r.borrower}`, detail: returned ? `Afleveret ${da(returned)}` : due ? `Afleveres ${da(due)}` : "Ingen afleveringsdato", status: returned ? "done" : overdue ? "overdue" : "open", ref: { type: "lending", id: String(r.id) } });
+      push({ id: `lending:${r.id}`, kind: "lending", start: String(r.lent_date), end, ongoing: !returned && end === o.today, title: `${r.thing} lånt ud til ${r.borrower}`, detail: returned ? `Afleveret ${da(returned)}` : due ? `Afleveres ${da(due)}` : "Ingen afleveringsdato", status: returned ? "done" : overdue ? "overdue" : "open", ref: { type: "lending", id: String(r.id) } }, { type: "item", id: r.item_id });
     }
   }
   if (kinds.has("gift")) {

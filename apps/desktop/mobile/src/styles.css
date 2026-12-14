@@ -603,3 +603,20 @@ li.row:last-child {
   white-space: pre-wrap;
   margin-bottom: 14px;
 }
+
+/* "Privat – kun synlig for mig" (schemaVersion 29) */
+.check-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 4px 0 12px;
+}
+.check-row input {
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  flex: none;
+}
+.check-row small {
+  display: block;
+}

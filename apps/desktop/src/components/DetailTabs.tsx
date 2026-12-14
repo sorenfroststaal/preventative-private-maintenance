@@ -14,6 +14,7 @@ import { DocumentFileActions } from "./DocumentFileActions";
 import { useToast } from "../layout/Shell";
 import { TEMPLATES, type Template } from "../lib/templates";
 import { askConfirm } from "./Confirm";
+import { useHide } from "../app/privacy";
 
 type DocTarget = Parameters<typeof linkDocument>[1]["target_type"];
 
@@ -25,7 +26,8 @@ export function DocumentsTab({ targetType, targetId, roles }: { targetType: DocT
   const [preview, setPreview] = useState<Row | null>(null);
   const [linking, setLinking] = useState(false);
   const [role, setRole] = useState(roles?.[0] ?? "receipt");
-  const docs = useQuery({ queryKey: ["documents", "for", targetType, targetId], queryFn: () => documentsFor(session.archive.db, targetType, targetId) });
+  const hide = useHide();
+  const docs = useQuery({ queryKey: ["documents", "for", targetType, targetId], queryFn: async () => hide("document", await documentsFor(session.archive.db, targetType, targetId)) });
   const roleOptions = codeOptions(DOC_ROLES).filter(([k]) => !roles || roles.includes(k));
   const refresh = () => qc.invalidateQueries({ queryKey: ["documents"] }).then(() => qc.invalidateQueries({ queryKey: ["dashboard"] }));
 
@@ -109,7 +111,8 @@ export function DocumentsTab({ targetType, targetId, roles }: { targetType: DocT
 function LinkExisting({ onClose, onPick }: { onClose(): void; onPick(id: string): void }) {
   const { archive } = useSession();
   const [all, setAll] = useState(false);
-  const docs = useQuery({ queryKey: ["documents", "pick", all], queryFn: () => listDocuments(archive.db, { unlinkedOnly: !all }) });
+  const hidePick = useHide();
+  const docs = useQuery({ queryKey: ["documents", "pick", all], queryFn: async () => hidePick("document", await listDocuments(archive.db, { unlinkedOnly: !all })) });
   return (
     <Modal title="Tilknyt dokument" onClose={onClose}>
       <label className="inline">

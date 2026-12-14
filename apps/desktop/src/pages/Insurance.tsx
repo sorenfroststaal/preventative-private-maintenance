@@ -10,6 +10,7 @@ import {
   generateInsuranceReport,
   listEntities,
   policyCoverages,
+  hiddenFor,
   type ClaimShare,
   type CoveredTarget,
   type Row,
@@ -32,6 +33,7 @@ import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { askConfirm } from "../components/Confirm";
 import { QueryRow } from "../components/QueryState";
 import { ALL_LABEL } from "../lib/choices";
+import { useHideTargets } from "../app/privacy";
 
 const TARGET_ICON = { property: House, item: Package, vehicle: Car, pet: PawPrint } as const;
 
@@ -60,7 +62,8 @@ export function Insurance() {
   const [report, setReport] = useState(false);
   const [q, setQ] = useState("");
   const list = useQuery({ queryKey: ["policy", "list"], queryFn: () => listEntities(archive.db, "policy", { orderBy: "title" }) });
-  const coverages = useQuery({ queryKey: ["policy_coverage", "all"], queryFn: () => policyCoverages(archive.db) });
+  const hideTargets = useHideTargets();
+  const coverages = useQuery({ queryKey: ["policy_coverage", "all"], queryFn: async () => hideTargets(await policyCoverages(archive.db), (c) => [c.target_type, c.target_id]) });
   const thumbs = useThumbnails("policy");
   const icons = useRecordIcons("policy");
   const coverBy = new Map<string, CoveredTarget[]>();
@@ -194,9 +197,10 @@ function Coverage({ policyId }: { policyId: string }) {
   const toast = useToast();
   const [type, setType] = useState("property");
   const [target, setTarget] = useState("");
+  const hideCov = useHideTargets();
   const covered = useQuery({
     queryKey: ["policy_coverage", policyId],
-    queryFn: () => policyCoverages(session.archive.db, policyId),
+    queryFn: async () => hideCov(await policyCoverages(session.archive.db, policyId), (c) => [c.target_type, c.target_id]),
   });
   const persons = useQuery({ queryKey: ["person", "list", "household"], queryFn: () => listEntities(session.archive.db, "person", { where: { household: 1 }, orderBy: "name" }) });
   const coveredPersons = new Set((covered.data ?? []).filter((c) => c.target_type === "person").map((c) => c.target_id));
@@ -468,7 +472,14 @@ export function ReportDialog({ onClose, initialPolicy = "" }: { onClose(): void;
       const r = await generateInsuranceReport(
         session.env,
         session.archive,
-        { propertyId: propertyId || null, locationId: locationId || null, policyId: policyId || null, includeArchived: archived, includeAttachments: attachments },
+        {
+          propertyId: propertyId || null,
+          locationId: locationId || null,
+          policyId: policyId || null,
+          includeArchived: archived,
+          includeAttachments: attachments,
+          hidden: await hiddenFor(session.archive.db, session.user.id, session.env.clock.today()),
+        },
         { today: session.env.clock.today() },
       );
       const name = `forsikringsrapport-${session.env.clock.today().replace(/-/g, "")}.pdf`;

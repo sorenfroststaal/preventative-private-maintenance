@@ -3,6 +3,7 @@ import type { DbAdapter } from "../db/adapter";
 import { registry, type Row } from "../domain/registry";
 import type { EntityType } from "../domain/schemas";
 import { getSetting } from "../repo/settings";
+import { isHidden, targetHidden, type HiddenSet } from "../repo/privacy";
 
 export const AI_MODULES = ["home", "maintenance", "vehicle", "finance", "insurance", "health", "documents", "food"] as const;
 export type AiModule = (typeof AI_MODULES)[number];
@@ -21,6 +22,8 @@ export const AI_MODULE_LABELS: Record<AiModule, string> = {
 export interface AiAccess {
   modules: Record<AiModule, boolean>;
   asUserId: string | null;
+  /** Private items and gifts of other users than asUserId, and what the mark spreads to (schemaVersion 29). */
+  privacy?: HiddenSet;
 }
 
 const DEFAULT_MODULES: Record<AiModule, boolean> = {
@@ -86,6 +89,7 @@ export async function hiddenHealthPersons(db: DbAdapter, access: AiAccess): Prom
  */
 export async function canSee(db: DbAdapter, access: AiAccess, type: string, row: Row, hidden?: Set<string>): Promise<boolean> {
   if (neverAi(type)) return false;
+  if (privateHidden(access, type, row)) return false;
   const m = aiModuleOf(type);
   if (m && !access.modules[m]) return false;
   const priv = hidden ?? (await hiddenHealthPersons(db, access));
@@ -98,9 +102,19 @@ export async function canSee(db: DbAdapter, access: AiAccess, type: string, row:
   return true;
 }
 
+/** Whether the row is, or is about, a post that is private for another user than the AI user. */
+function privateHidden(access: AiAccess, type: string, row: Row): boolean {
+  const p = access.privacy;
+  if (!p || p.empty) return false;
+  if (isHidden(p, type, row.id)) return true;
+  if (targetHidden(p, row.target_type, row.target_id)) return true;
+  return typeof row.item_id === "string" && p.items.has(row.item_id);
+}
+
 /** Document visibility (spec 06): `documents` and the module of at least one link, or no links. */
 export async function documentVisible(db: DbAdapter, access: AiAccess, documentId: string): Promise<boolean> {
   if (!access.modules.documents) return false;
+  if (access.privacy && isHidden(access.privacy, "document", documentId)) return false;
   const links = await db.select<{ target_type: string; target_id: string }>(
     "SELECT target_type, target_id FROM document_link WHERE document_id = ?",
     [documentId],
