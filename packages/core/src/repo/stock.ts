@@ -6,6 +6,7 @@
 import type { DbAdapter } from "../db/adapter";
 import type { Row } from "../domain/registry";
 import { createEntity, mustGet, updateEntity, ValidationError, withDb, type Ctx } from "./entities";
+import { locationPaths } from "./locations";
 
 export interface StockAdjustment {
   /** Positive = more in stock, negative = used or thrown out. */
@@ -88,4 +89,51 @@ export async function stockMovementsFor(db: DbAdapter, itemId: string): Promise<
       ORDER BY m.movement_date DESC, m.created_at DESC, m.rowid DESC`,
     [itemId, itemId],
   );
+}
+
+export type StockStatus = "in_stock" | "used" | "to_buy";
+
+export interface StockRow {
+  id: string;
+  name: string;
+  parent: string | null;
+  consumable: 0 | 1;
+  quantity: number;
+  unit: string | null;
+  stock_status: StockStatus | null;
+  stock_checked_date: string | null;
+  location_id: string | null;
+  /** The room, the storage inside it, and both as one path ("Garage › Reol › Bøtte 3"). */
+  room: string | null;
+  storage: string | null;
+  place: string | null;
+}
+
+/**
+ * Lagerstatus (schemaVersion 32): active consumables (or every active item) with count, unit, place and
+ * when they were last checked off. A component without its own place takes its parent's.
+ */
+export async function stockList(db: DbAdapter, opts: { all?: boolean } = {}): Promise<StockRow[]> {
+  const rows = await db.select<Omit<StockRow, "room" | "storage" | "place">>(
+    `SELECT i.id, i.name, p.name AS parent, i.consumable, i.quantity, i.unit, i.stock_status, i.stock_checked_date,
+            COALESCE(i.location_id, p.location_id) AS location_id
+       FROM item i LEFT JOIN item p ON p.id = i.parent_item_id
+      WHERE i.archived_at IS NULL ${opts.all ? "" : "AND i.consumable = 1"}
+      ORDER BY i.name`,
+  );
+  const paths = await locationPaths(db);
+  return rows.map((r) => {
+    const p = r.location_id ? paths.get(r.location_id) : undefined;
+    return { ...r, quantity: Number(r.quantity ?? 0), room: p?.room ?? null, storage: p?.storage ?? null, place: p?.path ?? null };
+  });
+}
+
+/** Checks an item off in a count (today), or removes the check. */
+export async function checkStock(ctx: Ctx, itemId: string, checked: boolean, date?: string): Promise<Row> {
+  return updateEntity(ctx, "item", itemId, { stock_checked_date: checked ? date || ctx.clock.today() : null });
+}
+
+/** Marks an item as "Skal købes" (or back to on stock). */
+export async function setStockStatus(ctx: Ctx, itemId: string, status: StockStatus | null): Promise<Row> {
+  return updateEntity(ctx, "item", itemId, { stock_status: status });
 }

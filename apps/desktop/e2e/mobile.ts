@@ -143,6 +143,25 @@ try {
   await page.getByRole("heading", { name: "Mobil-boremaskine" }).waitFor();
   await page.locator("img.photo").first().waitFor();
   step("Ny genstand oprettet med billede", (await archive.db.select<{ n: number }>("SELECT count(*) AS n FROM document_link dl JOIN item i ON i.id = dl.target_id WHERE i.name = 'Mobil-boremaskine' AND dl.role = 'photo'"))[0]!.n === 1);
+  // Lagerstatus under Ting: − on a row, then the sheet with a note and "Brugt på" (ønske 14.12.2026).
+  await page.getByRole("button", { name: "Ting" }).click();
+  await page.getByRole("button", { name: "Lagerstatus" }).click();
+  await page.getByText("Kulfilter").first().waitFor();
+  await page.getByRole("button", { name: "Træk 1 fra Kulfilter" }).click();
+  await page.locator(".stock-line", { hasText: "Kulfilter" }).getByText("1 stk.").waitFor();
+  await page.getByRole("button", { name: "Tjek Kulfilter af" }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(shots, "11b-lagerstatus.png") });
+  await page.locator(".stock-name", { hasText: "Kulfilter" }).click();
+  await page.getByLabel("Note til rettelsen").fill("Skiftet i emhætten");
+  await page.getByLabel("Brugt på (valgfri)").selectOption({ label: "Emhætte" });
+  await page.getByRole("button", { name: "Læg til" }).click();
+  await page.getByText("2 stk.").waitFor();
+  await page.screenshot({ path: join(shots, "11c-lagervare.png") });
+  const moves = await archive.db.select<{ delta: number; note: string | null }>("SELECT m.delta, m.note FROM stock_movement m JOIN item i ON i.id = m.item_id WHERE i.name = 'Kulfilter' ORDER BY m.rowid");
+  step("Lagerstatus: træk fra, tjek af og læg til med note", moves.length === 2 && moves[0]!.delta === -1 && moves[1]!.note === "Skiftet i emhætten", JSON.stringify(moves));
+  await page.getByRole("button", { name: "Tilbage" }).click();
+  await page.getByRole("button", { name: "Ting", exact: true }).first().click();
   // Search from the overview.
   await page.getByRole("button", { name: "Overblik" }).click();
   await page.getByRole("button", { name: "Søg i alt" }).click();

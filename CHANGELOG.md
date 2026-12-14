@@ -2,6 +2,11 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.23.0 – 14.12.2026
+
+- **Lagerstatus på pc'en:** *Bolig og inventar* har fået fanen *Lagerstatus* med dine forbrugsvarer (eller alle genstande) med rum, opbevaring, antal, status og hvornår de sidst blev tjekket. Du kan filtrere på placering og opbevaring i kolonnerne. Hver række har −, +, ✓ (tjek af ved optælling) og *Skal købes*. Klik på en række for at rette med note og *Brugt på* eller rette til et optalt antal.
+- **Lagerstatus på telefonen:** under *Ting* kan du skifte til *Lagerstatus*. Den har samme liste med filter på rum og søgning samt store −, + og ✓. Tryk på en vare for at rette med note, *Brugt på*, optalt antal og *Skal købes*.
+
 ## 0.22.0 – 14.12.2026
 
 - **Forbrugsvarer:** genstande og komponenter har fået fluebenet *Forbrugsvare* med *Enhed* (stk., m, g, kg …) fra listen *Enheder* under *Lister*, som du selv kan udvide. Fluebenet sættes af sig selv, når du vælger rollen *Forbrugsstof* eller *Reservedel*.
