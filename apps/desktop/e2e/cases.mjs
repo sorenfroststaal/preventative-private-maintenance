@@ -16,9 +16,18 @@ try {
   await login("Anna Eksempel");
   step("Login", await waitText("Overblik"));
   await click("//nav//a[contains(., 'Forsikring')]");
-  await click("//table//td[contains(., 'Bilforsikring')]");
-  await click("//button[@role='tab' and normalize-space()='Skadesager']");
-  await click("//button[normalize-space()='Start forsikringssag']");
+  await waitText("Bilforsikring");
+  for (let i = 0; i < 20 && !(await js("return !!document.querySelector('.split > .detail')")); i++) {
+    await js("[...document.querySelectorAll('table tbody tr')].find((tr) => tr.textContent.includes('Bilforsikring'))?.click()");
+    await sleep(400);
+  }
+  await click("//aside//button[@role='tab' and normalize-space()='Skadesager']");
+  for (let i = 0; i < 10 && !(await js("return !!document.getElementById('nc-title')")); i++) {
+    await js("[...document.querySelectorAll('aside button')].find((b) => b.textContent.trim() === 'Start forsikringssag')?.click()");
+    await sleep(500);
+  }
+  if (!(await js("return !!document.getElementById('nc-title')")))
+    console.log("Knapper:", await js("return [...document.querySelectorAll('aside button')].map((b) => b.textContent.trim()).filter(Boolean).join(' | ')"));
   await type("//input[@id='nc-title']", "Stenslag i forruden");
   await shot("01-start-forsikringssag");
   await click("//form[@aria-label='Ny sag']//button[@type='submit']");
