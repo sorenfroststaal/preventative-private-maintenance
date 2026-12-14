@@ -23,7 +23,14 @@ try {
   const row = String(await js("return [...document.querySelectorAll('table tbody tr')].find((tr) => tr.textContent.includes('Kulfilter'))?.innerText ?? ''"));
   step("Listen viser Forbrugsvare og antal", row.includes("Ja") && row.includes("2 stk."), row.replace(/\s+/g, " ").slice(0, 160));
   await click("//table//td[.//span[normalize-space()='Kulfilter']]");
-  await click("//button[@role='tab' and normalize-space()='Lager']");
+  await find("//aside[@aria-label='Genstand']");
+  // The detail may re-render while the list refreshes: click the tab until the adjuster is there.
+  for (let i = 0; i < 5 && !(await js("return !!document.querySelector('.stock-adjuster')")); i++) {
+    await click("//aside[@aria-label='Genstand']//button[@role='tab' and normalize-space()='Lager']");
+    await sleep(800);
+  }
+  if (!(await js("return !!document.querySelector('.stock-adjuster')")))
+    console.log("Faner:", await js("return [...document.querySelectorAll('aside [role=tab]')].map((t) => t.textContent + (t.classList.contains('active') ? '*' : '')).join(' | ')"));
   await waitText("På lager");
   await type("//input[starts-with(@id,'stock-note-')]", "Skiftet i november");
   const used = "//select[starts-with(@id,'stock-used-')]";
