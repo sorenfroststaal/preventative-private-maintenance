@@ -224,6 +224,8 @@ function Items() {
                     <td />
                     <td />
                     <td />
+                    <td />
+                    <td />
                     <td>{formatDate(i.purchase_date as string)}</td>
                     <td>{formatMoney(i.purchase_price_minor as number)}</td>
                     <td />
