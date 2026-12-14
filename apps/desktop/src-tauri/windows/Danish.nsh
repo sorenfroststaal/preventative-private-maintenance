@@ -27,4 +27,4 @@ LangString webview2DownloadSuccess ${LANG_DANISH} "WebView2-installationsprogram
 LangString webview2Downloading ${LANG_DANISH} "Henter WebView2-installationsprogrammet..."
 LangString webview2InstallError ${LANG_DANISH} "Fejl: Installation af WebView2 mislykkedes med fejlkode $1"
 LangString webview2InstallSuccess ${LANG_DANISH} "WebView2 er installeret"
-LangString deleteAppData ${LANG_DANISH} "Slet programdata"
+LangString deleteAppData ${LANG_DANISH} "Slet programdata (indstillinger og cache – ikke dit arkiv)"

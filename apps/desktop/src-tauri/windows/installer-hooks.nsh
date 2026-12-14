@@ -76,8 +76,28 @@ FunctionEnd
   !insertmacro PPM_STOP_MCP
 !macroend
 
+; Failsafe (ønske 14.12.2026): "Slet programdata" on the uninstall page is easy to tick by mistake.
+; When it is ticked, ask the user to type SLET in a small box (PowerShell's InputBox: no NSIS plugins).
+; Anything else, Cancel, or a box that cannot be shown keeps the data. The archive itself (database and
+; documents) lies in the folder the user chose and is never touched by the uninstaller.
+!macro PPM_CONFIRM_DELETE_APPDATA
+  ${If} $DeleteAppDataCheckboxState = 1
+  ${AndIf} $UpdateMode <> 1
+    nsExec::ExecToStack `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Add-Type -AssemblyName Microsoft.VisualBasic; $$a = [Microsoft.VisualBasic.Interaction]::InputBox('Du har valgt at slette programdata (indstillinger og cache for PPM).' + [char]10 + [char]10 + 'Dit arkiv med database og bilag ligger i den mappe, du selv har valgt, og slettes ikke.' + [char]10 + [char]10 + 'Skriv SLET for at slette programdata. Ellers bevares de.', 'PPM – bekræft sletning', ''); if ($$a.Trim().ToUpper() -eq 'SLET') { 'OK' } else { 'NO' }"`
+    Pop $0 ; exit code
+    Pop $1 ; output
+    StrCpy $1 $1 2
+    ${If} $0 != 0
+    ${OrIf} $1 != "OK"
+      StrCpy $DeleteAppDataCheckboxState 0
+      MessageBox MB_OK|MB_ICONINFORMATION "Programdata bevares. PPM afinstalleres uden at slette dine indstillinger."
+    ${EndIf}
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro PPM_STOP_MCP
+  !insertmacro PPM_CONFIRM_DELETE_APPDATA
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
