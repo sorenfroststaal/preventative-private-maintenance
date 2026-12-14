@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FileText, Minus, Monitor, PanelRight, Plus, Printer, X } from "lucide-react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { closeOpenPanel, lastClosed, useDetailPanelState } from "../lib/detailPanel";
+import { closeOpenPanel, currentAddress, lastClosed, reopenPanel, useDetailPanelState } from "../lib/detailPanel";
 import { printPage, setPage, usePage, type Orientation } from "../lib/printing";
 import {
   setZoom,
@@ -27,9 +26,14 @@ import { useStatusInfo, type StatusInfo } from "../lib/statusInfo";
  */
 function DetailPanelToggle() {
   const { open } = useDetailPanelState();
-  const location = useLocation();
-  const navigate = useNavigate();
-  const again = lastClosed(location.pathname);
+  // Re-render when the page changes, so the button knows whether this page has a closed panel.
+  const [, setHash] = useState(0);
+  useEffect(() => {
+    const on = () => setHash((n) => n + 1);
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  const again = lastClosed(currentAddress().path);
   const title = open ? "Luk detaljepanelet" : again ? "Vis detaljepanelet igen" : "Detaljepanel: vælg en række for at åbne det";
   return (
     <button
@@ -38,7 +42,7 @@ function DetailPanelToggle() {
       aria-label="Detaljepanel"
       title={title}
       disabled={!open && !again}
-      onClick={() => (open ? closeOpenPanel() : again && navigate(`${location.pathname}${again}`))}
+      onClick={() => (open ? closeOpenPanel() : reopenPanel())}
     >
       <PanelRight size={16} aria-hidden="true" />
     </button>

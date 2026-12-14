@@ -1,7 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { useLocation } from "react-router-dom";
 import { X } from "lucide-react";
-import { registerPanel, rememberClosed } from "../lib/detailPanel";
+import { currentAddress, registerPanel, rememberClosed } from "../lib/detailPanel";
 
 /**
  * The detail panel to the right of a list, the same on every page: the title, the page's own
@@ -28,12 +27,10 @@ export function DetailPanel({
   children?: ReactNode;
 }) {
   // Closing remembers the panel, so Detaljepanel in the status bar can open it again (ønske 14.12.2026).
-  const location = useLocation();
-  const where = useRef({ path: location.pathname, search: location.search });
-  where.current = { path: location.pathname, search: location.search };
   const close = useRef(onClose);
   close.current = () => {
-    rememberClosed(where.current.path, where.current.search);
+    const { path, search } = currentAddress();
+    rememberClosed(path, search);
     onClose();
   };
   useEffect(() => registerPanel(() => close.current()), []);

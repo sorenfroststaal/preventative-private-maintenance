@@ -37,6 +37,20 @@ export function rememberClosed(path: string, search: string) {
   emit();
 }
 
+/** The app's address from the hash (HashRouter): "#/forsikring?id=1" → { path: "/forsikring", search: "?id=1" }. */
+export function currentAddress(): { path: string; search: string } {
+  const h = typeof window === "undefined" ? "" : window.location.hash.replace(/^#/, "") || "/";
+  const i = h.indexOf("?");
+  return i < 0 ? { path: h, search: "" } : { path: h.slice(0, i), search: h.slice(i) };
+}
+
+/** Opens the last closed panel on the current page again. */
+export function reopenPanel() {
+  const { path } = currentAddress();
+  const again = lastClosed(path);
+  if (again) window.location.hash = `#${path}${again}`;
+}
+
 /** The query that reopens the last closed panel on `path`, or null. */
 export const lastClosed = (path: string): string | null => closed.get(path) ?? null;
 
