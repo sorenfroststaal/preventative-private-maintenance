@@ -2820,6 +2820,23 @@ describe("phase 2b.9 – rendered components", () => {
     );
   });
 
+  it("Start forsikringssag under a policy creates the claim and the case (schemaVersion 33)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const policy = await createEntity(ctx, "policy", { title: "Sagstest-bilforsikring", kind: "car" });
+    renderAt(`/forsikring?id=${String(policy.id)}`);
+    await settle("Forsikring");
+    fireEvent.click(await screen.findByRole("tab", { name: "Skadesager" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start forsikringssag" }));
+    fireEvent.change(await screen.findByLabelText("Hvad skete der?"), { target: { value: "Stenslag" } });
+    fireEvent.click(within(screen.getByRole("form", { name: "Ny sag" })).getByRole("button", { name: "Start forsikringssag" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT c.category, l.target_type FROM comm_case c JOIN comm_case_link l ON l.case_id = c.id WHERE c.title = 'Sagstest-bilforsikring: Stenslag' ORDER BY l.target_type")).toEqual([
+        { category: "insurance", target_type: "claim" },
+        { category: "insurance", target_type: "policy" },
+      ]),
+    );
+  });
+
   it("warranty: 5 years from the purchase date in one click; the item shows time left and 'Meld fejl' creates a work order", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const today = env.clock.today();
