@@ -2,9 +2,9 @@
 
 Et open source-desktopprogram, der samler hjemmets dokumentation, tilbagevendende vedligeholdelse og praktiske ansvar i et lokalt arkiv. Arkivet kan også bruges sammen med AI.
 
-Projektet er inspireret af vedligeholdelsessystemer som Sertica, men henvender sig til privatpersoner og familier i Danmark. Det har ingen tilknytning til Sertica.
+Programmet henvender sig til privatpersoner og familier i Danmark.
 
-**Status (version 0.7.0): Fase 1–4 er bygget (skabeloner med officielle kilder, 4.5, venter på kontrol af kilderne), og telefonen kan bruges på det lokale netværk. Se [docs/STATUS.md](docs/STATUS.md) og [CHANGELOG.md](CHANGELOG.md).**
+**Status (version 0.26.0): Fase 1–4 er bygget (skabeloner med officielle kilder, 4.5, venter på kontrol af kilderne), og telefonen kan bruges på det lokale netværk. Siden er der kommet kommunikation og sager, dagbog, opbevaring, forbrugsvarer med lagerstatus og private poster med udløbsdato. Se [docs/STATUS.md](docs/STATUS.md) og [CHANGELOG.md](CHANGELOG.md).**
 
 ## Vision
 
@@ -22,16 +22,18 @@ Med den indbyggede MCP-server kan Claude (Desktop eller Code), Codex/ChatGPT des
 
 | Modul | Indhold |
 | --- | --- |
-| Bolig og inventar | Genstande med fotos, kvittering, garanti og reklamationsret (opgaven afsluttes af sig selv, når fristen er udløbet), flere ejere, komponenter (tilbehør, forbrugsstoffer, reservedele på lager eller brugt), trævisning efter placering, ejer eller kategori med træk og slip og multiselect, rum, bygningsdele, husdyr, udlån, gaver og et arkiv over ting, der er givet væk, solgt eller smidt ud |
+| Bolig og inventar | Genstande med fotos, kvittering, garanti og reklamationsret (opgaven afsluttes af sig selv, når fristen er udløbet), flere ejere, komponenter (tilbehør, forbrugsstoffer, reservedele på lager eller brugt), trævisning efter placering, ejer eller kategori med træk og slip og multiselect, rum med opbevaring i flere niveauer (skab, reol, hylde, kasse, bøtte …), bygningsdele, husdyr, udlån, gaver og et arkiv over ting, der er givet væk, solgt eller smidt ud |
+| Forbrugsvarer og lager | Forbrugsvarer med enhed (stk., m, kg …), rettelser op og ned med note og "brugt på" i historikken, og lagerstatus med optælling og "skal købes" på pc og telefon |
 | Vedligehold og arbejdsordrer | Gentagne opgaver, reparationer, skader, håndværkere, tilbud, fakturaer, fotos før og efter og brugte reservedele |
 | Bil | Servicebog, reparationer, km-stand, syn, dækskifte, afgifter og vejhjælp |
 | Økonomi og budget | Budget pr. kategori og måned, faste udgifter med betalingskanal (Betalingsservice, MobilePay, kort …), sortering og filtre, lån med renter før og efter rentefradrag, posteringer pr. periode, kategoriforslag og CSV-import fra flere banker |
 | Madplan | Ugeplan, opskrifter, indkøbsliste, allergi-advarsler ud fra Helbred, pris mod budget og import fra Open Planner |
-| Forsikring | Policer, præmier, fornyelse, selvrisiko, dækning (boliger, genstande, biler, personer og husdyr) og skadesager |
+| Forsikring | Policer, præmier, fornyelse, selvrisiko, dækning (boliger, genstande, biler, personer og husdyr) og skadesager. *Start forsikringssag* opretter skadesagen og en sag under Kommunikation |
+| Kommunikation og dagbog | Sager med kommune, skole, forsikring, butik, læge og andre instanser med kontakter, frister og log. Sager kobles til det, de handler om, og vises dér. Dagbog med private eller fælles indlæg, billeder og koblinger til personer, ting og sager |
 | Helbred | Lægebesøg, screeninger, vaccinationer, medicin, allergier og målinger pr. familiemedlem |
 | Personer og husstande | Interne og eksterne husstande, personer uden for husstanden (låner, gaver) |
 | Kalender og tidslinje | Frister, opgaver, udlån og gaver i kalender og tidslinje |
-| Telefonen | Webapp på iPhone over det lokale netværk: overblik, opgaver, madplan, indkøbsliste, genstande med fotos, udlån, gaver og personer |
+| Telefonen | Webapp på iPhone over det lokale netværk: overblik, opgaver, madplan, indkøbsliste, genstande med fotos, lagerstatus, dagbog, udlån, gaver og personer |
 | Egne områder | Brugerdefinerede opgaver, noter og dokumenter |
 
 Eksemplerne beskriver den ønskede funktionalitet. De er ikke en liste over gældende pligter eller frister. Programmet er ikke et bogføringssystem og erstatter ikke journalen hos lægen.
@@ -41,7 +43,7 @@ Eksemplerne beskriver den ønskede funktionalitet. De er ikke en liste over gæl
 - **Lokalt:** én arkivmappe med en SQLite-database og bilag. Der er ingen konto, ingen sky og ingen telemetri. Telefonen taler kun med computeren på det lokale netværk og kun, når mobiladgang er slået til.
 - **Ens egne data:** fuld backup og eksport i dokumenterede formater (CSV, JSON, ICS og zip).
 - **AI på brugerens præmisser:** AI-adgang slås til og fra pr. modul (helbred er slået fra som standard). Alt bliver logget, og ændringer sker kun som godkendte kladder.
-- **Flere brugere:** flere personer i husstanden kan bruge samme computer, og data kan knyttes til hvert familiemedlem.
+- **Flere brugere:** flere personer i husstanden kan bruge samme computer, og data kan knyttes til hvert familiemedlem. Genstande, gaver, sager, dagbogsindlæg og helbred kan gøres private for én bruger, genstande og gaver med en udløbsdato (fx en julegave til og med 24.12).
 
 Første version krypterer ikke arkivet. Brug diskkryptering (BitLocker), og placér ikke arkivet i en mappe, der synkroniseres til skyen, hvis du vil undgå, at data forlader maskinen. Se [arkitekturen](docs/ARKITEKTUR.md).
 
