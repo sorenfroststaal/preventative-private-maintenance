@@ -244,10 +244,17 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
   ],
   location: [
     r("property_id", "Bolig", "property", "name", { required: true }),
-    t("name", "Navn", { required: true, help: "Fx Køkken, Kælder, Have eller Skab i gangen" }),
-    r("parent_id", "Del af (valgfrit)", "location", "name", {
+    t("name", "Navn", { required: true, help: "Fx Køkken, Kælder, Have, Skab A eller Julepynt-kasse" }),
+    {
+      key: "kind",
+      label: "Opbevaringstype",
+      type: "list",
+      list: "storage_kind",
+      help: "Tom for et rum eller område. Vælg en type for fx et skab, en hylde, en flyttekasse eller en bøtte. Typerne rettes under Lister.",
+    },
+    r("parent_id", "Ligger i", "location", "name", {
       ref: { type: "location", label: "name", whereFrom: { property_id: "property_id" } },
-      help: "Kun hvis stedet ligger inde i et andet rum, fx et skab i køkkenet. Lad stå tom for et almindeligt rum.",
+      help: "Det rum eller den opbevaring, stedet ligger i. Skal udfyldes for en opbevaring. Tom for et almindeligt rum.",
     }),
   ],
   item: [

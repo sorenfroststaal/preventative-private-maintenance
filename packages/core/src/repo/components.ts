@@ -2,6 +2,7 @@
  * Components (migration 0012): items under items as built-in parts, accessories, consumables or spare
  * parts, spare parts in stock or used in a repair, and the nested tree by location, owner or category.
  */
+import { locationPaths } from "./locations";
 import { NOTHING_HIDDEN, withoutHidden, type HiddenSet } from "./privacy";
 import type { DbAdapter } from "../db/adapter";
 import type { Row } from "../domain/registry";
@@ -365,13 +366,16 @@ export interface MobileItemRow {
   parent: string | null;
 }
 
-/** Active items for the phone's list, with room and parent name (review A2: no SQL in the server). */
-export const itemsForMobile = (db: DbAdapter) =>
-  db.select<MobileItemRow>(
-    `SELECT i.id, i.name, i.category, i.brand, i.model, i.serial_number, l.name AS location, p.name AS parent
+/** Active items for the phone's list, with the place ("Garage › Skab › Bøtte 3") and parent name (review A2: no SQL in the server). */
+export async function itemsForMobile(db: DbAdapter): Promise<MobileItemRow[]> {
+  const rows = await db.select<MobileItemRow & { location_id: string | null }>(
+    `SELECT i.id, i.name, i.category, i.brand, i.model, i.serial_number, i.location_id, l.name AS location, p.name AS parent
        FROM item i LEFT JOIN location l ON l.id = i.location_id LEFT JOIN item p ON p.id = i.parent_item_id AND p.archived_at IS NULL
       WHERE i.archived_at IS NULL ORDER BY i.name`,
   );
+  const paths = await locationPaths(db);
+  return rows.map(({ location_id, ...r }) => ({ ...r, location: (location_id && paths.get(location_id)?.path) || r.location }));
+}
 
 // ---------------------------------------------------------------- drag and drop in the tree
 

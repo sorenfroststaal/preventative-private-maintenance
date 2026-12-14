@@ -212,6 +212,8 @@ export const fields = {
     property_id: zId,
     parent_id: opt(zId),
     name: zText,
+    // Storage type (schemaVersion 30); NULL = a room or area.
+    kind: opt(z.string()),
   },
   item: {
     name: zText,

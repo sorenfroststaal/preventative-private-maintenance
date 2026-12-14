@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addTextListValue,
   categoryPaths,
+  locationPaths,
   contactOptions,
   createEntity,
   getRecordIcon,
@@ -157,9 +158,16 @@ export function RefSelect(props: {
     queryFn: () => categoryPaths(archive.db),
     enabled: props.type === "category",
   });
-  const labelOf = (r: Row) => (props.type === "category" && paths.data?.get(String(r.id))) || String(r[props.labelCol] ?? r.id);
+  // Rooms and storage are shown with their path ("Garage › Skab › Bøtte 3", migration 0030).
+  const places = useQuery({
+    queryKey: ["location", "paths"],
+    queryFn: () => locationPaths(archive.db),
+    enabled: props.type === "location",
+  });
+  const labelOf = (r: Row) =>
+    (props.type === "category" && paths.data?.get(String(r.id))) || (props.type === "location" && places.data?.get(String(r.id))?.path) || String(r[props.labelCol] ?? r.id);
   const options = (q.data ?? []).map((r) => ({ id: String(r.id), label: labelOf(r) }));
-  if (props.type === "category") options.sort((a, b) => a.label.localeCompare(b.label, "da"));
+  if (props.type === "category" || props.type === "location") options.sort((a, b) => a.label.localeCompare(b.label, "da"));
   const canCreate = (props.allowCreate ?? true) && !archive.readOnly && fieldsFor(props.type).length > 0;
   // A required choice with only one option (e.g. the only property) is chosen for the user.
   const only = props.required && !props.value && q.data?.length === 1 ? String(q.data[0]!.id) : null;

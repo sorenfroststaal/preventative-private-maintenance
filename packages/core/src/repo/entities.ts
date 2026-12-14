@@ -1,3 +1,4 @@
+import { checkLocation } from "./locations";
 import { safeParseDanish } from "../domain/messages";
 import { z } from "zod";
 import type { DbAdapter, SqlValue } from "../db/adapter";
@@ -240,6 +241,7 @@ export async function createEntity<T extends EntityType>(
   const meta = registry[type];
   return ctx.db.transaction(async (tx) => {
     const c = withDb(ctx, tx);
+    if (type === "location") await checkLocation(tx, parsed, null);
     const now = ctx.clock.nowIso();
     const row: Row = {};
     if (meta.pk.length === 1) row.id = opts.id ?? ctx.newId();
@@ -278,6 +280,11 @@ export async function updateEntity<T extends EntityType>(
     const c = withDb(ctx, tx);
     const before = await mustGet(tx, type, id);
     const parsed = checkPrivateMark(ctx, type, raw, before, ctx.clock.today());
+    if (type === "location" && ("parent_id" in parsed || "kind" in parsed || "property_id" in parsed)) {
+      const merged: Row = { ...before };
+      for (const [k, v] of Object.entries(parsed)) if (v !== undefined) merged[k] = v;
+      await checkLocation(tx, merged, id);
+    }
     const diff: Record<string, [unknown, unknown]> = {};
     for (const [k, v] of Object.entries(parsed)) {
       if (v === undefined) continue;
