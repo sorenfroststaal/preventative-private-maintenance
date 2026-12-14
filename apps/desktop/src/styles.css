@@ -1819,10 +1819,16 @@ fieldset.yesno legend {
 .link-chip:hover {
   border-color: var(--accent);
 }
-/* The detail panel stays in view while the list scrolls, with its own scroll for long forms. */
+/*
+ * The detail panel stays in view while the list scrolls, with its own scroll for long forms. A table
+ * wider than the window scrolls sideways under the panel, which stays at the right edge (ønske 14.12.2026).
+ */
 .split > .detail {
   position: sticky;
   top: 0;
+  right: 0;
+  z-index: 4;
+  box-shadow: -10px 0 16px -12px rgb(0 0 0 / 0.45);
   /* The window minus the content padding and the status bar. */
   max-height: calc(100vh - 2.8rem - 1px - var(--statusbar-h));
   overflow: auto;
