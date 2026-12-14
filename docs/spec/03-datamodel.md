@@ -209,3 +209,10 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - Core beregner, hvad en bruger ikke må se på en given dag (`hiddenFor`). Lister, søgning, Overblik, kalender, tidslinje, forsikringsrapporten, mobilappen og MCP (som `ai.as_user_id`) udelader det. Summer (budget, månedsforbrug, tidslinjens serier) tæller stadig beløbene med, men uden tekst.
 - En bruger kan kun gøre en post privat for sig selv. En post, der er privat for en anden bruger, kan ikke ændres. Fjernes mærket, fjernes datoen også. En udløbsdato kræver mærket.
 - Brugerfladen viser fluebenet *Privat – kun synlig for mig*. Datoen *Privat til og med* vises, når fluebenet er sat. Den skal forklare, at det ikke er en sikkerhedsgrænse, fordi arkivet ikke er krypteret.
+
+## Opbevaring under rum (schemaVersion 30)
+
+- [schema-0030.sql](schema-0030.sql) tilføjer `location.kind`. NULL er et rum eller område som før. Ellers er stedet en opbevaring (skab, reol, hylde, skuffe, kasse, flyttekasse, bøtte …), og `kind` er dens type fra listen *Lister › Opbevaringstyper*, som brugeren selv retter og udvider.
+- En opbevaring ligger i et rum eller en anden opbevaring (`parent_id`) i samme bolig, i så mange niveauer som brugeren vil. Core afviser en opbevaring uden `parent_id`, et sted i en anden bolig end det, det ligger i, og et sted, der ville komme til at ligge i sig selv.
+- Under *Bolig og inventar › Boliger og rum* vises rum og opbevaring som et træ med antal genstande. Hvert sted har *+ Opbevaring* og *Redigér*.
+- Steder vises med deres sti overalt, hvor man vælger dem (fx "Garage › Skab A › Bøtte 3"). Genstandslisten har kolonnerne *Placering* (rummet) og *Opbevaring* (stien under rummet), som kan sorteres og filtreres.

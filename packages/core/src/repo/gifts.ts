@@ -1,6 +1,7 @@
 /** Gifts given and received (migration 0011), and persons in and outside the household. */
 import type { DbAdapter } from "../db/adapter";
 import type { Row } from "../domain/registry";
+import { locationPaths } from "./locations";
 import { NOTHING_HIDDEN, withoutHidden, type HiddenSet } from "./privacy";
 import { createEntity, getEntity, updateEntity, ValidationError, type Ctx } from "./entities";
 
@@ -135,6 +136,13 @@ export async function locationOptions(db: DbAdapter): Promise<LocationOption[]> 
     `SELECT l.id, l.name, p.name AS property, p.id AS property_id FROM location l JOIN property p ON p.id = l.property_id
       WHERE l.archived_at IS NULL AND p.archived_at IS NULL ORDER BY p.name, l.name`,
   );
+  // Storage is shown with its room ("Garage › Skab › Bøtte 3", migration 0030).
+  const paths = await locationPaths(db);
   const several = new Set(rows.map((r) => r.property_id)).size > 1;
-  return rows.map((r) => ({ id: r.id, label: several ? `${r.property} · ${r.name}` : r.name }));
+  return rows
+    .map((r) => {
+      const path = paths.get(r.id)?.path ?? r.name;
+      return { id: r.id, label: several ? `${r.property} · ${path}` : path };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label, "da"));
 }

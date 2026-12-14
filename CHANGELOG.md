@@ -2,6 +2,11 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.21.0 – 14.12.2026
+
+- **Opbevaring under rum:** under *Bolig og inventar › Boliger og rum* vises rum og opbevaring som et træ med antal genstande. Hvert rum og hver opbevaring har *+ Opbevaring*, så du fx kan oprette en reol i garagen, en hylde på reolen og en bøtte på hylden.
+- **Opbevaringstyper:** typen vælges fra listen *Opbevaringstyper* under *Lister* (Skab, Reol, Hylde, Skuffe, Kasse, Flyttekasse, Bøtte, Pose, Andet), som du selv kan rette og udvide.
+- **Ny kolonne:** genstandslisten har fået kolonnen *Opbevaring* ved siden af *Placering* (rummet). Begge kan sorteres og filtreres. Overalt hvor du vælger en placering, også på telefonen, står stien, fx "Garage › Reol › Bøtte 3".
 ## 0.20.0 – 14.12.2026
 
 - **Detaljepanelet står fast i højre side:** i alle tabeller (fx Forsikring, Bolig og inventar og Økonomi) bliver panelet stående i højre kant, mens tabellen scroller. En bred tabel scroller nu sidelæns under panelet i stedet for at skubbe det ud af vinduet. Panelet har sin egen scroll til lange formularer.

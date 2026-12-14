@@ -1226,7 +1226,7 @@ describe("phase 2b.9 – rendered components", () => {
     expect(await screen.findByText("Ophørt 01.11.2026")).toBeInTheDocument();
   });
 
-  it("Nyt rum: the only property is chosen, 'Del af' lists only rooms in that property and is optional", async () => {
+  it("Nyt rum: the only property is chosen, 'Ligger i' lists only rooms in that property and is optional", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const props = await archive.db.select<{ id: string }>(
       "SELECT id FROM property WHERE archived_at IS NULL",
@@ -1244,7 +1244,7 @@ describe("phase 2b.9 – rendered components", () => {
         String(house.id),
       ),
     );
-    const parent = within(dialog).getByLabelText(/^Del af/) as HTMLSelectElement;
+    const parent = within(dialog).getByLabelText(/^Ligger i/) as HTMLSelectElement;
     await waitFor(() =>
       expect([...parent.options].map((o) => o.textContent)).toEqual(["– ingen –", "Rumtest-køkken"]),
     );
