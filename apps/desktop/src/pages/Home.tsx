@@ -33,7 +33,7 @@ import { QueryRow } from "../components/QueryState";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { nextChosen, type ChooseKeys } from "../components/Selection";
 import { useHide } from "../app/privacy";
-import { StockTab } from "../components/Stock";
+import { StockStatus, StockTab } from "../components/Stock";
 
 export function Home() {
   const [params, setParams] = useSearchParams();
@@ -46,6 +46,7 @@ export function Home() {
         onChange={(tab) => setParams({ tab })}
         tabs={[
           { id: "items", label: "Genstande", content: () => <Items /> },
+          { id: "stock", label: "Lagerstatus", content: () => <StockStatus /> },
           { id: "property", label: "Boliger og rum", content: () => <Properties /> },
           { id: "parts", label: "Bygningsdele", content: () => <BuildingParts /> },
           { id: "pets", label: "Husdyr", content: () => <Pets /> },

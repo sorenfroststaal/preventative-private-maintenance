@@ -223,3 +223,9 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - Core sætter `consumable = 1`, når en genstand eller komponent får rollen `consumable` eller `spare_part`, medmindre den samme ændring selv angiver `consumable`. En ny genstand uden flaget får 0.
 - `adjustStock` retter antallet op eller ned med dato, note og evt. den genstand, varen blev brugt på (`used_on_item_id`), og skriver en `stock_movement`. Antallet kan ikke blive negativt. `setStockCount` retter til et optalt antal og skriver forskellen.
 - Historik på en genstand viser dens egne lagerbevægelser og de forbrugsvarer, der er brugt på den. Genstandslisten har kolonnerne *Forbrugsvare* (Ja/Nej) og *Antal* med enhed. En forbrugsvare har fanen *Lager*.
+
+## Lagerstatus (schemaVersion 32)
+
+- [schema-0032.sql](schema-0032.sql) tilføjer `item.stock_checked_date`: den dag, varen sidst blev tjekket af under en optælling. NULL = ikke tjekket.
+- *Bolig og inventar › Lagerstatus* (og *Ting › Lagerstatus* på telefonen) viser forbrugsvarer – eller alle genstande – med rum, opbevaring, antal og enhed, status og hvornår de sidst blev tjekket. En komponent uden egen placering står på genstandens.
+- Hver række har − og + (1 ad gangen), ✓ (tjek af i dag, tryk igen for at fjerne) og *Skal købes* (`stock_status = 'to_buy'`). Detaljen har rettelse med antal, note og *Brugt på* samt *Optalt antal* (`adjustStock` og `setStockCount`, 31). Der kan filtreres på rum og opbevaring.

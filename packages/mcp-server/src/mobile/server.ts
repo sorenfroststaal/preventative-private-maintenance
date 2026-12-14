@@ -41,6 +41,11 @@ import {
   listForWeek,
   listLendings,
   makeCtx,
+  adjustStock,
+  checkStock,
+  setStockCount,
+  setStockStatus,
+  stockList,
   hiddenFor,
   isHidden,
   withoutHidden,
@@ -283,6 +288,26 @@ export async function startMobileServer(o: MobileServerOptions) {
       const b = await json<Record<string, unknown>>(req);
       const row = await createEntity(ctx, "item", { ...pick(b, ITEM_FIELDS), ...privateFields(b, d?.userId ?? null) } as never);
       return send(res, 200, { id: row.id });
+    }
+    // Lagerstatus (schemaVersion 31–32): consumables with count and place; adjust, count, check off, "skal købes".
+    if (m === "GET" && path === "/api/stock") {
+      return send(res, 200, withoutHidden(hidden, "item", await stockList(archive.db, { all: url.searchParams.get("all") === "1" })));
+    }
+    const stock = path.match(/^\/api\/stock\/([\w-]+)(?:\/(count|check|status))?$/);
+    if (m === "POST" && stock) {
+      const id = stock[1]!;
+      if (!(await getEntity(archive.db, "item", id)) || isHidden(hidden, "item", id)) throw new HttpError(404, "Genstanden findes ikke.");
+      const b = await json<Record<string, unknown>>(req);
+      if (stock[2] === "count") await setStockCount(ctx, id, Number(b.count), typeof b.note === "string" ? b.note : null);
+      else if (stock[2] === "check") await checkStock(ctx, id, b.checked !== false, today());
+      else if (stock[2] === "status") await setStockStatus(ctx, id, (b.stock_status as "in_stock" | "used" | "to_buy" | null) ?? null);
+      else {
+        const usedOn = typeof b.used_on_item_id === "string" && b.used_on_item_id ? b.used_on_item_id : null;
+        if (usedOn && isHidden(hidden, "item", usedOn)) throw new HttpError(404, "Genstanden findes ikke.");
+        await adjustStock(ctx, id, { delta: Number(b.delta), note: typeof b.note === "string" ? b.note : null, usedOnItemId: usedOn });
+      }
+      const [row] = (await stockList(archive.db, { all: true })).filter((r) => r.id === id);
+      return send(res, 200, row ?? null);
     }
     if (m === "GET" && path === "/api/options") {
       return send(res, 200, {

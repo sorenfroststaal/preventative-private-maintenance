@@ -6,6 +6,7 @@ import { GiftForm, ItemForm, LendForm, PersonForm, type GiftValue, type PersonVa
 import { uploadToItem } from "./upload";
 import { PeopleScreen, PersonDetail } from "./people";
 import { Header } from "./ui";
+import { StockList, StockSheet, type StockRow } from "./stock";
 
 type Tab = "overview" | "calendar" | "food" | "items" | "people";
 /** A screen on top of the tabs (a detail or a form); "Tilbage" pops it. */
@@ -16,7 +17,8 @@ type Screen =
   | { kind: "personForm"; person?: PersonValue }
   | { kind: "giftForm"; personId?: string; gift?: GiftValue }
   | { kind: "lendForm"; itemId?: string; personId?: string }
-  | { kind: "search" };
+  | { kind: "search" }
+  | { kind: "stock"; row: StockRow };
 
 const MONTHS = ["jan.", "feb.", "mar.", "apr.", "maj", "jun.", "jul.", "aug.", "sep.", "okt.", "nov.", "dec."];
 const WEEKDAYS = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"];
@@ -95,11 +97,13 @@ export function App() {
   else if (top?.kind === "personForm") body = <PersonForm person={top.person} onCancel={back} onDone={(id) => (top.person ? back() : replace({ kind: "person", id }))} />;
   else if (top?.kind === "giftForm") body = <GiftForm personId={top.personId} gift={top.gift} today={today} onCancel={back} onDone={back} />;
   else if (top?.kind === "lendForm") body = <LendForm itemId={top.itemId} personId={top.personId} today={today} onCancel={back} onDone={back} />;
+  else if (top?.kind === "stock") body = <StockSheet row={top.row} onBack={back} />;
   else if (top?.kind === "search") body = <SearchScreen onBack={back} onOpenItem={(id) => push({ kind: "item", id })} />;
   else if (tab === "overview") body = <Overview today={today} user={me.data?.user ?? null} onSearch={() => push({ kind: "search" })} />;
   else if (tab === "calendar") body = <CalendarList today={today} />;
   else if (tab === "food") body = <Food today={today} />;
-  else if (tab === "items") body = <Items onOpen={(id) => push({ kind: "item", id })} onNew={() => push({ kind: "itemForm", id: null, item: null })} />;
+  else if (tab === "items")
+    body = <Items today={today} onOpen={(id) => push({ kind: "item", id })} onNew={() => push({ kind: "itemForm", id: null, item: null })} onStock={(row) => push({ kind: "stock", row })} />;
   else body = <PeopleScreen onOpen={(id) => push({ kind: "person", id })} onNew={() => push({ kind: "personForm" })} />;
   return (
     <div className="app">
@@ -472,8 +476,18 @@ function Thumb({ docId }: { docId: string | null }) {
   );
 }
 
-function Items({ onOpen, onNew }: { onOpen(id: string): void; onNew(): void }) {
+function Items({ today, onOpen, onNew, onStock }: { today: string; onOpen(id: string): void; onNew(): void; onStock(row: StockRow): void }) {
   const [q, setQ] = useState("");
+  // Ting or Lagerstatus (ønske 14.12.2026), remembered on the phone.
+  const [mode, setMode] = useState<"things" | "stock">(() => (localStorage.getItem("ppm.items.mode") === "stock" ? "stock" : "things"));
+  const choose = (m: "things" | "stock") => {
+    setMode(m);
+    try {
+      localStorage.setItem("ppm.items.mode", m);
+    } catch {
+      // Not remembered in private browsing.
+    }
+  };
   const items = useQuery({ queryKey: ["items"], queryFn: () => api<ItemRow[]>("/api/items") });
   // Components are shown under their item; a search finds them too.
   const shown = (items.data ?? []).filter((i) => (q ? [i.name, i.location, i.brand, i.parent].some((v) => v?.toLowerCase().includes(q.toLowerCase())) : !i.parent));
@@ -484,6 +498,18 @@ function Items({ onOpen, onNew }: { onOpen(id: string): void; onNew(): void }) {
           <Plus size={24} aria-hidden="true" />
         </button>
       </Header>
+      <div className="segmented" role="group" aria-label="Ting eller lager">
+        <button type="button" aria-pressed={mode === "things"} onClick={() => choose("things")}>
+          Ting
+        </button>
+        <button type="button" aria-pressed={mode === "stock"} onClick={() => choose("stock")}>
+          Lagerstatus
+        </button>
+      </div>
+      {mode === "stock" ? (
+        <StockList today={today} onOpen={onStock} />
+      ) : (
+        <>
       <input className="search" type="search" placeholder="Søg i genstande" value={q} onChange={(e) => setQ(e.target.value)} />
       <ul className="card rows">
         {shown.map((i) => (
@@ -510,6 +536,8 @@ function Items({ onOpen, onNew }: { onOpen(id: string): void; onNew(): void }) {
             Opret en genstand
           </button>
         </p>
+      )}
+        </>
       )}
     </>
   );

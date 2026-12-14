@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { join } from "node:path";
-import { adjustStock, createEntity, formatQuantity, getHistory, getSchemaVersion, migrate, setStockCount, stockMovementsFor, textListValues, updateEntity } from "../src";
+import { adjustStock, checkStock, createEntity, setStockStatus, stockList, formatQuantity, getHistory, getSchemaVersion, migrate, setStockCount, stockMovementsFor, textListValues, updateEntity } from "../src";
 import { ctxFor, newArchive, tempDir, testEnv } from "./helpers";
 import { migrations } from "../src/db/migrations.generated";
 
@@ -67,5 +67,29 @@ describe("consumables in stock (schemaVersion 31)", () => {
     expect(usedOn).toEqual(["Brugt 4 stk. Cylinderskrue M4 – Ophæng"]);
     // Every adjustment is audited on the item.
     expect((await archive.db.select<{ n: number }>("SELECT count(*) AS n FROM audit_log WHERE entity_type = 'stock_movement'"))[0]!.n).toBe(3);
+  });
+});
+
+describe("Lagerstatus (schemaVersion 32)", () => {
+  it("lists consumables with room and storage, checks them off and marks them to buy", async () => {
+    const { env, archive } = await newArchive();
+    const ctx = ctxFor(env, archive);
+    const home = await createEntity(ctx, "property", { name: "Hjem", kind: "house" });
+    const garage = await createEntity(ctx, "location", { property_id: String(home.id), name: "Garage" });
+    const bucket = await createEntity(ctx, "location", { property_id: String(home.id), parent_id: String(garage.id), name: "Bøtte 3", kind: "Bøtte" });
+    const printer = await createEntity(ctx, "item", { name: "3D-printer", location_id: String(garage.id) });
+    await createEntity(ctx, "item", { name: "Skruer", consumable: 1, quantity: 40, location_id: String(bucket.id) });
+    const nozzle = await createEntity(ctx, "item", { name: "Dyse", parent_item_id: String(printer.id), component_role: "spare_part", quantity: 2 });
+    const rows = await stockList(archive.db);
+    expect(rows.map((r) => [r.name, r.room, r.storage, r.parent, r.quantity])).toEqual([
+      ["Dyse", "Garage", null, "3D-printer", 2],
+      ["Skruer", "Garage", "Bøtte 3", null, 40],
+    ]);
+    expect((await stockList(archive.db, { all: true })).length).toBe(3);
+    await checkStock(ctx, String(nozzle.id), true);
+    await setStockStatus(ctx, String(nozzle.id), "to_buy");
+    expect((await stockList(archive.db)).find((r) => r.name === "Dyse")).toMatchObject({ stock_checked_date: "2026-11-24", stock_status: "to_buy" });
+    await checkStock(ctx, String(nozzle.id), false);
+    expect((await stockList(archive.db)).find((r) => r.name === "Dyse")?.stock_checked_date).toBeNull();
   });
 });

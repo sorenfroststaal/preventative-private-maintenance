@@ -253,6 +253,8 @@ export const fields = {
     // Consumables and their unit (schemaVersion 31); consumable is set by core from the role when not given.
     consumable: opt(zBool01),
     unit: opt(z.string()),
+    // Checked off in Lagerstatus (schemaVersion 32).
+    stock_checked_date: opt(zDate),
   },
   item_part: {
     item_id: zId,
