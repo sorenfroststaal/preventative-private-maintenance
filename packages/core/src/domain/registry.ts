@@ -304,6 +304,7 @@ export const registry: Record<EntityType, EntityMeta> = {
     },
   }),
   comm_case_contact: link("communication", ["case_id", "contact_id"]),
+  comm_case_link: link("communication", ["case_id", "target_type", "target_id"]),
   comm_entry: plain("communication", {
     createdAt: true,
     deletable: true,

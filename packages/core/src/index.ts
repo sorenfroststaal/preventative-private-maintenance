@@ -36,6 +36,7 @@ export * from "./repo/gifts";
 export * from "./repo/privacy";
 export * from "./repo/locations";
 export * from "./repo/stock";
+export * from "./repo/caseLinks";
 export * from "./repo/views";
 export * from "./repo/components";
 export * from "./repo/defects";

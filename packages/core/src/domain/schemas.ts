@@ -798,6 +798,12 @@ export const fields = {
     used_on_item_id: opt(zId),
     user_id: opt(zId),
   },
+  // What a case is about (schemaVersion 33).
+  comm_case_link: {
+    case_id: zId,
+    target_type: z.enum(["item", "building_part", "vehicle", "property", "pet", "person", "policy", "claim", "defect", "health_visit", "work_order"]),
+    target_id: zId,
+  },
   tag: { name: zText },
   entity_tag: { tag_id: zId, target_type: zText, target_id: zId },
 } satisfies Record<string, z.ZodRawShape>;

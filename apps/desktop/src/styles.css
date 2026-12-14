@@ -3171,3 +3171,17 @@ table.list tbody tr.no-match:hover {
   color: var(--accent);
   border-color: var(--accent);
 }
+
+/* What a case is about (schemaVersion 33) */
+.case-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.8rem;
+}
+.case-links .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
