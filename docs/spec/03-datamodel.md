@@ -216,3 +216,10 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - En opbevaring ligger i et rum eller en anden opbevaring (`parent_id`) i samme bolig, i så mange niveauer som brugeren vil. Core afviser en opbevaring uden `parent_id`, et sted i en anden bolig end det, det ligger i, og et sted, der ville komme til at ligge i sig selv.
 - Under *Bolig og inventar › Boliger og rum* vises rum og opbevaring som et træ med antal genstande. Hvert sted har *+ Opbevaring* og *Redigér*.
 - Steder vises med deres sti overalt, hvor man vælger dem (fx "Garage › Skab A › Bøtte 3"). Genstandslisten har kolonnerne *Placering* (rummet) og *Opbevaring* (stien under rummet), som kan sorteres og filtreres.
+
+## Forbrugsvarer og lagerbevægelser (schemaVersion 31)
+
+- [schema-0031.sql](schema-0031.sql) tilføjer `item.consumable` (forbrugsvare, 0/1), `item.unit` (enhed fra listen *Lister › Enheder*: stk., m, cm, mm, g, kg, l, ml, pakke, rulle, sæt, par) og tabellen `stock_movement`. `quantity` må have decimaler.
+- Core sætter `consumable = 1`, når en genstand eller komponent får rollen `consumable` eller `spare_part`, medmindre den samme ændring selv angiver `consumable`. En ny genstand uden flaget får 0.
+- `adjustStock` retter antallet op eller ned med dato, note og evt. den genstand, varen blev brugt på (`used_on_item_id`), og skriver en `stock_movement`. Antallet kan ikke blive negativt. `setStockCount` retter til et optalt antal og skriver forskellen.
+- Historik på en genstand viser dens egne lagerbevægelser og de forbrugsvarer, der er brugt på den. Genstandslisten har kolonnerne *Forbrugsvare* (Ja/Nej) og *Antal* med enhed. En forbrugsvare har fanen *Lager*.

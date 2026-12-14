@@ -2,6 +2,12 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.22.0 – 14.12.2026
+
+- **Forbrugsvarer:** genstande og komponenter har fået fluebenet *Forbrugsvare* med *Enhed* (stk., m, g, kg …) fra listen *Enheder* under *Lister*, som du selv kan udvide. Fluebenet sættes af sig selv, når du vælger rollen *Forbrugsstof* eller *Reservedel*.
+- **Kolonner:** genstandslisten har *Forbrugsvare* (Ja/Nej) og *Antal* med enhed, fx "2,5 kg", så du kan filtrere på kun forbrugsvarer.
+- **Ret antallet op og ned:** en forbrugsvare har fanen *Lager* med − og +, en note og *Brugt på*, hvor du vælger den genstand eller komponent, varen blev brugt på. Du kan også rette til et optalt antal. Rettelsen kommer i *Historik* på varen og på den genstand, den blev brugt på.
+
 ## 0.21.0 – 14.12.2026
 
 - **Opbevaring under rum:** under *Bolig og inventar › Boliger og rum* vises rum og opbevaring som et træ med antal genstande. Hvert rum og hver opbevaring har *+ Opbevaring*, så du fx kan oprette en reol i garagen, en hylde på reolen og en bøtte på hylden.

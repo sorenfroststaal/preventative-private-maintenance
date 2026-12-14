@@ -44,15 +44,18 @@ export function toFormValue(f: FieldDef, v: unknown): string {
   return String(v);
 }
 
+/** Whether a field that depends on another (showIf) is shown: the other has a value that is not "0". */
+const shown = (v: string | undefined) => !!v && v.trim() !== "" && v !== "0";
+
 /** Converts form strings to typed values. Returns field errors for unparsable input. */
 export function fromFormValues(fields: FieldDef[], values: Values): { data: Record<string, unknown>; errors: Record<string, string> } {
   const data: Record<string, unknown> = {};
   const errors: Record<string, string> = {};
   for (const f of fields) {
     if (!(f.key in values)) continue;
-    // A field shown only with another field (the end date of "Privat") is cleared without it.
-    if (f.showIf && !(values[f.showIf] ?? "").trim()) {
-      data[f.key] = null;
+    // A field shown only with another field is left alone without it, or cleared (the end date of "Privat").
+    if (f.showIf && !shown(values[f.showIf])) {
+      if (f.clearWhenHidden) data[f.key] = null;
       continue;
     }
     const raw = values[f.key]!.trim();
@@ -78,6 +81,9 @@ export function fromFormValues(fields: FieldDef[], values: Values): { data: Reco
         break;
       case "select":
         data[f.key] = f.options?.every(([k]) => /^\d+$/.test(k)) ? Number(raw) : raw;
+        break;
+      case "flag":
+        data[f.key] = raw === "1" ? 1 : 0;
         break;
       default:
         data[f.key] = raw;
@@ -307,6 +313,13 @@ function Input({ id, f, value, onChange, values }: { id: string; f: FieldDef; va
       );
     case "private":
       return <PrivateCheckbox id={id} value={value} onChange={onChange} />;
+    case "flag":
+      return (
+        <label className="row" style={{ gap: 6, fontWeight: "normal" }}>
+          <input id={id} type="checkbox" checked={value === "1"} onChange={(e) => onChange(e.target.checked ? "1" : "0")} />
+          Ja
+        </label>
+      );
     default:
       return <input id={id} value={value} required={f.required} onChange={(e) => onChange(e.target.value)} />;
   }
@@ -357,7 +370,9 @@ export function EntityForm(props: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [general, setGeneral] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const set = (k: string, v: string) => setValues((x) => ({ ...x, [k]: v }));
+  // A component with the role consumable or spare part is a consumable (schemaVersion 31).
+  const set = (k: string, v: string) =>
+    setValues((x) => ({ ...x, [k]: v, ...(k === "component_role" && (v === "consumable" || v === "spare_part") && "consumable" in x ? { consumable: "1" } : {}) }));
   // The record's icon in the lists (stored apart from the record; saved after it). undefined = unchanged.
   const withIcon = isRecordIconType(props.type) && !props.noIcon;
   const rowId = props.row ? String(props.row.id) : null;
@@ -411,7 +426,7 @@ export function EntityForm(props: Props) {
     <form className="entity-form" onSubmit={submit} aria-label={props.title ?? "Formular"}>
       {props.title && <h3>{props.title}</h3>}
       <div className="grid2">
-        {fields.filter((f) => !f.showIf || (values[f.showIf] ?? "") !== "").map((f) => (
+        {fields.filter((f) => !f.showIf || shown(values[f.showIf])).map((f) => (
           <div key={f.key} className={f.type === "textarea" ? "span2" : ""}>
             <label htmlFor={`f${uid}-${f.key}`}>
               {f.label}

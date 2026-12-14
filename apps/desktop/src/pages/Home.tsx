@@ -4,7 +4,7 @@ import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { Car, Hammer, Lock, Package, PawPrint } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { addMonths, itemHouseholds, itemTransactions, itemPropertyNames, itemsWithReceipt, listEntities, personLinks, petsWithNames, policiesForItem, policiesForPet, privateActive, locationTree, locationPaths, itemCountsPerLocation, getEntity, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
+import { addMonths, itemHouseholds, itemTransactions, itemPropertyNames, itemsWithReceipt, listEntities, personLinks, petsWithNames, policiesForItem, policiesForPet, privateActive, locationTree, locationPaths, itemCountsPerLocation, getEntity, formatQuantity, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
 import { PersonPicker } from "../components/PersonPicker";
 import { HouseholdPicker } from "../components/HouseholdPicker";
 import { errorText, useSession } from "../app/session";
@@ -33,6 +33,7 @@ import { QueryRow } from "../components/QueryState";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { nextChosen, type ChooseKeys } from "../components/Selection";
 import { useHide } from "../app/privacy";
+import { StockTab } from "../components/Stock";
 
 export function Home() {
   const [params, setParams] = useSearchParams();
@@ -125,6 +126,9 @@ function Items() {
     { key: "property", label: "Bolig", text: (i) => (isCar(i) ? "" : (propertyOf.data?.get(String(i.id)) ?? "")) },
     { key: "location", label: "Placering", text: (i) => (isCar(i) ? "" : roomOf(i)) },
     { key: "storage", label: "Opbevaring", text: (i) => (isCar(i) ? "" : storageOf(i)) },
+    // Consumables and their count (schemaVersion 31): filter on Ja to see only consumables.
+    { key: "consumable", label: "Forbrugsvare", text: (i) => (isCar(i) ? "" : i.consumable ? "Ja" : "Nej") },
+    { key: "quantity", label: "Antal", type: "number", text: (i) => (i.consumable ? formatQuantity(i.quantity as number, i.unit as string | null) : ""), value: (i) => (i.consumable ? Number(i.quantity ?? 0) : null) },
     { key: "purchased", label: "Købt", type: "date", text: (i) => formatDate(i.purchase_date as string), value: (i) => (i.purchase_date as string) ?? null },
     { key: "price", label: "Pris", type: "number", text: (i) => formatMoney(i.purchase_price_minor as number), value: (i) => (i.purchase_price_minor as number) ?? null },
     { key: "receipt", label: "Kvittering", text: (i) => (isCar(i) ? "" : hasReceipt.has(String(i.id)) ? "Ja" : "Nej") },
@@ -265,6 +269,8 @@ function Items() {
                   <td>{propertyOf.data?.get(String(i.id)) ?? "–"}</td>
                   <td>{roomOf(i) || "–"}</td>
                   <td>{storageOf(i) || <span className="muted">–</span>}</td>
+                  <td>{isCar(i) ? "" : i.consumable ? "Ja" : <span className="muted">Nej</span>}</td>
+                  <td className="num">{i.consumable ? formatQuantity(i.quantity as number, i.unit as string | null) : <span className="muted">–</span>}</td>
                   <td>{formatDate(i.purchase_date as string)}</td>
                   <td>{formatMoney(i.purchase_price_minor as number)}</td>
                   <td>{hasReceipt.has(String(i.id)) ? "Ja" : <span className="muted">Nej</span>}</td>
@@ -389,7 +395,8 @@ function ItemDetail({ item, onArchived }: { item: Row; onArchived(): void }) {
       <Tabs
         initial={params.get("tab") === "components" ? "components" : undefined}
         tabs={[
-          { id: "info", label: "Oplysninger", content: () => <EntityForm key={String(item.updated_at ?? "")} type="item" row={item} fields={item.parent_item_id ? [...fieldsFor("item").filter((f) => !["parent_item_id", "component_role"].includes(f.key)), ...COMPONENT_FIELDS.filter((f) => ["component_role", "part_number", "quantity", "stock_status"].includes(f.key)), ...fieldsFor("item").filter((f) => f.key === "parent_item_id")] : undefined} renderAfter={complaintSuggestion} /> },
+          { id: "info", label: "Oplysninger", content: () => <EntityForm key={String(item.updated_at ?? "")} type="item" row={item} fields={item.parent_item_id ? [...fieldsFor("item").filter((f) => !["parent_item_id", "component_role", "consumable", "unit", "quantity"].includes(f.key)), ...COMPONENT_FIELDS.filter((f) => ["component_role", "part_number", "consumable", "unit", "quantity", "stock_status"].includes(f.key)), ...fieldsFor("item").filter((f) => f.key === "parent_item_id")] : undefined} renderAfter={complaintSuggestion} /> },
+          ...(item.consumable ? [{ id: "stock", label: "Lager", content: () => <StockTab item={item} /> }] : []),
           { id: "components", label: "Komponenter", content: () => <ComponentsTab item={item} /> },
           { id: "wo", label: "Arbejdsordrer", content: () => <ItemWorkOrders item={item} /> },
           { id: "defects", label: "Fejl og mangler", content: () => <ItemDefects item={item} /> },
