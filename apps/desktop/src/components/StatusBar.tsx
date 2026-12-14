@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FileText, Minus, Monitor, Plus, Printer, X } from "lucide-react";
+import { FileText, Minus, Monitor, PanelRight, Plus, Printer, X } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { closeOpenPanel, lastClosed, useDetailPanelState } from "../lib/detailPanel";
 import { printPage, setPage, usePage, type Orientation } from "../lib/printing";
 import {
   setZoom,
@@ -19,6 +21,30 @@ import { useStatusInfo, type StatusInfo } from "../lib/statusInfo";
  * own info (e.g. "Viser X af Y posteringer"); view
  * (Normal/Sidelayout), orientation, print and zoom on the right.
  */
+/**
+ * Detaljepanel: shows whether the detail panel is open, closes it, and opens the last closed one on this
+ * page again (ønske 14.12.2026). Disabled when the page has no panel to show.
+ */
+function DetailPanelToggle() {
+  const { open } = useDetailPanelState();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const again = lastClosed(location.pathname);
+  const title = open ? "Luk detaljepanelet" : again ? "Vis detaljepanelet igen" : "Detaljepanel: vælg en række for at åbne det";
+  return (
+    <button
+      type="button"
+      aria-pressed={open}
+      aria-label="Detaljepanel"
+      title={title}
+      disabled={!open && !again}
+      onClick={() => (open ? closeOpenPanel() : again && navigate(`${location.pathname}${again}`))}
+    >
+      <PanelRight size={16} aria-hidden="true" />
+    </button>
+  );
+}
+
 export function StatusBar({ version }: { version: string }) {
   const zoom = useZoom();
   const page = usePage();
@@ -52,6 +78,7 @@ export function StatusBar({ version }: { version: string }) {
           >
             <FileText size={16} aria-hidden="true" />
           </button>
+          <DetailPanelToggle />
         </div>
         <span className="statusbar-sep" aria-hidden="true" />
         <select
