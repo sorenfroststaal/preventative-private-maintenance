@@ -2,6 +2,10 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.24.0 – 14.12.2026
+
+- **Failsafe ved afinstallation:** sætter du flueben ved *Slet programdata* under afinstallationen, skal du skrive SLET i en lille boks, før noget slettes. Skriver du noget andet, eller trykker du *Annullér*, bevares dataene. Fluebenet hedder nu *Slet programdata (indstillinger og cache – ikke dit arkiv)*: dit arkiv med database og bilag ligger i den mappe, du selv har valgt, og bliver aldrig slettet af installationsprogrammet.
+
 ## 0.20.0 – 14.12.2026
 
 - **Detaljepanelet står fast i højre side:** i alle tabeller (fx Forsikring, Bolig og inventar og Økonomi) bliver panelet stående i højre kant, mens tabellen scroller. En bred tabel scroller nu sidelæns under panelet i stedet for at skubbe det ud af vinduet. Panelet har sin egen scroll til lange formularer.
