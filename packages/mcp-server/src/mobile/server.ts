@@ -19,7 +19,6 @@ import {
   createOutsidePerson,
   updateOutsidePerson,
   getEntity,
-  giftSummary,
   lendItem,
   listEntities,
   listGifts,
@@ -42,6 +41,9 @@ import {
   listForWeek,
   listLendings,
   makeCtx,
+  hiddenFor,
+  isHidden,
+  withoutHidden,
   PairingError,
   redeemPairingCode,
   returnLending,
@@ -90,6 +92,18 @@ const MAX_UPLOAD = 25 * 1024 * 1024;
 /** Item columns the phone may set. Everything else (archiving, links) stays on the computer. */
 const ITEM_FIELDS = ["name", "category", "location_id", "brand", "model", "serial_number", "purchase_date", "purchase_price_minor", "vendor_name", "warranty_until", "complaint_until", "notes", "parent_item_id", "component_role", "part_number", "quantity", "stock_status"] as const;
 const GIFT_FIELDS = ["direction", "person_id", "title", "occasion", "gift_date", "amount_minor", "notes"] as const;
+
+/**
+ * The phone sends `private` (boolean) and `private_until`; the mark is always the paired user's own
+ * (schemaVersion 29). Without `private` in the body the mark is left alone.
+ */
+function privateFields(b: Record<string, unknown>, userId: string | null): Record<string, unknown> {
+  if (typeof b.private !== "boolean") return {};
+  if (!b.private) return { private_user_id: null, private_until: null };
+  if (!userId) throw new HttpError(400, "Telefonen er ikke koblet til en bruger, så den kan ikke gøre noget privat.");
+  const until = typeof b.private_until === "string" && b.private_until ? b.private_until : null;
+  return { private_user_id: userId, private_until: until };
+}
 const pick = (b: Record<string, unknown>, keys: readonly string[]) => Object.fromEntries(keys.filter((k) => k in b).map((k) => [k, b[k] === "" ? null : b[k]]));
 
 export { lanAddresses } from "./network";
@@ -175,6 +189,8 @@ export async function startMobileServer(o: MobileServerOptions) {
     }
     const d = await device(req);
     const ctx = ctxFor(d);
+    // Private items and gifts of other users, and what the mark spreads to (schemaVersion 29).
+    const hidden = await hiddenFor(archive.db, d?.userId ?? null, today());
     if (m === "GET" && path === "/api/me") {
       const [u] = d.userId ? await archive.db.select<{ name: string }>("SELECT name FROM app_user WHERE id = ?", [d.userId]) : [];
       return send(res, 200, { device: { id: d.id, name: d.name }, user: u?.name ?? null, today: today() });
@@ -188,7 +204,7 @@ export async function startMobileServer(o: MobileServerOptions) {
         upcoming: dash.upcoming.filter((t) => t.module !== "health").map(strip),
         expiring: dash.expiring.filter((t) => t.module !== "health").map(strip),
         meals: dash.meals,
-        lending: (await listLendings(archive.db, today(), { active: true })).map((l) => ({ id: l.id, thing: l.thing, borrower: l.borrower, due: l.due_date, overdue: l.overdue })),
+        lending: (await listLendings(archive.db, today(), { active: true })).filter((l) => !(l.item_id && hidden.items.has(String(l.item_id)))).map((l) => ({ id: l.id, thing: l.thing, borrower: l.borrower, due: l.due_date, overdue: l.overdue })),
       });
     }
     const complete = path.match(/^\/api\/occurrences\/([\w-]+)\/complete$/);
@@ -225,12 +241,12 @@ export async function startMobileServer(o: MobileServerOptions) {
     }
     if (m === "GET" && path === "/api/search") {
       const q = url.searchParams.get("q") ?? "";
-      const hits = await search(archive.db, q, { modules: ["home", "maintenance", "vehicle", "finance", "insurance", "documents", "food", "core"], limit: 30 });
+      const hits = await search(archive.db, q, { modules: ["home", "maintenance", "vehicle", "finance", "insurance", "documents", "food", "core"], limit: 30, hidden });
       return send(res, 200, hits);
     }
     if (m === "GET" && path === "/api/items") {
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
-      const rows = await itemsForMobile(archive.db);
+      const rows = withoutHidden(hidden, "item", await itemsForMobile(archive.db));
       const thumbs = await thumbnailsFor(archive.db, "item");
       return send(
         res,
@@ -246,24 +262,26 @@ export async function startMobileServer(o: MobileServerOptions) {
         `SELECT i.*, l.name AS location FROM item i LEFT JOIN location l ON l.id = i.location_id WHERE i.id = ? AND i.archived_at IS NULL`,
         [item[1]!],
       );
-      if (!row) throw new HttpError(404, "Genstanden findes ikke.");
-      const docs = await documentsFor(archive.db, "item", item[1]!);
+      if (!row || isHidden(hidden, "item", row.id)) throw new HttpError(404, "Genstanden findes ikke.");
+      const docs = withoutHidden(hidden, "document", await documentsFor(archive.db, "item", item[1]!));
       const lending = await activeLendingForItem(archive.db, item[1]!);
       return send(res, 200, {
-        item: row,
+        item: { ...row, private: !!row.private_user_id && (!row.private_until || String(row.private_until) >= today()) },
         path: await ancestorsOf(archive.db, item[1]!),
-        components: (await componentsOf(archive.db, item[1]!)).map((c) => ({ id: c.id, name: c.name, role: c.component_role, quantity: c.quantity, stock: c.stock_status, part_number: c.part_number ?? null, children: c.children })),
+        components: withoutHidden(hidden, "item", await componentsOf(archive.db, item[1]!)).map((c) => ({ id: c.id, name: c.name, role: c.component_role, quantity: c.quantity, stock: c.stock_status, part_number: c.part_number ?? null, children: c.children })),
         documents: docs.map((x) => ({ id: x.id, title: x.title ?? x.filename, role: x.role, ext: x.ext, mime: x.mime })),
         lending: lending ? { id: lending.id, borrower: lending.borrower, since: lending.lent_date, due: lending.due_date } : null,
       });
     }
     if (m === "PATCH" && item) {
-      if (!(await getEntity(archive.db, "item", item[1]!))) throw new HttpError(404, "Genstanden findes ikke.");
-      const row = await updateEntity(ctx, "item", item[1]!, pick(await json<Record<string, unknown>>(req), ITEM_FIELDS) as never);
+      if (!(await getEntity(archive.db, "item", item[1]!)) || isHidden(hidden, "item", item[1])) throw new HttpError(404, "Genstanden findes ikke.");
+      const b = await json<Record<string, unknown>>(req);
+      const row = await updateEntity(ctx, "item", item[1]!, { ...pick(b, ITEM_FIELDS), ...privateFields(b, d?.userId ?? null) } as never);
       return send(res, 200, { id: row.id });
     }
     if (m === "POST" && path === "/api/items") {
-      const row = await createEntity(ctx, "item", pick(await json<Record<string, unknown>>(req), ITEM_FIELDS) as never);
+      const b = await json<Record<string, unknown>>(req);
+      const row = await createEntity(ctx, "item", { ...pick(b, ITEM_FIELDS), ...privateFields(b, d?.userId ?? null) } as never);
       return send(res, 200, { id: row.id });
     }
     if (m === "GET" && path === "/api/options") {
@@ -272,12 +290,14 @@ export async function startMobileServer(o: MobileServerOptions) {
         categories: (await textListValues(archive.db, "item_category")).map((v) => v.value),
         occasions: (await textListValues(archive.db, "gift_occasion")).map((v) => v.value),
         persons: (await listPersons(archive.db)).map((p) => ({ id: p.id, name: p.name, relation: p.relation, household: p.household })),
-        items: (await listEntities(archive.db, "item", { orderBy: "name" })).map((i) => ({ id: String(i.id), name: String(i.name) })),
+        items: withoutHidden(hidden, "item", await listEntities(archive.db, "item", { orderBy: "name" })).map((i) => ({ id: String(i.id), name: String(i.name) })),
       });
     }
     if (m === "GET" && path === "/api/people") {
-      const summary = new Map((await giftSummary(archive.db)).map((s) => [s.person_id, s]));
-      const lent = (await listLendings(archive.db, today(), { active: true })).filter((l) => l.borrower_person_id);
+      const visibleGifts = withoutHidden(hidden, "gift", await listGifts(archive.db));
+      const giftCount = new Map<string, number>();
+      for (const g of visibleGifts) giftCount.set(g.person_id, (giftCount.get(g.person_id) ?? 0) + 1);
+      const lent = (await listLendings(archive.db, today(), { active: true })).filter((l) => l.borrower_person_id && !(l.item_id && hidden.items.has(String(l.item_id))));
       return send(
         res,
         200,
@@ -286,7 +306,7 @@ export async function startMobileServer(o: MobileServerOptions) {
           name: p.name,
           relation: p.relation,
           household: p.household,
-          gifts: (summary.get(p.id)?.given ?? 0) + (summary.get(p.id)?.received ?? 0),
+          gifts: giftCount.get(p.id) ?? 0,
           lent: lent.filter((l) => l.borrower_person_id === p.id).length,
         })),
       );
@@ -301,10 +321,20 @@ export async function startMobileServer(o: MobileServerOptions) {
     if (m === "GET" && person) {
       const [p] = (await listPersons(archive.db)).filter((x) => x.id === person[1]);
       if (!p) throw new HttpError(404, "Personen findes ikke.");
-      const lendings = (await listLendings(archive.db, today())).filter((l) => l.borrower_person_id === p.id);
+      const lendings = (await listLendings(archive.db, today())).filter((l) => l.borrower_person_id === p.id && !(l.item_id && hidden.items.has(String(l.item_id))));
       return send(res, 200, {
         person: { id: p.id, name: p.name, relation: p.relation, notes: (p.notes as string | null) ?? null, household: p.household },
-        gifts: (await listGifts(archive.db, { personId: p.id })).map((g) => ({ id: g.id, direction: g.direction, title: g.title, occasion: g.occasion, date: g.gift_date, amount_minor: g.amount_minor, notes: g.notes })),
+        gifts: withoutHidden(hidden, "gift", await listGifts(archive.db, { personId: p.id })).map((g) => ({
+          id: g.id,
+          direction: g.direction,
+          title: g.title,
+          occasion: g.occasion,
+          date: g.gift_date,
+          amount_minor: g.amount_minor,
+          notes: g.notes,
+          private: !!g.private_user_id && (!g.private_until || g.private_until >= today()),
+          private_until: g.private_until ?? null,
+        })),
         lendings: lendings.map((l) => ({ id: l.id, thing: l.thing, since: l.lent_date, due: l.due_date, returned: l.returned_date, overdue: l.overdue })),
       });
     }
@@ -315,13 +345,15 @@ export async function startMobileServer(o: MobileServerOptions) {
       return send(res, 200, { id: row.id });
     }
     if (m === "POST" && path === "/api/gifts") {
-      const row = await createGift(ctx, pick(await json<Record<string, unknown>>(req), GIFT_FIELDS) as never);
+      const b = await json<Record<string, unknown>>(req);
+      const row = await createGift(ctx, { ...pick(b, GIFT_FIELDS), ...privateFields(b, d?.userId ?? null) } as never);
       return send(res, 200, { id: row.id });
     }
     const gift = path.match(/^\/api\/gifts\/([\w-]+)$/);
     if (m === "PATCH" && gift) {
-      if (!(await getEntity(archive.db, "gift", gift[1]!))) throw new HttpError(404, "Gaven findes ikke.");
-      await updateEntity(ctx, "gift", gift[1]!, pick(await json<Record<string, unknown>>(req), GIFT_FIELDS) as never);
+      if (!(await getEntity(archive.db, "gift", gift[1]!)) || isHidden(hidden, "gift", gift[1])) throw new HttpError(404, "Gaven findes ikke.");
+      const b = await json<Record<string, unknown>>(req);
+      await updateEntity(ctx, "gift", gift[1]!, { ...pick(b, GIFT_FIELDS), ...privateFields(b, d?.userId ?? null) } as never);
       return send(res, 200, { ok: true });
     }
     if (m === "POST" && path === "/api/lending") {
@@ -332,6 +364,7 @@ export async function startMobileServer(o: MobileServerOptions) {
     const file = path.match(/^\/api\/documents\/([\w-]+)\/file$/);
     if (m === "GET" && file) {
       await assertViewable(file[1]!);
+      if (isHidden(hidden, "document", file[1])) throw new HttpError(404, "Dokumentet findes ikke.");
       const [doc] = await archive.db.select<{ sha256: string; ext: string; mime: string; filename: string }>("SELECT sha256, ext, mime, filename FROM document WHERE id = ?", [file[1]!]);
       if (!doc) throw new HttpError(404, "Dokumentet findes ikke.");
       const bytes = await fsp.readFile(archive.path(documentRelPath(doc.sha256, doc.ext)));

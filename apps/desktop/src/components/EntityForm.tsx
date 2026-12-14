@@ -23,6 +23,7 @@ import { fieldsFor, type FieldDef } from "../lib/entityFields";
 import { Modal } from "./ui";
 import { IconPicker } from "./RecordIcon";
 import { emptyChoice, newOptionLabel } from "../lib/choices";
+import { useHide } from "../app/privacy";
 
 type Values = Record<string, string>;
 
@@ -48,6 +49,11 @@ export function fromFormValues(fields: FieldDef[], values: Values): { data: Reco
   const errors: Record<string, string> = {};
   for (const f of fields) {
     if (!(f.key in values)) continue;
+    // A field shown only with another field (the end date of "Privat") is cleared without it.
+    if (f.showIf && !(values[f.showIf] ?? "").trim()) {
+      data[f.key] = null;
+      continue;
+    }
     const raw = values[f.key]!.trim();
     if (raw === "") {
       data[f.key] = null;
@@ -138,10 +144,12 @@ export function RefSelect(props: {
   const { archive } = useSession();
   const qc = useQueryClient();
   const [creating, setCreating] = useState(false);
+  const hide = useHide();
   const q = useQuery({
     queryKey: [props.type, "options", props.where ?? null],
     // Contacts are nested (migration 0020): shown in tree order with their path, e.g. "Aarhus Kommune › Mette Hansen".
-    queryFn: () => (props.type === "contact" && !props.where ? contactOptions(archive.db) : listEntities(archive.db, props.type, { where: props.where, orderBy: props.labelCol })),
+    // Private items and gifts of another user are not offered (schemaVersion 29).
+    queryFn: async () => hide(props.type, props.type === "contact" && !props.where ? await contactOptions(archive.db) : await listEntities(archive.db, props.type, { where: props.where, orderBy: props.labelCol })),
   });
   // Categories are shown with their parents ("Bil › Service"), since names like "Service" repeat.
   const paths = useQuery({
@@ -289,9 +297,23 @@ function Input({ id, f, value, onChange, values }: { id: string; f: FieldDef; va
           onChange={onChange}
         />
       );
+    case "private":
+      return <PrivateCheckbox id={id} value={value} onChange={onChange} />;
     default:
       return <input id={id} value={value} required={f.required} onChange={(e) => onChange(e.target.value)} />;
   }
+}
+
+/** The "Privat" checkbox: the value is the id of the user the post is private for, or "" (schemaVersion 29). */
+function PrivateCheckbox({ id, value, onChange }: { id: string; value: string; onChange(v: string): void }) {
+  const session = useSession();
+  const other = value !== "" && value !== session.user.id;
+  return (
+    <label className="row" style={{ gap: 6, fontWeight: "normal" }}>
+      <input id={id} type="checkbox" checked={value !== ""} disabled={other} onChange={(e) => onChange(e.target.checked ? session.user.id : "")} />
+      {other ? "Privat for en anden bruger" : "Kun synlig for mig"}
+    </label>
+  );
 }
 
 interface Props {
@@ -381,7 +403,7 @@ export function EntityForm(props: Props) {
     <form className="entity-form" onSubmit={submit} aria-label={props.title ?? "Formular"}>
       {props.title && <h3>{props.title}</h3>}
       <div className="grid2">
-        {fields.map((f) => (
+        {fields.filter((f) => !f.showIf || (values[f.showIf] ?? "") !== "").map((f) => (
           <div key={f.key} className={f.type === "textarea" ? "span2" : ""}>
             <label htmlFor={`f${uid}-${f.key}`}>
               {f.label}

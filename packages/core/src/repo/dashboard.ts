@@ -1,4 +1,5 @@
 /** Queries behind each dashboard section (spec 04 "Overblik"). */
+import { hiddenFor, targetHidden, withoutHidden } from "./privacy";
 import type { DbAdapter } from "../db/adapter";
 import { addDays, addMonths } from "../recurrence/dates";
 import { mealsTodayTomorrow, type PlannedDish } from "../food/mealplan";
@@ -86,16 +87,18 @@ export async function dashboard(db: DbAdapter, opts: { today: string; userId: st
   const until = addDays(today, horizonDays);
   const expiringUntil = addDays(today, EXPIRING_DAYS);
   const expiredSince = addDays(today, -EXPIRED_GRACE_DAYS);
-  const tasks = await openTasks(db, opts.userId);
+  // Private items (and what the mark spreads to) of another user are left out (schemaVersion 29).
+  const hidden = await hiddenFor(db, opts.userId, today);
+  const tasks = (await openTasks(db, opts.userId)).filter((t) => !targetHidden(hidden, t.target_type, t.target_id));
   // System tasks (warranty, complaint, policy, binding, prescription…) live in "Udløber snart".
   const normal = tasks.filter((t) => t.source !== "system");
   const system = tasks.filter((t) => t.source === "system");
 
-  const itemsWithoutReceipt = await db.select<{ id: string; name: string }>(
+  const itemsWithoutReceipt = withoutHidden(hidden, "item", await db.select<{ id: string; name: string }>(
     `SELECT i.id, i.name FROM item i WHERE i.archived_at IS NULL AND i.purchase_price_minor IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM document_link l WHERE l.target_type = 'item' AND l.target_id = i.id AND l.role IN ('receipt', 'invoice'))
       ORDER BY i.name`,
-  );
+  ));
   const vehiclesWithoutOdometer = await db.select<{ id: string; name: string }>(
     `SELECT v.id, v.name FROM vehicle v WHERE v.archived_at IS NULL AND NOT EXISTS (
         SELECT 1 FROM odometer_reading r WHERE r.vehicle_id = v.id AND r.reading_date >= ?) ORDER BY v.name`,

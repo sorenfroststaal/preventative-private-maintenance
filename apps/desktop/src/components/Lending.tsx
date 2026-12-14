@@ -16,6 +16,7 @@ import { EmptyState, NewButton, StatusBadge } from "./visual";
 import { formatDate } from "../lib/format";
 import { EntityForm, RefSelect } from "./EntityForm";
 import { QueryRow } from "./QueryState";
+import { useHideTargets } from "../app/privacy";
 
 /** Columns of the lending list, with the shared sort and filter menu (Excel-style). */
 const LENDING_COLUMNS: ColumnDef<LendingRow>[] = [
@@ -36,8 +37,13 @@ export function LendingTab() {
   const [showReturned, setShowReturned] = useState(false);
   const [q, setQ] = useState("");
   const today = session.env.clock.today();
-  const active = useQuery({ queryKey: ["lending", "active", today], queryFn: () => listLendings(session.archive.db, today, { active: true }) });
-  const returned = useQuery({ queryKey: ["lending", "returned", today], queryFn: () => listLendings(session.archive.db, today, { active: false }), enabled: showReturned });
+  const hideTargets = useHideTargets();
+  const active = useQuery({ queryKey: ["lending", "active", today], queryFn: async () => hideTargets(await listLendings(session.archive.db, today, { active: true }), (l) => ["item", l.item_id]) });
+  const returned = useQuery({
+    queryKey: ["lending", "returned", today],
+    queryFn: async () => hideTargets(await listLendings(session.archive.db, today, { active: false }), (l) => ["item", l.item_id]),
+    enabled: showReturned,
+  });
   const back = useMutation({
     mutationFn: (l: LendingRow) => returnLending(session.ctx(), l.id),
     onSuccess: async (_, l) => {

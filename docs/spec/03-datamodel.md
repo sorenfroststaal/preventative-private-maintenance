@@ -201,3 +201,11 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 
 - [schema-0028.sql](schema-0028.sql) tilføjer `archived_at` på `work_order`, `lending`, `gift` og `document`. Posterne arkiveres fra detaljepanelet som alle andre poster og slettes aldrig; arkiverede poster vises ikke i lister, importkø, bilag, kalender og tidslinje, men bevares i arkivet og eksporten.
 - `contact.company_type` er virksomhedens type som fri tekst fra listen *Lister › Virksomhedstyper*, som brugeren selv retter og udvider (standard: Butik, Håndværker, Forsikringsselskab, Læge, Tandlæge, Værksted, Bank, Andet). `contact.kind` beholdes og sættes af core ud fra typen: den faste type med samme navn, ellers `other`. Eksisterende virksomheder får typen, der svarer til deres `kind`.
+
+## Privat med udløbsdato (schemaVersion 29)
+
+- [schema-0029.sql](schema-0029.sql) tilføjer `private_user_id` og `private_until` på `item` og `gift`. En genstand, komponent eller gave med `private_user_id` vises kun for den bruger til og med `private_until`. Fra dagen efter kan alle se den igen. NULL i `private_until` betyder, indtil brugeren fjerner mærket. Felterne ryddes ikke, når datoen er passeret.
+- Mærket breder sig: fra en genstand til dens komponenter (alle niveauer), til de bilag og posteringer, der er koblet til den (og bilagene på de posteringer), og til en gave, der peger på den. Fra en gave til den genstand, gaven peger på. Opgaver, arbejdsordrer, udlån og dækninger, der peger på en skjult genstand, skjules også.
+- Core beregner, hvad en bruger ikke må se på en given dag (`hiddenFor`). Lister, søgning, Overblik, kalender, tidslinje, forsikringsrapporten, mobilappen og MCP (som `ai.as_user_id`) udelader det. Summer (budget, månedsforbrug, tidslinjens serier) tæller stadig beløbene med, men uden tekst.
+- En bruger kan kun gøre en post privat for sig selv. En post, der er privat for en anden bruger, kan ikke ændres. Fjernes mærket, fjernes datoen også. En udløbsdato kræver mærket.
+- Brugerfladen viser fluebenet *Privat – kun synlig for mig*. Datoen *Privat til og med* vises, når fluebenet er sat. Den skal forklare, at det ikke er en sikkerhedsgrænse, fordi arkivet ikke er krypteret.

@@ -23,6 +23,7 @@ import { DetailPanel } from "../components/DetailPanel";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { askConfirm } from "../components/Confirm";
 import { QueryRow } from "../components/QueryState";
+import { useHideTargets } from "../app/privacy";
 
 /** Columns of the task list, with the shared sort and filter menu (Excel-style). */
 const TASK_COLUMNS: ColumnDef<TaskListRow>[] = [
@@ -46,7 +47,8 @@ export function Tasks() {
   const [params, setParams] = useSearchParams();
   const [showNew, setShowNew] = useState(false);
   const [q, setQ] = useState("");
-  const tasks = useQuery({ queryKey: ["tasks"], queryFn: () => listTasksWithOpen(archive.db) });
+  const hideTargets = useHideTargets();
+  const tasks = useQuery({ queryKey: ["tasks"], queryFn: async () => hideTargets(await listTasksWithOpen(archive.db), (t) => [t.target_type, t.target_id]) });
   const selectedId = params.get("id");
   const all = useMemo(() => tasks.data ?? [], [tasks.data]);
   const searched = useMemo(() => all.filter((t) => includesText(t as unknown as Record<string, unknown>, ["title", "task_type", "category"], q)), [all, q]);

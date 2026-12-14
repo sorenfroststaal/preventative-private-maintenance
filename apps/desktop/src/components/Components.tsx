@@ -28,6 +28,7 @@ import {
   type MoveTarget,
   type MoveUndo,
   type ItemWorkOrderRow,
+  hiddenFor,
 } from "@ppm/core";
 import { DisposeDialog } from "./Disposal";
 import { NewWorkOrder } from "../pages/WorkOrders";
@@ -46,6 +47,7 @@ import { COMPONENT_ROLE_OPTIONS, optionLabel, STOCK_OPTIONS, WO_STATUS } from ".
 import { codeOptions } from "../lib/codeListStore";
 import { CHOOSE_LABEL, NONE_LABEL } from "../lib/choices";
 import { SelectionBar } from "./Selection";
+import { useHide, useHideTargets } from "../app/privacy";
 
 // Names follow Lister › Faste værdier (Komponentroller, Lagerstatus).
 const roleLabel = (r: unknown) => (r ? optionLabel(COMPONENT_ROLE_OPTIONS, r) : "");
@@ -375,13 +377,14 @@ function UseComponentDialog({
   onError(e: unknown): void;
 }) {
   const session = useSession();
+  const hideTargets = useHideTargets();
   const have = Number(component.quantity ?? 1);
   const [qty, setQty] = useState(String(have));
   const [wo, setWo] = useState("");
   const [date, setDate] = useState(session.env.clock.today());
   const orders = useQuery({
     queryKey: ["work_order", "list"],
-    queryFn: () => workOrdersWithNames(session.archive.db),
+    queryFn: async () => hideTargets(await workOrdersWithNames(session.archive.db), (w) => [w.target_type, w.target_id]),
   });
   const relevant = (orders.data ?? []).filter(
     (w) => !["closed", "cancelled"].includes(String(w.status)) || w.id === wo,
@@ -642,7 +645,7 @@ export function ItemTree({
   });
   const tree = useQuery({
     queryKey: ["item", "tree", groupBy, q],
-    queryFn: () => itemTree(archive.db, { groupBy, match: q }),
+    queryFn: async () => itemTree(archive.db, { groupBy, match: q, hidden: await hiddenFor(archive.db, session.user.id, session.env.clock.today()) }),
   });
   const [open, setOpen] = useState<Set<string> | "all" | null>(null);
   const thumbs = useThumbnails("item");
@@ -994,9 +997,10 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear(): void }) {
     queryKey: ["person", "list", "household"],
     queryFn: () => listPersons(db, { household: true }),
   });
+  const hide = useHide();
   const items = useQuery({
     queryKey: ["item", "list"],
-    queryFn: () => listEntities(db, "item", { orderBy: "name" }),
+    queryFn: async () => hide("item", await listEntities(db, "item", { orderBy: "name" })),
   });
   const n = ids.length;
   const what = n === 1 ? "1 genstand" : `${n} genstande`;

@@ -173,6 +173,32 @@ export async function listEntities<T extends Row = Row>(
   return db.select<T>(sql, params);
 }
 
+/**
+ * The private mark on items and gifts (schemaVersion 29): a user can only mark a post private for
+ * themselves, an end date needs the mark, removing the mark removes the end date, and a post that is
+ * private for another user cannot be changed.
+ */
+function checkPrivateMark(ctx: Ctx, type: EntityType, parsed: Row, before: Row | null, today: string): Row {
+  if (type !== "item" && type !== "gift") return parsed;
+  const fail = (message: string) => {
+    throw new ValidationError([{ path: "private_user_id", message }], type);
+  };
+  if (before && before.private_user_id && before.private_user_id !== ctx.userId) {
+    const until = before.private_until as string | null;
+    if (!until || until >= today) fail("Posten er privat for en anden bruger");
+  }
+  const out = { ...parsed };
+  if (out.private_user_id !== undefined && out.private_user_id !== null && out.private_user_id !== (before?.private_user_id ?? null) && out.private_user_id !== ctx.userId) {
+    fail("Du kan kun gøre en post privat for dig selv");
+  }
+  const owner = out.private_user_id !== undefined ? out.private_user_id : (before?.private_user_id ?? null);
+  if (!owner) {
+    if (out.private_until) fail("Sæt flueben ved Privat for at vælge en udløbsdato");
+    if (before?.private_until) out.private_until = null;
+  }
+  return out;
+}
+
 /** Creates an entity: validate, insert, audit, reindex, derived rules (spec 03). */
 /** The fixed company kinds and their Danish names, the defaults of the list "Virksomhedstyper" (schemaVersion 28). */
 export const COMPANY_KIND_NAMES: [string, string][] = [
@@ -210,7 +236,7 @@ export async function createEntity<T extends EntityType>(
   input: EntityInput<T>,
   opts: { id?: string } = {},
 ): Promise<Row> {
-  const parsed = withCompanyKind(type, parseOrThrow(createSchema(type), input, type) as Row, true);
+  const parsed = checkPrivateMark(ctx, type, withCompanyKind(type, parseOrThrow(createSchema(type), input, type) as Row, true), null, ctx.clock.today());
   const meta = registry[type];
   return ctx.db.transaction(async (tx) => {
     const c = withDb(ctx, tx);
@@ -246,11 +272,12 @@ export async function updateEntity<T extends EntityType>(
   id: string,
   changes: Partial<EntityInput<T>>,
 ): Promise<Row> {
-  const parsed = withCompanyKind(type, parseOrThrow(updateSchema(type), changes, type) as Row, false);
+  const raw = withCompanyKind(type, parseOrThrow(updateSchema(type), changes, type) as Row, false);
   const meta = registry[type];
   return ctx.db.transaction(async (tx) => {
     const c = withDb(ctx, tx);
     const before = await mustGet(tx, type, id);
+    const parsed = checkPrivateMark(ctx, type, raw, before, ctx.clock.today());
     const diff: Record<string, [unknown, unknown]> = {};
     for (const [k, v] of Object.entries(parsed)) {
       if (v === undefined) continue;

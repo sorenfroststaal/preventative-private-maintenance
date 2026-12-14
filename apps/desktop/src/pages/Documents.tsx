@@ -40,6 +40,7 @@ import { FileTypeIcon, PageTitle, StatusBadge } from "../components/visual";
 import { askConfirm } from "../components/Confirm";
 import { QueryRow } from "../components/QueryState";
 import { ArchiveChosen, SelectionBar, useRowSelection } from "../components/Selection";
+import { useHide } from "../app/privacy";
 
 const SOURCE_LABEL: Record<string, string> = { drop: "Træk og slip", inbox: "Indbakke", ai: "AI", bank_import: "Bankimport" };
 
@@ -85,7 +86,8 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
   const toast = useToast();
   const [unlinkedOnly, setUnlinkedOnly] = useState(params.get("queue") === "1");
   const [q, setQ] = useState("");
-  const docs = useQuery({ queryKey: ["documents", "list", unlinkedOnly], queryFn: () => listDocuments(archive.db, { unlinkedOnly }) });
+  const hide = useHide();
+  const docs = useQuery({ queryKey: ["documents", "list", unlinkedOnly], queryFn: async () => hide("document", await listDocuments(archive.db, { unlinkedOnly })) });
   const links = useQuery({ queryKey: ["documents", "link-summaries"], queryFn: () => documentLinkSummaries(archive.db) });
   // Archive names (YYYYMMDD_D00042_Area-Type_Description.ext) are computed from the data, see docname.ts.
   const names = useQuery({ queryKey: ["documents", "names"], queryFn: () => documentNames(archive.db) });

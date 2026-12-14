@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { search, type SearchHit } from "@ppm/core";
+import { hiddenFor, search, type SearchHit } from "@ppm/core";
 import { useSession } from "../app/session";
 import { Modal } from "./ui";
 import { ModuleIcon } from "./visual";
@@ -27,7 +27,7 @@ function route(hit: SearchHit): string {
 
 /** Global search (Ctrl+K) over search_index, grouped by module (spec 04). */
 export function SearchDialog({ onClose }: { onClose(): void }) {
-  const { archive } = useSession();
+  const { archive, user, env } = useSession();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -35,7 +35,7 @@ export function SearchDialog({ onClose }: { onClose(): void }) {
     const t = setTimeout(() => setDebounced(q), 150);
     return () => clearTimeout(t);
   }, [q]);
-  const hits = useQuery({ queryKey: ["search", debounced], queryFn: () => search(archive.db, debounced, { limit: 50 }), enabled: debounced.trim().length > 0 });
+  const hits = useQuery({ queryKey: ["search", debounced], queryFn: async () => search(archive.db, debounced, { limit: 50, hidden: await hiddenFor(archive.db, user.id, env.clock.today()) }), enabled: debounced.trim().length > 0 });
   // Hits in modules that are switched off (Indstillinger › Moduler) are left out.
   const on = useModuleOn();
   const shown = (hits.data ?? []).filter((h) => on(h.module));

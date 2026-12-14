@@ -6,6 +6,7 @@ import type { Row } from "../domain/registry";
 import type { Env } from "../env";
 import { documentRelPath } from "../repo/documents";
 import { formatDocNo } from "../repo/docname";
+import { withoutHidden, type HiddenSet } from "../repo/privacy";
 
 export interface ReportFilter {
   propertyId?: string | null;
@@ -13,6 +14,8 @@ export interface ReportFilter {
   policyId?: string | null;
   includeArchived?: boolean;
   includeAttachments?: boolean;
+  /** Private items of other users, left out of the report (schemaVersion 29). */
+  hidden?: HiddenSet;
 }
 
 export interface ReportItem extends Row {
@@ -45,7 +48,7 @@ export async function reportItems(db: DbAdapter, f: ReportFilter): Promise<Repor
               OR EXISTS (SELECT 1 FROM policy_coverage c WHERE c.policy_id = ? AND c.target_type = 'property' AND c.target_id = l.property_id))`);
     params.push(f.policyId, f.policyId);
   }
-  return db.select<ReportItem>(
+  const rows = await db.select<ReportItem>(
     `SELECT i.*, l.name AS location_name,
             EXISTS (SELECT 1 FROM document_link d WHERE d.target_type = 'item' AND d.target_id = i.id AND d.role = 'receipt') AS has_receipt
        FROM item i LEFT JOIN location l ON l.id = i.location_id
@@ -53,6 +56,7 @@ export async function reportItems(db: DbAdapter, f: ReportFilter): Promise<Repor
       ORDER BY l.name IS NULL, l.name, i.name`,
     params,
   );
+  return f.hidden ? withoutHidden(f.hidden, "item", rows) : rows;
 }
 
 const fmtDate = (d: unknown) => {

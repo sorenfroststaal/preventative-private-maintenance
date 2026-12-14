@@ -106,6 +106,8 @@ export interface TaskListRow {
   assignee_person_id: string | null;
   /** Category of the task's target: the item's category or the building part's kind; NULL otherwise. */
   category: string | null;
+  target_type: string | null;
+  target_id: string | null;
   system_ref: string | null;
   source: string;
   /** What kind of task it is, e.g. "Udløb af reklamationsret" or "Egen opgave" (the Opgavetype column). */
@@ -135,7 +137,7 @@ export function taskTypeOf(t: { system_ref?: string | null; source?: string | nu
 /** Active tasks with their open occurrence, overdue first, missing dates last. */
 export async function listTasksWithOpen(db: DbAdapter): Promise<TaskListRow[]> {
   const rows = await db.select<Omit<TaskListRow, "task_type">>(
-    `SELECT t.id AS task_id, t.title, t.module, t.status, t.recurrence_json, t.assignee_person_id, t.system_ref, t.source,
+    `SELECT t.id AS task_id, t.title, t.module, t.status, t.recurrence_json, t.assignee_person_id, t.system_ref, t.source, t.target_type, t.target_id,
             o.id AS occurrence_id, o.due_date,
             NULLIF(TRIM(COALESCE(i.category, b.kind)), '') AS category
        FROM task t

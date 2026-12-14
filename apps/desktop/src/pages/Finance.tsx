@@ -111,6 +111,7 @@ import { askConfirm } from "../components/Confirm";
 import { BusyIndicator, nextPaint, QueryRow } from "../components/QueryState";
 import { useModuleOn } from "../lib/moduleSwitches";
 import { ALL_LABEL, CHOOSE_LABEL, NONE_LABEL } from "../lib/choices";
+import { useHide } from "../app/privacy";
 
 export function Finance() {
   const [params, setParams] = useSearchParams();
@@ -339,6 +340,7 @@ function Transactions() {
   const excludeMonths = totalsMonths.map((m) => m.month);
   // While a column filter is on, every matching transaction is fetched (the database applies what it can),
   // so the filters see all of them; the limit then only caps how many rows are drawn.
+  const hideTx = useHide();
   const list = useQuery({
     queryKey: [
       "bank_transaction",
@@ -349,15 +351,19 @@ function Transactions() {
       excludeMonths,
       queryFilters ?? null,
     ],
-    queryFn: () =>
-      listTransactions(session.archive.db, {
-        text: text || undefined,
-        from,
-        to,
-        limit: columnFiltering ? null : (limit ?? null),
-        excludeMonths,
-        columns: queryFilters,
-      }),
+    // Transactions of a private item of another user are left out (schemaVersion 29).
+    queryFn: async () =>
+      hideTx(
+        "bank_transaction",
+        await listTransactions(session.archive.db, {
+          text: text || undefined,
+          from,
+          to,
+          limit: columnFiltering ? null : (limit ?? null),
+          excludeMonths,
+          columns: queryFilters,
+        }),
+      ),
     enabled: limitQ.isSuccess && reconQ.isSuccess && filterAllQ.isSuccess,
     // A new filter narrows the rows shown at once while the full fetch runs.
     placeholderData: keepPreviousData,

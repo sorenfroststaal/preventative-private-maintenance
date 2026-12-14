@@ -24,6 +24,33 @@ function useForm(initial: Values) {
   return { v, setV, bind };
 }
 
+/**
+ * "Privat – kun synlig for mig" with the last day it is private (schemaVersion 29). The checkbox shows the
+ * date. The values are "private" ("1" or "") and "private_until".
+ */
+function PrivateField({ f, what }: { f: ReturnType<typeof useForm>; what: string }) {
+  const on = f.v.private === "1";
+  return (
+    <>
+      <label className="check-row">
+        <input type="checkbox" checked={on} onChange={(e) => f.setV((x) => ({ ...x, private: e.target.checked ? "1" : "" }))} />
+        <span>
+          Privat – kun synlig for mig
+          <small className="muted"> {what}</small>
+        </span>
+      </label>
+      {on && (
+        <Field label="Privat til og med" hint="Fx 24.12 for en julegave. Tom = indtil du fjerner fluebenet.">
+          <input type="date" {...f.bind("private_until")} />
+        </Field>
+      )}
+    </>
+  );
+}
+
+/** The private mark as the phone sends it: `private` and the end date only while it is on. */
+const privateBody = (v: Values) => ({ private: v.private === "1", private_until: v.private === "1" ? v.private_until || null : null });
+
 function Actions({ busy, label, error, onCancel }: { busy: boolean; label: string; error: unknown; onCancel(): void }) {
   return (
     <>
@@ -75,6 +102,8 @@ export function ItemForm({
     warranty_until: str(item?.warranty_until),
     complaint_until: str(item?.complaint_until),
     notes: str(item?.notes),
+    private: item?.private ? "1" : "",
+    private_until: str(item?.private_until),
   });
   // Pictures taken while creating the item; they are sent once the item exists.
   const [photos, setPhotos] = useState<File[]>([]);
@@ -85,13 +114,14 @@ export function ItemForm({
     mutationFn: async () => {
       const price = parseKr(f.v.price!);
       if (price === undefined) throw new Error("Skriv prisen som fx 1.299,95");
-      const { price: _p, quantity, component_role, part_number, stock_status, ...rest } = f.v;
+      const { price: _p, quantity, component_role, part_number, stock_status, private: _priv, private_until: _until, ...rest } = f.v;
       const qty = Number(quantity || "1");
       if (!Number.isInteger(qty) || qty < 0) throw new Error("Antal skal være et helt tal");
       const isComponent = Boolean(parent || item?.parent_item_id);
       const body = {
         ...rest,
         purchase_price_minor: price,
+        ...privateBody(f.v),
         ...(isComponent ? { component_role: component_role || null, part_number, quantity: qty, stock_status: stock_status || null } : {}),
         ...(parent ? { parent_item_id: parent.id } : {}),
       };
@@ -207,6 +237,7 @@ export function ItemForm({
         <Field label="Noter">
           <textarea rows={3} {...f.bind("notes")} />
         </Field>
+        <PrivateField f={f} what="Gælder også komponenter, bilag og posteringer." />
         {photoError && (
           <p className="banner error" role="alert">
             {photoError}
@@ -388,6 +419,8 @@ export interface GiftValue {
   date: string;
   amount_minor: number | null;
   notes: string | null;
+  private?: boolean;
+  private_until?: string | null;
 }
 
 export function GiftForm({ personId, gift, today, onDone, onCancel }: { personId?: string; gift?: GiftValue; today: string; onDone(): void; onCancel(): void }) {
@@ -401,13 +434,15 @@ export function GiftForm({ personId, gift, today, onDone, onCancel }: { personId
     gift_date: gift?.date ?? today,
     price: formatKr(gift?.amount_minor),
     notes: gift?.notes ?? "",
+    private: gift?.private ? "1" : "",
+    private_until: gift?.private_until ?? "",
   });
   const save = useMutation({
     mutationFn: async () => {
       const amount = parseKr(f.v.price!);
       if (amount === undefined) throw new Error("Skriv prisen som fx 299,95");
-      const { price: _p, ...rest } = f.v;
-      const body = { ...rest, amount_minor: amount };
+      const { price: _p, private: _priv, private_until: _until, ...rest } = f.v;
+      const body = { ...rest, amount_minor: amount, ...privateBody(f.v) };
       return gift ? api(`/api/gifts/${gift.id}`, { method: "PATCH", body }) : api("/api/gifts", { body });
     },
     onSuccess: async () => {
@@ -457,6 +492,7 @@ export function GiftForm({ personId, gift, today, onDone, onCancel }: { personId
         <Field label="Noter">
           <textarea rows={2} {...f.bind("notes")} />
         </Field>
+        <PrivateField f={f} what="Fx en overraskelse. Ikke en sikkerhedsgrænse." />
         <Actions busy={save.isPending} label={gift ? "Gem ændringer" : "Gem gave"} error={save.error} onCancel={onCancel} />
       </form>
     </>

@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { Archive } from "../archive/archive";
 import type { DbAdapter } from "../db/adapter";
 import { APP_SCHEMA_VERSION, getSchemaVersion } from "../db/migrate";
+import { hiddenFor } from "../repo/privacy";
 import type { Row } from "../domain/registry";
 import type { Env } from "../env";
 import { weekPlan } from "../food/mealplan";
@@ -666,6 +667,7 @@ export async function runTool(deps: ToolDeps, name: string, args: unknown): Prom
     return { isError: true, content: [{ type: "text", text: `Arkivets version (${version}) passer ikke til MCP-serveren (${APP_SCHEMA_VERSION}). Opdatér programmet.` }] };
   }
   const access = await readAiAccess(db);
+  access.privacy = await hiddenFor(db, access.asUserId, deps.env.clock.today());
   access.asUserId = await validUserId(db, access.asUserId);
   const c: Call = { deps, db, access, hidden: await hiddenHealthPersons(db, access), today: deps.env.clock.today(), refs: [] };
   let denied: string | null = null;

@@ -2,6 +2,13 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.19.0 – 14.12.2026
+
+- **Privat med udløbsdato:** genstande, komponenter og gaver har fået fluebenet *Privat – kun synlig for mig*. Når det er sat, kan du vælge *Privat til og med*, fx 24.12 for en julegave. Fra dagen efter kan alle se posten igen.
+- **Det private følger med:** en privat genstand skjuler også dens komponenter, bilag og posteringer samt gaver, opgaver, arbejdsordrer og udlån, der hører til den. En privat gave skjuler den genstand, den peger på. Andre brugere ser det hverken i lister, søgning, Overblik, kalender, forsikringsrapporten, på telefonen eller via AI (MCP). Beløbene tæller stadig med i summer, men uden tekst.
+- **Telefonen:** *Ny genstand* og *Ny gave* har samme flueben og dato, så en gave kan registreres privat i butikken.
+- Kun du kan gøre noget privat for dig selv, og andre kan ikke rette en post, der er privat for dig. Genstandslisten viser en lås ved dine private genstande. Det er ikke en sikkerhedsgrænse, fordi arkivet ikke er krypteret.
+
 ## 0.18.0 – 13.12.2026
 
 - **Vis alle i filtermenuen:** når en kolonne har mange værdier (fx 705 debitorer), viser listen med afkrydsningsfelter i filtermenuen stadig de første 300, men nu med knappen *Vis alle* nederst, så du kan få resten frem uden at søge.
