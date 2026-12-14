@@ -2,6 +2,11 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.20.0 – 14.12.2026
+
+- **Detaljepanelet står fast i højre side:** i alle tabeller (fx Forsikring, Bolig og inventar og Økonomi) bliver panelet stående i højre kant, mens tabellen scroller. En bred tabel scroller nu sidelæns under panelet i stedet for at skubbe det ud af vinduet. Panelet har sin egen scroll til lange formularer.
+- **Åbn panelet igen:** har du lukket detaljepanelet, åbner knappen *Detaljepanel* under *Visning* i statuslinjen det samme panel igen. Knappen lukker også et åbent panel.
+
 ## 0.19.0 – 14.12.2026
 
 - **Privat med udløbsdato:** genstande, komponenter og gaver har fået fluebenet *Privat – kun synlig for mig*. Når det er sat, kan du vælge *Privat til og med*, fx 24.12 for en julegave. Fra dagen efter kan alle se posten igen.

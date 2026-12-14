@@ -34,6 +34,24 @@ try {
   const r = await js("const a = document.querySelector('.split > .detail'); const b = a.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom), window.innerHeight];");
   step("Detaljepanelet er synligt efter scroll", r[0] >= 0 && r[0] < r[2] - 100, JSON.stringify(r));
   await shot("sticky-detail");
+
+  // A wide table in a narrow window: the panel stays at the right edge (ønske 14.12.2026), and when it is
+  // closed, Detaljepanel under Visning in the status bar opens it again.
+  await wd("POST", S("/window/rect"), { width: 900, height: 700 }).catch(() => undefined);
+  await click("//nav//a[contains(., 'Bolig og inventar')]");
+  await waitText("Genstande");
+  await js("document.querySelector('table.list tbody tr td:nth-child(2)')?.click()");
+  await sleep(800);
+  await js("const c = document.querySelector('.content'); c.scrollLeft = 0;");
+  const edge = await js("const d = document.querySelector('.split > .detail').getBoundingClientRect(); const c = document.querySelector('.content').getBoundingClientRect(); return [Math.round(d.left), Math.round(d.right), Math.round(c.right)];");
+  step("Detaljepanelet står helt inde i vinduet ved en bred tabel", edge[1] <= edge[2] + 1 && edge[0] > 0, JSON.stringify(edge));
+  await shot("sticky-detail-narrow");
+  await click("//button[@aria-label='Luk panelet']");
+  await sleep(500);
+  const gone = await js("return !document.querySelector('.split > .detail')");
+  await click("//footer//button[@aria-label='Detaljepanel']");
+  await sleep(800);
+  step("Detaljepanel under Visning åbner det lukkede panel igen", gone === true && (await js("return !!document.querySelector('.split > .detail')")) === true);
 } catch (e) {
   step("Uventet fejl", false, e.message);
   await shot("fejl").catch(() => undefined);

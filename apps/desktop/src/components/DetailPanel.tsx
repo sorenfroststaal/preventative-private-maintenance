@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { currentAddress, registerPanel, rememberClosed } from "../lib/detailPanel";
 
 /**
  * The detail panel to the right of a list, the same on every page: the title, the page's own
@@ -25,8 +26,14 @@ export function DetailPanel({
   className?: string;
   children?: ReactNode;
 }) {
+  // Closing remembers the panel, so Detaljepanel in the status bar can open it again (ønske 14.12.2026).
   const close = useRef(onClose);
-  close.current = onClose;
+  close.current = () => {
+    const { path, search } = currentAddress();
+    rememberClosed(path, search);
+    onClose();
+  };
+  useEffect(() => registerPanel(() => close.current()), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
