@@ -50,6 +50,9 @@ import {
   setStockStatus,
   stockList,
   hiddenFor,
+  crisisPlan,
+  generateEmergencyFolder,
+  preparednessStatus,
   isHidden,
   withoutHidden,
   PairingError,
@@ -311,6 +314,17 @@ export async function startMobileServer(o: MobileServerOptions) {
       }
       const [row] = (await stockList(archive.db, { all: true })).filter((r) => r.id === id);
       return send(res, 200, row ?? null);
+    }
+    // Beredskab (schemaVersion 35–36): plan, contacts and stock; the phone keeps a copy for when the net is down.
+    if (m === "GET" && path === "/api/preparedness") {
+      const opts = { userId: d?.userId ?? "", today: today(), hiddenItems: hidden.items };
+      const plan = await crisisPlan(archive.db, opts);
+      const status = await preparednessStatus(archive.db, today(), { hiddenItems: hidden.items });
+      return send(res, 200, { ...plan, status, saved_at: env.clock.nowIso() });
+    }
+    if (m === "GET" && path === "/api/preparedness/pdf") {
+      const bytes = Buffer.from(await generateEmergencyFolder(archive.db, { userId: d?.userId ?? "", today: today(), hiddenItems: hidden.items }));
+      return send(res, 200, bytes, { "content-type": "application/pdf", "content-disposition": `inline; filename="noedmappe-${today().replace(/-/g, "")}.pdf"` });
     }
     // Dagbog (schemaVersion 34): entries the paired user may see; write, edit and link from the phone.
     if (m === "GET" && path === "/api/diary") {

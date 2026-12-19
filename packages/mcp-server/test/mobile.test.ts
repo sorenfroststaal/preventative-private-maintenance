@@ -234,6 +234,12 @@ describe("mobile web app server (iPhone, local network)", () => {
     await createEntity(ctx, "item", { name: "Nødvand", preparedness: "water", quantity: 9, unit: "l", expiry_date: "2027-05-01" });
     const prep = (await call("GET", "/api/stock?preparedness=1", { token })).body as { name: string; expiry_date: string }[];
     expect(prep.map((r) => [r.name, r.expiry_date])).toEqual([["Nødvand", "2027-05-01"], ["Nødvand i dunke", "2027-09-30"]]);
+    // Kriseplan (schemaVersion 36) for the phone's offline copy, and the emergency folder as PDF.
+    const plan = (await call("GET", "/api/preparedness", { token })).body as { scenarios: unknown[]; official: { phone: string }[]; saved_at: string };
+    expect(plan.scenarios).toHaveLength(4);
+    expect(plan.official[0]!.phone).toBe("112");
+    const pdf = await call("GET", "/api/preparedness/pdf", { token });
+    expect(pdf.status).toBe(200);
     expect((await call("POST", `/api/stock/${filter.id}`, { token, body: { delta: -5 } })).status).toBe(400);
     expect((await call("POST", `/api/stock/${filter.id}/count`, { token, body: { count: 4 } })).body).toMatchObject({ quantity: 4 });
     expect((await call("POST", `/api/stock/${filter.id}/check`, { token, body: { checked: true } })).body.stock_checked_date).toBe("2026-11-24");

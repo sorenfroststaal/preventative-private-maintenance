@@ -2834,6 +2834,19 @@ describe("phase 2b.9 – rendered components", () => {
     );
   });
 
+  it("Kriseplan: saving a scenario keeps own steps and the meeting point (schemaVersion 36)", async () => {
+    renderAt("/beredskab");
+    await settle("Beredskab");
+    fireEvent.click(screen.getByRole("tab", { name: "Kriseplan" }));
+    const steps = await screen.findByLabelText("Trin: Brand og evakuering");
+    fireEvent.change(steps, { target: { value: "Ud af huset\nRing 112" } });
+    fireEvent.change(screen.getByLabelText("Mødested: Brand og evakuering"), { target: { value: "Ved postkassen" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gem brand og evakuering" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT steps, meeting_point FROM preparedness_scenario WHERE scenario = 'fire'")).toEqual([{ steps: "Ud af huset\nRing 112", meeting_point: "Ved postkassen" }]),
+    );
+  });
+
   it("Start forsikringssag under a policy creates the claim and the case (schemaVersion 33)", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const policy = await createEntity(ctx, "policy", { title: "Sagstest-bilforsikring", kind: "car" });
