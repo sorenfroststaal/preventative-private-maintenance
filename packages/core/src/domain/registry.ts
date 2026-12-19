@@ -327,7 +327,11 @@ export const registry: Record<EntityType, EntityMeta> = {
     },
   }),
   diary_link: link("communication", ["entry_id", "target_type", "target_id"]),
-  // Skat (schemaVersion 35): Økonomi › Skat, module finance.
+  // Beredskab (schemaVersion 36): the crisis plan.
+  preparedness_scenario: plain("home", { createdAt: true, updatedAt: true }),
+  preparedness_place: plain("home", { createdAt: true, updatedAt: true, archivable: true }),
+  preparedness_contact: plain("home", { createdAt: true, updatedAt: true, archivable: true }),
+  // Skat (schemaVersion 37): Økonomi › Skat, module finance.
   property_valuation: plain("finance", { createdAt: true, updatedAt: true, archivable: true }),
   tax_return: plain("finance", {
     createdAt: true,

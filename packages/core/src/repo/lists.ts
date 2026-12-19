@@ -53,7 +53,7 @@ export const TEXT_LISTS: TextListDef[] = [
     label: "Enheder",
     entity: "item",
     column: "unit",
-    defaults: ["stk.", "m", "cm", "mm", "g", "kg", "l", "ml", "pakke", "rulle", "sæt", "par"],
+    defaults: ["stk.", "m", "cm", "mm", "g", "kg", "l", "ml", "pakke", "rulle", "sæt", "par", "døgnration"],
   },
   {
     key: "gift_occasion",

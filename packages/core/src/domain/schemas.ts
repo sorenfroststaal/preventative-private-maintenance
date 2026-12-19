@@ -102,7 +102,7 @@ export const zRecurrence = z
   });
 export type Recurrence = z.infer<typeof zRecurrence>;
 
-// ---------- Skat (schemaVersion 35) ----------
+// ---------- Skat (schemaVersion 37) ----------
 
 export const TAX_DEDUCTION_KINDS = ["commuting", "service", "green", "interest", "union", "unemployment_fund", "charity", "private_pension", "other"] as const;
 export type TaxDeductionKind = (typeof TAX_DEDUCTION_KINDS)[number];
@@ -143,6 +143,8 @@ export const fields = {
     phone: opt(z.string()),
     email: opt(z.string()),
     address: opt(z.string()),
+    // Beredskab (schemaVersion 36): part of health, follows health_private_user_id.
+    blood_type: opt(z.enum(["0-", "0+", "A-", "A+", "B-", "B+", "AB-", "AB+"])),
   },
   household: {
     name: zText,
@@ -190,7 +192,7 @@ export const fields = {
     municipality: opt(z.string()),
     plot_area_m2: opt(zArea),
     bbr_date: opt(zDate),
-    // Purchase (schemaVersion 35, Skat › Bolig)
+    // Purchase (schemaVersion 37, Skat › Bolig)
     purchase_date: opt(zDate),
     purchase_price_minor: opt(zMoney.min(0)),
   },
@@ -227,6 +229,8 @@ export const fields = {
     name: zText,
     // Storage type (schemaVersion 30); NULL = a room or area.
     kind: opt(z.string()),
+    // The household's grab-and-go bag (schemaVersion 36).
+    grab_bag: zBool01.default(0),
   },
   item: {
     name: zText,
@@ -268,6 +272,9 @@ export const fields = {
     unit: opt(z.string()),
     // Checked off in Lagerstatus (schemaVersion 32).
     stock_checked_date: opt(zDate),
+    // Beredskab (schemaVersion 35).
+    preparedness: opt(z.enum(["water", "food", "medicine", "first_aid", "hygiene", "heat", "light", "power", "cash", "radio", "iodine", "pet", "other"])),
+    expiry_date: opt(zDate),
   },
   item_part: {
     item_id: zId,
@@ -342,6 +349,8 @@ export const fields = {
     source: z.enum(["manual", "work_order", "ai"]).default("manual"),
   },
   policy: {
+    // Skadetelefon (schemaVersion 36).
+    claims_phone: opt(z.string()),
     insurer_contact_id: opt(zId),
     insurer_name: opt(z.string()),
     policy_number: opt(z.string()),
@@ -419,7 +428,7 @@ export const fields = {
     odometer_km: opt(z.number().int().min(0)),
     claim_id: opt(zId),
     created_by: opt(zId),
-    // Servicefradrag / grøn istandsættelse (schemaVersion 35)
+    // Servicefradrag / grøn istandsættelse (schemaVersion 37)
     tax_deduction: opt(z.enum(["service", "green"])),
     labour_minor: opt(zMoney.min(0, { message: "Arbejdslønnen kan ikke være negativ" })),
     tax_person_id: opt(zId),
@@ -465,7 +474,7 @@ export const fields = {
     name: zText,
     parent_id: opt(zId),
     kind: z.enum(["expense", "income", "transfer"]),
-    // Fradragstype (schemaVersion 35)
+    // Fradragstype (schemaVersion 37)
     tax_deduction: opt(z.enum(TAX_DEDUCTION_KINDS)),
   },
   import_batch: {
@@ -496,7 +505,7 @@ export const fields = {
     debtor_person_id: opt(zId),
     creditor_contact_id: opt(zId),
     creditor_person_id: opt(zId),
-    // Own deduction type, wins over the category's; "none" = not a deduction (schemaVersion 35)
+    // Own deduction type, wins over the category's; "none" = not a deduction (schemaVersion 37)
     tax_deduction: opt(z.enum([...TAX_DEDUCTION_KINDS, "none"])),
   },
   // Persons on a transaction (schemaVersion 25)
@@ -838,12 +847,34 @@ export const fields = {
     private_user_id: opt(zId),
     author_user_id: opt(zId),
   },
+  preparedness_scenario: {
+    scenario: z.enum(["utility", "fire", "communication", "weather"]),
+    steps: opt(z.string()),
+    meeting_point: opt(z.string()),
+    responsible_person_id: opt(zId),
+  },
+  preparedness_place: {
+    label: zText,
+    scenario: opt(z.enum(["utility", "fire", "communication", "weather"])),
+    building_part_id: opt(zId),
+    location_id: opt(zId),
+    item_id: opt(zId),
+    note: opt(z.string()),
+  },
+  preparedness_contact: {
+    name: zText,
+    role: opt(z.string()),
+    phone: opt(z.string()),
+    person_id: opt(zId),
+    contact_id: opt(zId),
+    on_child_card: zBool01.default(0),
+  },
   diary_link: {
     entry_id: zId,
     target_type: z.enum(["person", "item", "building_part", "vehicle", "property", "pet", "comm_case", "policy", "work_order"]),
     target_id: zId,
   },
-  // Skat (schemaVersion 35)
+  // Skat (schemaVersion 37)
   property_valuation: {
     property_id: zId,
     valuation_year: zTaxYear,

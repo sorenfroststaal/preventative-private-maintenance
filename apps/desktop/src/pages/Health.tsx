@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { healthPersons, healthRecords, type HealthTable, type Row } from "@ppm/core";
+import { healthPersons, healthRecords, updateEntity, type HealthTable, type Row } from "@ppm/core";
 import { errorText, useSession } from "../app/session";
 import { EntityForm } from "../components/EntityForm";
 import { DocumentsTab } from "../components/DetailTabs";
@@ -9,7 +9,7 @@ import { Empty, Modal, rowProps, Tabs } from "../components/ui";
 import { DetailPanel } from "../components/DetailPanel";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
-import { fieldsFor, optionLabel } from "../lib/entityFields";
+import { BLOOD_TYPE_OPTIONS, fieldsFor, optionLabel } from "../lib/entityFields";
 import { formatDate, formatDateTime } from "../lib/format";
 import { PageHeader, NewButton } from "../components/visual";
 import { QueryRow } from "../components/QueryState";
@@ -54,6 +54,7 @@ export function Health() {
             ))}
           </select>
         </label>
+        {current && <BloodType person={current} />}
       </div>
       {current?.health_private_user_id ? (
         <p className="small muted">
@@ -227,5 +228,38 @@ function MeasurementCharts({ rows }: { rows: Row[] }) {
         );
       })}
     </div>
+  );
+}
+
+/** Blodtype (schemaVersion 36): part of health, shown in the emergency folder under Beredskab. */
+function BloodType({ person }: { person: Row }) {
+  const session = useSession();
+  const qc = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <label className="inline-label">
+      Blodtype
+      <select
+        value={String(person.blood_type ?? "")}
+        disabled={session.archive.readOnly}
+        onChange={async (e) => {
+          setError(null);
+          try {
+            await updateEntity(session.ctx(), "person", String(person.id), { blood_type: (e.target.value || null) as "A+" | null });
+            await qc.invalidateQueries({ queryKey: ["person"] });
+          } catch (err) {
+            setError(errorText(err));
+          }
+        }}
+      >
+        <option value="">Ikke angivet</option>
+        {BLOOD_TYPE_OPTIONS.map(([k, l]) => (
+          <option key={k} value={k}>
+            {l}
+          </option>
+        ))}
+      </select>
+      {error && <span className="error small">{error}</span>}
+    </label>
   );
 }

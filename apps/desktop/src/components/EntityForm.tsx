@@ -377,9 +377,14 @@ export function EntityForm(props: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [general, setGeneral] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // A component with the role consumable or spare part is a consumable (schemaVersion 31).
+  // A component with the role consumable or spare part is a consumable (schemaVersion 31), and so is a
+  // preparedness item (schemaVersion 35).
   const set = (k: string, v: string) =>
-    setValues((x) => ({ ...x, [k]: v, ...(k === "component_role" && (v === "consumable" || v === "spare_part") && "consumable" in x ? { consumable: "1" } : {}) }));
+    setValues((x) => ({
+      ...x,
+      [k]: v,
+      ...(((k === "component_role" && (v === "consumable" || v === "spare_part")) || (k === "preparedness" && v)) && "consumable" in x ? { consumable: "1" } : {}),
+    }));
   // The record's icon in the lists (stored apart from the record; saved after it). undefined = unchanged.
   const withIcon = isRecordIconType(props.type) && !props.noIcon;
   const rowId = props.row ? String(props.row.id) : null;

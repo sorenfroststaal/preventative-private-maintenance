@@ -118,6 +118,8 @@ export interface TaskListRow {
 const SYSTEM_TASK_TYPES: [string, string][] = [
   ["item.complaint_until:", "Udløb af reklamationsret"],
   ["item.warranty_until:", "Garanti udløber"],
+  ["item.expiry:", "Beredskab udløber"],
+  ["preparedness.", "Beredskab"],
   ["policy.renewal:", "Forsikring fornyes"],
   ["recurring_expense.binding:", "Binding udløber"],
   ["health_screening.next:", "Screening"],

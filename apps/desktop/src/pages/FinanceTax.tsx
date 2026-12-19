@@ -1,5 +1,5 @@
 /**
- * Økonomi › Skat (schemaVersion 35): forskuds- og årsopgørelser, fradrag, kørebog, bolig, værdipapirer,
+ * Økonomi › Skat (schemaVersion 37): forskuds- og årsopgørelser, fradrag, kørebog, bolig, værdipapirer,
  * udlejning, frister, satser and a year printout with Excel export. All figures come from core (repo/tax).
  */
 import { useState, type ReactNode } from "react";

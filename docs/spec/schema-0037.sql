@@ -1,5 +1,5 @@
--- Preventative Private Maintenance: normativ migration 0035 (schemaVersion 35) – skat.
--- Implementeringer kopierer denne fil uændret til packages/core/migrations/0035_tax.sql.
+-- Preventative Private Maintenance: normativ migration 0037 (schemaVersion 37) – skat.
+-- Implementeringer kopierer denne fil uændret til packages/core/migrations/0037_tax.sql.
 -- Skattemodulet hører til modulet 'finance' (Økonomi › Skat). PPM henter intet fra Skattestyrelsen;
 -- tallene tastes ind af brugeren eller summeres fra posteringer, arbejdsordrer og kørebogen.
 -- 1. Fradragstype på kategorier og posteringer. En posterings egen type vinder over kategoriens

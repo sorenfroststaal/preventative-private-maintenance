@@ -28,6 +28,7 @@ import { ConfirmHost } from "../components/Confirm";
 import { Food } from "../pages/Food";
 import { Lists } from "../pages/Lists";
 import { Communication } from "../pages/Communication";
+import { Preparedness } from "../pages/Preparedness";
 import { MODULES, type ModuleId } from "../lib/modules";
 import { useEnabledModules, visibleModules } from "../lib/moduleSwitches";
 import { CODE_LISTS_QUERY_KEY } from "../lib/codeLists";
@@ -314,6 +315,7 @@ export function Shell() {
                 <Route path="/helbred" element={<ModuleGate id="health"><Health /></ModuleGate>} />
                 <Route path="/dokumenter" element={<ModuleGate id="documents"><Documents onImport={importFiles} /></ModuleGate>} />
                 <Route path="/kommunikation" element={<ModuleGate id="communication"><Communication /></ModuleGate>} />
+                <Route path="/beredskab" element={<ModuleGate id="preparedness"><Preparedness /></ModuleGate>} />
                 <Route path="/lister" element={<Lists />} />
                 <Route path="/eksport" element={<Export />} />
                 <Route path="/indstillinger" element={<Settings />} />

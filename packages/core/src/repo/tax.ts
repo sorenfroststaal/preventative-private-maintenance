@@ -1,5 +1,5 @@
 /**
- * Skat (schemaVersion 35): Økonomi › Skat. Forskudsopgørelser and årsopgørelser per person and year,
+ * Skat (schemaVersion 37): Økonomi › Skat. Forskudsopgørelser and årsopgørelser per person and year,
  * deductions summed from postings (deduction type on categories and postings), servicefradrag and grøn
  * istandsættelse from work orders, a mileage log with befordringsfradrag, property valuations and
  * improvements, investments with return per year, rentals, tax deadlines and a printable/exportable

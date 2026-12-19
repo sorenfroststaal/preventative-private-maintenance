@@ -181,6 +181,19 @@ try {
   );
   step("Dagbog: privat indlæg med billede og person", diary.length === 1 && !!diary[0]!.private_user_id && diary[0]!.docs === 1 && diary[0]!.links === 1, JSON.stringify(diary));
   await page.getByRole("button", { name: "Tilbage" }).click();
+  // Beredskab (schemaVersion 35–36): plan and numbers, and the copy kept on the phone when offline.
+  await page.getByRole("button", { name: "Overblik" }).click();
+  await page.getByRole("button", { name: "Beredskab" }).click();
+  await page.getByRole("link", { name: "Ring til Alarm (brand, politi, ambulance)" }).waitFor();
+  await page.screenshot({ path: join(shots, "13a-beredskab.png") });
+  await page.getByRole("button", { name: "Tilbage" }).click();
+  await ctx.setOffline(true);
+  await page.getByRole("button", { name: "Beredskab" }).click();
+  await page.getByText(/Kan ikke nå computeren. Viser kopien/).waitFor();
+  step("Beredskab: plan og numre, også uden forbindelse", (await page.locator("[data-scenario]").count()) === 4);
+  await page.screenshot({ path: join(shots, "13b-beredskab-offline.png") });
+  await ctx.setOffline(false);
+  await page.getByRole("button", { name: "Tilbage" }).click();
   // Search from the overview.
   await page.getByRole("button", { name: "Overblik" }).click();
   await page.getByRole("button", { name: "Søg i alt" }).click();
