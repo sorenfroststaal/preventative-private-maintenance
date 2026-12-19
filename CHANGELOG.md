@@ -16,6 +16,9 @@ Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`
 - **Holdbarhed:** genstande har fået *Beredskab* (kategori) og *Holdbar til*. En beredskabsvare får en påmindelse 30 dage før, den udløber, og udløbne varer tæller ikke med.
 - **Påmindelser:** *Halvårligt eftersyn* og *Oplad powerbanks* (hver 3. måned) slås til på siden Beredskab og bliver til opgaver.
 - **Overblik og Lagerstatus:** Overblik viser, hvad der mangler, og hvad der udløber. Lagerstatus har filtret *Beredskab* og kolonnen *Holdbar til* – også på telefonen.
+## 0.26.1 – 19.12.2026
+
+- **Extruda-ikoner i installationsprogrammet:** installations- og afinstallationsprogrammet viser Extruda-symbolet i titellinjen, øverst til højre og på velkomst- og slutsiden i stedet for NSIS' standardikoner. Selve app-ikonet er uændret.
 
 ## 0.26.0 – 14.12.2026
 

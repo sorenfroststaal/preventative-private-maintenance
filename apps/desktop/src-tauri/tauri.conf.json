@@ -51,6 +51,9 @@
         ],
         "installMode": "currentUser",
         "installerHooks": "windows/installer-hooks.nsh",
+        "installerIcon": "windows/installer.ico",
+        "headerImage": "windows/header.bmp",
+        "sidebarImage": "windows/sidebar.bmp",
         "customLanguageFiles": {
           "Danish": "windows/Danish.nsh"
         }
