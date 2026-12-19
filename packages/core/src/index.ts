@@ -39,6 +39,8 @@ export * from "./repo/stock";
 export * from "./repo/caseLinks";
 export * from "./repo/diary";
 export * from "./repo/preparedness";
+export * from "./repo/crisisPlan";
+export * from "./report/emergency";
 export * from "./repo/views";
 export * from "./repo/components";
 export * from "./repo/defects";

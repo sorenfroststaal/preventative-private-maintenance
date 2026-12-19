@@ -327,6 +327,10 @@ export const registry: Record<EntityType, EntityMeta> = {
     },
   }),
   diary_link: link("communication", ["entry_id", "target_type", "target_id"]),
+  // Beredskab (schemaVersion 36): the crisis plan.
+  preparedness_scenario: plain("home", { createdAt: true, updatedAt: true }),
+  preparedness_place: plain("home", { createdAt: true, updatedAt: true, archivable: true }),
+  preparedness_contact: plain("home", { createdAt: true, updatedAt: true, archivable: true }),
   tag: plain("core"),
   entity_tag: link("core", ["tag_id", "target_type", "target_id"]),
 };

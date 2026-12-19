@@ -249,3 +249,11 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - En beredskabsvare med holdbarhedsdato får en automatisk opgave (`system_ref = item.expiry:<id>`) med påmindelse 30 dage før. *Halvårligt eftersyn* (hver 6. måned) og *Oplad powerbanks* (hver 3. måned) er gentagne opgaver med `system_ref` `preparedness.check` og `preparedness.power`, som slås til og fra på siden *Beredskab*.
 - *Beredskab* er et eget menupunkt og modul (`preparedness`), der kan slås fra. Siden viser dækning pr. kategori, varer der udløber, og påmindelserne. *Overblik* har et Beredskab-panel med mangler og udløb. *Lagerstatus* (32) har filtret *Beredskab* og kolonnen *Holdbar til*, også på telefonen (`GET /api/stock?preparedness=1`).
 
+## Kriseplan og nødmappe (schemaVersion 36)
+
+- [schema-0036.sql](schema-0036.sql) tilføjer `preparedness_scenario` (trin, mødested og ansvarlig for hvert af de fire scenarier `utility`, `fire`, `communication` og `weather`), `preparedness_place` (vigtige steder som hovedhane og sikringer, koblet til en bygningsdel, et rum eller en genstand), `preparedness_contact` (kontakter i en krise, evt. på kontaktkortet til børn), `location.grab_bag` (beredskabstasken), `person.blood_type` og `policy.claims_phone`.
+- Har husstanden ikke skrevet sine egne trin, viser PPM et forslag. Tomme trin betyder forslaget igen. Husstandens voksne med telefonnummer kommer altid med som kontakter. Faste numre: 112, 114, 1813 og Giftlinjen.
+- Blodtype hører til helbred og vises kun, når personens helbred ikke er privat for en anden bruger (`health_private_user_id`). Det samme gælder medicin og allergier i nødmappen.
+- *Nødmappe (PDF)* laves lokalt med numre, kontakter, forsikringer med skadetelefon, kriseplanen, vigtige steder, helbred, beredskabstasken med huskeliste, lageret og et kontaktkort pr. barn under 18. Private genstande for andre brugere er udeladt.
+- Telefonen viser *Beredskab* fra *Overblik* (`GET /api/preparedness` og `GET /api/preparedness/pdf`) og gemmer den seneste kopi på telefonen. En service worker gemmer appens filer, så planen kan åbnes uden forbindelse til computeren. Den henter altid fra netværket først og rører aldrig `/api/`.
+

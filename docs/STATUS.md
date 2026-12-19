@@ -793,3 +793,9 @@ Fundet og rettet under E2E: "Udløber snart" viste reklamationsret, der var udl�
 - Tests: `packages/core/test/preparedness.test.ts`, `rendered.test.tsx` "Beredskab shows the need …", `mobile.test.ts` (Lagerstatus) og E2E `apps/desktop/e2e/preparedness.mjs`.
 - Del 2 (kriseplan, grab-and-go-taske, kontaktkort, nødmappe som PDF og offline på telefonen) følger i en senere pull request.
 
+## Ønske 18.12.2026: beredskab, del 2 (kriseplan, kontakter, taske og nødmappe)
+
+- Migration 0036. *Beredskab* har fanerne Lager, Kriseplan, Kontakter og steder og Beredskabstaske samt knappen *Lav nødmappe (PDF)*. Blodtype vælges under Helbred, skadetelefon på policen. Telefonen viser Beredskab fra Overblik og har en kopi, når computeren ikke kan nås (F85).
+- Tests: `packages/core/test/crisisPlan.test.ts`, `rendered.test.tsx` "Kriseplan: saving a scenario …", `mobile.test.ts` (Lagerstatus/Beredskab), mobil-E2E "Beredskab: plan og numre, også uden forbindelse" og E2E `preparedness.mjs`.
+- Ikke testet på en rigtig iPhone: om iOS beholder service workeren og kopien i lang tid.
+

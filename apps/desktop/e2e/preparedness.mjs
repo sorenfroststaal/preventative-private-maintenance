@@ -25,6 +25,11 @@ try {
   await sleep(900);
   step("Påmindelsen om powerbanks slås til", Boolean(await js("return [...document.querySelectorAll('label')].find((l) => l.textContent.includes('oplad powerbanks'))?.querySelector('input')?.checked")));
   await shot("beredskab");
+  await click("//button[@role='tab' and normalize-space()='Kriseplan']");
+  step("Kriseplan viser fire scenarier", await waitText("Net-, mobil- og betalingssvigt"));
+  await click("//button[normalize-space()='Lav nødmappe (PDF)']");
+  step("Nødmappen gemmes som PDF", await waitText("Nødmappen er gemt"));
+  await shot("kriseplan");
   await click("//nav//a[contains(., 'Bolig og inventar')]");
   await click("//button[@role='tab' and normalize-space()='Lagerstatus']");
   await click("//button[normalize-space()='Beredskab']");
