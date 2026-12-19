@@ -255,6 +255,9 @@ export const fields = {
     unit: opt(z.string()),
     // Checked off in Lagerstatus (schemaVersion 32).
     stock_checked_date: opt(zDate),
+    // Beredskab (schemaVersion 35).
+    preparedness: opt(z.enum(["water", "food", "medicine", "first_aid", "hygiene", "heat", "light", "power", "cash", "radio", "iodine", "pet", "other"])),
+    expiry_date: opt(zDate),
   },
   item_part: {
     item_id: zId,

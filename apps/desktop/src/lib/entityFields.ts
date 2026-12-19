@@ -1,4 +1,4 @@
-import { BBR_LISTS, DEFECT_SEVERITIES, DEFECT_STATUSES, type EntityType } from "@ppm/core";
+import { BBR_LISTS, DEFECT_SEVERITIES, DEFECT_STATUSES, PREPAREDNESS_CATEGORIES, PREPAREDNESS_LABELS, type EntityType } from "@ppm/core";
 import { customLabel } from "./codeListStore";
 
 export type FieldType = "text" | "textarea" | "date" | "money" | "number" | "select" | "ref" | "datetime" | "list" | "private" | "flag";
@@ -289,6 +289,10 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     CONSUMABLE_FIELD,
     UNIT_FIELD,
     n("quantity", "Antal på lager", { showIf: "consumable", help: "Ret op og ned med note under fanen Lager." }),
+    s("preparedness", "Beredskab", PREPAREDNESS_CATEGORIES.map((c) => [c, PREPAREDNESS_LABELS[c]]), {
+      help: "Del af husstandens 3-døgns beredskab. Vand angives i liter, mad i døgnrationer. Bliver automatisk en forbrugsvare.",
+    }),
+    d("expiry_date", "Holdbar til", { help: "Sidste holdbarhedsdag. For beredskabsvarer kommer en påmindelse 30 dage før." }),
     ...PRIVATE_FIELDS("genstanden, dens komponenter, bilag og posteringer"),
   ],
   person: [

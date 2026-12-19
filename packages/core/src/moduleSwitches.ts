@@ -20,6 +20,7 @@ export const TOGGLEABLE_MODULES = [
   "health",
   "documents",
   "communication",
+  "preparedness",
   "ai",
 ] as const;
 export type ToggleableModule = (typeof TOGGLEABLE_MODULES)[number];
@@ -40,6 +41,7 @@ export const MODULE_DESCRIPTIONS: Record<ToggleableModule, string> = {
   health: "Besøg, diagnoser, vaccinationer, medicin, allergier og målinger",
   documents: "Alle dokumenter og importkøen",
   communication: "Sager og korrespondance med myndigheder og virksomheder",
+  preparedness: "3-døgns lager, udløbsdatoer og eftersyn ved kriser",
   ai: "Forslag fra AI, der venter på godkendelse",
 };
 

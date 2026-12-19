@@ -786,3 +786,10 @@ Fundet og rettet under E2E: "Udløber snart" viste reklamationsret, der var udl�
 - Listen og trævisningen i Bolig og inventar samt komponentoversigten viser mærket **Reklamationsret** (med datoen som værktøjstip), mens reklamationsretten løber, og intet, når den er udløbet eller ikke er udfyldt. Mærket "Reklamationsret udløbet" er fjernet (F55).
 - Genstandens fristpanel og telefonens visning af en genstand udelader en udløbet reklamationsret. "Garanti udløbet" og garantiens frist vises som før.
 - Tests: `rendered.test.tsx` "complaint period: a running one is shown …" og "complaint period: the item's deadline panel leaves out an expired complaint period".
+
+## Ønske 18.12.2026: beredskab, del 1 (lager, beregning og påmindelser)
+
+- Migration 0035: `item.preparedness` og `item.expiry_date`. Nyt menupunkt *Beredskab* med dækning pr. kategori for husstandens antal døgn (standard 3), udløb og påmindelser (halvårligt eftersyn, oplad powerbanks). Automatisk opgave 30 dage før en beredskabsvare udløber. *Overblik* viser mangler og udløb. *Lagerstatus* har filtret *Beredskab* på pc og telefon (F84).
+- Tests: `packages/core/test/preparedness.test.ts`, `rendered.test.tsx` "Beredskab shows the need …", `mobile.test.ts` (Lagerstatus) og E2E `apps/desktop/e2e/preparedness.mjs`.
+- Del 2 (kriseplan, grab-and-go-taske, kontaktkort, nødmappe som PDF og offline på telefonen) følger i en senere pull request.
+

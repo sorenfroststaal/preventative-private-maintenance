@@ -2820,6 +2820,20 @@ describe("phase 2b.9 – rendered components", () => {
     );
   });
 
+  it("Beredskab shows the need for the household, the stock and turns the check reminder on (schemaVersion 35)", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    await createEntity(ctx, "item", { name: "Beredskabstest-vand", preparedness: "water", quantity: 6, unit: "l" });
+    renderAt("/beredskab");
+    await settle("Beredskab");
+    const table = await screen.findByRole("table", { name: "Dækning" });
+    const water = await within(table).findByText("Beredskabstest-vand");
+    expect(water.closest("tr")!.textContent).toMatch(/6 af \d+ l/);
+    fireEvent.click(screen.getByRole("checkbox", { name: /halvårligt eftersyn/ }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT status FROM task WHERE system_ref = 'preparedness.check'")).toEqual([{ status: "active" }]),
+    );
+  });
+
   it("Start forsikringssag under a policy creates the claim and the case (schemaVersion 33)", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const policy = await createEntity(ctx, "policy", { title: "Sagstest-bilforsikring", kind: "car" });

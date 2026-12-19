@@ -76,6 +76,7 @@ export const CODE_LISTS: CodeListDef[] = [
   { key: "comm_case.status", label: "Status på sager", module: "communication", options: COMM_STATUS_OPTIONS },
   { key: "comm_entry.direction", label: "Retning på henvendelser", module: "communication", options: COMM_DIRECTION_OPTIONS },
   { key: "comm_entry.channel", label: "Kanaler", module: "communication", options: COMM_CHANNEL_OPTIONS },
+  { key: "item.preparedness", label: "Beredskabskategorier", module: "preparedness", options: field("item", "preparedness") },
 ];
 
 for (const l of CODE_LISTS) registerCodeList(l.options, l.key);
