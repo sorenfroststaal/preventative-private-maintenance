@@ -45,6 +45,7 @@ export * from "./repo/disposal";
 export * from "./repo/households";
 export * from "./repo/persons";
 export * from "./repo/pension";
+export * from "./repo/tax";
 export { danishErrorMap, friendlyDbError, safeParseDanish } from "./domain/messages";
 export * from "./repo/personLinks";
 export * from "./repo/recordIcons";

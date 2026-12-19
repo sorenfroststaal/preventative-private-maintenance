@@ -327,6 +327,30 @@ export const registry: Record<EntityType, EntityMeta> = {
     },
   }),
   diary_link: link("communication", ["entry_id", "target_type", "target_id"]),
+  // Skat (schemaVersion 35): Økonomi › Skat, module finance.
+  property_valuation: plain("finance", { createdAt: true, updatedAt: true, archivable: true }),
+  tax_return: plain("finance", {
+    createdAt: true,
+    updatedAt: true,
+    archivable: true,
+    search: {
+      title: (r) => `${r.kind === "final" ? "Årsopgørelse" : "Forskudsopgørelse"} ${s(r.tax_year)}`,
+      body: async (r, db) => join(await nameOf(db, "person", r.person_id), r.notes),
+    },
+  }),
+  investment_account: plain("finance", {
+    createdAt: true,
+    archivable: true,
+    search: { title: (r) => s(r.name), body: async (r, db) => join(await nameOf(db, "contact", r.provider_contact_id), r.notes) },
+  }),
+  investment_year: plain("finance", { deletable: true }),
+  mileage_trip: plain("finance", { createdAt: true, archivable: true }),
+  rental: plain("finance", {
+    createdAt: true,
+    archivable: true,
+    search: { title: (r) => s(r.name), body: async (r) => s(r.notes) },
+  }),
+  rental_entry: plain("finance", { createdAt: true, deletable: true }),
   tag: plain("core"),
   entity_tag: link("core", ["tag_id", "target_type", "target_id"]),
 };

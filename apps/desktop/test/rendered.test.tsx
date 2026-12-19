@@ -1662,6 +1662,37 @@ describe("phase 2b.9 – rendered components", () => {
     const detail = await screen.findByRole("complementary", { name: "Testamente" });
     expect(within(detail).getByRole("tab", { name: "Bilag" })).toBeInTheDocument();
   });
+  it("Økonomi › Skat: an årsopgørelse is saved with its result, and a category marked for deduction counts its postings", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const person = await createEntity(ctx, "person", { name: "Skat-test person" });
+    const account = await createEntity(ctx, "account", { name: "Skat-test konto" });
+    const cat = await createEntity(ctx, "category", { name: "Skat-test fagforening", kind: "expense" });
+    await createEntity(ctx, "bank_transaction", { account_id: String(account.id), booking_date: "2026-03-01", text: "Skat-test kontingent", amount_minor: -123_400, category_id: String(cat.id), dedupe_hash: "skat-test-1" });
+    renderAt("/okonomi?tab=tax&sub=returns&aar=2026");
+    await settle("Økonomi");
+    fireEvent.click(await screen.findByRole("button", { name: "Ny årsopgørelse" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ny årsopgørelse" });
+    await within(dialog).findByRole("option", { name: "Skat-test person" });
+    fireEvent.change(within(dialog).getByLabelText(/^Person/), { target: { value: String(person.id) } });
+    fireEvent.change(within(dialog).getByLabelText(/^Skat i alt/), { target: { value: "100.000" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Betalt foreløbig skat/), { target: { value: "98.500" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT tax_year, kind, total_tax_minor, paid_tax_minor FROM tax_return WHERE person_id = ?", [String(person.id)])).toEqual([
+        { tax_year: 2026, kind: "final", total_tax_minor: 10_000_000, paid_tax_minor: 9_850_000 },
+      ]),
+    );
+    const list = await screen.findByRole("table", { name: "Opgørelser 2026" });
+    await waitFor(() => expect(within(list).getByText("Skat-test person").closest("tr")!.textContent).toContain("+1.500,00 kr."));
+
+    fireEvent.click(screen.getByRole("tab", { name: "Fradrag" }));
+    const select = await screen.findByRole("combobox", { name: "Fradrag for Skat-test fagforening" });
+    fireEvent.change(select, { target: { value: "union" } });
+    await waitFor(async () => expect(await archive.db.select("SELECT tax_deduction FROM category WHERE id = ?", [String(cat.id)])).toEqual([{ tax_deduction: "union" }]));
+    const summary = await screen.findByRole("table", { name: "Fradrag 2026" });
+    await waitFor(() => expect(within(summary).getByText("Fagforening").closest("tr")!.textContent).toContain("1.234,00 kr."));
+    expect(await screen.findByText("Skat-test kontingent")).toBeInTheDocument();
+  });
   it("work orders on components: created from the component row, listed under the item's Arbejdsordrer tab, and named by path", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const printer = await createEntity(ctx, "item", { name: "WO-printer" });
