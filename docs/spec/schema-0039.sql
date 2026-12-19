@@ -1,5 +1,5 @@
--- Preventative Private Maintenance: normativ migration 0038 (schemaVersion 38) – målere og afskrivning.
--- Implementeringer kopierer denne fil uændret til packages/core/migrations/0038_meters_and_depreciation.sql.
+-- Preventative Private Maintenance: normativ migration 0039 (schemaVersion 39) – målere og afskrivning.
+-- Implementeringer kopierer denne fil uændret til packages/core/migrations/0039_meters_and_depreciation.sql.
 -- 1. meter: en måler for el, vand, varme, gas eller andet med enhed (kWh, m³, MWh …), bolig og målernummer.
 --    Målere arkiveres i stedet for at blive slettet.
 -- 2. meter_reading: en aflæsning (dato og tællerstand). reset = 1 betyder, at tælleren er startet forfra

@@ -54,6 +54,7 @@ export * from "./repo/loanPlan";
 export * from "./repo/recurringDetect";
 export * from "./repo/meters";
 export * from "./repo/valuation";
+export * from "./repo/tax";
 export { danishErrorMap, friendlyDbError, safeParseDanish } from "./domain/messages";
 export * from "./repo/personLinks";
 export * from "./repo/recordIcons";

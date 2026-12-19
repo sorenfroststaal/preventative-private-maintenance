@@ -18,7 +18,7 @@ import { askConfirm } from "./Confirm";
 
 const num = (v: number | null | undefined) => (v == null ? "–" : v.toLocaleString("da-DK", { maximumFractionDigits: 2 }));
 
-/** Bolig og inventar › Målere (schemaVersion 38): meters for electricity, water, heat and gas with readings and use per year. */
+/** Bolig og inventar › Målere (schemaVersion 39): meters for electricity, water, heat and gas with readings and use per year. */
 export function MetersTab() {
   const session = useSession();
   const [params, setParams] = useSearchParams();

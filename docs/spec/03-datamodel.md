@@ -266,8 +266,22 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - *Ved dødsfald* viser personens ønsker, listen over hvem der skal have besked (personens egne og husstandens fælles) og det, PPM ved: gældende testamenter og pensioner for personen, faste udgifter koblet til personen samt husstandens forsikringer, lån, boliger, konti og biler.
 - *Køreplan (PDF)* laves lokalt med trinnene eller den igangværende tjekliste, ønskerne, beskedlisten og overblikket. Strømsvigt og andre kortvarige kriser hører til kriseplanen (36).
 - Tabellerne er i modulet `home` som kriseplanen og står ikke i søgeindekset.
-## Målere og afskrivning (schemaVersion 38)
 
-- [schema-0038.sql](schema-0038.sql) tilføjer `meter` (navn, type, enhed, bolig, målernummer, noter), `meter_reading` (dato, tællerstand, `reset`, note) og `item.useful_life_years`.
+## Skat (schemaVersion 38)
+
+- [schema-0038.sql](schema-0038.sql) tilføjer `tax_deduction` på `category` og `bank_transaction` (`commuting`, `service`, `green`, `interest`, `union`, `unemployment_fund`, `charity`, `private_pension`, `other`; på en postering også `none`), `tax_deduction` (`service`/`green`), `labour_minor` og `tax_person_id` på `work_order`, `purchase_date` og `purchase_price_minor` på `property` samt tabellerne `property_valuation`, `tax_return`, `investment_account`, `investment_year`, `mileage_trip`, `rental` og `rental_entry`. `document_link` kan pege på `tax_return`, `property_valuation`, `investment_account` og `rental`.
+- **Fradrag fra posteringer:** en posterings egen fradragstype vinder over kategoriens, og en kategori uden type arver fra sin nærmeste overkategori. `none` på en postering fjerner den. Fradraget er udgiften som positivt beløb (en refusion trækker fra). En postering med flere personer (`transaction_person`) deles ligeligt; uden personer er den *Ikke fordelt*. En postering, der er koblet til en arbejdsordre med `tax_deduction`, tælles ikke, så samme faktura ikke tælles to gange.
+- **Servicefradrag og grøn istandsættelse** fra arbejdsordrer tælles efter udførelsesdato (ellers registreringsdato), ikke annullerede eller arkiverede. Kun arbejdslønnen tæller, og summen loftes pr. person og type med årets loft. En arbejdsordre mangler noget, hvis arbejdsløn, faktura (bilag med rollen `invoice` eller `receipt`) eller person ikke er udfyldt.
+- **Kørebog:** `km` er km pr. dag, tur og retur, og `days` antal dage med samme tur. Befordringsfradraget regnes pr. dag: intet for de første 24 km, derefter satsen for 25–120 km og satsen over 120 km. Ture på samme dag (med `days = 1`) lægges sammen først. For erhvervsmæssig kørsel vises den højeste skattefri godtgørelse efter statens takst (20.000 km til den høje sats) mod den modtagne.
+- **Satser** pr. indkomstår (befordringsfradrag, kørselsgodtgørelse, loft for servicefradrag og grøn istandsættelse) ligger i koden for de kendte år (2025–2027, tjekket 19.12.2026) og kan rettes i indstillingen `tax.rates` (JSON pr. år, øre). Et år uden kendt sats bruger sidste kendte år og markeres som skønnet.
+- **Opgørelser:** den nyeste forskudsopgørelse (efter dato, ellers oprettelse) sammenlignes felt for felt med årsopgørelsen. `result_minor` tom betyder skat i alt minus betalt skat. *Forskudsopgørelse mod det registrerede* sammenligner ligningsmæssige fradrag med fradragene i PPM uden renter (regnet op til et helt år for indeværende år) og markerer en forskel på mindst 5.000 kr. og 10 %.
+- **Bolig:** forbedringer er arbejdsordrer af typen `improvement` på boligen eller dens bygningsdele. Købspris plus forbedringer vises som det, boligen har kostet. Vurderinger vises med ændring i procent fra den forrige.
+- **Værdipapirer:** afkast = værdi 31.12. − værdi 1.1. − indskud + hævet. For aktiesparekontoen anslås skatten til 17 % af et positivt afkast, når skatten ikke er skrevet ind.
+- **Frister:** årsopgørelsen (ca. 15.3.), rettelse af årsopgørelsen (1.5.), restskat uden procenttillæg (1.7.) og forskudsopgørelsen (ca. 15.11.). De kan oprettes som årlige opgaver under modulet `finance` (`system_ref = tax.deadline:<nøgle>`), én gang.
+- Alt hører til modulet `finance`. PPM henter intet fra Skattestyrelsen.
+
+## Målere og afskrivning (schemaVersion 39)
+
+- [schema-0039.sql](schema-0039.sql) tilføjer `meter` (navn, type, enhed, bolig, målernummer, noter), `meter_reading` (dato, tællerstand, `reset`, note) og `item.useful_life_years`.
 - `reset = 1` betyder, at tælleren er startet forfra (ny måler eller nulstilling); forbruget siden forrige aflæsning er så tællerstanden selv. Core afviser en tællerstand under den forrige aflæsning uden `reset`. Målere og aflæsninger arkiveres i stedet for at blive slettet og hører til modulet `home`.
 - `item.useful_life_years` er levetiden i hele år til afskrivning (04, Værdi og garantier). NULL = standard for kategorien, 0 = afskrives ikke.

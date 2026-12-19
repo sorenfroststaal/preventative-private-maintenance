@@ -1,5 +1,5 @@
 /**
- * Meters and readings (schemaVersion 38, ønske 19.12.2026): electricity, water, heat and gas, with the
+ * Meters and readings (schemaVersion 39, ønske 19.12.2026): electricity, water, heat and gas, with the
  * consumption per year worked out from the readings.
  */
 import type { DbAdapter } from "../db/adapter";

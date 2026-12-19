@@ -76,6 +76,53 @@ const r = (key: string, label: string, type: EntityType, labelCol = "name", extr
   ...extra,
 });
 
+// Skat (schemaVersion 38)
+export const TAX_DEDUCTION_OPTIONS: [string, string][] = [
+  ["commuting", "Befordring (kørsel til arbejde)"],
+  ["service", "Servicefradrag"],
+  ["green", "Grøn istandsættelse"],
+  ["interest", "Renteudgifter"],
+  ["union", "Fagforening"],
+  ["unemployment_fund", "A-kasse"],
+  ["charity", "Gaver til foreninger"],
+  ["private_pension", "Private pensionsindbetalinger"],
+  ["other", "Andet fradrag"],
+];
+export const WO_TAX_DEDUCTION: [string, string][] = [
+  ["service", "Servicefradrag"],
+  ["green", "Grøn istandsættelse"],
+];
+export const TAX_RETURN_KINDS: [string, string][] = [
+  ["preliminary", "Forskudsopgørelse"],
+  ["final", "Årsopgørelse"],
+];
+export const VALUATION_SOURCES: [string, string][] = [
+  ["assessment", "Ejendomsvurdering"],
+  ["preliminary", "Foreløbig vurdering"],
+  ["own", "Eget skøn"],
+];
+export const INVESTMENT_KIND_OPTIONS: [string, string][] = [
+  ["share_savings", "Aktiesparekonto"],
+  ["free_funds", "Frie midler (depot)"],
+  ["pension", "Pension"],
+  ["child_savings", "Børneopsparing"],
+  ["savings", "Opsparing"],
+  ["other", "Andet"],
+];
+export const MILEAGE_PURPOSES: [string, string][] = [
+  ["commute", "Til og fra arbejde"],
+  ["business", "Erhvervsmæssig"],
+  ["private", "Privat"],
+];
+export const RENTAL_KIND_OPTIONS: [string, string][] = [
+  ["room", "Værelse"],
+  ["summerhouse", "Sommerhus"],
+  ["property", "Bolig"],
+  ["parking", "Parkering/garage"],
+  ["item", "Ting"],
+  ["other", "Andet"],
+];
+
 export const CONTACT_KINDS: [string, string][] = [
   ["craftsman", "Håndværker"],
   ["shop", "Butik"],
@@ -86,7 +133,7 @@ export const CONTACT_KINDS: [string, string][] = [
   ["bank", "Bank"],
   ["other", "Andet"],
 ];
-/** Meter kinds (schemaVersion 38); renamed and hidden under Lister › Faste værdier. */
+/** Meter kinds (schemaVersion 39); renamed and hidden under Lister › Faste værdier. */
 export const METER_KIND_OPTIONS: [string, string][] = [
   ["electricity", "El"],
   ["water", "Vand"],
@@ -264,6 +311,8 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     t("address", "Adresse"),
     s("kind", "Type", [["house", "Hus"], ["apartment", "Lejlighed"], ["summerhouse", "Sommerhus"], ["other", "Andet"]], { required: true }),
     s("owned", "Ejerforhold", [["1", "Ejer"], ["0", "Lejer"]]),
+    d("purchase_date", "Købt"),
+    m("purchase_price_minor", "Købspris", { help: "Bruges under Økonomi › Skat › Bolig sammen med forbedringerne, fx hvis du sælger." }),
     ta("notes", "Noter"),
   ],
   location: [
@@ -455,6 +504,9 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     d("completed_date", "Udført"),
     m("cost_minor", "Omkostning"),
     n("odometer_km", "Km-stand", { help: "Kun for biler" }),
+    s("tax_deduction", "Skattefradrag", WO_TAX_DEDUCTION, { help: "Servicefradrag (fx rengøring, havearbejde, vinduespudsning) eller grøn istandsættelse (fx varmepumpe, efterisolering). Fakturaen skal være betalt elektronisk." }),
+    m("labour_minor", "Arbejdsløn uden moms", { showIf: "tax_deduction", help: "Kun arbejdslønnen giver fradrag – ikke materialer og kørsel. Står på fakturaen." }),
+    r("tax_person_id", "Trækkes fra af", "person", "name", { showIf: "tax_deduction", help: "Den person, der indberetter fradraget på skat.dk." }),
   ],
   defect: [
     r("item_id", "Genstand eller komponent", "item", "name", { required: true }),
@@ -675,7 +727,84 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     t("subject", "Emne", { required: true }),
     ta("summary", "Referat"),
   ],
-  category: [t("name", "Navn", { required: true }), s("kind", "Type", [["expense", "Udgift"], ["income", "Indtægt"], ["transfer", "Overførsel"]], { required: true }), r("parent_id", "Underkategori af", "category")],
+  category: [
+    t("name", "Navn", { required: true }),
+    s("kind", "Type", [["expense", "Udgift"], ["income", "Indtægt"], ["transfer", "Overførsel"]], { required: true }),
+    r("parent_id", "Underkategori af", "category"),
+    s("tax_deduction", "Fradrag", TAX_DEDUCTION_OPTIONS, { help: "Posteringer i kategorien (og dens underkategorier) tælles med under Økonomi › Skat › Fradrag." }),
+  ],
+  // Skat (schemaVersion 38)
+  tax_return: [
+    r("person_id", "Person", "person", "name", { required: true }),
+    n("tax_year", "Indkomstår", { required: true }),
+    s("kind", "Slags", TAX_RETURN_KINDS, { required: true }),
+    d("statement_date", "Dato på opgørelsen", { help: "Har du rettet forskudsopgørelsen, så opret en ny med den nye dato. Den nyeste gælder." }),
+    m("salary_minor", "Lønindkomst før AM-bidrag"),
+    m("other_income_minor", "Anden personlig indkomst", { help: "Fx pension, dagpenge, SU" }),
+    m("interest_income_minor", "Renteindtægter"),
+    m("interest_expense_minor", "Renteudgifter"),
+    m("deductions_minor", "Ligningsmæssige fradrag i alt", { help: "Befordring, fagforening, A-kasse, servicefradrag, gaver …" }),
+    m("share_income_minor", "Aktieindkomst"),
+    m("taxable_income_minor", "Skattepligtig indkomst"),
+    m("total_tax_minor", "Skat i alt"),
+    m("paid_tax_minor", "Betalt foreløbig skat", { help: "A-skat og eventuel B-skat" }),
+    m("result_minor", "Restskat (+) / overskydende skat (−)", { help: "Tom = skat i alt minus betalt skat" }),
+    ta("notes", "Noter"),
+  ],
+  property_valuation: [
+    r("property_id", "Bolig", "property", "name", { required: true }),
+    n("valuation_year", "År", { required: true }),
+    s("source", "Kilde", VALUATION_SOURCES, { defaultValue: "assessment" }),
+    m("property_value_minor", "Ejendomsværdi"),
+    m("land_value_minor", "Grundværdi"),
+    m("property_tax_minor", "Ejendomsværdiskat for året"),
+    m("land_tax_minor", "Grundskyld for året"),
+    ta("notes", "Noter"),
+  ],
+  investment_account: [
+    t("name", "Navn", { required: true, help: "Fx \"Aktiesparekonto i Eksempelbanken\"" }),
+    s("kind", "Type", INVESTMENT_KIND_OPTIONS, { required: true, defaultValue: "share_savings" }),
+    r("person_id", "Ejer", "person"),
+    r("provider_contact_id", "Bank eller pensionsselskab", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "bank" } } }),
+    ta("notes", "Noter"),
+  ],
+  investment_year: [
+    n("tax_year", "År", { required: true }),
+    m("value_start_minor", "Værdi 1. januar"),
+    m("value_end_minor", "Værdi 31. december"),
+    m("deposits_minor", "Indskud i året"),
+    m("withdrawals_minor", "Hævet i året"),
+    m("dividends_minor", "Udbytte"),
+    m("realized_gain_minor", "Realiseret gevinst/tab", { help: "Ved salg af aktier i frie midler. Tab skrives med minus." }),
+    m("tax_minor", "Skat for året", { help: "Fx den skat, banken har trukket på aktiesparekontoen." }),
+    ta("notes", "Noter"),
+  ],
+  mileage_trip: [
+    d("trip_date", "Dato", { required: true, help: "Ved en fast tur over flere dage: den første dag." }),
+    s("purpose", "Formål", MILEAGE_PURPOSES, { required: true, defaultValue: "commute" }),
+    r("vehicle_id", "Bil", "vehicle"),
+    r("person_id", "Person", "person"),
+    t("from_place", "Fra"),
+    t("to_place", "Til"),
+    n("km", "Km pr. dag (tur og retur)", { required: true }),
+    n("days", "Antal dage", { defaultValue: "1", help: "Fx 210 arbejdsdage med samme tur til arbejde." }),
+    m("allowance_minor", "Modtaget kørselsgodtgørelse", { help: "Kun ved erhvervsmæssig kørsel" }),
+    ta("notes", "Noter"),
+  ],
+  rental: [
+    t("name", "Navn", { required: true, help: "Fx \"Værelse på 1. sal\" eller \"Sommerhuset\"" }),
+    s("kind", "Type", RENTAL_KIND_OPTIONS, { required: true, defaultValue: "room" }),
+    r("property_id", "Bolig", "property"),
+    r("item_id", "Genstand", "item"),
+    r("person_id", "Udlejer", "person"),
+    ta("notes", "Noter"),
+  ],
+  rental_entry: [
+    d("entry_date", "Dato", { required: true }),
+    s("kind", "Slags", [["income", "Indtægt"], ["expense", "Udgift"]], { required: true, defaultValue: "income" }),
+    t("text", "Tekst", { required: true }),
+    m("amount_minor", "Beløb", { required: true }),
+  ],
 };
 
 export const BLOOD_TYPE_OPTIONS: [string, string][] = ["0-", "0+", "A-", "A+", "B-", "B+", "AB-", "AB+"].map((b) => [b, b]);

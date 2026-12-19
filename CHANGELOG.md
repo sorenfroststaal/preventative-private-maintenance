@@ -2,7 +2,7 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
-## 0.30.0 – 19.12.2026
+## 0.31.0 – 19.12.2026
 
 - **Faste udgifter fundet i posteringerne:** *Økonomi › Faste udgifter* foreslår abonnementer og andre udgifter, der kommer igen hver måned, kvartal, halve år eller år, men som ikke er registreret. *Opret* laver den faste udgift og kobler posteringerne til den; *Ikke en fast udgift* skjuler forslaget.
 - **Prisstigninger:** stiger en fast udgift (fx et abonnement), står det øverst under *Faste udgifter* med stigningen i procent og pr. år. *Ret beløbet* opdaterer udgiften, *Ignorér* skjuler den til næste betaling.
@@ -11,6 +11,16 @@ Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`
 - **Målere:** *Bolig og inventar › Målere* til el, vand, varme og gas. Skriv tællerstanden ind, når du aflæser, og se forbruget pr. år og ændringen fra året før. En ny måler markeres, så forbruget ikke bliver negativt.
 - **Dokumenter pr. skatteår:** *Dokumenter* har kolonnen *Skatteår* og knappen *Eksportér skatteår…*, der kopierer årets bilag til `eksport/skatteaar/<år>/`.
 - **Årsrapport:** under *Eksport* vælger du et år og ser økonomi, budget, faste udgifter, lån og rentefradrag, vedligehold, forbrug, inventarets værdi og bilag samlet. *Gem som PDF* gemmer rapporten.
+
+## 0.30.0 – 19.12.2026
+
+- **Skat:** ny fane *Økonomi › Skat* med valg af indkomstår. *Overblik* viser registrerede fradrag, restskat eller overskydende skat, forskudsopgørelser der bør rettes, og arbejdsordrer med fradrag, der mangler noget.
+- **Forskuds- og årsopgørelser:** skriv tallene ind pr. person og år, og gem PDF'en som bilag. Den nyeste forskudsopgørelse sammenlignes felt for felt med årsopgørelsen, og *År for år* viser skattepligtig indkomst, fradrag, skat og restskat. PPM markerer, når fradragene på forskudsopgørelsen ligger langt fra dem, du har registreret.
+- **Fradrag:** giv en kategori en fradragstype (befordring, servicefradrag, grøn istandsættelse, renter, fagforening, A-kasse, gaver til foreninger, privat pension, andet), så summeres posteringerne pr. år og person. En enkelt postering kan få sin egen type eller markeres som *Ikke et fradrag*.
+- **Servicefradrag fra arbejdsordrer:** arbejdsordrer har fået *Skattefradrag*, *Arbejdsløn uden moms* og *Trækkes fra af*. Arbejdslønnen summeres pr. person med årets loft (2026: 18.300 kr. servicefradrag og 9.000 kr. grøn istandsættelse), og PPM viser, hvis fakturaen mangler.
+- **Kørebog:** ture med bil, person og formål. Befordringsfradraget regnes pr. dag over 24 km (2026: 3,17 kr. og 1,59 kr. over 120 km), og ved erhvervsmæssig kørsel vises den skattefri godtgørelse efter statens takst.
+- **Bolig, værdipapirer og udlejning:** ejendoms- og grundværdi pr. år, købspris på boligen og forbedringer fra arbejdsordrer; depoter (aktiesparekonto, frie midler, pension) med afkast pr. år og anslået ASK-skat; indtægter og udgifter ved udlejning.
+- **Frister og årsudskrift:** årsopgørelsen, fristen for rettelser, restskat og forskudsopgørelsen kan oprettes som årlige opgaver med påmindelse. *Årsudskrift* kan udskrives eller eksporteres til Excel. Satserne kan rettes under *Satser*.
 
 ## 0.29.0 – 19.12.2026
 

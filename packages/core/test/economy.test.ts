@@ -34,12 +34,12 @@ import type { Ctx } from "../src/repo/entities";
 
 const TODAY = "2026-11-24";
 
-describe("migration 0038 – meters and depreciation", () => {
+describe("migration 0039 – meters and depreciation", () => {
   it("adds meter, meter_reading and item.useful_life_years", async () => {
     const env = testEnv();
-    const db = await env.openDb(join(tempDir(), "v38.sqlite"));
-    await migrate(db, () => env.clock.nowIso(), migrations.filter((m) => m.version <= 38));
-    expect(await getSchemaVersion(db)).toBe(38);
+    const db = await env.openDb(join(tempDir(), "v39.sqlite"));
+    await migrate(db, () => env.clock.nowIso(), migrations.filter((m) => m.version <= 39));
+    expect(await getSchemaVersion(db)).toBe(39);
     await db.execute("INSERT INTO meter (id, name, created_at) VALUES ('m1', 'Elmåler', 'x')");
     await db.execute("INSERT INTO meter_reading (id, meter_id, reading_date, value, created_at) VALUES ('r1', 'm1', '2026-01-01', 100.5, 'x')");
     await expect(db.execute("INSERT INTO meter_reading (id, meter_id, reading_date, value, created_at) VALUES ('r2', 'm1', '2026-01-02', -1, 'x')")).rejects.toThrow();
