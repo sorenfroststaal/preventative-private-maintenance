@@ -45,12 +45,12 @@ async function setup() {
   return { env, archive, ctx, anna, bo, account };
 }
 
-describe("migration 0037 – skat", () => {
+describe("migration 0038 – skat", () => {
   it("adds the tax tables and columns and lets documents link to a tax return", async () => {
     const env = testEnv();
-    const db = await env.openDb(join(tempDir(), "v36.sqlite"));
-    await migrate(db, () => env.clock.nowIso(), migrations.filter((m) => m.version <= 37));
-    expect(await getSchemaVersion(db)).toBe(37);
+    const db = await env.openDb(join(tempDir(), "v37.sqlite"));
+    await migrate(db, () => env.clock.nowIso(), migrations.filter((m) => m.version <= 38));
+    expect(await getSchemaVersion(db)).toBe(38);
     await db.execute("INSERT INTO person (id, name, created_at) VALUES ('p1', 'Anna', 'x')");
     await db.execute("INSERT INTO tax_return (id, person_id, tax_year, kind, created_at, updated_at) VALUES ('t1', 'p1', 2026, 'final', 'x', 'x')");
     await expect(db.execute("INSERT INTO tax_return (id, person_id, tax_year, kind, created_at, updated_at) VALUES ('t2', 'p1', 2026, 'other', 'x', 'x')")).rejects.toThrow();

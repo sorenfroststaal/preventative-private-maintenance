@@ -799,9 +799,15 @@ Fundet og rettet under E2E: "Udløber snart" viste reklamationsret, der var udl�
 - Tests: `packages/core/test/crisisPlan.test.ts`, `rendered.test.tsx` "Kriseplan: saving a scenario …", `mobile.test.ts` (Lagerstatus/Beredskab), mobil-E2E "Beredskab: plan og numre, også uden forbindelse" og E2E `preparedness.mjs`.
 - Ikke testet på en rigtig iPhone: om iOS beholder service workeren og kopien i lang tid.
 
+## Ønske 19.12.2026: køreplan ved dødsfald (og sygdom og brand)
+
+- Migration 0037. *Beredskab* har fanerne *Køreplaner* (dødsfald, alvorlig sygdom, efter brand eller vandskade med frister, faser, ansvarlig og henvisninger til PPM; kan sættes i gang som tjekliste med datoer) og *Ved dødsfald* (ønsker til begravelsen, hvem skal have besked, og hvad PPM ved om testamente, pension, forsikringer, lån, faste udgifter, boliger, konti og biler). Køreplanen kan laves som PDF (F86).
+- Tests: `packages/core/test/runbooks.test.ts`, `rendered.test.tsx` "Køreplaner: hide a step, start the death runbook …".
+- Ikke på telefonen endnu.
+
 ## Ønske 19.12.2026: skattemodul
 
-- Migration 0037. *Økonomi › Skat* med indkomstår og underfanerne Overblik, Opgørelser, Fradrag, Kørebog, Bolig, Værdipapirer, Udlejning, Årsudskrift og Satser. Fradragstype på kategorier og posteringer, servicefradrag og grøn istandsættelse på arbejdsordrer, købspris på boliger, skattefrister som årlige opgaver og eksport af året til Excel (F86).
+- Migration 0038. *Økonomi › Skat* med indkomstår og underfanerne Overblik, Opgørelser, Fradrag, Kørebog, Bolig, Værdipapirer, Udlejning, Årsudskrift og Satser. Fradragstype på kategorier og posteringer, servicefradrag og grøn istandsættelse på arbejdsordrer, købspris på boliger, skattefrister som årlige opgaver og eksport af året til Excel (F87).
 - Tests: `packages/core/test/tax.test.ts` (migration, satser, fradrag med arv og undtagelse, servicefradrag med loft og uden dobbelttælling, befordringsfradrag, opgørelser, forskud mod det registrerede, frister, bolig, værdipapirer, udlejning og Excel) og `rendered.test.tsx` "Økonomi › Skat: an årsopgørelse is saved …".
 - Ikke med endnu: skat på telefonen og i MCP.
 

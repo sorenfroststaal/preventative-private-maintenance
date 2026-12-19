@@ -331,7 +331,13 @@ export const registry: Record<EntityType, EntityMeta> = {
   preparedness_scenario: plain("home", { createdAt: true, updatedAt: true }),
   preparedness_place: plain("home", { createdAt: true, updatedAt: true, archivable: true }),
   preparedness_contact: plain("home", { createdAt: true, updatedAt: true, archivable: true }),
-  // Skat (schemaVersion 37): Økonomi › Skat, module finance.
+  // Beredskab (schemaVersion 37): runbooks for a death, serious illness and fire, funeral wishes and who to tell.
+  runbook_step: plain("home", { createdAt: true, updatedAt: true, archivable: true }),
+  runbook_event: plain("home", { createdAt: true, updatedAt: true, archivable: true }),
+  runbook_event_step: plain("home", { createdAt: true, updatedAt: true, deletable: true }),
+  funeral_wish: plain("home", { createdAt: true, updatedAt: true }),
+  death_notify: plain("home", { createdAt: true, updatedAt: true, archivable: true }),
+  // Skat (schemaVersion 38): Økonomi › Skat, module finance.
   property_valuation: plain("finance", { createdAt: true, updatedAt: true, archivable: true }),
   tax_return: plain("finance", {
     createdAt: true,

@@ -2,7 +2,7 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
-## 0.29.0 – 19.12.2026
+## 0.30.0 – 19.12.2026
 
 - **Skat:** ny fane *Økonomi › Skat* med valg af indkomstår. *Overblik* viser registrerede fradrag, restskat eller overskydende skat, forskudsopgørelser der bør rettes, og arbejdsordrer med fradrag, der mangler noget.
 - **Forskuds- og årsopgørelser:** skriv tallene ind pr. person og år, og gem PDF'en som bilag. Den nyeste forskudsopgørelse sammenlignes felt for felt med årsopgørelsen, og *År for år* viser skattepligtig indkomst, fradrag, skat og restskat. PPM markerer, når fradragene på forskudsopgørelsen ligger langt fra dem, du har registreret.
@@ -11,6 +11,14 @@ Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`
 - **Kørebog:** ture med bil, person og formål. Befordringsfradraget regnes pr. dag over 24 km (2026: 3,17 kr. og 1,59 kr. over 120 km), og ved erhvervsmæssig kørsel vises den skattefri godtgørelse efter statens takst.
 - **Bolig, værdipapirer og udlejning:** ejendoms- og grundværdi pr. år, købspris på boligen og forbedringer fra arbejdsordrer; depoter (aktiesparekonto, frie midler, pension) med afkast pr. år og anslået ASK-skat; indtægter og udgifter ved udlejning.
 - **Frister og årsudskrift:** årsopgørelsen, fristen for rettelser, restskat og forskudsopgørelsen kan oprettes som årlige opgaver med påmindelse. *Årsudskrift* kan udskrives eller eksporteres til Excel. Satserne kan rettes under *Satser*.
+
+## 0.29.0 – 19.12.2026
+
+- **Køreplan ved dødsfald:** under *Beredskab › Køreplaner* står, hvad der skal ske, hvis en i husstanden dør – de første døgn, den første uge, den første måned og senere, med frister (fx anmeldelse inden 2 hverdage og begravelse inden 8 dage), hvem der gør hvad, og links til det, PPM allerede ved. Ret trinnene, skjul dem, I ikke skal bruge, og tilføj jeres egne.
+- **Sæt køreplanen i gang:** når det sker, bliver køreplanen til en tjekliste med datoer, som kan krydses af. Overskredne frister vises.
+- **Ved dødsfald:** ønsker til begravelse eller bisættelse pr. person, en liste over hvem der skal have besked, og et samlet overblik over testamente, pension, forsikringer, lån, faste udgifter og abonnementer, boliger, konti og biler.
+- **Alvorlig sygdom og efter brand eller vandskade:** samme slags køreplan med forslag til trin. Strømsvigt og storm står stadig i kriseplanen.
+- **Køreplan som PDF:** til de efterladte, der ikke bruger PPM – med trin, ønsker, beskedliste og overblik.
 
 ## 0.28.0 – 19.12.2026
 

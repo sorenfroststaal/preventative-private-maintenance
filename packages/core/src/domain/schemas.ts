@@ -102,7 +102,7 @@ export const zRecurrence = z
   });
 export type Recurrence = z.infer<typeof zRecurrence>;
 
-// ---------- Skat (schemaVersion 37) ----------
+// ---------- Skat (schemaVersion 38) ----------
 
 export const TAX_DEDUCTION_KINDS = ["commuting", "service", "green", "interest", "union", "unemployment_fund", "charity", "private_pension", "other"] as const;
 export type TaxDeductionKind = (typeof TAX_DEDUCTION_KINDS)[number];
@@ -192,7 +192,7 @@ export const fields = {
     municipality: opt(z.string()),
     plot_area_m2: opt(zArea),
     bbr_date: opt(zDate),
-    // Purchase (schemaVersion 37, Skat › Bolig)
+    // Purchase (schemaVersion 38, Skat › Bolig)
     purchase_date: opt(zDate),
     purchase_price_minor: opt(zMoney.min(0)),
   },
@@ -428,7 +428,7 @@ export const fields = {
     odometer_km: opt(z.number().int().min(0)),
     claim_id: opt(zId),
     created_by: opt(zId),
-    // Servicefradrag / grøn istandsættelse (schemaVersion 37)
+    // Servicefradrag / grøn istandsættelse (schemaVersion 38)
     tax_deduction: opt(z.enum(["service", "green"])),
     labour_minor: opt(zMoney.min(0, { message: "Arbejdslønnen kan ikke være negativ" })),
     tax_person_id: opt(zId),
@@ -474,7 +474,7 @@ export const fields = {
     name: zText,
     parent_id: opt(zId),
     kind: z.enum(["expense", "income", "transfer"]),
-    // Fradragstype (schemaVersion 37)
+    // Fradragstype (schemaVersion 38)
     tax_deduction: opt(z.enum(TAX_DEDUCTION_KINDS)),
   },
   import_batch: {
@@ -505,7 +505,7 @@ export const fields = {
     debtor_person_id: opt(zId),
     creditor_contact_id: opt(zId),
     creditor_person_id: opt(zId),
-    // Own deduction type, wins over the category's; "none" = not a deduction (schemaVersion 37)
+    // Own deduction type, wins over the category's; "none" = not a deduction (schemaVersion 38)
     tax_deduction: opt(z.enum([...TAX_DEDUCTION_KINDS, "none"])),
   },
   // Persons on a transaction (schemaVersion 25)
@@ -869,12 +869,62 @@ export const fields = {
     contact_id: opt(zId),
     on_child_card: zBool01.default(0),
   },
+  runbook_step: {
+    runbook: z.enum(["death", "illness", "fire"]),
+    step_key: opt(z.string()),
+    phase: z.enum(["hours", "week", "month", "later"]),
+    title: zText,
+    note: opt(z.string()),
+    due_days: opt(zCount),
+    responsible_person_id: opt(zId),
+    hidden: zBool01.default(0),
+    sort_order: zCount.default(0),
+  },
+  runbook_event: {
+    runbook: z.enum(["death", "illness", "fire"]),
+    person_id: opt(zId),
+    event_date: zDate,
+    note: opt(z.string()),
+    closed_date: opt(zDate),
+  },
+  runbook_event_step: {
+    event_id: zId,
+    phase: z.enum(["hours", "week", "month", "later"]),
+    title: zText,
+    note: opt(z.string()),
+    link: opt(z.string()),
+    due_date: opt(zDate),
+    responsible_person_id: opt(zId),
+    done_date: opt(zDate),
+    sort_order: zCount.default(0),
+  },
+  funeral_wish: {
+    person_id: zId,
+    form: opt(z.enum(["burial", "cremation", "undecided"])),
+    ceremony: opt(z.enum(["church", "civil", "none"])),
+    place: opt(z.string()),
+    resting_place: opt(z.string()),
+    music: opt(z.string()),
+    wishes: opt(z.string()),
+    undertaker_contact_id: opt(zId),
+    registered: zBool01.default(0),
+  },
+  death_notify: {
+    person_id: opt(zId),
+    name: zText,
+    relation: opt(z.string()),
+    phone: opt(z.string()),
+    email: opt(z.string()),
+    contact_id: opt(zId),
+    notify_person_id: opt(zId),
+    note: opt(z.string()),
+  },
   diary_link: {
     entry_id: zId,
     target_type: z.enum(["person", "item", "building_part", "vehicle", "property", "pet", "comm_case", "policy", "work_order"]),
     target_id: zId,
   },
-  // Skat (schemaVersion 37)
+  // Skat (schemaVersion 38)
   property_valuation: {
     property_id: zId,
     valuation_year: zTaxYear,
