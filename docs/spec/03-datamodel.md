@@ -241,3 +241,9 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - [schema-0034.sql](schema-0034.sql) tilføjer `diary_entry` (dato, titel, tekst, `private_user_id`, `author_user_id`), `diary_link` (personer, genstande, bygningsdele, biler, boliger, husdyr, sager, policer og arbejdsordrer) og `diary_entry` som mål i `document_link`, så billeder og bilag kan kobles til et indlæg.
 - Et indlæg er privat for den, der skrev det, eller synligt for alle lokale brugere. Kun forfatteren kan ændre det. Private indlæg kommer ikke i det fælles søgeindeks. Dagbogen hører til modulet `communication` og deles aldrig med AI.
 - Dagbogen findes under *Kommunikation › Dagbog*. Fanen *Dagbog* på genstande og sager viser indlæg, der er koblet til dem. På telefonen skriver man fra *Overblik › Skriv i dagbogen*, med billeder, personer, ting og *Privat*, og læser under *Læs dagbogen*.
+
+## Målere og afskrivning (schemaVersion 37)
+
+- [schema-0037.sql](schema-0037.sql) tilføjer `meter` (navn, type, enhed, bolig, målernummer, noter), `meter_reading` (dato, tællerstand, `reset`, note) og `item.useful_life_years`.
+- `reset = 1` betyder, at tælleren er startet forfra (ny måler eller nulstilling); forbruget siden forrige aflæsning er så tællerstanden selv. Core afviser en tællerstand under den forrige aflæsning uden `reset`. Målere og aflæsninger arkiveres i stedet for at blive slettet og hører til modulet `home`.
+- `item.useful_life_years` er levetiden i hele år til afskrivning (04, Værdi og garantier). NULL = standard for kategorien, 0 = afskrives ikke.

@@ -116,3 +116,27 @@ export async function exportDocuments(
   }
   return result;
 }
+
+/**
+ * Tax year of each document (ønske 19.12.2026): the year of its date (`doc_date`), else of the earliest
+ * transaction it is attached to, else of the import. Used for Dokumenter › Skatteår and the export of a year.
+ */
+export async function documentTaxYears(db: DbAdapter): Promise<Map<string, number>> {
+  const rows = await db.select<{ id: string; y: string | null }>(
+    `SELECT d.id, substr(COALESCE(d.doc_date,
+        (SELECT min(t.booking_date) FROM document_link l JOIN bank_transaction t ON t.id = l.target_id
+          WHERE l.document_id = d.id AND l.target_type = 'bank_transaction'),
+        d.created_at), 1, 4) AS y
+       FROM document d WHERE d.archived_at IS NULL`,
+  );
+  const out = new Map<string, number>();
+  for (const r of rows) if (r.y && /^\d{4}$/.test(r.y)) out.set(r.id, Number(r.y));
+  return out;
+}
+
+/** Copies one tax year's documents to eksport/skatteaar/<år>/<område>/ with their archive names. */
+export async function exportTaxYear(env: Env, archive: Archive, year: number, opts: { includeSensitive?: boolean } = {}): Promise<ExportDocumentsResult> {
+  const ids = [...(await documentTaxYears(archive.db)).entries()].filter(([, y]) => y === year).map(([id]) => id);
+  if (!ids.length) return { written: [], skipped: [], sensitiveLeftOut: 0 };
+  return exportDocuments(env, archive, { ids, includeSensitive: opts.includeSensitive, folder: `skatteaar/${year}` });
+}

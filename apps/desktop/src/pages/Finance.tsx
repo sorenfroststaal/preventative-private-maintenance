@@ -107,6 +107,8 @@ import { TableToolbar } from "../components/TableToolbar";
 import { TransactionLimitPanel } from "../components/TransactionLimitPanel";
 import { Archive } from "lucide-react";
 import { Pensions, Testaments } from "./FinancePension";
+import { RecurringFinds } from "../components/RecurringFinds";
+import { LoanPlanTab } from "../components/LoanPlan";
 import { askConfirm } from "../components/Confirm";
 import { BusyIndicator, nextPaint, QueryRow } from "../components/QueryState";
 import { useModuleOn } from "../lib/moduleSwitches";
@@ -2532,6 +2534,7 @@ function Recurring() {
           />
         </label>
       </TableToolbar>
+      <RecurringFinds />
       <div className="split">
         <table className="list" aria-label="Faste udgifter">
           <thead>
@@ -3391,6 +3394,11 @@ function Loans() {
                   content: () => <EntityForm type="loan" row={sel} />,
                 },
                 {
+                  id: "plan",
+                  label: "Afdragsplan",
+                  content: () => <LoanPlanTab loan={sel} />,
+                },
+                {
                   id: "docs",
                   label: "Bilag",
                   content: () => (
@@ -3413,8 +3421,8 @@ function Loans() {
         </Empty>
       )}
       <p className="small muted">
-        Ret restgælden, når du får en årsopgørelse. Renterne er skøn ud fra restgæld, rente og
-        ydelse; "betalt i renter" kræver hovedstol og startdato. Rentefradraget er værd ca. en
+        Ret restgælden, når du får en årsopgørelse. Renterne og afdragsplanen er skøn ud fra restgæld,
+        rente og ydelse; "betalt i renter" kræver hovedstol og startdato. Rentefradraget er værd ca. en
         tredjedel af renterne for de fleste (lavere for den del, der overstiger grænsen) – ret
         procenten, så den passer til dig.
       </p>

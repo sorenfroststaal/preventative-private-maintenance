@@ -64,6 +64,19 @@ Indhold:
 
 Filen gemmes i `eksport/forsikringsrapport-YYYYMMDD.pdf` eller et sted, brugeren vælger. Rapporten laves helt lokalt.
 
+## Årsrapport (PDF)
+
+Under *Eksport* vælges et år (indeværende og de fem foregående). Siden viser hovedtallene, og *Gem som PDF* gemmer `aarsrapport-<år>.pdf` i eksportmappen. I indeværende år gælder tallene til i dag. Rapporten laves helt lokalt med `pdf-lib` og indeholder:
+
+1. **Økonomi:** indtægter, udgifter og netto (som Overblik: overførsler tælles ikke med), sidste års tal, antal posteringer og uden kategori, udgifter pr. hovedkategori og budget mod faktisk for årets budget.
+2. **Faste udgifter og lån:** faste udgifter inkl. låneydelser pr. måned og år, prisstigninger, og for hvert lån restgæld, renter og afdrag i året efter afdragsplanen, forventet indfrielse og rentefradragets anslåede værdi.
+3. **Vedligehold:** udførte og oversprungne opgaver og arbejdsordrer pr. type med udgifter.
+4. **Forbrug:** hver målers forbrug i året og året før.
+5. **Inventar:** antal, samlet købspris, værdi nu (afskrevet), købt i året og garantier, der udløber året efter.
+6. **Dokumenter:** bilag i skatteåret, og hvor mange der ikke er koblet.
+
+Private poster for andre brugere udelades som i forsikringsrapporten.
+
 ## Eksport
 
 - **CSV eller JSON pr. tabel** samt en samlet JSON med alle tabeller (`ppm-export.json` med `schemaVersion`). CSV bruger semikolon som skilletegn og gemmes i UTF-8 med BOM, så filen åbner korrekt i dansk Excel. Søgeindekset (FTS) eksporteres ikke.

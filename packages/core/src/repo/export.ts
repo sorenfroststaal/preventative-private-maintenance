@@ -167,6 +167,8 @@ export const EXPORT_TABLE_LABELS: Record<string, string> = {
   person_company: "Personer: virksomheder",
   person_link: "Personer: relationer",
   pet: "Husdyr",
+  meter: "Målere",
+  meter_reading: "Måleraflæsninger",
   policy: "Policer",
   policy_coverage: "Dækninger",
   policy_section: "Policeafsnit",

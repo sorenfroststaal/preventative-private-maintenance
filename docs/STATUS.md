@@ -2,6 +2,20 @@
 
 Opdateret: 13.12.2026, version 0.18.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
+## Økonomi og hjem: faste udgifter, lån, værdi, målere, skatteår og årsrapport (ønske 19.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Faste udgifter findes i posteringerne (måned, kvartal, halvår, år) og kan oprettes med posteringerne koblet eller afvises | Opfyldt **[T]** | `detectRecurringCandidates`, `createRecurringFromCandidate`, `dismissRecurringCandidate` (core `recurringDetect.ts`), `RecurringFinds.tsx`; `economy.test.ts`, `economy.test.tsx` |
+| Prisstigninger på faste udgifter vises og kan rettes eller ignoreres | Opfyldt **[T]** | `recurringPriceChanges`, `acceptPriceChange`, `dismissPriceChange`; `economy.test.ts`, `economy.test.tsx` |
+| Lån har en afdragsplan med indfrielsesdato, renter og ekstra afdrag | Opfyldt **[T]** | `loanPlan`, `planBalanceOn` (core `loanPlan.ts`), `LoanPlan.tsx`; `economy.test.ts`, `economy.test.tsx` |
+| Værdi og garantier: værdi nu (afskrivning), garanti og reklamationsret, summer og forsikringsrapport | Opfyldt **[T]** | `itemValue`, `inventoryValuation`, `deadlineStatus` (core `valuation.ts`), `Valuation.tsx`, `item.useful_life_years`; `economy.test.ts`, `economy.test.tsx` |
+| Målere med aflæsninger og forbrug pr. år | Opfyldt **[T]** | migration 0037, `addMeterReading`, `meterConsumption` (core `meters.ts`), `Meters.tsx`; `economy.test.ts`, `economy.test.tsx` |
+| Dokumenter pr. skatteår med eksport af et år | Opfyldt **[T]** | `documentTaxYears`, `exportTaxYear` (core `docnames.ts`), kolonnen *Skatteår* og *Eksportér skatteår…* i `Documents.tsx`; `economy.test.ts` |
+| Årsrapport på skærmen og som PDF | Opfyldt **[T]** | `annualReport`, `annualReportPdf` (core `report/annual.ts`), `AnnualReport.tsx` under Eksport; `economy.test.ts`, `economy.test.tsx` |
+
+- Budget mod faktisk forbrug fandtes allerede (Økonomi › Budget) og indgår nu i årsrapporten. Afvigelser og fortolkninger: AFVIGELSER F84. Migration 0037.
+
 ## Vis alle værdier i filtermenuer (ønske 13.12.2026)
 
 | Krav | Status | Bevis |

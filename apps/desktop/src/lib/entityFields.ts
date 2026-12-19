@@ -84,6 +84,15 @@ export const CONTACT_KINDS: [string, string][] = [
   ["bank", "Bank"],
   ["other", "Andet"],
 ];
+/** Meter kinds (schemaVersion 37); renamed and hidden under Lister › Faste værdier. */
+export const METER_KIND_OPTIONS: [string, string][] = [
+  ["electricity", "El"],
+  ["water", "Vand"],
+  ["heat", "Varme"],
+  ["gas", "Gas"],
+  ["other", "Andet"],
+];
+
 export const PENSION_KINDS: [string, string][] = [
   ["labour_market", "Arbejdsmarkedspension"],
   ["private", "Privat pensionsordning"],
@@ -283,6 +292,7 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     t("vendor_name", "Forhandler (tekst)"),
     d("warranty_until", "Garanti til"),
     d("complaint_until", "Reklamationsret til"),
+    n("useful_life_years", "Levetid (år)", { help: "Bruges til at anslå, hvad genstanden er værd nu (afskrivning). Tom = standard for kategorien, fx 10 år for hvidevarer og 5 for elektronik. 0 = afskrives ikke, fx smykker og kunst." }),
     ta("notes", "Noter"),
     r("parent_item_id", "Del af (anden genstand)", "item", "name", { help: "Fx at en hotend hører til 3D-printeren" }),
     s("component_role", "Rolle i den anden genstand", COMPONENT_ROLE_OPTIONS),
@@ -435,6 +445,14 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     s("fuel", "Drivmiddel", [["petrol", "Benzin"], ["diesel", "Diesel"], ["electric", "El"], ["hybrid", "Hybrid"], ["plugin_hybrid", "Plugin-hybrid"], ["other", "Andet"]]),
     d("purchase_date", "Købsdato"),
     m("purchase_price_minor", "Købspris"),
+    ta("notes", "Noter"),
+  ],
+  meter: [
+    t("name", "Navn", { required: true, help: "Fx \"Elmåler\" eller \"Vandmåler i bryggerset\"" }),
+    s("kind", "Måler for", METER_KIND_OPTIONS, { required: true, defaultValue: "electricity" }),
+    t("unit", "Enhed", { required: true, defaultValue: "kWh", help: "Fx kWh for el, m³ for vand og gas, MWh eller kWh for fjernvarme" }),
+    r("property_id", "Bolig", "property"),
+    t("meter_number", "Målernummer"),
     ta("notes", "Noter"),
   ],
   odometer_reading: [d("reading_date", "Dato", { required: true }), n("km", "Km", { required: true })],

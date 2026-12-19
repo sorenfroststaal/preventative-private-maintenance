@@ -2,6 +2,16 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.29.0 – 19.12.2026
+
+- **Faste udgifter fundet i posteringerne:** *Økonomi › Faste udgifter* foreslår abonnementer og andre udgifter, der kommer igen hver måned, kvartal, halve år eller år, men som ikke er registreret. *Opret* laver den faste udgift og kobler posteringerne til den; *Ikke en fast udgift* skjuler forslaget.
+- **Prisstigninger:** stiger en fast udgift (fx et abonnement), står det øverst under *Faste udgifter* med stigningen i procent og pr. år. *Ret beløbet* opdaterer udgiften, *Ignorér* skjuler den til næste betaling.
+- **Afdragsplan for lån:** et lån har fanen *Afdragsplan* med renter, afdrag og restgæld pr. år (og pr. ydelse), hvornår lånet er betalt ud, og hvad et ekstra afdrag sparer i renter.
+- **Værdi og garantier:** *Bolig og inventar* har fanen *Værdi og garantier* med købspris, værdi nu (afskrevet over levetiden), garanti og reklamationsret for alle ting, summer, en advarsel om garantier, der snart udløber, og forsikringsrapporten. Genstande har fået feltet *Levetid (år)*.
+- **Målere:** *Bolig og inventar › Målere* til el, vand, varme og gas. Skriv tællerstanden ind, når du aflæser, og se forbruget pr. år og ændringen fra året før. En ny måler markeres, så forbruget ikke bliver negativt.
+- **Dokumenter pr. skatteår:** *Dokumenter* har kolonnen *Skatteår* og knappen *Eksportér skatteår…*, der kopierer årets bilag til `eksport/skatteaar/<år>/`.
+- **Årsrapport:** under *Eksport* vælger du et år og ser økonomi, budget, faste udgifter, lån og rentefradrag, vedligehold, forbrug, inventarets værdi og bilag samlet. *Gem som PDF* gemmer rapporten.
+
 ## 0.26.1 – 19.12.2026
 
 - **Extruda-ikoner i installationsprogrammet:** installations- og afinstallationsprogrammet viser Extruda-symbolet i titellinjen, øverst til højre og på velkomst- og slutsiden i stedet for NSIS' standardikoner. Selve app-ikonet er uændret.

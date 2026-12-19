@@ -3215,3 +3215,27 @@ table.list tbody tr.no-match:hover {
   gap: 0.3rem;
   margin: 0.3rem 0;
 }
+
+/* Årsrapport under Eksport (ønske 19.12.2026): label and value in two columns. */
+.annual-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.3rem 1.2rem;
+  margin: 0.8rem 0 0;
+}
+.annual-facts dt {
+  color: var(--muted, inherit);
+}
+.annual-facts dd {
+  margin: 0;
+}
+/* Ny aflæsning on a meter: the fields on one line, wrapping when narrow. */
+.reading-form {
+  flex-wrap: wrap;
+  align-items: flex-end;
+  margin-bottom: 0.8rem;
+}
+.recurring-finds .line {
+  justify-content: space-between;
+  gap: 1rem;
+}

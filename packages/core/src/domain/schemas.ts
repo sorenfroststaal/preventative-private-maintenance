@@ -255,6 +255,8 @@ export const fields = {
     unit: opt(z.string()),
     // Checked off in Lagerstatus (schemaVersion 32).
     stock_checked_date: opt(zDate),
+    // Expected life for depreciation (schemaVersion 37): NULL = the category's default, 0 = not depreciated.
+    useful_life_years: opt(z.number().int({ message: "Levetiden skal være et helt antal år" }).min(0, { message: "Levetiden kan ikke være negativ" }).max(100, { message: "Levetiden kan højst være 100 år" })),
   },
   item_part: {
     item_id: zId,
@@ -817,6 +819,22 @@ export const fields = {
     entry_id: zId,
     target_type: z.enum(["person", "item", "building_part", "vehicle", "property", "pet", "comm_case", "policy", "work_order"]),
     target_id: zId,
+  },
+  // Meters and readings (schemaVersion 37).
+  meter: {
+    name: zText,
+    kind: z.enum(["electricity", "water", "heat", "gas", "other"]).default("electricity"),
+    unit: zText.default("kWh"),
+    property_id: opt(zId),
+    meter_number: opt(z.string()),
+    notes: opt(z.string()),
+  },
+  meter_reading: {
+    meter_id: zId,
+    reading_date: zDate,
+    value: z.number({ message: "Tællerstanden skal være et tal" }).min(0, { message: "Tællerstanden kan ikke være negativ" }),
+    reset: zBool01.default(0),
+    note: opt(z.string()),
   },
   tag: { name: zText },
   entity_tag: { tag_id: zId, target_type: zText, target_id: zId },

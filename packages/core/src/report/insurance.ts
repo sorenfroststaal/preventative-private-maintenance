@@ -282,3 +282,4 @@ export async function generateInsuranceReport(
   const bytes = await doc.save();
   return { bytes, items: items.length, totalMinor: total, pages: doc.getPageCount() };
 }
+export { Writer as PdfWriter, fmtDate as pdfDate, fmtMoney as pdfMoney, safe as pdfSafe };

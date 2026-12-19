@@ -7,6 +7,7 @@ import { openFolder, pickDirectory, revealFile } from "../platform/tauri";
 import { isMac } from "../platform/os";
 import { PageHeader } from "../components/visual";
 import { BusyIndicator, nextPaint } from "../components/QueryState";
+import { AnnualReportPanel } from "../components/AnnualReport";
 
 const DOCS_SUBFOLDER = "Dokumenter";
 
@@ -162,6 +163,8 @@ export function Export() {
         </button>
         {status("all")}
       </div>
+
+      <AnnualReportPanel folder={folder} />
 
       <div className="panel">
         <h2>Én liste</h2>
