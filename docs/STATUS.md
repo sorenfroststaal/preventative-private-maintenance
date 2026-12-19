@@ -799,3 +799,9 @@ Fundet og rettet under E2E: "Udløber snart" viste reklamationsret, der var udl�
 - Tests: `packages/core/test/crisisPlan.test.ts`, `rendered.test.tsx` "Kriseplan: saving a scenario …", `mobile.test.ts` (Lagerstatus/Beredskab), mobil-E2E "Beredskab: plan og numre, også uden forbindelse" og E2E `preparedness.mjs`.
 - Ikke testet på en rigtig iPhone: om iOS beholder service workeren og kopien i lang tid.
 
+## Ønske 19.12.2026: skattemodul
+
+- Migration 0037. *Økonomi › Skat* med indkomstår og underfanerne Overblik, Opgørelser, Fradrag, Kørebog, Bolig, Værdipapirer, Udlejning, Årsudskrift og Satser. Fradragstype på kategorier og posteringer, servicefradrag og grøn istandsættelse på arbejdsordrer, købspris på boliger, skattefrister som årlige opgaver og eksport af året til Excel (F86).
+- Tests: `packages/core/test/tax.test.ts` (migration, satser, fradrag med arv og undtagelse, servicefradrag med loft og uden dobbelttælling, befordringsfradrag, opgørelser, forskud mod det registrerede, frister, bolig, værdipapirer, udlejning og Excel) og `rendered.test.tsx` "Økonomi › Skat: an årsopgørelse is saved …".
+- Ikke med endnu: skat på telefonen og i MCP.
+
