@@ -2,6 +2,14 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.29.0 – 19.12.2026
+
+- **Køreplan ved dødsfald:** under *Beredskab › Køreplaner* står, hvad der skal ske, hvis en i husstanden dør – de første døgn, den første uge, den første måned og senere, med frister (fx anmeldelse inden 2 hverdage og begravelse inden 8 dage), hvem der gør hvad, og links til det, PPM allerede ved. Ret trinnene, skjul dem, I ikke skal bruge, og tilføj jeres egne.
+- **Sæt køreplanen i gang:** når det sker, bliver køreplanen til en tjekliste med datoer, som kan krydses af. Overskredne frister vises.
+- **Ved dødsfald:** ønsker til begravelse eller bisættelse pr. person, en liste over hvem der skal have besked, og et samlet overblik over testamente, pension, forsikringer, lån, faste udgifter og abonnementer, boliger, konti og biler.
+- **Alvorlig sygdom og efter brand eller vandskade:** samme slags køreplan med forslag til trin. Strømsvigt og storm står stadig i kriseplanen.
+- **Køreplan som PDF:** til de efterladte, der ikke bruger PPM – med trin, ønsker, beskedliste og overblik.
+
 ## 0.28.0 – 19.12.2026
 
 - **Kriseplan:** under *Beredskab › Kriseplan* skriver husstanden, hvad I gør ved strøm-, vand- og varmesvigt, brand og evakuering, net-, mobil- og betalingssvigt samt storm og skybrud – med mødested og en ansvarlig. PPM giver et forslag, indtil I skriver jeres eget.

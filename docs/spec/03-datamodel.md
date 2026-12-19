@@ -257,3 +257,12 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - *Nødmappe (PDF)* laves lokalt med numre, kontakter, forsikringer med skadetelefon, kriseplanen, vigtige steder, helbred, beredskabstasken med huskeliste, lageret og et kontaktkort pr. barn under 18. Private genstande for andre brugere er udeladt.
 - Telefonen viser *Beredskab* fra *Overblik* (`GET /api/preparedness` og `GET /api/preparedness/pdf`) og gemmer den seneste kopi på telefonen. En service worker gemmer appens filer, så planen kan åbnes uden forbindelse til computeren. Den henter altid fra netværket først og rører aldrig `/api/`.
 
+
+## Køreplaner ved dødsfald, sygdom og brand (schemaVersion 37)
+
+- [schema-0037.sql](schema-0037.sql) tilføjer `runbook_step` (husstandens rettelser til PPM's trin og egne trin), `runbook_event` og `runbook_event_step` (en køreplan, der er sat i gang, med frister som datoer og afkrydsning), `funeral_wish` (én persons ønsker til begravelse eller bisættelse) og `death_notify` (hvem der skal have besked ved en persons død eller ved dødsfald i husstanden).
+- Køreplanerne er `death` (dødsfald), `illness` (alvorlig sygdom) og `fire` (efter brand eller vandskade). Hvert trin har en fase (de første døgn, første uge, første måned, senere), en frist i dage efter hændelsen, en ansvarlig person og evt. en henvisning til, hvor oplysningerne står i PPM. PPM's forslag står i core (`DEFAULT_STEPS`). En række med `step_key` retter eller skjuler et af PPM's trin; *Brug forslaget* sætter det tilbage.
+- *Sæt køreplanen i gang* kopierer de viste trin til `runbook_event_step` med `due_date = event_date + due_days`. Senere ændringer af køreplanen ændrer ikke en igangværende tjekliste. Køreplanen afsluttes med `closed_date`.
+- *Ved dødsfald* viser personens ønsker, listen over hvem der skal have besked (personens egne og husstandens fælles) og det, PPM ved: gældende testamenter og pensioner for personen, faste udgifter koblet til personen samt husstandens forsikringer, lån, boliger, konti og biler.
+- *Køreplan (PDF)* laves lokalt med trinnene eller den igangværende tjekliste, ønskerne, beskedlisten og overblikket. Strømsvigt og andre kortvarige kriser hører til kriseplanen (36).
+- Tabellerne er i modulet `home` som kriseplanen og står ikke i søgeindekset.
