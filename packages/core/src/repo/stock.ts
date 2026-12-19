@@ -102,6 +102,9 @@ export interface StockRow {
   unit: string | null;
   stock_status: StockStatus | null;
   stock_checked_date: string | null;
+  /** Beredskab (schemaVersion 35). */
+  preparedness: string | null;
+  expiry_date: string | null;
   location_id: string | null;
   /** The room, the storage inside it, and both as one path ("Garage › Reol › Bøtte 3"). */
   room: string | null;
@@ -113,12 +116,12 @@ export interface StockRow {
  * Lagerstatus (schemaVersion 32): active consumables (or every active item) with count, unit, place and
  * when they were last checked off. A component without its own place takes its parent's.
  */
-export async function stockList(db: DbAdapter, opts: { all?: boolean } = {}): Promise<StockRow[]> {
+export async function stockList(db: DbAdapter, opts: { all?: boolean; preparedness?: boolean } = {}): Promise<StockRow[]> {
   const rows = await db.select<Omit<StockRow, "room" | "storage" | "place">>(
     `SELECT i.id, i.name, p.name AS parent, i.consumable, i.quantity, i.unit, i.stock_status, i.stock_checked_date,
-            COALESCE(i.location_id, p.location_id) AS location_id
+            i.preparedness, i.expiry_date, COALESCE(i.location_id, p.location_id) AS location_id
        FROM item i LEFT JOIN item p ON p.id = i.parent_item_id
-      WHERE i.archived_at IS NULL ${opts.all ? "" : "AND i.consumable = 1"}
+      WHERE i.archived_at IS NULL ${opts.preparedness ? "AND i.preparedness IS NOT NULL" : opts.all ? "" : "AND i.consumable = 1"}
       ORDER BY i.name`,
   );
   const paths = await locationPaths(db);

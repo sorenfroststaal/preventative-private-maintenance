@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { OnboardingOffer } from "../components/Onboarding";
+import { PreparednessPanel } from "../components/PreparednessPanel";
 import { CommunicationPanel } from "../components/CommunicationPanel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -129,6 +130,8 @@ export function Overview() {
       </div>
 
       {on("communication") && <CommunicationPanel />}
+
+      {on("preparedness") && <PreparednessPanel />}
 
       {on("ai") && (
       <div className="panel module" style={moduleStyle("ai")}>

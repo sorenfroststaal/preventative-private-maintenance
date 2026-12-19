@@ -230,6 +230,10 @@ describe("mobile web app server (iPhone, local network)", () => {
     const shelf = (await createEntity(ctx, "item", { name: "Emhætte i sommerhuset" })) as { id: string };
     const used = await call("POST", `/api/stock/${filter.id}`, { token, body: { delta: -1, note: "Skiftet", used_on_item_id: shelf.id } });
     expect(used.body).toMatchObject({ quantity: 1 });
+    // Beredskab filter (schemaVersion 35).
+    await createEntity(ctx, "item", { name: "Nødvand", preparedness: "water", quantity: 9, unit: "l", expiry_date: "2027-05-01" });
+    const prep = (await call("GET", "/api/stock?preparedness=1", { token })).body as { name: string; expiry_date: string }[];
+    expect(prep.map((r) => [r.name, r.expiry_date])).toEqual([["Nødvand", "2027-05-01"], ["Nødvand i dunke", "2027-09-30"]]);
     expect((await call("POST", `/api/stock/${filter.id}`, { token, body: { delta: -5 } })).status).toBe(400);
     expect((await call("POST", `/api/stock/${filter.id}/count`, { token, body: { count: 4 } })).body).toMatchObject({ quantity: 4 });
     expect((await call("POST", `/api/stock/${filter.id}/check`, { token, body: { checked: true } })).body.stock_checked_date).toBe("2026-11-24");

@@ -11,6 +11,7 @@ import {
   MessagesSquare,
   Settings,
   ShieldCheck,
+  Siren,
   Sparkles,
   Utensils,
   Wallet,
@@ -41,6 +42,7 @@ export type ModuleId =
   | "health"
   | "documents"
   | "communication"
+  | "preparedness"
   | "ai"
   | "lists"
   | "export"
@@ -59,6 +61,7 @@ export const MODULES: ModuleDef[] = [
   { id: "health", to: "/helbred", label: "Helbred", Icon: HeartPulse, token: "--c-health" },
   { id: "documents", to: "/dokumenter", label: "Dokumenter", Icon: FileText, token: "--c-documents" },
   { id: "communication", to: "/kommunikation", label: "Kommunikation", Icon: MessagesSquare, token: "--c-communication" },
+  { id: "preparedness", to: "/beredskab", label: "Beredskab", Icon: Siren, token: "--c-preparedness" },
   { id: "ai", to: "/ai", label: "AI-indbakke", Icon: Sparkles, token: "--c-ai" },
   { id: "lists", to: "/lister", label: "Lister", Icon: ListTree, token: "--c-lists" },
   { id: "export", to: "/eksport", label: "Eksport", Icon: FileSpreadsheet, token: "--c-export" },

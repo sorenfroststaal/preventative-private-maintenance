@@ -144,6 +144,8 @@ export async function createDemoArchive(env: Env, root: string): Promise<DemoInf
   // Components (migration 0012): spare parts in stock, a consumable and an accessory.
   await createEntity(ctx, "item", { name: "Kulfilter", parent_item_id: String(items[2]!.id), component_role: "spare_part", part_number: "KF-100", quantity: 2, stock_status: "in_stock", location_id: String(kitchen.id) });
   await createEntity(ctx, "item", { name: "Afspændingsmiddel", parent_item_id: String(items[0]!.id), component_role: "consumable", quantity: 1, stock_status: "in_stock", location_id: String(kitchen.id) });
+  // Beredskab (schemaVersion 35): bottled water that expires.
+  await createEntity(ctx, "item", { name: "Nødvand i dunke", preparedness: "water", quantity: 20, unit: "l", expiry_date: "2027-09-30", location_id: String(kitchen.id) });
   const remote = await createEntity(ctx, "item", { name: "Fjernbetjening", parent_item_id: String(items[3]!.id), component_role: "accessory", location_id: String(living.id) });
   await createEntity(ctx, "defect", { item_id: String(remote.id), title: "Lydstyrkeknappen reagerer ikke", severity: "minor", found_date: "2026-10-12", description: "Syntetisk eksempel" });
   await createEntity(ctx, "defect", { item_id: String(items[3]!.id), title: "Lille ridse i rammen", severity: "cosmetic", status: "accepted", found_date: "2025-12-01", resolved_date: "2025-12-05" });

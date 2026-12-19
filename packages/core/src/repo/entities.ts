@@ -210,6 +210,8 @@ const STOCK_ROLES = new Set(["consumable", "spare_part"]);
 function withConsumable(type: EntityType, parsed: Row, before: Row | null): Row {
   if (type !== "item") return parsed;
   const out = { ...parsed };
+  // A preparedness item (schemaVersion 35) is always a consumable counted in stock.
+  if (out.preparedness) out.consumable = 1;
   if (out.consumable === undefined || out.consumable === null) {
     const roleChanged = out.component_role !== undefined && out.component_role !== (before?.component_role ?? null);
     if (roleChanged && STOCK_ROLES.has(String(out.component_role))) out.consumable = 1;

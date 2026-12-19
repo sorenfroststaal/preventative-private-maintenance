@@ -294,7 +294,7 @@ export async function startMobileServer(o: MobileServerOptions) {
     }
     // Lagerstatus (schemaVersion 31–32): consumables with count and place; adjust, count, check off, "skal købes".
     if (m === "GET" && path === "/api/stock") {
-      return send(res, 200, withoutHidden(hidden, "item", await stockList(archive.db, { all: url.searchParams.get("all") === "1" })));
+      return send(res, 200, withoutHidden(hidden, "item", await stockList(archive.db, { all: url.searchParams.get("all") === "1", preparedness: url.searchParams.get("preparedness") === "1" })));
     }
     const stock = path.match(/^\/api\/stock\/([\w-]+)(?:\/(count|check|status))?$/);
     if (m === "POST" && stock) {

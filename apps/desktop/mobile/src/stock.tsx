@@ -17,6 +17,7 @@ export interface StockRow {
   unit: string | null;
   stock_status: "in_stock" | "used" | "to_buy" | null;
   stock_checked_date: string | null;
+  expiry_date?: string | null;
   room: string | null;
   storage: string | null;
   place: string | null;
@@ -32,10 +33,11 @@ const amountOf = (text: string) => {
 
 export function StockList({ today, onOpen }: { today: string; onOpen(row: StockRow): void }) {
   const qc = useQueryClient();
-  const [all, setAll] = useState(false);
+  const [show, setShow] = useState<"consumables" | "preparedness" | "all">("consumables");
+  const all = show === "all";
   const [room, setRoom] = useState("");
   const [q, setQ] = useState("");
-  const list = useQuery({ queryKey: ["stock", all], queryFn: () => api<StockRow[]>(`/api/stock${all ? "?all=1" : ""}`) });
+  const list = useQuery({ queryKey: ["stock", show], queryFn: () => api<StockRow[]>(`/api/stock${all ? "?all=1" : show === "preparedness" ? "?preparedness=1" : ""}`) });
   const act = useMutation({
     mutationFn: ({ id, path, body }: { id: string; path: string; body: unknown }) => api(`/api/stock/${id}${path}`, { body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["stock"] }),
@@ -47,10 +49,13 @@ export function StockList({ today, onOpen }: { today: string; onOpen(row: StockR
   return (
     <>
       <div className="segmented" role="group" aria-label="Hvad vises">
-        <button type="button" aria-pressed={!all} onClick={() => setAll(false)}>
+        <button type="button" aria-pressed={show === "consumables"} onClick={() => setShow("consumables")}>
           Forbrugsvarer
         </button>
-        <button type="button" aria-pressed={all} onClick={() => setAll(true)}>
+        <button type="button" aria-pressed={show === "preparedness"} onClick={() => setShow("preparedness")}>
+          Beredskab
+        </button>
+        <button type="button" aria-pressed={all} onClick={() => setShow("all")}>
           Alle ting
         </button>
       </div>
@@ -75,7 +80,9 @@ export function StockList({ today, onOpen }: { today: string; onOpen(row: StockR
                   {r.name}
                   {r.stock_status === "to_buy" && <span className="tag warn"> skal købes</span>}
                 </div>
-                <div className="small muted">{[r.storage ?? r.room, r.parent ? `del af ${r.parent}` : null].filter(Boolean).join(" · ")}</div>
+                <div className="small muted">
+                  {[r.storage ?? r.room, r.parent ? `del af ${r.parent}` : null, r.expiry_date ? `holdbar til ${r.expiry_date.split("-").reverse().join(".")}` : null].filter(Boolean).join(" · ")}
+                </div>
               </button>
               <button type="button" className="round" aria-label={`Træk 1 fra ${r.name}`} disabled={act.isPending || r.quantity < 1} onClick={() => act.mutate({ id: r.id, path: "", body: { delta: -1 } })}>
                 <Minus size={18} aria-hidden="true" />

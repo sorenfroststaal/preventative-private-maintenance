@@ -2,6 +2,12 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.27.0 – 19.12.2026
+
+- **Beredskab:** nyt menupunkt, der viser, om husstanden kan klare sig selv i 3 døgn ved strømsvigt, vandsvigt eller storm. PPM regner behovet ud fra husstandens personer (3 liter vand og én døgnration mad pr. person pr. døgn) og viser dækningen for vand, mad, medicin, førstehjælp, hygiejne, varme, lys, batterier og powerbanks, kontanter, FM-radio, jodtabletter (personer under 40) og husdyr. Antallet af døgn kan ændres.
+- **Holdbarhed:** genstande har fået *Beredskab* (kategori) og *Holdbar til*. En beredskabsvare får en påmindelse 30 dage før, den udløber, og udløbne varer tæller ikke med.
+- **Påmindelser:** *Halvårligt eftersyn* og *Oplad powerbanks* (hver 3. måned) slås til på siden Beredskab og bliver til opgaver.
+- **Overblik og Lagerstatus:** Overblik viser, hvad der mangler, og hvad der udløber. Lagerstatus har filtret *Beredskab* og kolonnen *Holdbar til* – også på telefonen.
 ## 0.26.1 – 19.12.2026
 
 - **Extruda-ikoner i installationsprogrammet:** installations- og afinstallationsprogrammet viser Extruda-symbolet i titellinjen, øverst til højre og på velkomst- og slutsiden i stedet for NSIS' standardikoner. Selve app-ikonet er uændret.
