@@ -2,6 +2,10 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.26.1 – 19.12.2026
+
+- **Extruda-ikoner i installationsprogrammet:** installations- og afinstallationsprogrammet viser Extruda-symbolet i titellinjen, øverst til højre og på velkomst- og slutsiden i stedet for NSIS' standardikoner. Selve app-ikonet er uændret.
+
 ## 0.26.0 – 14.12.2026
 
 - **Dagbog:** under *Kommunikation › Dagbog* skriver du indlæg med dato, titel og tekst. Et indlæg kan være privat (kun for dig) eller fælles for alle lokale brugere og kan kobles til personer, ting, sager, policer og andet. Billeder og bilag tilføjes, når indlægget er gemt.
