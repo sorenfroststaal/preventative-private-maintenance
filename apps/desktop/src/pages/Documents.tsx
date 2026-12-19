@@ -7,7 +7,9 @@ import {
   documentLinkSummaries,
   documentNames,
   documentRoles,
+  documentTaxYears,
   exportDocuments,
+  exportTaxYear,
   GDPR_LABEL,
   linkDocument,
   linksOfDocument,
@@ -26,7 +28,7 @@ import { formatBytes, formatDateTime } from "../lib/format";
 import { DocumentFileActions } from "../components/DocumentFileActions";
 import { DocumentPreview } from "../components/DocumentPreview";
 import { RefSelect } from "../components/EntityForm";
-import { includesText, rowProps } from "../components/ui";
+import { includesText, Modal, rowProps } from "../components/ui";
 import { DetailPanel } from "../components/DetailPanel";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { NoMatchRow, TableToolbar } from "../components/TableToolbar";
@@ -93,6 +95,9 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
   const names = useQuery({ queryKey: ["documents", "names"], queryFn: () => documentNames(archive.db) });
   const nameOf = (d: Row): DocumentName | undefined => names.data?.get(String(d.id));
   const navigate = useNavigate();
+  // Tax year: the document's date, else its transaction's, else the import (ønske 19.12.2026).
+  const taxYears = useQuery({ queryKey: ["documents", "tax-years"], queryFn: () => documentTaxYears(archive.db) });
+  const taxYearOf = (d: Row) => taxYears.data?.get(String(d.id)) ?? null;
   const roles = useQuery({
     queryKey: ["documents", "roles"],
     queryFn: () => documentRoles(archive.db),
@@ -117,6 +122,7 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
     { key: "size", label: "Størrelse", type: "number", num: true, text: (d) => formatBytes(Number(d.size_bytes)), value: (d) => Number(d.size_bytes) },
     { key: "source", label: "Kilde", text: (d) => SOURCE_LABEL[String(d.source)] ?? String(d.source) },
     { key: "created", label: "Importeret", type: "date", text: (d) => formatDateTime(String(d.created_at)), value: (d) => String(d.created_at) },
+    { key: "taxyear", label: "Skatteår", type: "number", text: (d) => String(taxYearOf(d) ?? ""), value: (d) => taxYearOf(d), descFirst: true },
     { key: "gdpr", label: "GDPR", text: gdprOf },
     { key: "component", label: "Komponent", text: (d) => componentsOf(d).join(", "), group: (d) => componentsOf(d) },
     {
@@ -152,6 +158,7 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
       <div className="page-header">
         <PageTitle module="documents" />
         <div className="row">
+          <ExportTaxYearButton years={taxYears.data} names={names.data} />
           <ExportDocumentsButton names={names.data} />
           <button className="primary" onClick={choose} disabled={archive.readOnly}>
             Importér filer…
@@ -228,6 +235,7 @@ export function Documents({ onImport }: { onImport(paths: string[]): Promise<voi
                   <td className="num">{formatBytes(Number(d.size_bytes))}</td>
                   <td>{SOURCE_LABEL[String(d.source)] ?? String(d.source)}</td>
                   <td>{formatDateTime(String(d.created_at))}</td>
+                  <td>{taxYearOf(d) ?? "–"}</td>
                   <td>{gdprOf(d) || "–"}</td>
                   <td>{componentsOf(d).join(", ") || "–"}</td>
                   <td>
@@ -446,5 +454,73 @@ function ExportDocumentsButton({ names }: { names: Map<string, DocumentName> | u
     >
       Eksportér dokumenter
     </button>
+  );
+}
+
+/** Dokumenter › Eksportér skatteår (ønske 19.12.2026): one tax year's documents to eksport/skatteaar/<år>/. */
+function ExportTaxYearButton({ years, names }: { years: Map<string, number> | undefined; names: Map<string, DocumentName> | undefined }) {
+  const session = useSession();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const counts = new Map<number, number>();
+  for (const y of years?.values() ?? []) counts.set(y, (counts.get(y) ?? 0) + 1);
+  const list = [...counts.entries()].sort((a, b) => b[0] - a[0]);
+  const [year, setYear] = useState<number | null>(null);
+  const chosen = year ?? list[0]?.[0] ?? null;
+  const sensitive = chosen == null ? 0 : [...(years?.entries() ?? [])].filter(([id, y]) => y === chosen && names?.get(id)?.gdpr === "sensitive").length;
+  return (
+    <>
+      <button disabled={!list.length} onClick={() => setOpen(true)}>
+        Eksportér skatteår…
+      </button>
+      {open && chosen != null && (
+        <Modal title="Eksportér bilag for et skatteår" onClose={() => setOpen(false)}>
+          <label>
+            Skatteår
+            <select value={chosen} onChange={(e) => setYear(Number(e.target.value))}>
+              {list.map(([y, n]) => (
+                <option key={y} value={y}>
+                  {y} ({n} {n === 1 ? "dokument" : "dokumenter"})
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="small muted">
+            Året er dokumentets dato, ellers datoen på den postering, det hører til, ellers importdatoen. Ret datoen på dokumentet, hvis det hører til et andet år. Filerne
+            kopieres med arkivnavne til <code>eksport/skatteaar/{chosen}/</code>, sorteret efter område, fx til revisoren eller selvangivelsen.
+          </p>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={async () => {
+              const includeSensitive =
+                sensitive > 0 &&
+                (await askConfirm({
+                  title: "Kopiér også følsomme dokumenter?",
+                  message: `${sensitive} dokument(er) fra ${chosen} er markeret -F (følsomme oplysninger, fx helbred). Skal de også kopieres?`,
+                  confirmLabel: "Kopiér også dem",
+                  cancelLabel: "Udelad dem",
+                }));
+              setBusy(true);
+              try {
+                const r = await exportTaxYear(session.env, session.archive, chosen, { includeSensitive });
+                const parts = [`${r.written.length} dokument(er) fra ${chosen} er gemt i eksport/skatteaar/${chosen}/`];
+                if (r.skipped.length) parts.push(`${r.skipped.length} fandtes allerede`);
+                if (r.sensitiveLeftOut) parts.push(`${r.sensitiveLeftOut} følsomme blev udeladt`);
+                toast(parts.join(", ") + ".");
+                setOpen(false);
+              } catch (e) {
+                toast(errorText(e), "error");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {busy ? "Kopierer…" : "Eksportér"}
+          </button>
+        </Modal>
+      )}
+    </>
   );
 }

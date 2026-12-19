@@ -280,3 +280,8 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - **Frister:** årsopgørelsen (ca. 15.3.), rettelse af årsopgørelsen (1.5.), restskat uden procenttillæg (1.7.) og forskudsopgørelsen (ca. 15.11.). De kan oprettes som årlige opgaver under modulet `finance` (`system_ref = tax.deadline:<nøgle>`), én gang.
 - Alt hører til modulet `finance`. PPM henter intet fra Skattestyrelsen.
 
+## Målere og afskrivning (schemaVersion 39)
+
+- [schema-0039.sql](schema-0039.sql) tilføjer `meter` (navn, type, enhed, bolig, målernummer, noter), `meter_reading` (dato, tællerstand, `reset`, note) og `item.useful_life_years`.
+- `reset = 1` betyder, at tælleren er startet forfra (ny måler eller nulstilling); forbruget siden forrige aflæsning er så tællerstanden selv. Core afviser en tællerstand under den forrige aflæsning uden `reset`. Målere og aflæsninger arkiveres i stedet for at blive slettet og hører til modulet `home`.
+- `item.useful_life_years` er levetiden i hele år til afskrivning (04, Værdi og garantier). NULL = standard for kategorien, 0 = afskrives ikke.

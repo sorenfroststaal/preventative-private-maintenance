@@ -1062,12 +1062,17 @@ export function loanInterest(l: Row, today: string): LoanInterest {
 export async function interestOverview(db: DbAdapter, opts: { today: string }): Promise<InterestOverview> {
   const loans = (await loanSummary(db)).items.map((l) => loanInterest(l, opts.today));
   const sum = (k: "monthly_now_minor" | "yearly_now_minor" | "paid_minor" | "remaining_minor") => loans.reduce((a, l) => a + (l[k] ?? 0), 0);
-  const pct = await getSetting<number>(db, INTEREST_DEDUCTION_KEY);
   return {
-    deduction_pct: typeof pct === "number" && pct >= 0 && pct <= 100 ? pct : DEFAULT_INTEREST_DEDUCTION_PCT,
+    deduction_pct: await getInterestDeductionPct(db),
     loans,
     totals: { monthly_now_minor: sum("monthly_now_minor"), yearly_now_minor: sum("yearly_now_minor"), paid_minor: sum("paid_minor"), remaining_minor: sum("remaining_minor") },
   };
+}
+
+/** The value of the interest deduction in percent from the settings (default a third). */
+export async function getInterestDeductionPct(db: DbAdapter): Promise<number> {
+  const pct = await getSetting<number>(db, INTEREST_DEDUCTION_KEY);
+  return typeof pct === "number" && pct >= 0 && pct <= 100 ? pct : DEFAULT_INTEREST_DEDUCTION_PCT;
 }
 
 /** An amount after the interest deduction (the deduction is worth `pct` % of the interest). */

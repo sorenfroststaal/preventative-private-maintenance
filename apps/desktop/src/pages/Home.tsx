@@ -4,7 +4,7 @@ import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { Car, Hammer, Lock, Package, PawPrint } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { addMonths, itemHouseholds, itemTransactions, itemPropertyNames, itemsWithReceipt, listEntities, personLinks, petsWithNames, policiesForItem, policiesForPet, privateActive, locationTree, locationPaths, itemCountsPerLocation, getEntity, formatQuantity, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
+import { addMonths, itemValue, localDate, parseDanishAmount, itemHouseholds, itemTransactions, itemPropertyNames, itemsWithReceipt, listEntities, personLinks, petsWithNames, policiesForItem, policiesForPet, privateActive, locationTree, locationPaths, itemCountsPerLocation, getEntity, formatQuantity, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
 import { PersonPicker } from "../components/PersonPicker";
 import { HouseholdPicker } from "../components/HouseholdPicker";
 import { errorText, useSession } from "../app/session";
@@ -36,6 +36,8 @@ import { useHide } from "../app/privacy";
 import { StockStatus, StockTab } from "../components/Stock";
 import { CasesTab } from "../components/Cases";
 import { DiaryList } from "../components/Diary";
+import { ValuationTab } from "../components/Valuation";
+import { MetersTab } from "../components/Meters";
 
 export function Home() {
   const [params, setParams] = useSearchParams();
@@ -52,6 +54,8 @@ export function Home() {
           { id: "property", label: "Boliger og rum", content: () => <Properties /> },
           { id: "parts", label: "Bygningsdele", content: () => <BuildingParts /> },
           { id: "pets", label: "Husdyr", content: () => <Pets /> },
+          { id: "value", label: "Værdi og garantier", content: () => <ValuationTab /> },
+          { id: "meters", label: "Målere", content: () => <MetersTab /> },
           { id: "lending", label: "Udlån", content: () => <LendingTab /> },
           { id: "gifts", label: "Gaver", content: () => <GiftsTab /> },
           { id: "archive", label: "Arkiv", content: () => <ArchiveTab /> },
@@ -372,6 +376,18 @@ function complaintSuggestion(key: string, values: Record<string, string>, set: (
             {y} år
           </button>
         ))}
+      </div>
+    );
+  }
+  if (key === "useful_life_years") {
+    const price = parseDanishAmount(values.purchase_price_minor ?? "");
+    if (price == null) return null;
+    const life = values.useful_life_years?.trim() ? Number(values.useful_life_years) : null;
+    const v = itemValue({ purchase_price_minor: price, purchase_date: values.purchase_date || null, category: values.category || null, useful_life_years: Number.isFinite(life) ? life : null }, localDate(new Date()));
+    if (!v) return null;
+    return (
+      <div className="suggestion small muted" role="status" aria-label="Værdi nu">
+        Værdi nu ca. {formatMoney(v.current_minor)} ({v.life_years === 0 ? "afskrives ikke" : `${v.life_years} års levetid${v.life_source === "item" ? "" : " som standard"}`}).
       </div>
     );
   }

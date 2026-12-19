@@ -327,6 +327,16 @@ export const registry: Record<EntityType, EntityMeta> = {
     },
   }),
   diary_link: link("communication", ["entry_id", "target_type", "target_id"]),
+  // Meters (schemaVersion 39): electricity, water, heat and gas readings belong to Bolig og inventar.
+  meter: plain("home", {
+    createdAt: true,
+    archivable: true,
+    search: {
+      title: (r) => s(r.name),
+      body: async (r, db) => join(r.meter_number, r.unit, await nameOf(db, "property", r.property_id), r.notes),
+    },
+  }),
+  meter_reading: plain("home", { createdAt: true, archivable: true }),
   // Beredskab (schemaVersion 36): the crisis plan.
   preparedness_scenario: plain("home", { createdAt: true, updatedAt: true }),
   preparedness_place: plain("home", { createdAt: true, updatedAt: true, archivable: true }),

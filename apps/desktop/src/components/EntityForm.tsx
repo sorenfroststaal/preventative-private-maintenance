@@ -126,6 +126,7 @@ export const TYPE_SINGULAR: Partial<Record<EntityType, string>> = {
   gift: "gave",
   comm_case: "sag",
   comm_entry: "henvendelse",
+  meter: "måler",
   tax_return: "opgørelse",
   property_valuation: "vurdering",
   investment_account: "depot",
