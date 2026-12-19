@@ -107,6 +107,7 @@ import { TableToolbar } from "../components/TableToolbar";
 import { TransactionLimitPanel } from "../components/TransactionLimitPanel";
 import { Archive } from "lucide-react";
 import { Pensions, Testaments } from "./FinancePension";
+import { Taxes } from "./FinanceTax";
 import { askConfirm } from "../components/Confirm";
 import { BusyIndicator, nextPaint, QueryRow } from "../components/QueryState";
 import { useModuleOn } from "../lib/moduleSwitches";
@@ -130,6 +131,7 @@ export function Finance() {
           { id: "loans", label: "Lån", content: () => <Loans /> },
           { id: "pension", label: "Pension", content: () => <Pensions /> },
           { id: "testament", label: "Testamente", content: () => <Testaments /> },
+          { id: "tax", label: "Skat", content: () => <Taxes /> },
           { id: "accounts", label: "Konti", content: () => <Accounts /> },
         ]}
       />

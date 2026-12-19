@@ -102,6 +102,16 @@ export const zRecurrence = z
   });
 export type Recurrence = z.infer<typeof zRecurrence>;
 
+// ---------- Skat (schemaVersion 38) ----------
+
+export const TAX_DEDUCTION_KINDS = ["commuting", "service", "green", "interest", "union", "unemployment_fund", "charity", "private_pension", "other"] as const;
+export type TaxDeductionKind = (typeof TAX_DEDUCTION_KINDS)[number];
+export const INVESTMENT_KINDS = ["share_savings", "free_funds", "pension", "child_savings", "savings", "other"] as const;
+export const RENTAL_KINDS = ["room", "summerhouse", "property", "parking", "item", "other"] as const;
+/** An amount where empty means 0 (NOT NULL DEFAULT 0 columns filled from a form). */
+const zMoneyOrZero = z.preprocess((v) => (v === null || v === undefined ? 0 : v), zMoney.min(0, { message: "Beløbet kan ikke være negativt" }));
+const zTaxYear = z.number().int({ message: "Året skal være et helt tal" }).min(1900, { message: "Ugyldigt år" }).max(2200, { message: "Ugyldigt år" });
+
 export const COMM_CATEGORIES = ["assessment", "municipality", "job_search", "employment", "school", "ppr", "bank", "complaint", "health", "housing", "insurance", "authority", "other"] as const;
 export const COMM_STATUSES = ["open", "waiting", "closed"] as const;
 export const COMM_DIRECTIONS = ["in", "out", "note"] as const;
@@ -182,6 +192,9 @@ export const fields = {
     municipality: opt(z.string()),
     plot_area_m2: opt(zArea),
     bbr_date: opt(zDate),
+    // Purchase (schemaVersion 38, Skat › Bolig)
+    purchase_date: opt(zDate),
+    purchase_price_minor: opt(zMoney.min(0)),
   },
   property_building: {
     property_id: zId,
@@ -415,6 +428,10 @@ export const fields = {
     odometer_km: opt(z.number().int().min(0)),
     claim_id: opt(zId),
     created_by: opt(zId),
+    // Servicefradrag / grøn istandsættelse (schemaVersion 38)
+    tax_deduction: opt(z.enum(["service", "green"])),
+    labour_minor: opt(zMoney.min(0, { message: "Arbejdslønnen kan ikke være negativ" })),
+    tax_person_id: opt(zId),
   },
   work_order_event: {
     work_order_id: zId,
@@ -457,6 +474,8 @@ export const fields = {
     name: zText,
     parent_id: opt(zId),
     kind: z.enum(["expense", "income", "transfer"]),
+    // Fradragstype (schemaVersion 38)
+    tax_deduction: opt(z.enum(TAX_DEDUCTION_KINDS)),
   },
   import_batch: {
     account_id: zId,
@@ -486,6 +505,8 @@ export const fields = {
     debtor_person_id: opt(zId),
     creditor_contact_id: opt(zId),
     creditor_person_id: opt(zId),
+    // Own deduction type, wins over the category's; "none" = not a deduction (schemaVersion 38)
+    tax_deduction: opt(z.enum([...TAX_DEDUCTION_KINDS, "none"])),
   },
   // Persons on a transaction (schemaVersion 25)
   transaction_person: {
@@ -691,6 +712,10 @@ export const fields = {
       "comm_entry",
       "defect",
       "diary_entry",
+      "tax_return",
+      "property_valuation",
+      "investment_account",
+      "rental",
     ]),
     target_id: zId,
     role: z.enum([
@@ -898,6 +923,81 @@ export const fields = {
     entry_id: zId,
     target_type: z.enum(["person", "item", "building_part", "vehicle", "property", "pet", "comm_case", "policy", "work_order"]),
     target_id: zId,
+  },
+  // Skat (schemaVersion 38)
+  property_valuation: {
+    property_id: zId,
+    valuation_year: zTaxYear,
+    property_value_minor: opt(zMoney.min(0)),
+    land_value_minor: opt(zMoney.min(0)),
+    property_tax_minor: opt(zMoney.min(0)),
+    land_tax_minor: opt(zMoney.min(0)),
+    source: z.enum(["assessment", "preliminary", "own"]).default("assessment"),
+    notes: opt(z.string()),
+  },
+  tax_return: {
+    person_id: zId,
+    tax_year: zTaxYear,
+    kind: z.enum(["preliminary", "final"]),
+    statement_date: opt(zDate),
+    salary_minor: opt(zMoney),
+    other_income_minor: opt(zMoney),
+    interest_income_minor: opt(zMoney),
+    interest_expense_minor: opt(zMoney),
+    deductions_minor: opt(zMoney),
+    share_income_minor: opt(zMoney),
+    taxable_income_minor: opt(zMoney),
+    total_tax_minor: opt(zMoney),
+    paid_tax_minor: opt(zMoney),
+    result_minor: opt(zMoney),
+    notes: opt(z.string()),
+  },
+  investment_account: {
+    name: zText,
+    kind: z.enum(INVESTMENT_KINDS),
+    person_id: opt(zId),
+    provider_contact_id: opt(zId),
+    notes: opt(z.string()),
+  },
+  investment_year: {
+    account_id: zId,
+    tax_year: zTaxYear,
+    value_start_minor: opt(zMoney),
+    value_end_minor: opt(zMoney),
+    deposits_minor: zMoneyOrZero,
+    withdrawals_minor: zMoneyOrZero,
+    dividends_minor: opt(zMoney),
+    realized_gain_minor: opt(zMoney),
+    tax_minor: opt(zMoney),
+    notes: opt(z.string()),
+  },
+  mileage_trip: {
+    trip_date: zDate,
+    vehicle_id: opt(zId),
+    person_id: opt(zId),
+    purpose: z.enum(["commute", "business", "private"]).default("commute"),
+    from_place: opt(z.string()),
+    to_place: opt(z.string()),
+    km: z.number().positive({ message: "Km skal være større end 0" }),
+    days: z.number().int().min(1, { message: "Mindst 1 dag" }).default(1),
+    allowance_minor: opt(zMoney.min(0)),
+    notes: opt(z.string()),
+  },
+  rental: {
+    name: zText,
+    kind: z.enum(RENTAL_KINDS),
+    property_id: opt(zId),
+    item_id: opt(zId),
+    person_id: opt(zId),
+    notes: opt(z.string()),
+  },
+  rental_entry: {
+    rental_id: zId,
+    entry_date: zDate,
+    kind: z.enum(["income", "expense"]),
+    amount_minor: zMoney.min(0, { message: "Skriv beløbet uden minus" }),
+    text: zText,
+    bank_transaction_id: opt(zId),
   },
   tag: { name: zText },
   entity_tag: { tag_id: zId, target_type: zText, target_id: zId },

@@ -29,6 +29,12 @@ export function routeFor(type: string, id: string, date?: string): string {
       return `/okonomi?tab=testament&id=${id}`;
     case "bank_transaction":
       return "/okonomi?tab=tx";
+    case "tax_return":
+      return `/okonomi?tab=tax&sub=returns&id=${id}`;
+    case "investment_account":
+      return "/okonomi?tab=tax&sub=investments";
+    case "rental":
+      return "/okonomi?tab=tax&sub=rental";
     case "recipe":
       return `/madplan?tab=recipes&id=${id}`;
     case "meal_plan_entry":
