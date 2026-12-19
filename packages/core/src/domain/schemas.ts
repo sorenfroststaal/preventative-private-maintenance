@@ -259,7 +259,7 @@ export const fields = {
     unit: opt(z.string()),
     // Checked off in Lagerstatus (schemaVersion 32).
     stock_checked_date: opt(zDate),
-    // Expected life for depreciation (schemaVersion 37): NULL = the category's default, 0 = not depreciated.
+    // Expected life for depreciation (schemaVersion 38): NULL = the category's default, 0 = not depreciated.
     useful_life_years: opt(z.number().int({ message: "Levetiden skal være et helt antal år" }).min(0, { message: "Levetiden kan ikke være negativ" }).max(100, { message: "Levetiden kan højst være 100 år" })),
     // Beredskab (schemaVersion 35).
     preparedness: opt(z.enum(["water", "food", "medicine", "first_aid", "hygiene", "heat", "light", "power", "cash", "radio", "iodine", "pet", "other"])),
@@ -846,12 +846,62 @@ export const fields = {
     contact_id: opt(zId),
     on_child_card: zBool01.default(0),
   },
+  runbook_step: {
+    runbook: z.enum(["death", "illness", "fire"]),
+    step_key: opt(z.string()),
+    phase: z.enum(["hours", "week", "month", "later"]),
+    title: zText,
+    note: opt(z.string()),
+    due_days: opt(zCount),
+    responsible_person_id: opt(zId),
+    hidden: zBool01.default(0),
+    sort_order: zCount.default(0),
+  },
+  runbook_event: {
+    runbook: z.enum(["death", "illness", "fire"]),
+    person_id: opt(zId),
+    event_date: zDate,
+    note: opt(z.string()),
+    closed_date: opt(zDate),
+  },
+  runbook_event_step: {
+    event_id: zId,
+    phase: z.enum(["hours", "week", "month", "later"]),
+    title: zText,
+    note: opt(z.string()),
+    link: opt(z.string()),
+    due_date: opt(zDate),
+    responsible_person_id: opt(zId),
+    done_date: opt(zDate),
+    sort_order: zCount.default(0),
+  },
+  funeral_wish: {
+    person_id: zId,
+    form: opt(z.enum(["burial", "cremation", "undecided"])),
+    ceremony: opt(z.enum(["church", "civil", "none"])),
+    place: opt(z.string()),
+    resting_place: opt(z.string()),
+    music: opt(z.string()),
+    wishes: opt(z.string()),
+    undertaker_contact_id: opt(zId),
+    registered: zBool01.default(0),
+  },
+  death_notify: {
+    person_id: opt(zId),
+    name: zText,
+    relation: opt(z.string()),
+    phone: opt(z.string()),
+    email: opt(z.string()),
+    contact_id: opt(zId),
+    notify_person_id: opt(zId),
+    note: opt(z.string()),
+  },
   diary_link: {
     entry_id: zId,
     target_type: z.enum(["person", "item", "building_part", "vehicle", "property", "pet", "comm_case", "policy", "work_order"]),
     target_id: zId,
   },
-  // Meters and readings (schemaVersion 37).
+  // Meters and readings (schemaVersion 38).
   meter: {
     name: zText,
     kind: z.enum(["electricity", "water", "heat", "gas", "other"]).default("electricity"),

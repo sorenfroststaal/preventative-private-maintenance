@@ -1,4 +1,4 @@
-import { BBR_LISTS, DEFECT_SEVERITIES, DEFECT_STATUSES, PREPAREDNESS_CATEGORIES, PREPAREDNESS_LABELS, SCENARIO_LABELS, SCENARIOS, type EntityType } from "@ppm/core";
+import { BBR_LISTS, DEFECT_SEVERITIES, FUNERAL_CEREMONIES, FUNERAL_FORMS, DEFECT_STATUSES, PREPAREDNESS_CATEGORIES, PREPAREDNESS_LABELS, SCENARIO_LABELS, SCENARIOS, type EntityType } from "@ppm/core";
 import { customLabel } from "./codeListStore";
 
 export type FieldType = "text" | "textarea" | "date" | "money" | "number" | "select" | "ref" | "datetime" | "list" | "private" | "flag";
@@ -86,7 +86,7 @@ export const CONTACT_KINDS: [string, string][] = [
   ["bank", "Bank"],
   ["other", "Andet"],
 ];
-/** Meter kinds (schemaVersion 37); renamed and hidden under Lister › Faste værdier. */
+/** Meter kinds (schemaVersion 38); renamed and hidden under Lister › Faste værdier. */
 export const METER_KIND_OPTIONS: [string, string][] = [
   ["electricity", "El"],
   ["water", "Vand"],
@@ -334,6 +334,28 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     r("building_part_id", "Bygningsdel", "building_part"),
     r("location_id", "Rum eller opbevaring", "location"),
     r("item_id", "Genstand", "item"),
+    ta("note", "Note"),
+  ],
+  // Beredskab: køreplaner (schemaVersion 37).
+  funeral_wish: [
+    { key: "person_id", label: "Person", type: "ref", ref: { type: "person", label: "name" }, hidden: true },
+    s("form", "Begravelse eller bisættelse", Object.entries(FUNERAL_FORMS)),
+    s("ceremony", "Ceremoni", Object.entries(FUNERAL_CEREMONIES)),
+    t("place", "Sted for ceremonien", { help: "Fx sognekirken, et kapel eller hjemme" }),
+    t("resting_place", "Gravsted", { help: "Fx familiegravstedet, urnehave, skovbegravelse eller askespredning over havet" }),
+    ta("music", "Musik og salmer"),
+    r("undertaker_contact_id", "Bedemand", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "other" } } }),
+    ta("wishes", "Øvrige ønsker"),
+    { key: "registered", label: "Ønskerne er også registreret hos myndighederne (borger.dk)", type: "flag" },
+  ],
+  death_notify: [
+    t("name", "Navn", { required: true }),
+    t("relation", "Relation", { help: "Fx søster, ven, arbejdsgiver, foreningen" }),
+    t("phone", "Telefon", { help: "Tom = telefonnummeret fra personen eller virksomheden" }),
+    t("email", "E-mail"),
+    r("notify_person_id", "Person", "person"),
+    r("contact_id", "Virksomhed eller kontakt", "contact"),
+    r("person_id", "Ved dødsfald for", "person", "name", { ref: { type: "person", label: "name", where: { household: "1" } }, help: "Tom = ved dødsfald i husstanden" }),
     ta("note", "Note"),
   ],
   household: [

@@ -1,35 +1,88 @@
--- Preventative Private Maintenance: normativ migration 0037 (schemaVersion 37) – målere og afskrivning.
--- Implementeringer kopierer denne fil uændret til packages/core/migrations/0037_meters_and_depreciation.sql.
--- 1. meter: en måler for el, vand, varme, gas eller andet med enhed (kWh, m³, MWh …), bolig og målernummer.
---    Målere arkiveres i stedet for at blive slettet.
--- 2. meter_reading: en aflæsning (dato og tællerstand). reset = 1 betyder, at tælleren er startet forfra
---    (ny måler eller nulstilling), så forbruget regnes fra 0 i stedet for fra den forrige aflæsning.
---    En forkert aflæsning arkiveres.
--- 3. item.useful_life_years: forventet levetid i hele år til afskrivning af genstanden. NULL = standard for
---    genstandens kategori (spec 04), 0 = afskrives ikke (fx smykker og kunst).
+-- Preventative Private Maintenance: normativ migration 0037 (schemaVersion 37) – beredskab: køreplaner.
+-- Implementeringer kopierer denne fil uændret til packages/core/migrations/0037_runbooks.sql.
+-- 1. runbook_step: husstandens tilpasninger af køreplanerne ved dødsfald ('death'), alvorlig sygdom
+--    ('illness') og efter brand eller vandskade ('fire'). PPM har et forslag med trin i code; en række med
+--    step_key retter eller skjuler et af PPM's trin, en række uden step_key er husstandens eget trin.
+--    phase: de første døgn, første uge, første måned eller senere. due_days: frist i dage efter hændelsen.
+--    responsible_person_id: hvem der gør det.
+-- 2. runbook_event: en køreplan, der er sat i gang, fx et dødsfald: hvem det gælder og hvornår det skete.
+-- 3. runbook_event_step: trinnene kopieres til hændelsen, når den sættes i gang, med frist som dato og
+--    hvornår trinnet er gjort. Senere ændringer af køreplanen ændrer ikke en igangværende hændelse.
+-- 4. funeral_wish: en persons ønsker til begravelse eller bisættelse (én række pr. person).
+-- 5. death_notify: hvem der skal have besked ved en persons død. person_id NULL = ved dødsfald i husstanden.
+-- Ingen af tabellerne opretter automatiske opgaver.
 
-CREATE TABLE meter (
-  id           TEXT PRIMARY KEY,
-  name         TEXT NOT NULL,
-  kind         TEXT NOT NULL DEFAULT 'electricity' CHECK (kind IN ('electricity','water','heat','gas','other')),
-  unit         TEXT NOT NULL DEFAULT 'kWh',
-  property_id  TEXT REFERENCES property(id),
-  meter_number TEXT,
-  notes        TEXT,
-  created_at   TEXT NOT NULL,
-  archived_at  TEXT
+CREATE TABLE runbook_step (
+  id                    TEXT PRIMARY KEY,
+  runbook               TEXT NOT NULL CHECK (runbook IN ('death','illness','fire')),
+  step_key              TEXT,                      -- PPM's trin, som rækken retter; NULL = eget trin
+  phase                 TEXT NOT NULL CHECK (phase IN ('hours','week','month','later')),
+  title                 TEXT NOT NULL,
+  note                  TEXT,
+  due_days              INTEGER CHECK (due_days IS NULL OR due_days >= 0),
+  responsible_person_id TEXT REFERENCES person(id),
+  hidden                INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0,1)),
+  sort_order            INTEGER NOT NULL DEFAULT 0,
+  created_at            TEXT NOT NULL,
+  updated_at            TEXT NOT NULL,
+  archived_at           TEXT,
+  UNIQUE (runbook, step_key)
 );
 
-CREATE TABLE meter_reading (
-  id           TEXT PRIMARY KEY,
-  meter_id     TEXT NOT NULL REFERENCES meter(id),
-  reading_date TEXT NOT NULL CHECK (reading_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
-  value        REAL NOT NULL CHECK (value >= 0),
-  reset        INTEGER NOT NULL DEFAULT 0 CHECK (reset IN (0,1)),
-  note         TEXT,
-  created_at   TEXT NOT NULL,
-  archived_at  TEXT
+CREATE TABLE runbook_event (
+  id          TEXT PRIMARY KEY,
+  runbook     TEXT NOT NULL CHECK (runbook IN ('death','illness','fire')),
+  person_id   TEXT REFERENCES person(id),          -- den afdøde eller den syge
+  event_date  TEXT NOT NULL CHECK (event_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  note        TEXT,
+  closed_date TEXT CHECK (closed_date IS NULL OR closed_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL,
+  archived_at TEXT
 );
-CREATE INDEX idx_meter_reading ON meter_reading(meter_id, reading_date);
 
-ALTER TABLE item ADD COLUMN useful_life_years INTEGER CHECK (useful_life_years IS NULL OR useful_life_years >= 0);
+CREATE TABLE runbook_event_step (
+  id                    TEXT PRIMARY KEY,
+  event_id              TEXT NOT NULL REFERENCES runbook_event(id) ON DELETE CASCADE,
+  phase                 TEXT NOT NULL CHECK (phase IN ('hours','week','month','later')),
+  title                 TEXT NOT NULL,
+  note                  TEXT,
+  link                  TEXT,                      -- hvor i PPM oplysningerne står, fx 'pension'
+  due_date              TEXT CHECK (due_date IS NULL OR due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  responsible_person_id TEXT REFERENCES person(id),
+  done_date             TEXT CHECK (done_date IS NULL OR done_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  sort_order            INTEGER NOT NULL DEFAULT 0,
+  created_at            TEXT NOT NULL,
+  updated_at            TEXT NOT NULL
+);
+CREATE INDEX idx_runbook_event_step_event ON runbook_event_step(event_id);
+
+CREATE TABLE funeral_wish (
+  id                    TEXT PRIMARY KEY,
+  person_id             TEXT NOT NULL UNIQUE REFERENCES person(id),
+  form                  TEXT CHECK (form IS NULL OR form IN ('burial','cremation','undecided')), -- begravelse, bisættelse
+  ceremony              TEXT CHECK (ceremony IS NULL OR ceremony IN ('church','civil','none')),   -- kirkelig, borgerlig, ingen
+  place                 TEXT,                      -- kirke, kapel eller sted for ceremonien
+  resting_place         TEXT,                      -- gravsted, urnehave, askespredning over havet
+  music                 TEXT,
+  wishes                TEXT,                      -- øvrige ønsker: blomster, mindesamvær, tøj
+  undertaker_contact_id TEXT REFERENCES contact(id),
+  registered            INTEGER NOT NULL DEFAULT 0 CHECK (registered IN (0,1)), -- ønskerne er også registreret hos myndighederne
+  created_at            TEXT NOT NULL,
+  updated_at            TEXT NOT NULL
+);
+
+CREATE TABLE death_notify (
+  id               TEXT PRIMARY KEY,
+  person_id        TEXT REFERENCES person(id),     -- hvis død; NULL = ved dødsfald i husstanden
+  name             TEXT NOT NULL,
+  relation         TEXT,
+  phone            TEXT,
+  email            TEXT,
+  contact_id       TEXT REFERENCES contact(id),
+  notify_person_id TEXT REFERENCES person(id),
+  note             TEXT,
+  created_at       TEXT NOT NULL,
+  updated_at       TEXT NOT NULL,
+  archived_at      TEXT
+);

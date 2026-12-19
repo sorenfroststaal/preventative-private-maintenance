@@ -1,7 +1,7 @@
 /**
  * What the household's things are worth now, and their warranties (ønske 19.12.2026).
  *
- * Depreciation is linear over the expected life (schemaVersion 37: `item.useful_life_years`, else the
+ * Depreciation is linear over the expected life (schemaVersion 38: `item.useful_life_years`, else the
  * default for the item's category) down to 0. It is an estimate of the used value, not a valuation, and not
  * the replacement value an insurance company pays.
  */

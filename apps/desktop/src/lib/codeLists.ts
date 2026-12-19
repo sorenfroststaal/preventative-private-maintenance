@@ -80,6 +80,8 @@ export const CODE_LISTS: CodeListDef[] = [
   { key: "comm_entry.channel", label: "Kanaler", module: "communication", options: COMM_CHANNEL_OPTIONS },
   { key: "item.preparedness", label: "Beredskabskategorier", module: "preparedness", options: field("item", "preparedness") },
   { key: "preparedness_place.scenario", label: "Beredskabsscenarier", module: "preparedness", options: field("preparedness_place", "scenario") },
+  { key: "funeral_wish.form", label: "Begravelse eller bisættelse", module: "preparedness", options: field("funeral_wish", "form") },
+  { key: "funeral_wish.ceremony", label: "Ceremoni ved begravelsen", module: "preparedness", options: field("funeral_wish", "ceremony") },
 ];
 
 for (const l of CODE_LISTS) registerCodeList(l.options, l.key);

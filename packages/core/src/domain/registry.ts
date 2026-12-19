@@ -327,7 +327,7 @@ export const registry: Record<EntityType, EntityMeta> = {
     },
   }),
   diary_link: link("communication", ["entry_id", "target_type", "target_id"]),
-  // Meters (schemaVersion 37): electricity, water, heat and gas readings belong to Bolig og inventar.
+  // Meters (schemaVersion 38): electricity, water, heat and gas readings belong to Bolig og inventar.
   meter: plain("home", {
     createdAt: true,
     archivable: true,
@@ -341,6 +341,12 @@ export const registry: Record<EntityType, EntityMeta> = {
   preparedness_scenario: plain("home", { createdAt: true, updatedAt: true }),
   preparedness_place: plain("home", { createdAt: true, updatedAt: true, archivable: true }),
   preparedness_contact: plain("home", { createdAt: true, updatedAt: true, archivable: true }),
+  // Beredskab (schemaVersion 37): runbooks for a death, serious illness and fire, funeral wishes and who to tell.
+  runbook_step: plain("home", { createdAt: true, updatedAt: true, archivable: true }),
+  runbook_event: plain("home", { createdAt: true, updatedAt: true, archivable: true }),
+  runbook_event_step: plain("home", { createdAt: true, updatedAt: true, deletable: true }),
+  funeral_wish: plain("home", { createdAt: true, updatedAt: true }),
+  death_notify: plain("home", { createdAt: true, updatedAt: true, archivable: true }),
   tag: plain("core"),
   entity_tag: link("core", ["tag_id", "target_type", "target_id"]),
 };

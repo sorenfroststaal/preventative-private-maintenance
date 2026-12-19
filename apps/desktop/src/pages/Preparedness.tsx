@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   crisisPlan,
@@ -25,6 +25,7 @@ import { NewButton, PageHeader, StatusBadge, TextIconButton } from "../component
 import { EntityForm, RefSelect } from "../components/EntityForm";
 import { ArchiveButton } from "../components/ArchiveButton";
 import { FileDown } from "lucide-react";
+import { DeathTab, RunbooksTab } from "../components/Runbooks";
 import { formatDate } from "../lib/format";
 
 const INVALIDATE = [["item"], ["preparedness"], ["task"], ["tasks"], ["dashboard"], ["location"]];
@@ -224,6 +225,7 @@ export function Preparedness() {
   const ro = session.archive.readOnly;
   const [adding, setAdding] = useState<PreparednessCategory | null>(null);
   const [busy, setBusy] = useState(false);
+  const [params, setParams] = useSearchParams();
   async function pdf() {
     setBusy(true);
     try {
@@ -249,11 +251,15 @@ export function Preparedness() {
         </NewButton>
       </PageHeader>
       <Tabs
+        active={params.get("tab") ?? "stock"}
+        onChange={(id) => setParams({ tab: id })}
         tabs={[
           { id: "stock", label: "Lager", content: () => <Coverage onAdd={setAdding} /> },
           { id: "plan", label: "Kriseplan", content: () => <PlanTab /> },
           { id: "contacts", label: "Kontakter og steder", content: () => <ContactsTab /> },
           { id: "bag", label: "Beredskabstaske", content: () => <BagTab /> },
+          { id: "runbooks", label: "Køreplaner", content: () => <RunbooksTab /> },
+          { id: "death", label: "Ved dødsfald", content: () => <DeathTab /> },
         ]}
       />
       {adding && (

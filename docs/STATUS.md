@@ -10,11 +10,11 @@ Opdateret: 13.12.2026, version 0.18.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (ska
 | Prisstigninger på faste udgifter vises og kan rettes eller ignoreres | Opfyldt **[T]** | `recurringPriceChanges`, `acceptPriceChange`, `dismissPriceChange`; `economy.test.ts`, `economy.test.tsx` |
 | Lån har en afdragsplan med indfrielsesdato, renter og ekstra afdrag | Opfyldt **[T]** | `loanPlan`, `planBalanceOn` (core `loanPlan.ts`), `LoanPlan.tsx`; `economy.test.ts`, `economy.test.tsx` |
 | Værdi og garantier: værdi nu (afskrivning), garanti og reklamationsret, summer og forsikringsrapport | Opfyldt **[T]** | `itemValue`, `inventoryValuation`, `deadlineStatus` (core `valuation.ts`), `Valuation.tsx`, `item.useful_life_years`; `economy.test.ts`, `economy.test.tsx` |
-| Målere med aflæsninger og forbrug pr. år | Opfyldt **[T]** | migration 0037, `addMeterReading`, `meterConsumption` (core `meters.ts`), `Meters.tsx`; `economy.test.ts`, `economy.test.tsx` |
+| Målere med aflæsninger og forbrug pr. år | Opfyldt **[T]** | migration 0038, `addMeterReading`, `meterConsumption` (core `meters.ts`), `Meters.tsx`; `economy.test.ts`, `economy.test.tsx` |
 | Dokumenter pr. skatteår med eksport af et år | Opfyldt **[T]** | `documentTaxYears`, `exportTaxYear` (core `docnames.ts`), kolonnen *Skatteår* og *Eksportér skatteår…* i `Documents.tsx`; `economy.test.ts` |
 | Årsrapport på skærmen og som PDF | Opfyldt **[T]** | `annualReport`, `annualReportPdf` (core `report/annual.ts`), `AnnualReport.tsx` under Eksport; `economy.test.ts`, `economy.test.tsx` |
 
-- Budget mod faktisk forbrug fandtes allerede (Økonomi › Budget) og indgår nu i årsrapporten. Afvigelser og fortolkninger: AFVIGELSER F86. Migration 0037.
+- Budget mod faktisk forbrug fandtes allerede (Økonomi › Budget) og indgår nu i årsrapporten. Afvigelser og fortolkninger: AFVIGELSER F87. Migration 0038.
 
 ## Vis alle værdier i filtermenuer (ønske 13.12.2026)
 
@@ -813,3 +813,8 @@ Fundet og rettet under E2E: "Udløber snart" viste reklamationsret, der var udl�
 - Tests: `packages/core/test/crisisPlan.test.ts`, `rendered.test.tsx` "Kriseplan: saving a scenario …", `mobile.test.ts` (Lagerstatus/Beredskab), mobil-E2E "Beredskab: plan og numre, også uden forbindelse" og E2E `preparedness.mjs`.
 - Ikke testet på en rigtig iPhone: om iOS beholder service workeren og kopien i lang tid.
 
+## Ønske 19.12.2026: køreplan ved dødsfald (og sygdom og brand)
+
+- Migration 0037. *Beredskab* har fanerne *Køreplaner* (dødsfald, alvorlig sygdom, efter brand eller vandskade med frister, faser, ansvarlig og henvisninger til PPM; kan sættes i gang som tjekliste med datoer) og *Ved dødsfald* (ønsker til begravelsen, hvem skal have besked, og hvad PPM ved om testamente, pension, forsikringer, lån, faste udgifter, boliger, konti og biler). Køreplanen kan laves som PDF (F86).
+- Tests: `packages/core/test/runbooks.test.ts`, `rendered.test.tsx` "Køreplaner: hide a step, start the death runbook …".
+- Ikke på telefonen endnu.
