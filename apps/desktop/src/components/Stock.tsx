@@ -144,11 +144,12 @@ export function StockStatus() {
   const { archive } = session;
   const qc = useQueryClient();
   const hide = useHide();
-  const [all, setAll] = useState(false);
+  const [show, setShow] = useState<"consumables" | "preparedness" | "all">("consumables");
+  const all = show === "all";
   const [q, setQ] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const list = useQuery({ queryKey: ["item", "stock", all], queryFn: async () => hide("item", await stockList(archive.db, { all })) });
+  const list = useQuery({ queryKey: ["item", "stock", show], queryFn: async () => hide("item", await stockList(archive.db, { all, preparedness: show === "preparedness" })) });
   const today = session.env.clock.today();
   const columns: ColumnDef<StockRow>[] = [
     { key: "name", label: "Navn", text: (r) => r.name },
@@ -156,6 +157,7 @@ export function StockStatus() {
     { key: "storage", label: "Opbevaring", text: (r) => r.storage ?? "" },
     { key: "quantity", label: "Antal", type: "number", text: (r) => formatQuantity(r.quantity, r.unit), value: (r) => r.quantity },
     { key: "status", label: "Status", text: (r) => (r.stock_status ? (STATUS_LABEL[r.stock_status] ?? "") : "") },
+    { key: "expiry", label: "Holdbar til", type: "date", text: (r) => (r.expiry_date ? formatDate(r.expiry_date) : ""), value: (r) => r.expiry_date },
     { key: "checked", label: "Tjekket", type: "date", text: (r) => (r.stock_checked_date ? formatDate(r.stock_checked_date) : ""), value: (r) => r.stock_checked_date },
   ];
   const table = useColumnTable(
@@ -181,10 +183,13 @@ export function StockStatus() {
       <div className="row filters">
         <SearchBox value={q} onChange={setQ} placeholder="Søg i lageret" />
         <div className="segmented-control" role="group" aria-label="Hvad vises">
-          <button aria-pressed={!all} onClick={() => setAll(false)}>
+          <button aria-pressed={show === "consumables"} onClick={() => setShow("consumables")}>
             Kun forbrugsvarer
           </button>
-          <button aria-pressed={all} onClick={() => setAll(true)}>
+          <button aria-pressed={show === "preparedness"} onClick={() => setShow("preparedness")}>
+            Beredskab
+          </button>
+          <button aria-pressed={all} onClick={() => setShow("all")}>
             Alle genstande
           </button>
         </div>
@@ -216,6 +221,7 @@ export function StockStatus() {
                   <td>{r.storage ?? <span className="muted">–</span>}</td>
                   <td className="num">{formatQuantity(r.quantity, r.unit)}</td>
                   <td>{r.stock_status ? STATUS_LABEL[r.stock_status] : <span className="muted">–</span>}</td>
+                  <td className={r.expiry_date && r.expiry_date < today ? "error" : undefined}>{r.expiry_date ? formatDate(r.expiry_date) : <span className="muted">–</span>}</td>
                   <td>{r.stock_checked_date ? formatDate(r.stock_checked_date) : <span className="muted">–</span>}</td>
                 </Cells>
                 <td className="stock-actions" onClick={(e) => e.stopPropagation()}>
@@ -253,7 +259,7 @@ export function StockStatus() {
             {list.data && table.rows.length === 0 && (
               <tr>
                 <td colSpan={table.span + 1} className="muted">
-                  {all ? "Ingen genstande passer." : "Ingen forbrugsvarer endnu. Sæt flueben ved Forbrugsvare på en genstand eller komponent."}
+                  {all ? "Ingen genstande passer." : show === "preparedness" ? "Ingen beredskabsvarer endnu. Vælg en kategori under Beredskab på en genstand." : "Ingen forbrugsvarer endnu. Sæt flueben ved Forbrugsvare på en genstand eller komponent."}
                 </td>
               </tr>
             )}

@@ -59,7 +59,7 @@ export async function reportItems(db: DbAdapter, f: ReportFilter): Promise<Repor
   return f.hidden ? withoutHidden(f.hidden, "item", rows) : rows;
 }
 
-const fmtDate = (d: unknown) => {
+export const fmtDate = (d: unknown) => {
   if (!d) return "–";
   const [y, m, day] = String(d).split("-");
   return `${day}.${m}.${y}`;
@@ -74,7 +74,7 @@ const fmtMoney = (minor: unknown) => {
 };
 
 /** Replaces characters the standard (WinAnsi) font cannot encode. */
-function safe(font: PDFFont, text: string): string {
+export function safe(font: PDFFont, text: string): string {
   let out = "";
   for (const ch of text) {
     try {
@@ -87,7 +87,7 @@ function safe(font: PDFFont, text: string): string {
   return out;
 }
 
-class Writer {
+export class Writer {
   page!: PDFPage;
   y = 0;
   readonly margin = 50;

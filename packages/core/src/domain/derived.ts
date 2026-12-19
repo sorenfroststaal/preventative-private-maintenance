@@ -16,6 +16,10 @@ interface Rule {
   module: TaskModule;
   title: (row: Row, ctx: Ctx) => Promise<string>;
   target: (row: Row) => { type: TaskTarget; id: string } | null;
+  /** The rule only applies when this is true (otherwise the task is archived). */
+  when?: (row: Row) => boolean;
+  /** Days before the date the task shows up (default 60). */
+  reminderDays?: number;
 }
 
 async function personName(ctx: Ctx, id: unknown): Promise<string> {
@@ -39,6 +43,17 @@ export const DERIVED_RULES: Rule[] = [
     module: "home",
     title: async (r) => `Garanti udløber: ${r.name}`,
     target: (r) => ({ type: "item", id: String(r.id) }),
+  },
+  {
+    // Beredskab (schemaVersion 35): a preparedness item that expires, 30 days ahead.
+    type: "item",
+    field: "expiry_date",
+    ref: (id) => `item.expiry:${id}`,
+    module: "home",
+    title: async (r) => `Beredskab udløber: ${r.name}`,
+    target: (r) => ({ type: "item", id: String(r.id) }),
+    when: (r) => !!r.preparedness,
+    reminderDays: 30,
   },
   {
     type: "policy",
@@ -85,7 +100,7 @@ export const DERIVED_RULES: Rule[] = [
 /** Creates, updates or archives the system task for one rule and row. */
 export async function syncSystemTask(ctx: Ctx, rule: Rule, row: Row): Promise<void> {
   const ref = rule.ref(String(row.id));
-  const date = (row[rule.field] as string | null) ?? null;
+  const date = rule.when && !rule.when(row) ? null : ((row[rule.field] as string | null) ?? null);
   const archived = Boolean(row.archived_at);
   const existing = (await ctx.db.select<Row>("SELECT * FROM task WHERE system_ref = ?", [ref]))[0];
 
@@ -105,7 +120,7 @@ export async function syncSystemTask(ctx: Ctx, rule: Rule, row: Row): Promise<vo
       target_id: target?.id ?? null,
       source: "system",
       system_ref: ref,
-      reminder_days: 60,
+      reminder_days: rule.reminderDays ?? 60,
     });
     await createEntity(ctx, "task_occurrence", { task_id: String(task.id), due_date: date, status: "open" });
     return;

@@ -1,4 +1,4 @@
-import { BBR_LISTS, DEFECT_SEVERITIES, DEFECT_STATUSES, type EntityType } from "@ppm/core";
+import { BBR_LISTS, DEFECT_SEVERITIES, DEFECT_STATUSES, PREPAREDNESS_CATEGORIES, PREPAREDNESS_LABELS, SCENARIO_LABELS, SCENARIOS, type EntityType } from "@ppm/core";
 import { customLabel } from "./codeListStore";
 
 export type FieldType = "text" | "textarea" | "date" | "money" | "number" | "select" | "ref" | "datetime" | "list" | "private" | "flag";
@@ -44,6 +44,8 @@ const PRIVATE_FIELDS = (what: string): FieldDef[] => [
   },
   { key: "private_until", label: "Privat til og med", type: "date", showIf: "private_user_id", clearWhenHidden: true, help: "Fx 24.12 for en julegave. Fra dagen efter kan alle se den. Tom = indtil du fjerner fluebenet." },
 ];
+
+export const SCENARIO_OPTIONS: [string, string][] = SCENARIOS.map((k) => [k, SCENARIO_LABELS[k]]);
 
 /** Forbrugsvare and its unit (schemaVersion 31). The unit and the count show when the box is checked. */
 const CONSUMABLE_FIELD: FieldDef = {
@@ -278,6 +280,7 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
       ref: { type: "location", label: "name", whereFrom: { property_id: "property_id" } },
       help: "Det rum eller den opbevaring, stedet ligger i. Skal udfyldes for en opbevaring. Tom for et almindeligt rum.",
     }),
+    { key: "grab_bag", label: "Beredskabstaske", type: "flag", showIf: "kind", help: "Husstandens taske, der skal med, hvis I skal forlade hjemmet. Vises under Beredskab." },
   ],
   item: [
     t("name", "Navn", { required: true }),
@@ -299,6 +302,10 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     CONSUMABLE_FIELD,
     UNIT_FIELD,
     n("quantity", "Antal på lager", { showIf: "consumable", help: "Ret op og ned med note under fanen Lager." }),
+    s("preparedness", "Beredskab", PREPAREDNESS_CATEGORIES.map((c) => [c, PREPAREDNESS_LABELS[c]]), {
+      help: "Del af husstandens 3-døgns beredskab. Vand angives i liter, mad i døgnrationer. Bliver automatisk en forbrugsvare.",
+    }),
+    d("expiry_date", "Holdbar til", { help: "Sidste holdbarhedsdag. For beredskabsvarer kommer en påmindelse 30 dage før." }),
     ...PRIVATE_FIELDS("genstanden, dens komponenter, bilag og posteringer"),
   ],
   person: [
@@ -312,6 +319,22 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     t("email", "E-mail"),
     ta("address", "Adresse"),
     ta("notes", "Noter"),
+  ],
+  preparedness_contact: [
+    t("name", "Navn", { required: true }),
+    t("role", "Rolle", { help: "Fx nabo, bedsteforældre, elselskab eller vandværk" }),
+    t("phone", "Telefon", { help: "Tom = telefonnummeret fra personen eller virksomheden" }),
+    r("person_id", "Person", "person"),
+    r("contact_id", "Virksomhed", "contact"),
+    { key: "on_child_card", label: "På kontaktkortet til børn", type: "flag" },
+  ],
+  preparedness_place: [
+    t("label", "Hvad", { required: true, help: "Fx Hovedhane, Sikringer, Stopventil, Gashane, Brandslukker" }),
+    s("scenario", "Scenarie", SCENARIO_OPTIONS, { help: "Tom = gælder alle scenarier" }),
+    r("building_part_id", "Bygningsdel", "building_part"),
+    r("location_id", "Rum eller opbevaring", "location"),
+    r("item_id", "Genstand", "item"),
+    ta("note", "Note"),
   ],
   household: [
     t("name", "Navn", { required: true }),
@@ -462,6 +485,7 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     r("insurer_contact_id", "Selskab (virksomhed)", "contact", "name", { ref: { type: "contact", label: "name", createDefaults: { kind: "insurer" } } }),
     t("insurer_name", "Selskab (tekst)"),
     t("policy_number", "Policenummer"),
+    t("claims_phone", "Skadetelefon", { help: "Kommer med i nødmappen under Beredskab. Tom = selskabets telefonnummer." }),
     m("premium_minor", "Præmie"),
     s("premium_period", "Betales pr.", PERIODS),
     d("start_date", "Start"),
@@ -631,6 +655,8 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
   ],
   category: [t("name", "Navn", { required: true }), s("kind", "Type", [["expense", "Udgift"], ["income", "Indtægt"], ["transfer", "Overførsel"]], { required: true }), r("parent_id", "Underkategori af", "category")],
 };
+
+export const BLOOD_TYPE_OPTIONS: [string, string][] = ["0-", "0+", "A-", "A+", "B-", "B+", "AB-", "AB+"].map((b) => [b, b]);
 
 export function fieldsFor(type: EntityType): FieldDef[] {
   return FIELDS[type] ?? [];

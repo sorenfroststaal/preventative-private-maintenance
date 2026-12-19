@@ -133,6 +133,8 @@ export const fields = {
     phone: opt(z.string()),
     email: opt(z.string()),
     address: opt(z.string()),
+    // Beredskab (schemaVersion 36): part of health, follows health_private_user_id.
+    blood_type: opt(z.enum(["0-", "0+", "A-", "A+", "B-", "B+", "AB-", "AB+"])),
   },
   household: {
     name: zText,
@@ -214,6 +216,8 @@ export const fields = {
     name: zText,
     // Storage type (schemaVersion 30); NULL = a room or area.
     kind: opt(z.string()),
+    // The household's grab-and-go bag (schemaVersion 36).
+    grab_bag: zBool01.default(0),
   },
   item: {
     name: zText,
@@ -257,6 +261,9 @@ export const fields = {
     stock_checked_date: opt(zDate),
     // Expected life for depreciation (schemaVersion 37): NULL = the category's default, 0 = not depreciated.
     useful_life_years: opt(z.number().int({ message: "Levetiden skal være et helt antal år" }).min(0, { message: "Levetiden kan ikke være negativ" }).max(100, { message: "Levetiden kan højst være 100 år" })),
+    // Beredskab (schemaVersion 35).
+    preparedness: opt(z.enum(["water", "food", "medicine", "first_aid", "hygiene", "heat", "light", "power", "cash", "radio", "iodine", "pet", "other"])),
+    expiry_date: opt(zDate),
   },
   item_part: {
     item_id: zId,
@@ -331,6 +338,8 @@ export const fields = {
     source: z.enum(["manual", "work_order", "ai"]).default("manual"),
   },
   policy: {
+    // Skadetelefon (schemaVersion 36).
+    claims_phone: opt(z.string()),
     insurer_contact_id: opt(zId),
     insurer_name: opt(z.string()),
     policy_number: opt(z.string()),
@@ -814,6 +823,28 @@ export const fields = {
     body: opt(z.string()),
     private_user_id: opt(zId),
     author_user_id: opt(zId),
+  },
+  preparedness_scenario: {
+    scenario: z.enum(["utility", "fire", "communication", "weather"]),
+    steps: opt(z.string()),
+    meeting_point: opt(z.string()),
+    responsible_person_id: opt(zId),
+  },
+  preparedness_place: {
+    label: zText,
+    scenario: opt(z.enum(["utility", "fire", "communication", "weather"])),
+    building_part_id: opt(zId),
+    location_id: opt(zId),
+    item_id: opt(zId),
+    note: opt(z.string()),
+  },
+  preparedness_contact: {
+    name: zText,
+    role: opt(z.string()),
+    phone: opt(z.string()),
+    person_id: opt(zId),
+    contact_id: opt(zId),
+    on_child_card: zBool01.default(0),
   },
   diary_link: {
     entry_id: zId,

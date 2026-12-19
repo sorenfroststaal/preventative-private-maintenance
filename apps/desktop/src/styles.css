@@ -28,6 +28,7 @@
   --c-lists: #4f5a1f;
   --c-export: #2e6b2a;
   --c-communication: #0e6e6e;
+  --c-preparedness: #8a4b00;
   --c-on: #ffffff;
   color-scheme: light dark;
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -85,6 +86,7 @@
     --c-lists: #cdd68f;
     --c-export: #9fd69a;
     --c-communication: #7fd6d2;
+    --c-preparedness: #f3c46b;
     --c-on: #111816;
   }
 }
@@ -116,6 +118,7 @@
   --c-lists: #cdd68f;
   --c-export: #9fd69a;
   --c-communication: #7fd6d2;
+  --c-preparedness: #f3c46b;
   --c-on: #111816;
 }
 :root[data-theme="light"] {

@@ -14,7 +14,7 @@ Opdateret: 13.12.2026, version 0.18.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (ska
 | Dokumenter pr. skatteår med eksport af et år | Opfyldt **[T]** | `documentTaxYears`, `exportTaxYear` (core `docnames.ts`), kolonnen *Skatteår* og *Eksportér skatteår…* i `Documents.tsx`; `economy.test.ts` |
 | Årsrapport på skærmen og som PDF | Opfyldt **[T]** | `annualReport`, `annualReportPdf` (core `report/annual.ts`), `AnnualReport.tsx` under Eksport; `economy.test.ts`, `economy.test.tsx` |
 
-- Budget mod faktisk forbrug fandtes allerede (Økonomi › Budget) og indgår nu i årsrapporten. Afvigelser og fortolkninger: AFVIGELSER F84. Migration 0037.
+- Budget mod faktisk forbrug fandtes allerede (Økonomi › Budget) og indgår nu i årsrapporten. Afvigelser og fortolkninger: AFVIGELSER F86. Migration 0037.
 
 ## Vis alle værdier i filtermenuer (ønske 13.12.2026)
 
@@ -800,3 +800,16 @@ Fundet og rettet under E2E: "Udløber snart" viste reklamationsret, der var udl�
 - Listen og trævisningen i Bolig og inventar samt komponentoversigten viser mærket **Reklamationsret** (med datoen som værktøjstip), mens reklamationsretten løber, og intet, når den er udløbet eller ikke er udfyldt. Mærket "Reklamationsret udløbet" er fjernet (F55).
 - Genstandens fristpanel og telefonens visning af en genstand udelader en udløbet reklamationsret. "Garanti udløbet" og garantiens frist vises som før.
 - Tests: `rendered.test.tsx` "complaint period: a running one is shown …" og "complaint period: the item's deadline panel leaves out an expired complaint period".
+
+## Ønske 18.12.2026: beredskab, del 1 (lager, beregning og påmindelser)
+
+- Migration 0035: `item.preparedness` og `item.expiry_date`. Nyt menupunkt *Beredskab* med dækning pr. kategori for husstandens antal døgn (standard 3), udløb og påmindelser (halvårligt eftersyn, oplad powerbanks). Automatisk opgave 30 dage før en beredskabsvare udløber. *Overblik* viser mangler og udløb. *Lagerstatus* har filtret *Beredskab* på pc og telefon (F84).
+- Tests: `packages/core/test/preparedness.test.ts`, `rendered.test.tsx` "Beredskab shows the need …", `mobile.test.ts` (Lagerstatus) og E2E `apps/desktop/e2e/preparedness.mjs`.
+- Del 2 (kriseplan, grab-and-go-taske, kontaktkort, nødmappe som PDF og offline på telefonen) følger i en senere pull request.
+
+## Ønske 18.12.2026: beredskab, del 2 (kriseplan, kontakter, taske og nødmappe)
+
+- Migration 0036. *Beredskab* har fanerne Lager, Kriseplan, Kontakter og steder og Beredskabstaske samt knappen *Lav nødmappe (PDF)*. Blodtype vælges under Helbred, skadetelefon på policen. Telefonen viser Beredskab fra Overblik og har en kopi, når computeren ikke kan nås (F85).
+- Tests: `packages/core/test/crisisPlan.test.ts`, `rendered.test.tsx` "Kriseplan: saving a scenario …", `mobile.test.ts` (Lagerstatus/Beredskab), mobil-E2E "Beredskab: plan og numre, også uden forbindelse" og E2E `preparedness.mjs`.
+- Ikke testet på en rigtig iPhone: om iOS beholder service workeren og kopien i lang tid.
+
