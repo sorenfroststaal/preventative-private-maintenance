@@ -2847,6 +2847,30 @@ describe("phase 2b.9 – rendered components", () => {
     );
   });
 
+  it("Køreplaner: hide a step, start the death runbook and tick off a step; Ved dødsfald adds who to tell (schemaVersion 37)", async () => {
+    renderAt("/beredskab?tab=runbooks");
+    await settle("Beredskab");
+    const row = await screen.findByText("Skift ejer på bilen");
+    fireEvent.click(within(row.closest("tr")!).getByRole("button", { name: "Skjul" }));
+    await waitFor(async () => expect(await archive.db.select("SELECT hidden FROM runbook_step WHERE runbook = 'death' AND step_key = 'vehicle'")).toEqual([{ hidden: 1 }]));
+    fireEvent.click(screen.getByRole("button", { name: "Sæt køreplanen i gang" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sæt i gang" }));
+    const done = await screen.findByLabelText("Gjort: Få en læge til at konstatere dødsfaldet");
+    expect(screen.queryByLabelText("Gjort: Skift ejer på bilen")).toBeNull();
+    fireEvent.click(done);
+    await waitFor(async () =>
+      expect(await archive.db.select("SELECT done_date IS NOT NULL AS done FROM runbook_event_step WHERE title = 'Få en læge til at konstatere dødsfaldet'")).toEqual([{ done: 1 }]),
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Ved dødsfald" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ny på listen/ }));
+    fireEvent.change(await screen.findByLabelText(/^Navn/), { target: { value: "Moster Test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Opret" }));
+    await waitFor(async () => expect(await archive.db.select("SELECT name FROM death_notify")).toEqual([{ name: "Moster Test" }]));
+    expect(await screen.findByText("Moster Test")).toBeTruthy();
+    expect(screen.getByText("Testamente, ægtepagt og fuldmagt")).toBeTruthy();
+  });
+
   it("Start forsikringssag under a policy creates the claim and the case (schemaVersion 33)", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const policy = await createEntity(ctx, "policy", { title: "Sagstest-bilforsikring", kind: "car" });

@@ -41,7 +41,7 @@ export const MODULE_DESCRIPTIONS: Record<ToggleableModule, string> = {
   health: "Besøg, diagnoser, vaccinationer, medicin, allergier og målinger",
   documents: "Alle dokumenter og importkøen",
   communication: "Sager og korrespondance med myndigheder og virksomheder",
-  preparedness: "3-døgns lager, udløbsdatoer og eftersyn ved kriser",
+  preparedness: "3-døgns lager, kriseplan og køreplaner ved dødsfald, sygdom og brand",
   ai: "Forslag fra AI, der venter på godkendelse",
 };
 
