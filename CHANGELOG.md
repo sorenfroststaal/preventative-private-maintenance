@@ -2,6 +2,10 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.31.1 – 30.12.2026
+
+- **Skarpt logo i installationsguiden:** logoet på velkomst- og slutsiden og øverst på de andre sider er tegnet op i højere opløsning og tilpasses skærmens skalering (125 %, 150 %, 200 % …), så kanterne ikke længere er takkede. Det gælder også afinstallationen.
+
 ## 0.31.0 – 19.12.2026
 
 - **Faste udgifter fundet i posteringerne:** *Økonomi › Faste udgifter* foreslår abonnementer og andre udgifter, der kommer igen hver måned, kvartal, halve år eller år, men som ikke er registreret. *Opret* laver den faste udgift og kobler posteringerne til den; *Ikke en fast udgift* skjuler forslaget.

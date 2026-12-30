@@ -1,6 +1,121 @@
 ; NSIS hooks for the Tauri installer (spec 06 "Færdigpakkede forbindelser"):
 ; put the folder with ppm-mcp.exe on the user's PATH (HKCU, the app installs per user)
-; and remove it again on uninstall. No plugins: plain registry and string operations.
+; and remove it again on uninstall. Only the plugins that come with NSIS (System, nsExec).
+
+; Sharp images at any display scaling. NSIS stretches sidebar.bmp and header.bmp (100 % size) to the
+; dialog without smoothing, so the symbol gets jagged edges at 125 %, 150 % and so on. Instead the
+; 4x images (sidebar.png, header.png, drawn from symbol.svg) are scaled with GDI+ to the exact
+; pixel size of the dialog. If anything fails, the BMP that NSIS already loaded is kept.
+; $R0 = PNG, $R1 = BMP to write, $R2 x $R3 = size in pixels, $R4 = background (ARGB)  ->  $R5 = "0" if written.
+!macro PPM_IMAGE_FNS PREFIX
+Function ${PREFIX}PPM_ScaleImage
+  Push $0 ; GDI+ token
+  Push $1 ; source image
+  Push $2 ; scaled bitmap
+  Push $3 ; graphics
+  Push $4 ; startup input
+  StrCpy $R5 "error"
+  StrCpy $1 0
+  StrCpy $2 0
+  StrCpy $3 0
+  System::Call '*(i 1, p 0, i 0, i 0) p .r4'
+  System::Call 'gdiplus::GdiplusStartup(*p .r0, p r4, p 0) i .R5'
+  System::Free $4
+  ${If} $R5 == "0"
+    System::Call 'gdiplus::GdipLoadImageFromFile(w R0, *p .r1) i .R5'
+    ${If} $R5 == "0"
+      ; 0x21808 = PixelFormat24bppRGB
+      System::Call 'gdiplus::GdipCreateBitmapFromScan0(i R2, i R3, i 0, i 0x21808, p 0, *p .r2) i .R5'
+    ${EndIf}
+    ${If} $R5 == "0"
+      System::Call 'gdiplus::GdipGetImageGraphicsContext(p r2, *p .r3) i .R5'
+    ${EndIf}
+    ${If} $R5 == "0"
+      System::Call 'gdiplus::GdipGraphicsClear(p r3, i R4)'
+      System::Call 'gdiplus::GdipSetInterpolationMode(p r3, i 7)' ; high quality bicubic
+      System::Call 'gdiplus::GdipSetPixelOffsetMode(p r3, i 2)' ; high quality
+      System::Call 'gdiplus::GdipDrawImageRectI(p r3, p r1, i 0, i 0, i R2, i R3) i .R5'
+    ${EndIf}
+    ${If} $R5 == "0"
+      ; The GUID is the built-in BMP encoder.
+      System::Call 'gdiplus::GdipSaveImageToFile(p r2, w R1, g "{557CF400-1A04-11D3-9A73-0000F81EF32E}", p 0) i .R5'
+    ${EndIf}
+    ${If} $3 P<> 0
+      System::Call 'gdiplus::GdipDeleteGraphics(p r3)'
+    ${EndIf}
+    ${If} $2 P<> 0
+      System::Call 'gdiplus::GdipDisposeImage(p r2)'
+    ${EndIf}
+    ${If} $1 P<> 0
+      System::Call 'gdiplus::GdipDisposeImage(p r1)'
+    ${EndIf}
+    System::Call 'gdiplus::GdiplusShutdown(p r0)'
+  ${EndIf}
+  Pop $4
+  Pop $3
+  Pop $2
+  Pop $1
+  Pop $0
+FunctionEnd
+
+; Runs at the end of (un).onGUIInit, after MUI has unpacked and loaded the BMPs.
+Function ${PREFIX}PPM_SharpImages
+  Push $0
+  Push $1
+  Push $R0
+  Push $R1
+  Push $R2
+  Push $R3
+  Push $R4
+  Push $R5
+  InitPluginsDir
+
+  ; Header: control 1046 on the main window.
+  GetDlgItem $0 $HWNDPARENT 1046
+  System::Call '*(i 0, i 0, i 0, i 0) p .r1'
+  System::Call 'user32::GetClientRect(p r0, p r1)'
+  System::Call '*$1(i, i, i .R2, i .R3)'
+  System::Free $1
+  File "/oname=$PLUGINSDIR\ppm-header.png" "${__FILEDIR__}\header.png"
+  StrCpy $R0 "$PLUGINSDIR\ppm-header.png"
+  StrCpy $R1 "$PLUGINSDIR\ppm-header.bmp"
+  StrCpy $R4 0xFFFFFFFF
+  Call ${PREFIX}PPM_ScaleImage
+  ${If} $R5 == "0"
+    SetBrandingImage /IMGID=1046 /RESIZETOFIT "$PLUGINSDIR\ppm-header.bmp"
+  ${EndIf}
+
+!if "${PREFIX}" == ""
+  ; Sidebar on the welcome and finish pages: MUI creates it as 109u x 193u when the page opens and
+  ; loads modern-wizard.bmp then, so replacing that file is enough. The uninstaller has no sidebar.
+  System::Call '*(i 0, i 0, i 109, i 193) p .r1'
+  System::Call 'user32::MapDialogRect(p $HWNDPARENT, p r1)'
+  System::Call '*$1(i, i, i .R2, i .R3)'
+  System::Free $1
+  File "/oname=$PLUGINSDIR\ppm-sidebar.png" "${__FILEDIR__}\sidebar.png"
+  StrCpy $R0 "$PLUGINSDIR\ppm-sidebar.png"
+  StrCpy $R1 "$PLUGINSDIR\ppm-sidebar.bmp"
+  StrCpy $R4 0xFFF5F0E8
+  Call PPM_ScaleImage
+  ${If} $R5 == "0"
+    CopyFiles /SILENT "$PLUGINSDIR\ppm-sidebar.bmp" "$PLUGINSDIR\modern-wizard.bmp"
+  ${EndIf}
+!endif
+
+  Pop $R5
+  Pop $R4
+  Pop $R3
+  Pop $R2
+  Pop $R1
+  Pop $R0
+  Pop $1
+  Pop $0
+FunctionEnd
+!macroend
+!insertmacro PPM_IMAGE_FNS ""
+!insertmacro PPM_IMAGE_FNS "un."
+!define MUI_CUSTOMFUNCTION_GUIINIT PPM_SharpImages
+!define MUI_CUSTOMFUNCTION_UNGUIINIT un.PPM_SharpImages
 
 ; $R0 = haystack, $R1 = needle  ->  $R2 = "1" if found, else "0" (case-insensitive).
 !macro PPM_STR_CONTAINS_FN PREFIX
