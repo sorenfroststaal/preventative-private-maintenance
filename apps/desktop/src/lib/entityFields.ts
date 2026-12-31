@@ -295,6 +295,27 @@ export const STOCK_OPTIONS: [string, string][] = [
 ];
 
 /** The form for a component of an item (Komponenter → Tilføj komponent). */
+/** Rating of an item or component (schemaVersion 41): 5 is best, empty = not rated. */
+export const QUALITY_OPTIONS: [string, string][] = [
+  ["5", "5 – Fremragende"],
+  ["4", "4 – God"],
+  ["3", "3 – Middel"],
+  ["2", "2 – Under middel"],
+  ["1", "1 – Dårlig"],
+];
+export const CONDITION_OPTIONS: [string, string][] = [
+  ["5", "5 – Som ny"],
+  ["4", "4 – God stand"],
+  ["3", "3 – Brugt"],
+  ["2", "2 – Slidt"],
+  ["1", "1 – Meget slidt eller defekt"],
+];
+const RATING_FIELDS: FieldDef[] = [
+  s("quality", "Kvalitet (1-5)", QUALITY_OPTIONS),
+  s("condition", "Stand (1-5)", CONDITION_OPTIONS),
+  t("rating_note", "Note til kvalitet og stand"),
+];
+
 export const COMPONENT_FIELDS: FieldDef[] = [
   t("name", "Navn", { required: true }),
   s("component_role", "Rolle", COMPONENT_ROLE_OPTIONS, { required: true }),
@@ -310,6 +331,7 @@ export const COMPONENT_FIELDS: FieldDef[] = [
   d("purchase_date", "Købsdato"),
   m("purchase_price_minor", "Købspris"),
   t("vendor_name", "Forhandler"),
+  ...RATING_FIELDS,
   ta("notes", "Noter"),
 ];
 
@@ -364,6 +386,7 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     d("warranty_until", "Garanti til"),
     d("complaint_until", "Reklamationsret til"),
     n("useful_life_years", "Levetid (år)", { help: "Bruges til at anslå, hvad genstanden er værd nu (afskrivning). Tom = standard for kategorien, fx 10 år for hvidevarer og 5 for elektronik. 0 = afskrives ikke, fx smykker og kunst." }),
+    ...RATING_FIELDS,
     ta("notes", "Noter"),
     r("parent_item_id", "Del af (anden genstand)", "item", "name", { help: "Fx at en hotend hører til 3D-printeren" }),
     s("component_role", "Rolle i den anden genstand", COMPONENT_ROLE_OPTIONS),
@@ -625,6 +648,10 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     s("priority", "Prioritet", [["5", "5 – Obligatorisk"], ["4", "4 – Vigtig"], ["3", "3 – Nyttig"], ["2", "2 – Rart at have"], ["1", "1 – Kan undværes"]], {
       help: "Hvor nødvendig er udgiften? 5 = obligatorisk (fx husleje), 1 = kan undværes (fx en ekstra streamingtjeneste).",
     }),
+    { key: "subscription_type", label: "Abonnementstype", type: "list", list: "subscription_type", help: "Vælg en type for et digitalt abonnement, så står det også under Abonnementer. Tom = almindelig fast udgift. Typerne rettes under Lister." },
+    t("subscription_plan", "Pakke", { showIf: "subscription_type", help: "Fx Familie, Premium eller 200 GB" }),
+    t("subscription_url", "Administreres på", { showIf: "subscription_type", help: "Siden, hvor abonnementet ændres eller opsiges, fx https://…" }),
+    d("trial_until", "Gratis prøveperiode til", { showIf: "subscription_type", help: "Du får en opgave en uge før, så du kan nå at opsige." }),
     ta("notes", "Noter"),
   ],
   loan: [

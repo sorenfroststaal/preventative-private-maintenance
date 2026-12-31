@@ -53,6 +53,7 @@ export * from "./repo/persons";
 export * from "./repo/pension";
 export * from "./repo/loanPlan";
 export * from "./repo/recurringDetect";
+export * from "./repo/subscriptions";
 export * from "./repo/meters";
 export * from "./repo/valuation";
 export * from "./repo/tax";

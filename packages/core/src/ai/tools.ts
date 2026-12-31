@@ -434,6 +434,8 @@ async function financeTool(c: Call, a: { kind: string; year?: number; month?: nu
           person: i.person_name,
           property: i.property_name,
           vehicle: i.vehicle_name,
+          subscription: (i as Row).subscription_type,
+          plan: (i as Row).subscription_plan,
         })),
       }) ?? {}
     );

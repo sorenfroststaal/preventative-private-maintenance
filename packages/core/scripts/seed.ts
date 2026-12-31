@@ -142,7 +142,7 @@ export async function createDemoArchive(env: Env, root: string): Promise<DemoInf
     );
   }
   // Components (migration 0012): spare parts in stock, a consumable and an accessory.
-  await createEntity(ctx, "item", { name: "Kulfilter", parent_item_id: String(items[2]!.id), component_role: "spare_part", part_number: "KF-100", quantity: 2, stock_status: "in_stock", location_id: String(kitchen.id) });
+  await createEntity(ctx, "item", { name: "Kulfilter", parent_item_id: String(items[2]!.id), component_role: "spare_part", part_number: "KF-100", quality: 4, condition: 5, rating_note: "Originaldel", quantity: 2, stock_status: "in_stock", location_id: String(kitchen.id) });
   await createEntity(ctx, "item", { name: "Afspændingsmiddel", parent_item_id: String(items[0]!.id), component_role: "consumable", quantity: 1, stock_status: "in_stock", location_id: String(kitchen.id) });
   // Beredskab (schemaVersion 35): bottled water that expires.
   await createEntity(ctx, "item", { name: "Nødvand i dunke", preparedness: "water", quantity: 20, unit: "l", expiry_date: "2027-09-30", location_id: String(kitchen.id) });
@@ -289,7 +289,7 @@ export async function createDemoArchive(env: Env, root: string): Promise<DemoInf
   for (const [cat, amount] of [["Mad og dagligvarer", 6000], ["Bolig", 9500], ["Transport", 2000], ["Forsikring", 1200], ["Abonnementer", 400]] as const) {
     await createEntity(ctx, "budget_line", { budget_id: String(budget.id), category_id: cats[cat]!, amount_minor: kr(amount) });
   }
-  await createEntity(ctx, "recurring_expense", { name: "Streamingtjeneste", category_id: cats["Abonnementer"], amount_minor: kr(129), period: "month", next_date: "2026-12-18" });
+  await createEntity(ctx, "recurring_expense", { name: "Streamingtjeneste", category_id: cats["Abonnementer"], amount_minor: kr(129), period: "month", subscription_type: "Streaming", subscription_plan: "Familie", next_date: "2026-12-18" });
   await createEntity(ctx, "recurring_expense", { name: "Indboforsikring", category_id: cats["Forsikring"], amount_minor: kr(1890), period: "year", policy_id: String(indbo.id) });
 
   // ---- Health (synthetic, no real medical data)

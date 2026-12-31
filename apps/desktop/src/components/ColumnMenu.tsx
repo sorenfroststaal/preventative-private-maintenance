@@ -514,9 +514,9 @@ export const EMPTY_CELL = (
   </span>
 );
 
-/** A <td> without content (or only "–") gets the grey dash, so empty cells look the same everywhere. */
+/** A <td> without content (or only "–") gets the grey dash, so empty cells look the same everywhere. data-blank keeps it blank. */
 export function emptyCell(node: ReactNode): ReactNode {
-  if (!isValidElement<{ children?: ReactNode }>(node) || node.type !== "td") return node;
+  if (!isValidElement<{ children?: ReactNode; "data-blank"?: boolean }>(node) || node.type !== "td" || node.props["data-blank"]) return node;
   return isEmptyContent(node.props.children) ? cloneElement(node, undefined, EMPTY_CELL) : node;
 }
 

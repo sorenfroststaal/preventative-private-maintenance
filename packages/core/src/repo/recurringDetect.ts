@@ -116,7 +116,7 @@ function seriesPeriod(txs: TxRow[]): RecurringPeriod | null {
 const norm = (v: unknown) => recurringKey(String(v ?? ""));
 
 /** True when a fixed expense's name and a transaction key name the same thing ("Netflix" ~ "netflix com"). */
-function nameMatches(recName: string, key: string): boolean {
+export function nameMatches(recName: string, key: string): boolean {
   const n = norm(recName);
   if (n.length < 3) return false;
   return key === n || key.startsWith(`${n} `) || n.startsWith(`${key} `) || key.split(" ").includes(n);
@@ -167,7 +167,7 @@ export async function detectRecurringCandidates(db: DbAdapter, opts: { today: st
 }
 
 /** Registers a suggestion as a fixed expense and links its transactions to it. */
-export async function createRecurringFromCandidate(ctx: Ctx, c: RecurringCandidate, overrides: { name?: string } = {}): Promise<Row> {
+export async function createRecurringFromCandidate(ctx: Ctx, c: RecurringCandidate, overrides: { name?: string; subscription_type?: string | null } = {}): Promise<Row> {
   return ctx.db.transaction(async (tx) => {
     const t = withDb(ctx, tx);
     const row = await createEntity(t, "recurring_expense", {
@@ -177,6 +177,7 @@ export async function createRecurringFromCandidate(ctx: Ctx, c: RecurringCandida
       next_date: c.next_date,
       category_id: c.category_id,
       amount_variable: c.amount_variable ? 1 : 0,
+      subscription_type: overrides.subscription_type ?? null,
     });
     for (const id of c.transaction_ids) {
       await createEntity(t, "transaction_link", { transaction_id: id, target_type: "recurring_expense", target_id: String(row.id) });

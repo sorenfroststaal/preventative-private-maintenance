@@ -63,6 +63,8 @@ export function fromFormValues(fields: FieldDef[], values: Values): { data: Reco
     }
     const raw = values[f.key]!.trim();
     if (raw === "") {
+      // An untouched checkbox is left to core's default: most flags are NOT NULL, and null was refused.
+      if (f.type === "flag") continue;
       data[f.key] = null;
       continue;
     }

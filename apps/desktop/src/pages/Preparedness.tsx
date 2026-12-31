@@ -409,7 +409,7 @@ function ContactsTab() {
             <td>{c.phone ?? <span className="muted">–</span>}</td>
             <td>{c.on_child_card ? "Ja" : "Nej"}</td>
             <td className="row">
-              <button type="button" className="secondary" disabled={ro} onClick={() => setEditing({ type: "preparedness_contact", row: { ...c, on_child_card: c.on_child_card ? 1 : 0 } })}>
+              <button type="button" className="secondary" disabled={ro} onClick={() => setEditing({ type: "preparedness_contact", row: { ...c, phone: c.own_phone, on_child_card: c.on_child_card ? 1 : 0 } })}>
                 Ret
               </button>
               <ArchiveButton type="preparedness_contact" id={c.id!} label={c.name} />

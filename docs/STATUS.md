@@ -2,6 +2,18 @@
 
 Opdateret: 13.12.2026, version 0.18.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
+## Abonnementer, kvalitet og stand (ønske 31.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Overblik over digitale abonnementer med pris pr. måned, år og type | Opfyldt **[T]** | migration 0041, `subscriptionOverview` (core `subscriptions.ts`), `Subscriptions.tsx`; `subscriptions.test.ts`, `subscriptions.test.tsx` |
+| Posteringer kobles til et abonnement eller en fast udgift | Opfyldt **[T]** | `paymentCandidates`, `linkPayments`, `unlinkPayment`, `RecurringPanel.tsx`; samme tests |
+| Budgettet vises pr. kategori og kan dække abonnementerne | Opfyldt **[T]** | `budgetForSubscriptions`; samme tests |
+| Kvalitet og stand 1–5 med note på komponenter, også som kolonner, tomme uden værdi | Opfyldt **[T]** | `item.quality`, `item.condition`, `item.rating_note`, `Home.tsx`, `Components.tsx`; samme tests |
+| Kontakter i kriseplanen kan gemmes uden flueben og beholder koblingen, når de rettes | Opfyldt **[T]** | `fromFormValues` i `EntityForm.tsx`, `crisisPlan`; samme tests |
+
+- Afvigelser og fortolkninger: AFVIGELSER F90.
+
 ## Økonomi og hjem: faste udgifter, lån, værdi, målere, skatteår og årsrapport (ønske 19.12.2026)
 
 | Krav | Status | Bevis |

@@ -2,6 +2,15 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.33.0 – 31.12.2026
+
+- **Abonnementer:** ny fane *Økonomi › Abonnementer* til streaming, musik, lydbøger, cloud, backup, software og andre digitale abonnementer. Øverst står prisen pr. måned og år, og hvad hver type koster; klik på en type for kun at se den. Et abonnement har pakke, personer, betalingsmåde, binding, gratis prøveperiode og siden, hvor det opsiges. Typerne kan rettes under *Lister*.
+- **Koblet til posteringer:** PPM foreslår abonnementer ud fra dine posteringer og faste udgifter. Under fanen *Posteringer* på abonnementet kobler du betalingerne, også dem med en anden tekst på kontoudtoget, og ser, hvad det har kostet. Fanen findes også på almindelige faste udgifter. Prisstigninger vises øverst.
+- **Koblet til budgettet:** for hver kategori med abonnementer vises budgettet, det brugte og de faste udgifter. *Læg i budgettet* eller *Hæv budgettet* retter beløbet pr. måned.
+- **Ét beløb, ét sted:** et abonnement er en fast udgift med en type, så det tæller kun med én gang. En gratis prøveperiode giver en opgave en uge før, den slutter.
+- **Kvalitet og stand:** komponenter og genstande kan vurderes fra 1 til 5 for kvalitet og stand med en note. *Genstande* har fået kolonnerne *Kvalitet*, *Stand* og *Note til kvalitet og stand*; de er helt tomme, når der ikke er udfyldt noget. Slå *Vis også komponenter* til for at se komponenterne i listen. Vurderingen står også under fanen *Komponenter*.
+- **Rettet:** en ny kontakt under *Beredskab › Kontakter og steder* kan gemmes uden at sætte flueben ved *På kontaktkortet til børn*. Når du retter en kontakt, mister den ikke længere koblingen til personen eller virksomheden.
+
 ## 0.32.0 – 31.12.2026
 
 - **Events:** nyt menupunkt til det, I skal til og har været til. *Kommende*, *Har været* og *Alle* viser invitationer (bryllup, konfirmation, begravelse …) og billetter (koncert, teater, kamp …) med dato, klokkeslæt, sted og hvem der skal med. Eventtyperne kan rettes under *Lister*.
