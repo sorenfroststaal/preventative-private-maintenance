@@ -103,6 +103,10 @@ export interface CrisisContact {
   role: string | null;
   phone: string | null;
   on_child_card: boolean;
+  /** The contact's own number (null when `phone` comes from the person or company), and what it is linked to. */
+  own_phone?: string | null;
+  person_id?: string | null;
+  contact_id?: string | null;
 }
 
 export interface HealthCard {
@@ -193,11 +197,15 @@ export async function crisisPlan(db: DbAdapter, opts: { userId: string; today: s
   });
   const contacts = (
     await db.select<Row>(
-      `SELECT c.id, c.name, c.role, COALESCE(c.phone, p.phone, k.phone) AS phone, c.on_child_card
+      `SELECT c.id, c.name, c.role, COALESCE(c.phone, p.phone, k.phone) AS phone, c.phone AS own_phone, c.person_id, c.contact_id, c.on_child_card
          FROM preparedness_contact c LEFT JOIN person p ON p.id = c.person_id LEFT JOIN contact k ON k.id = c.contact_id
         WHERE c.archived_at IS NULL ORDER BY c.name`,
     )
-  ).map((r) => ({ id: String(r.id), name: String(r.name), role: (r.role as string | null) ?? null, phone: (r.phone as string | null) ?? null, on_child_card: r.on_child_card === 1 }));
+  ).map((r) => ({ id: String(r.id), name: String(r.name), role: (r.role as string | null) ?? null, phone: (r.phone as string | null) ?? null, on_child_card: r.on_child_card === 1,
+    own_phone: (r.own_phone as string | null) ?? null,
+    person_id: (r.person_id as string | null) ?? null,
+    contact_id: (r.contact_id as string | null) ?? null,
+  }));
   const persons = await db.select<Row>("SELECT * FROM person WHERE household = 1 AND archived_at IS NULL ORDER BY birth_date IS NULL, birth_date, birth_year, name");
   const householdContacts: CrisisContact[] = persons
     .filter((p) => p.phone && (yearsOld(p.birth_date, p.birth_year, opts.today) ?? 99) >= 18)

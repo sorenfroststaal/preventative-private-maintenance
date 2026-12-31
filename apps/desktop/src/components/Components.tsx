@@ -43,7 +43,7 @@ import { useRecordIcons } from "./RecordIcon";
 import { RowThumb, useThumbnails } from "./RowThumb";
 import { COMPONENT_FIELDS } from "../lib/entityFields";
 import { formatDate, formatMoney } from "../lib/format";
-import { COMPONENT_ROLE_OPTIONS, optionLabel, STOCK_OPTIONS, WO_STATUS } from "../lib/entityFields";
+import { COMPONENT_ROLE_OPTIONS, CONDITION_OPTIONS, optionLabel, QUALITY_OPTIONS, STOCK_OPTIONS, WO_STATUS } from "../lib/entityFields";
 import { codeOptions } from "../lib/codeListStore";
 import { CHOOSE_LABEL, NONE_LABEL } from "../lib/choices";
 import { SelectionBar } from "./Selection";
@@ -181,6 +181,16 @@ function StockInfo({ c }: { c: Row }) {
   );
 }
 
+/** Quality and condition with their note on a component's line; nothing when not filled in (schemaVersion 41). */
+function Rating({ c }: { c: Row }) {
+  const parts = [
+    c.quality ? `Kvalitet: ${optionLabel(QUALITY_OPTIONS, c.quality)}` : null,
+    c.condition ? `Stand: ${optionLabel(CONDITION_OPTIONS, c.condition)}` : null,
+    c.rating_note ? String(c.rating_note) : null,
+  ].filter(Boolean);
+  return parts.length ? <span className="small component-rating">{parts.join(" · ")}</span> : null;
+}
+
 /** "Del af 3D-printer › Hotend" above an item's detail, with links. */
 export function ComponentPath({ itemId }: { itemId: string }) {
   const { archive } = useSession();
@@ -300,6 +310,7 @@ export function ComponentsTab({ item }: { item: Row }) {
                         <span className="small muted">{String(c.used_work_order_title)}</span>
                       )}
                     </span>
+                    <Rating c={c} />
                   </li>
                 ))}
               </ul>

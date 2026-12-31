@@ -295,3 +295,14 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - **Status** gemmes ikke, men regnes ud (`eventStatus`): aflyst, meldt afbud, overstået (invitation uden ja), har været til, svarfrist overskredet, mangler svar, måske, deltager eller kommende. Eventets sidste dag tæller som kommende.
 - **Privat:** `private_user_id` virker som på en sag (20), men skjuler også de dokumenter, der er koblet til eventet, for andre brugere (`hiddenFor`). Private events kommer ikke i det fælles søgeindeks.
 - Events er modulet `events`, som aldrig deles med AI. Et dokument, der kun er koblet til et event, er heller ikke synligt for AI.
+
+## Abonnementer (schemaVersion 41)
+
+- [schema-0041.sql](schema-0041.sql) tilføjer `subscription_type`, `subscription_plan`, `subscription_url` og `trial_until` på `recurring_expense`. Et digitalt abonnement er en fast udgift med `subscription_type`, en værdi fra værdilisten `subscription_type` (Streaming, Musik, Lydbøger og e-bøger, Cloud-lager, Backup …). Der er ingen egen tabel, så beløbet tælles kun med én gang i faste udgifter og budget.
+- Betalingerne er `transaction_link` med `target_type = 'recurring_expense'`. Core afviser at koble en postering, der allerede betaler en fast udgift eller et lån.
+- `trial_until` på et abonnement giver den automatiske opgave "Prøveperiode slutter: <navn>" (`recurring_expense.trial:<id>`) med påmindelse 7 dage før.
+
+## Kvalitet og stand (schemaVersion 41)
+
+- `item.quality` og `item.condition` er en vurdering 1–5 (5 er bedst) af en genstand eller komponent. `item.rating_note` er én fælles note til begge. Alle er valgfri; NULL betyder ikke vurderet og vises som en helt tom celle, uden streg.
+- Deles en reservedel ved brug, følger vurderingen med til den brugte del.

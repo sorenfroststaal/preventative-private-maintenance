@@ -1995,6 +1995,12 @@ fieldset.yesno legend {
 .component-path {
   margin: -0.25rem 0 0.5rem;
 }
+.component-rating {
+  grid-column: 1 / -1;
+}
+.subscriptions-table td.num {
+  white-space: nowrap;
+}
 .component-group h3 {
   margin: 0.9rem 0 0.2rem;
 }

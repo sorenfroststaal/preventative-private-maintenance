@@ -31,6 +31,7 @@ Med den indbyggede MCP-server kan Claude (Desktop eller Code), Codex/ChatGPT des
 | Forsikring | Policer, præmier, fornyelse, selvrisiko, dækning (boliger, genstande, biler, personer og husdyr) og skadesager. *Start forsikringssag* opretter skadesagen og en sag under Kommunikation |
 | Kommunikation og dagbog | Sager med kommune, skole, forsikring, butik, læge og andre instanser med kontakter, frister og log. Sager kobles til det, de handler om, og vises dér. Dagbog med private eller fælles indlæg, billeder og koblinger til personer, ting og sager |
 | Helbred | Lægebesøg, screeninger, vaccinationer, medicin, allergier og målinger pr. familiemedlem |
+| Abonnementer | Streaming, lydbøger, cloud, backup og andre digitale abonnementer med pris pr. måned og år, koblet til posteringer og budget |
 | Events | Invitationer (bryllup, konfirmation, begravelse …) med svar og svarfrist, billetter til koncerter, kampe og andet, og hvad I har været til |
 | Personer og husstande | Interne og eksterne husstande, personer uden for husstanden (låner, gaver) |
 | Kalender og tidslinje | Frister, opgaver, udlån og gaver i kalender og tidslinje |
