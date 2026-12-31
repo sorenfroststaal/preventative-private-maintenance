@@ -157,7 +157,7 @@ export async function consumeComponent(ctx: Ctx, itemId: string, opts: { quantit
     if (qty === have) return updateEntity(c, "item", itemId, used as never);
     await updateEntity(c, "item", itemId, { quantity: have - qty } as never);
     const copy = Object.fromEntries(
-      ["name", "category", "location_id", "brand", "model", "serial_number", "part_number", "vendor_name", "vendor_contact_id", "parent_item_id", "component_role", "notes"].map((k) => [k, item[k] ?? null]),
+      ["name", "category", "location_id", "brand", "model", "serial_number", "part_number", "vendor_name", "vendor_contact_id", "parent_item_id", "component_role", "notes", "quality", "condition", "rating_note"].map((k) => [k, item[k] ?? null]),
     );
     return createEntity(c, "item", { ...copy, quantity: qty, ...used } as never);
   });

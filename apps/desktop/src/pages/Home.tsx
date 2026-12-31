@@ -13,7 +13,7 @@ import { DocumentsTab, HistoryTab, TasksTab } from "../components/DetailTabs";
 import { Empty, includesText, Modal, rowProps, SearchBox, Tabs } from "../components/ui";
 import { Cells, useColumnTable, type ColumnDef } from "../components/ColumnMenu";
 import { formatDate, formatMoney } from "../lib/format";
-import { COMPONENT_FIELDS, fieldsFor } from "../lib/entityFields";
+import { COMPONENT_FIELDS, CONDITION_OPTIONS, fieldsFor, optionLabel, QUALITY_OPTIONS } from "../lib/entityFields";
 import { annualAmount } from "@ppm/core";
 import { useToast } from "../layout/Shell";
 import { ArchiveButton } from "../components/ArchiveButton";
@@ -139,6 +139,10 @@ function Items() {
     { key: "purchased", label: "Købt", type: "date", text: (i) => formatDate(i.purchase_date as string), value: (i) => (i.purchase_date as string) ?? null },
     { key: "price", label: "Pris", type: "number", text: (i) => formatMoney(i.purchase_price_minor as number), value: (i) => (i.purchase_price_minor as number) ?? null },
     { key: "receipt", label: "Kvittering", text: (i) => (isCar(i) ? "" : hasReceipt.has(String(i.id)) ? "Ja" : "Nej") },
+    // Rating (schemaVersion 41): a cell is empty when it is not filled in.
+    { key: "quality", label: "Kvalitet", type: "number", text: (i) => (i.quality ? optionLabel(QUALITY_OPTIONS, i.quality) : ""), value: (i) => (i.quality as number) ?? null },
+    { key: "condition", label: "Stand", type: "number", text: (i) => (i.condition ? optionLabel(CONDITION_OPTIONS, i.condition) : ""), value: (i) => (i.condition as number) ?? null },
+    { key: "rating_note", label: "Note til kvalitet og stand", text: (i) => String(i.rating_note ?? "") },
   ];
   const cars: Row[] = showVehicles
     ? (vehicles.data ?? []).filter((v) => includesText(v, ["name", "registration", "make", "model", "notes"], q)).map((v) => ({ ...v, [VEHICLE_ROW]: true }))
@@ -236,6 +240,9 @@ function Items() {
                     <td>{formatDate(i.purchase_date as string)}</td>
                     <td>{formatMoney(i.purchase_price_minor as number)}</td>
                     <td />
+                    <td data-blank />
+                    <td data-blank />
+                    <td data-blank />
                   </Cells>
                 </tr>
               ) : (
@@ -284,6 +291,9 @@ function Items() {
                   <td>{formatDate(i.purchase_date as string)}</td>
                   <td>{formatMoney(i.purchase_price_minor as number)}</td>
                   <td>{hasReceipt.has(String(i.id)) ? "Ja" : <span className="muted">Nej</span>}</td>
+                  <td data-blank>{i.quality ? optionLabel(QUALITY_OPTIONS, i.quality) : ""}</td>
+                  <td data-blank>{i.condition ? optionLabel(CONDITION_OPTIONS, i.condition) : ""}</td>
+                  <td data-blank>{String(i.rating_note ?? "")}</td>
                 </Cells>
               </tr>
               ),

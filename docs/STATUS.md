@@ -24,6 +24,18 @@ Opdateret: 13.12.2026, version 0.18.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (ska
 
 - Ingen migration. Fortolkninger: AFVIGELSER F91.
 
+## Abonnementer, kvalitet og stand (ønske 31.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Overblik over digitale abonnementer med pris pr. måned, år og type | Opfyldt **[T]** | migration 0041, `subscriptionOverview` (core `subscriptions.ts`), `Subscriptions.tsx`; `subscriptions.test.ts`, `subscriptions.test.tsx` |
+| Posteringer kobles til et abonnement eller en fast udgift | Opfyldt **[T]** | `paymentCandidates`, `linkPayments`, `unlinkPayment`, `RecurringPanel.tsx`; samme tests |
+| Budgettet vises pr. kategori og kan dække abonnementerne | Opfyldt **[T]** | `budgetForSubscriptions`; samme tests |
+| Kvalitet og stand 1–5 med note på komponenter, også som kolonner, tomme uden værdi | Opfyldt **[T]** | `item.quality`, `item.condition`, `item.rating_note`, `Home.tsx`, `Components.tsx`; samme tests |
+| Kontakter i kriseplanen kan gemmes uden flueben og beholder koblingen, når de rettes | Opfyldt **[T]** | `fromFormValues` i `EntityForm.tsx`, `crisisPlan`; samme tests |
+
+- Afvigelser og fortolkninger: AFVIGELSER F90.
+
 ## Økonomi og hjem: faste udgifter, lån, værdi, målere, skatteår og årsrapport (ønske 19.12.2026)
 
 | Krav | Status | Bevis |

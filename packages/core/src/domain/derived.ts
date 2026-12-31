@@ -72,6 +72,17 @@ export const DERIVED_RULES: Rule[] = [
     target: () => null,
   },
   {
+    // Digital subscriptions (schemaVersion 41): the free trial ends, a week ahead.
+    type: "recurring_expense",
+    field: "trial_until",
+    ref: (id) => `recurring_expense.trial:${id}`,
+    module: "finance",
+    title: async (r) => `Prøveperiode slutter: ${r.name}`,
+    target: () => null,
+    when: (r) => !!r.subscription_type,
+    reminderDays: 7,
+  },
+  {
     type: "health_screening",
     field: "next_due_date",
     ref: (id) => `health_screening.next:${id}`,

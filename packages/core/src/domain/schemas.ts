@@ -26,6 +26,7 @@ export const zCvr = z.preprocess(
   z.string().regex(/^\d{8}$/, { message: "CVR-nummeret skal være 8 cifre" }).nullish(),
 );
 const zBool01 = z.union([z.literal(0), z.literal(1)]);
+const zRating = z.number().int({ message: "Vælg et helt tal fra 1 til 5" }).min(1, { message: "Vælg et tal fra 1 til 5" }).max(5, { message: "Vælg et tal fra 1 til 5" });
 const zArea = z.number().int({ message: "Arealet skal være et helt antal m²" }).min(0, { message: "Arealet kan ikke være negativt" });
 const zCount = z.number().int({ message: "Skal være et helt tal" }).min(0, { message: "Kan ikke være negativt" });
 const zYear = z.number().int({ message: "Årstallet skal være et helt tal" }).min(1000, { message: "Ugyldigt årstal" }).max(2200, { message: "Ugyldigt årstal" });
@@ -278,6 +279,10 @@ export const fields = {
     // Beredskab (schemaVersion 35).
     preparedness: opt(z.enum(["water", "food", "medicine", "first_aid", "hygiene", "heat", "light", "power", "cash", "radio", "iodine", "pet", "other"])),
     expiry_date: opt(zDate),
+    // Rating 1–5 (5 is best) of quality and condition, with one note for both (schemaVersion 41).
+    quality: opt(zRating),
+    condition: opt(zRating),
+    rating_note: opt(z.string()),
   },
   item_part: {
     item_id: zId,
@@ -556,6 +561,11 @@ export const fields = {
     notes: opt(z.string()),
     // Payment channel (schemaVersion 14)
     payment_channel_id: opt(zId),
+    // Digital subscription (schemaVersion 41): subscription_type NULL = an ordinary fixed expense.
+    subscription_type: opt(z.string()),
+    subscription_plan: opt(z.string()),
+    subscription_url: opt(z.string()),
+    trial_until: opt(zDate),
   },
   loan: {
     name: zText,

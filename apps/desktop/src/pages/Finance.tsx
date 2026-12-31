@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDebounced, useOpenOnFirstUse, useProgressiveCount } from "../lib/lazyRender";
-import { PersonPicker } from "../components/PersonPicker";
 import { Link, useSearchParams } from "react-router-dom";
 import { DocumentsTab } from "../components/DetailTabs";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,7 +24,6 @@ import {
   type TransactionParties,
   type TransactionColumnValues,
   personLinks,
-  setPersonLinks,
   BANK_PRESETS,
   detectBankPreset,
   resolvePreset,
@@ -108,6 +106,8 @@ import { TransactionLimitPanel } from "../components/TransactionLimitPanel";
 import { Archive } from "lucide-react";
 import { Pensions, Testaments } from "./FinancePension";
 import { RecurringFinds } from "../components/RecurringFinds";
+import { RecurringDialog, RecurringPanel } from "../components/RecurringPanel";
+import { Subscriptions } from "../components/Subscriptions";
 import { LoanPlanTab } from "../components/LoanPlan";
 import { Taxes } from "./FinanceTax";
 import { askConfirm } from "../components/Confirm";
@@ -130,6 +130,7 @@ export function Finance() {
           { id: "import", label: "Importér kontoudtog", content: () => <ImportWizard /> },
           { id: "budget", label: "Budget", content: () => <Budget /> },
           { id: "recurring", label: "Faste udgifter", content: () => <Recurring /> },
+          { id: "subscriptions", label: "Abonnementer", content: () => <Subscriptions /> },
           { id: "loans", label: "Lån", content: () => <Loans /> },
           { id: "pension", label: "Pension", content: () => <Pensions /> },
           { id: "testament", label: "Testamente", content: () => <Testaments /> },
@@ -2557,9 +2558,9 @@ function Recurring() {
                 <Cells table={table}>
                   <td>
                     {String(r.name)}
-                    {r.person_name || r.property_name || r.vehicle_name ? (
+                    {r.subscription_type || r.person_name || r.property_name || r.vehicle_name ? (
                       <div className="small muted">
-                        {[r.person_name, r.property_name, r.vehicle_name]
+                        {[r.subscription_type && `Abonnement: ${String(r.subscription_type)}`, r.person_name, r.property_name, r.vehicle_name]
                           .filter(Boolean)
                           .map(String)
                           .join(" · ")}
@@ -3566,67 +3567,5 @@ function CategorySuggestions() {
         </table>
       )}
     </div>
-  );
-}
-
-/** New or existing recurring expense, with several persons (migration 0010). */
-/** The form of a recurring expense with the persons it belongs to: in a dialog when new, in the detail panel when it exists. */
-function RecurringForm({ row, onClose }: { row: Row | null; onClose(): void }) {
-  const session = useSession();
-  const qc = useQueryClient();
-  const links = useQuery({
-    queryKey: ["person_link", "recurring_expense"],
-    queryFn: () => personLinks(session.archive.db, "recurring_expense"),
-  });
-  const [people, setPeople] = useState<string[] | null>(null);
-  const current = people ?? (row ? (links.data?.get(String(row.id)) ?? []).map((p) => p.id) : []);
-  return (
-    <EntityForm
-      type="recurring_expense"
-      row={row}
-      defaults={{ amount_variable: 0, period: "month" }}
-      renderAfter={(key) =>
-        key === "end_date" ? (
-          <PersonPicker label="Personer, udgiften hører til" value={current} onChange={setPeople} />
-        ) : null
-      }
-      onSaved={async (saved) => {
-        if (people !== null)
-          await setPersonLinks(session.ctx(), "recurring_expense", String(saved.id), people);
-        await qc.invalidateQueries({ queryKey: ["person_link"] });
-        await qc.invalidateQueries({ queryKey: ["recurring_expense"] });
-        onClose();
-      }}
-      onCancel={onClose}
-    />
-  );
-}
-
-function RecurringDialog({ onClose }: { onClose(): void }) {
-  return (
-    <Modal title="Ny fast udgift" onClose={onClose} wide>
-      <RecurringForm row={null} onClose={onClose} />
-    </Modal>
-  );
-}
-
-function RecurringPanel({ row, onClose }: { row: Row; onClose(): void }) {
-  return (
-    <DetailPanel
-      title={String(row.name)}
-      label="Fast udgift"
-      onClose={onClose}
-      wide
-      actions={
-        <ArchiveButton
-          type="recurring_expense"
-          id={String(row.id)}
-          label="Den faste udgift"
-          onDone={onClose}
-        />
-      }
-    >
-      <RecurringForm row={row} onClose={onClose} />
-    </DetailPanel>
   );
 }

@@ -63,6 +63,14 @@ export const TEXT_LISTS: TextListDef[] = [
     defaults: ["Fødselsdag", "Jul", "Bryllup", "Konfirmation", "Barnedåb", "Jubilæum", "Værtindegave", "Andet"],
   },
   {
+    // Digital subscriptions (recurring_expense.subscription_type, migration 0041).
+    key: "subscription_type",
+    label: "Abonnementstyper",
+    entity: "recurring_expense",
+    column: "subscription_type",
+    defaults: ["Streaming", "Musik", "Lydbøger og e-bøger", "Cloud-lager", "Backup", "Software og apps", "Spil", "Aviser og nyheder", "Sikkerhed og VPN", "Andet"],
+  },
+  {
     key: "event_type",
     label: "Eventtyper",
     entity: "event",
@@ -103,7 +111,7 @@ export interface TextListValue {
 /** The list's values: stored values plus values in use, sorted Danish, case-insensitively unique. */
 export async function textListValues(db: DbAdapter, key: string): Promise<TextListValue[]> {
   const d = def(key);
-  const archived = ["item", "building_part", "contact", "gift", "location", "event"].includes(d.entity) ? "AND archived_at IS NULL" : "";
+  const archived = ["item", "building_part", "contact", "gift", "location", "event", "recurring_expense"].includes(d.entity) ? "AND archived_at IS NULL" : "";
   const usedRows = await db.select<{ v: string; n: number }>(
     `SELECT ${d.column} AS v, count(*) AS n FROM ${d.entity} WHERE ${d.column} IS NOT NULL AND trim(${d.column}) != '' ${archived} GROUP BY ${d.column}`,
   );

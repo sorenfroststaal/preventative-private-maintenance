@@ -122,6 +122,7 @@ const SYSTEM_TASK_TYPES: [string, string][] = [
   ["preparedness.", "Beredskab"],
   ["policy.renewal:", "Forsikring fornyes"],
   ["recurring_expense.binding:", "Binding udløber"],
+  ["recurring_expense.trial:", "Prøveperiode slutter"],
   ["health_screening.next:", "Screening"],
   ["health_vaccination.next:", "Vaccination"],
   ["health_medication.renewal:", "Fornyelse af recept"],
