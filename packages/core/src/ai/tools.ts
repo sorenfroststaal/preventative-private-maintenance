@@ -36,7 +36,7 @@ import {
   type AiModule,
 } from "./access";
 import { compact, isRef, isUuid, listResult, refOf, resolveRef, toJson } from "./compact";
-import { draftStatus, proposeGroup, type ProposeContext } from "./drafts";
+import { draftStatus, PROPOSE_OPS, proposeGroup, type ProposeContext } from "./drafts";
 
 export interface ToolDeps {
   env: Env;
@@ -103,7 +103,7 @@ export const TOOL_INPUTS = {
     ops: z
       .array(
         z.object({
-          op: z.enum(["create", "update", "complete_task", "attach_document"]),
+          op: z.enum(PROPOSE_OPS),
           type: z.string().optional(),
           ref: z.string().optional(),
           data: z.record(z.unknown()).optional(),
@@ -132,12 +132,12 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
   recipes: "Recipes with ingredients in short form, filtered by text or tag.",
   document: "Document metadata and extracted text; content=file also returns the image or PDF itself (max 10 MB).",
   inbox: "Documents without links and files waiting in the archive's inbox folder.",
-  propose: "Propose changes as one draft group; user approves in app. $1,$2 = earlier creates. dry_run validates only. Errors list valid fields per type.",
+  propose: "Propose changes as one draft group; user approves in app. $1 = earlier create. dry_run validates. Swap an image: attach_document + replaces. Errors list fields.",
   draft_status: "Status of a draft group created by propose.",
 };
 
 export const SERVER_INSTRUCTIONS =
-  "Du har adgang til brugerens lokale husstandsarkiv. Start med `overview` eller `search`. Hent kun de felter, du har brug for. Du kan ikke ændre data direkte: saml ændringer i ét `propose`-kald, og fortæl brugeren, at forslaget skal godkendes i appen under AI-indbakke. Brug propose med dry_run for at tjekke felterne; fejlen viser de gyldige felter. Beløb er i øre. Gæt ikke datoer eller beløb. Spørg hellere. Helbredsoplysninger er følsomme. Gentag kun det, der er nødvendigt.";
+  "Du har adgang til brugerens lokale husstandsarkiv. Start med `overview` eller `search`. Hent kun de felter, du har brug for. Du kan ikke ændre data direkte: saml ændringer i ét `propose`-kald, og fortæl brugeren, at forslaget skal godkendes i appen under AI-indbakke. Brug propose med dry_run for at tjekke felterne; fejlen viser de gyldige felter. Erstat et billede med attach_document og `replaces`; omdøb et dokument med update (type document, title). Beløb er i øre. Gæt ikke datoer eller beløb. Spørg hellere. Helbredsoplysninger er følsomme. Gentag kun det, der er nødvendigt.";
 
 const text = (v: unknown): ToolResult => ({ content: [{ type: "text", text: toJson(v) }] });
 
@@ -190,6 +190,12 @@ const LIST_TYPES: Record<string, string | null> = {
   meal_plan_entry: "plan_date",
   shopping_list: "week_start",
   shopping_item: null,
+  stock_movement: "movement_date",
+  meter: null,
+  meter_reading: "reading_date",
+  category_rule: null,
+  mileage_trip: "trip_date",
+  property_valuation: null,
 };
 
 async function columns(db: DbAdapter, table: string): Promise<Set<string>> {

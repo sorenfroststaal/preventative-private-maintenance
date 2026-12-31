@@ -3,8 +3,9 @@ import type { DbAdapter } from "../db/adapter";
 import type { Row } from "../domain/registry";
 import type { EntityInput, EntityType } from "../domain/schemas";
 import type { Env } from "../env";
-import { createEntity, getEntity, updateEntity, ValidationError, type Ctx } from "./entities";
+import { archiveEntity, createEntity, deleteLink, getEntity, mustGet, restoreEntity, updateEntity, ValidationError, withDb, type Ctx } from "./entities";
 import { parseEml } from "./eml";
+import { setSetting } from "./settings";
 
 const MAX_TEXT_CHARS = 200_000;
 
@@ -174,6 +175,75 @@ export async function linkDocument(ctx: Ctx, input: LinkInput): Promise<void> {
 const LINK_COUNT = `((SELECT count(*) FROM document_link l WHERE l.document_id = d.id)
   + (SELECT count(*) FROM recipe r WHERE r.photo_document_id = d.id))`;
 
+const POSITION_PREFIX = "photo_position:";
+
+/**
+ * Sort key of a linked document (aliases l = document_link, d = document): the import time, or for an
+ * image that replaced another one the place of the image it replaced (setting `photo_position:<target>:<doc>`).
+ * So a replaced main photo stays the main photo.
+ */
+export const DOC_POSITION_SQL = `COALESCE((SELECT trim(s.value_json, '"') FROM setting s WHERE s.key = '${POSITION_PREFIX}' || l.target_id || ':' || l.document_id), d.created_at)`;
+
+/** Image types that can take the place of another image (the ones the app can show). */
+export const REPLACEMENT_EXTS = ["jpg", "jpeg", "png"];
+const IMAGE_EXTS = [...REPLACEMENT_EXTS, "heic"];
+
+/** A link whose image may be replaced. Receipts, invoices and the like are evidence and never are. */
+export const isReplaceableLink = (role: string) => role.startsWith("photo") || role === "other";
+export const isImageExt = (ext: unknown) => IMAGE_EXTS.includes(String(ext).toLowerCase());
+
+export type DocumentLinkKey = Pick<LinkInput, "target_type" | "target_id" | "role">;
+
+/**
+ * Puts one image in the place of another on the given links, with the same category and position.
+ * Files in bilag/ never change (spec 02): the new image is its own document. The old document keeps its
+ * file and is archived when nothing else uses it. Links that are gone meanwhile are skipped.
+ * Returns the number of links changed.
+ */
+export async function replaceImage(ctx: Ctx, oldId: string, newId: string, links: DocumentLinkKey[]): Promise<number> {
+  const fail = (message: string) => new ValidationError([{ path: "document_id", message }], "document_link");
+  if (oldId === newId) throw fail("Det nye billede er det samme som det gamle");
+  return ctx.db.transaction(async (tx) => {
+    const c = withDb(ctx, tx);
+    const oldDoc = await mustGet(tx, "document", oldId);
+    const newDoc = await mustGet(tx, "document", newId);
+    if (!isImageExt(oldDoc.ext)) throw fail("Kun billeder kan erstattes");
+    if (!REPLACEMENT_EXTS.includes(String(newDoc.ext).toLowerCase())) throw fail("Det nye billede skal være en JPG- eller PNG-fil");
+    let n = 0;
+    for (const l of links) {
+      if (!isReplaceableLink(l.role)) throw fail("Kun fotos kan erstattes");
+      const [at] = await tx.select<{ position: string }>(
+        `SELECT ${DOC_POSITION_SQL} AS position FROM document_link l JOIN document d ON d.id = l.document_id
+          WHERE l.document_id = ? AND l.target_type = ? AND l.target_id = ? AND l.role = ?`,
+        [oldId, l.target_type, l.target_id, l.role],
+      );
+      if (!at) continue;
+      await deleteLink(c, "document_link", { document_id: oldId, ...l });
+      await linkDocument(c, { document_id: newId, ...l });
+      await setSetting(c, `${POSITION_PREFIX}${l.target_id}:${newId}`, at.position);
+      n++;
+    }
+    if (n === 0) throw fail("Billedet sidder ikke længere på posten");
+    // An image that was replaced earlier may be put back.
+    if (newDoc.archived_at) await restoreEntity(c, "document", newId);
+    const [left] = await tx.select<{ n: number }>(`SELECT ${LINK_COUNT} AS n FROM document d WHERE d.id = ?`, [oldId]);
+    if (!left?.n) await archiveEntity(c, "document", oldId);
+    return n;
+  });
+}
+
+/** Changes the category (role) of one link of a document. */
+export async function setDocumentRole(ctx: Ctx, documentId: string, link: DocumentLinkKey, role: LinkInput["role"]): Promise<void> {
+  if (link.role === role) return;
+  await ctx.db.transaction(async (tx) => {
+    const c = withDb(ctx, tx);
+    if (!(await deleteLink(c, "document_link", { document_id: documentId, ...link }))) {
+      throw new ValidationError([{ path: "document_id", message: "Dokumentet er ikke længere koblet til posten" }], "document_link");
+    }
+    await linkDocument(c, { document_id: documentId, ...link, role });
+  });
+}
+
 export async function listDocuments(db: DbAdapter, opts: { unlinkedOnly?: boolean } = {}): Promise<Row[]> {
   // Archived documents (migration 0028) are left out of the list and the import queue.
   const where = opts.unlinkedOnly ? `WHERE d.archived_at IS NULL AND ${LINK_COUNT} = 0` : "WHERE d.archived_at IS NULL";
@@ -183,7 +253,7 @@ export async function listDocuments(db: DbAdapter, opts: { unlinkedOnly?: boolea
 export async function documentsFor(db: DbAdapter, targetType: string, targetId: string): Promise<Row[]> {
   return db.select<Row>(
     `SELECT d.*, l.role FROM document_link l JOIN document d ON d.id = l.document_id
-      WHERE l.target_type = ? AND l.target_id = ? AND d.archived_at IS NULL ORDER BY d.created_at`,
+      WHERE l.target_type = ? AND l.target_id = ? AND d.archived_at IS NULL ORDER BY ${DOC_POSITION_SQL}`,
     [targetType, targetId],
   );
 }
@@ -239,7 +309,7 @@ export async function thumbnailsFor(db: DbAdapter, targetType: string): Promise<
   const rows = await db.select<ThumbDoc & { target_id: string }>(
     `SELECT l.target_id, d.id, d.sha256, d.ext, d.mime FROM document_link l JOIN document d ON d.id = l.document_id
       WHERE l.target_type = ? AND d.ext IN (${marks})
-      ORDER BY l.target_id, CASE l.role WHEN 'photo' THEN 0 WHEN 'photo_after' THEN 1 ELSE 2 END, d.created_at`,
+      ORDER BY l.target_id, CASE l.role WHEN 'photo' THEN 0 WHEN 'photo_after' THEN 1 ELSE 2 END, ${DOC_POSITION_SQL}`,
     [targetType, ...THUMB_EXTS],
   );
   const out = new Map<string, ThumbDoc>();
@@ -249,7 +319,7 @@ export async function thumbnailsFor(db: DbAdapter, targetType: string): Promise<
       `SELECT c.policy_id, d.id, d.sha256, d.ext, d.mime FROM policy_coverage c
          JOIN document_link l ON l.target_type = c.target_type AND l.target_id = c.target_id
          JOIN document d ON d.id = l.document_id
-        WHERE d.ext IN (${marks}) ORDER BY c.policy_id, CASE l.role WHEN 'photo' THEN 0 ELSE 1 END, d.created_at`,
+        WHERE d.ext IN (${marks}) ORDER BY c.policy_id, CASE l.role WHEN 'photo' THEN 0 ELSE 1 END, ${DOC_POSITION_SQL}`,
       THUMB_EXTS,
     );
     for (const r of covered) if (!out.has(r.policy_id)) out.set(r.policy_id, { id: r.id, sha256: r.sha256, ext: r.ext, mime: r.mime });

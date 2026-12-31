@@ -5,18 +5,20 @@
 import type { Archive } from "../archive/archive";
 import type { DbAdapter } from "../db/adapter";
 import type { Row } from "../domain/registry";
-import { createSchema, updateSchema, type EntityType } from "../domain/schemas";
+import type { EntityType } from "../domain/schemas";
 import type { Env } from "../env";
 import { planMeal } from "../food/mealplan";
 import { createRecipe, updateRecipe } from "../food/recipes";
 import { setPersonCompanies } from "../repo/companies";
-import { importDocument, linkDocument } from "../repo/documents";
+import { importDocument, linkDocument, replaceImage, setDocumentRole } from "../repo/documents";
 import { setPersonLinks } from "../repo/personLinks";
 import { setTransactionParties } from "../repo/transactionParties";
 import { setTransactionItem } from "../repo/transactionItems";
-import { createEntity, entityKey, getEntity, parseOrThrow, updateEntity, withDb, writeAudit, type Ctx } from "../repo/entities";
+import { archiveEntity, createEntity, deleteLink, entityKey, getEntity, mustGet, parseOrThrow, updateEntity, withDb, writeAudit, type Ctx } from "../repo/entities";
+import { addMeterReading, type MeterReadingInput } from "../repo/meters";
+import { adjustStock, setStockCount } from "../repo/stock";
 import { completeOccurrence, createTask, getOpenOccurrence, parseRecurrence, setOccurrenceDueDate } from "../repo/tasks";
-import { groupStatus, toDraft, type DraftLinks, type DraftPayload, type DraftRow } from "./drafts";
+import { groupStatus, proposalSchema, toDraft, type DraftLinks, type DraftPayload, type DraftRow } from "./drafts";
 
 export interface DraftGroup {
   group: string;
@@ -102,6 +104,7 @@ async function applyLinks(ctx: Ctx, type: string, id: string, links: DraftLinks,
     } else await setPersonLinks(ctx, type as "item" | "recurring_expense", id, ids(links.person_ids));
   }
   if (links.company_ids) await setPersonCompanies(ctx, id, ids(links.company_ids));
+  if (links.document_role) await setDocumentRole(ctx, id, links.document_role.link, links.document_role.role);
   if (links.component !== undefined) {
     if (links.component === null) await setTransactionItem(ctx, id, null);
     else await setTransactionItem(ctx, id, ids([links.component.id])[0]!, links.component.type);
@@ -127,6 +130,8 @@ async function executeOp(env: Env, archive: Archive, ctx: Ctx, d: DraftRow, resu
         data.source ??= "ai";
       }
       if (p.type === "odometer_reading") data.source ??= "ai";
+      if (p.type === "stock_movement") return stockMovement(ctx, data as unknown as StockInput);
+      if (p.type === "meter_reading") return String((await addMeterReading(ctx, { ...data, reset: Boolean(data.reset) } as unknown as MeterReadingInput)).id);
       const created = await createEntity(ctx, p.type as EntityType, data as never);
       return created.id ? String(created.id) : entityKey(p.type as EntityType, created);
     }
@@ -158,29 +163,76 @@ async function executeOp(env: Env, archive: Archive, ctx: Ctx, d: DraftRow, resu
       if (Object.keys(data).length === 0 && p.links) return id;
       return String((await updateEntity(ctx, p.type as EntityType, id, data as never)).id);
     }
+    case "archive":
+      return String((await archiveEntity(ctx, p.type as EntityType, p.target_id!)).id);
+    case "unlink":
+    case "move_link":
+      return changeLink(ctx, p, results);
     case "complete_task": {
       const r = await completeOccurrence(ctx, p.target_id!, { completedDate: String(data.completed_date), note: (data.note as string | undefined) ?? null });
       return String(r.completed.id);
     }
     case "attach_document": {
-      const targetRaw = String(data.target);
-      const targetId = DOLLAR.test(targetRaw) ? resolveDollars({ t: targetRaw }, results, p.index).t as string : targetRaw;
-      const target = await findType(ctx.db, targetId);
+      // A replacement keeps the title, date and GDPR level of the image it replaces.
+      const old = p.replaces ? await mustGet(ctx.db, "document", p.replaces.document_id) : null;
       let documentId = p.document_id;
       if (!documentId && p.file) {
         const src = archive.path(p.file);
         const r = await importDocument(env, archive, ctx, src, {
           source: "ai",
           filename: String((data.file_path as string | undefined)?.split(/[\\/]/).pop() ?? p.file.split("/").pop()),
-          title: (data.title as string | undefined) ?? null,
-          docDate: (data.doc_date as string | undefined) ?? null,
+          title: (data.title as string | undefined) ?? (old?.title as string | null | undefined) ?? null,
+          docDate: (data.doc_date as string | undefined) ?? (old?.doc_date as string | null | undefined) ?? null,
         });
         documentId = String(r.document.id);
+        if (old && !r.duplicate && old.gdpr !== r.document.gdpr) await updateEntity(ctx, "document", documentId, { gdpr: old.gdpr as never });
       }
+      if (p.replaces) {
+        await replaceImage(ctx, p.replaces.document_id, documentId!, p.replaces.links);
+        return documentId!;
+      }
+      const targetRaw = String(data.target);
+      const targetId = DOLLAR.test(targetRaw) ? (resolveDollars({ t: targetRaw }, results, p.index).t as string) : targetRaw;
+      const target = await findType(ctx.db, targetId);
       await linkDocument(ctx, { document_id: documentId!, target_type: target as never, target_id: targetId, role: data.role as never });
       return documentId!;
     }
   }
+}
+
+interface StockInput {
+  item_id: string;
+  delta?: number;
+  count?: number;
+  note?: string | null;
+  used_on_item_id?: string | null;
+  movement_date?: string;
+}
+
+/** Same rules as Lagerstatus in the app: never below 0, and every change is logged. */
+async function stockMovement(ctx: Ctx, d: StockInput): Promise<string | null> {
+  if (d.count !== undefined) return ((await setStockCount(ctx, d.item_id, d.count, d.note)).movement?.id as string | undefined) ?? null;
+  const r = await adjustStock(ctx, d.item_id, { delta: d.delta!, note: d.note, usedOnItemId: d.used_on_item_id, date: d.movement_date });
+  return String(r.movement.id);
+}
+
+/** Removes a link and, for move_link, makes the same link to another record. The records are untouched. */
+async function changeLink(ctx: Ctx, p: DraftPayload, results: Map<number, string>): Promise<string> {
+  const { table, key, to } = p.link!;
+  if (!(await deleteLink(ctx, table, key))) throw new Error("Koblingen findes ikke længere.");
+  if (to) {
+    const id = resolveDollars({ to: to.id }, results, p.index).to as string;
+    const next = { ...key, target_type: to.type, target_id: id };
+    if (table === "document_link") await linkDocument(ctx, next as never);
+    // A transaction has one item, component or car.
+    else if (table === "transaction_link" && (to.type === "item" || to.type === "vehicle")) await setTransactionItem(ctx, p.target_id!, id, to.type);
+    else {
+      const where = Object.keys(next);
+      const exists = await ctx.db.select(`SELECT 1 FROM ${table} WHERE ${where.map((k) => `${k} = ?`).join(" AND ")}`, Object.values(next));
+      if (!exists.length) await createEntity(ctx, table, next as never);
+    }
+  }
+  return p.target_id!;
 }
 
 async function findType(db: DbAdapter, id: string): Promise<string> {
@@ -276,11 +328,12 @@ export async function editDraft(ctx: Ctx, draftId: string, data: Record<string, 
   if (!row) throw new Error("Forslaget findes ikke.");
   const d = toDraft(row);
   if (d.status !== "pending") throw new Error("Kun ventende forslag kan redigeres.");
+  if (d.payload.op !== "create" && d.payload.op !== "update") throw new Error("Forslaget kan ikke redigeres. Afvis det i stedet.");
   const p: DraftPayload = { ...d.payload, data };
   if (ingredients) p.ingredients = ingredients;
   if (p.op === "create" || p.op === "update") {
     const check = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typeof v === "string" && DOLLAR.test(v) ? "00000000-0000-4000-8000-000000000000" : v]));
-    parseOrThrow(p.op === "create" ? createSchema(p.type as EntityType) : updateSchema(p.type as EntityType), check, p.type);
+    parseOrThrow(proposalSchema(p.op, p.type), check, p.type);
   }
   await ctx.db.transaction(async (tx) => {
     await tx.execute("UPDATE ai_draft SET payload_json = ? WHERE id = ?", [JSON.stringify(p), draftId]);
@@ -326,6 +379,13 @@ export const DRAFT_TYPE_LABELS: Record<string, string> = {
   shopping_item: "vare på indkøbslisten",
   policy_coverage: "dækning på police",
   document: "dokument",
+  stock_movement: "lagerbevægelse",
+  meter: "måler",
+  meter_reading: "måleraflæsning",
+  category: "kategori",
+  category_rule: "kategoriregel",
+  mileage_trip: "tur i kørebogen",
+  property_valuation: "boligværdi",
 };
 
 const ROLE_LABELS: Record<string, string> = {
@@ -355,14 +415,40 @@ export function describeDraft(d: DraftRow): string {
   switch (p.op) {
     case "create":
       if (p.type === "meal_plan_entry") return `Planlæg ret ${String(data.plan_date ?? "")}${name ? `: ${name}` : ""}`;
+      if (p.type === "stock_movement") {
+        const n = data.count !== undefined ? `optalt til ${String(data.count)}` : `${Number(data.delta) > 0 ? "+" : ""}${String(data.delta)}`;
+        return `Lager: ${p.old_title ? `"${p.old_title}" ` : ""}${n}${data.note ? ` (${String(data.note)})` : ""}`;
+      }
+      if (p.type === "meter_reading") return `Aflæsning${p.old_title ? ` af "${p.old_title}"` : ""}: ${String(data.value)} den ${String(data.reading_date)}`;
+      if (p.type === "category_rule") return `Opret kategoriregel: tekst, der ${data.match_type === "starts_with" ? "starter med" : "indeholder"} "${String(data.pattern)}"${p.old_title ? ` → ${p.old_title}` : ""}`;
+      if (p.type === "mileage_trip") {
+        const route = [data.from_place, data.to_place].filter(Boolean).join(" – ");
+        return `Opret tur i kørebogen ${String(data.trip_date)}: ${String(data.km)} km${route ? ` (${route})` : ""}`;
+      }
+      if (p.type === "property_valuation") return `Opret boligværdi ${String(data.valuation_year)}${p.old_title ? ` for "${p.old_title}"` : ""}`;
       return `Opret ${typeLabel(p.type)}${name ? `: ${name}` : ""}`;
     case "update":
+      if (p.type === "document") {
+        const parts = [
+          data.title !== undefined && `nyt navn "${String(data.title ?? "")}"`,
+          data.doc_date !== undefined && `dato ${String(data.doc_date ?? "fjernes")}`,
+          p.links?.document_role && `kategori ${ROLE_LABELS[p.links.document_role.role] ?? p.links.document_role.role}`,
+        ].filter(Boolean);
+        return `Ret dokument${p.old_title ? ` "${p.old_title}"` : ""}: ${parts.join(", ")}`;
+      }
       return `Ret ${typeLabel(p.type)}: ${[...Object.keys(data), ...Object.keys(p.links ?? {})].join(", ")}`;
+    case "archive":
+      return `Arkivér ${typeLabel(p.type)}${p.old_title ? ` "${p.old_title}"` : ""}`;
+    case "unlink":
+      return `Fjern koblingen mellem "${p.old_title ?? ""}" og "${p.link_titles?.from ?? ""}"`;
+    case "move_link":
+      return `Flyt "${p.old_title ?? ""}" fra "${p.link_titles?.from ?? ""}" til ${p.link?.to && DOLLAR.test(p.link.to.id) ? p.link_titles?.to : `"${p.link_titles?.to ?? ""}"`}`;
     case "complete_task":
       return `Marker opgave udført ${String(data.completed_date ?? "")}`;
     case "attach_document": {
       const role = ROLE_LABELS[String(data.role)] ?? String(data.role ?? "");
       const file = p.file ? String(data.file_path ?? "").split(/[\\/]/).pop() : "eksisterende dokument";
+      if (p.replaces) return `Erstat billedet "${p.old_title ?? ""}" med ${file}${p.replaces.links.length > 1 ? ` (${p.replaces.links.length} steder)` : ""}`;
       return `Kobl ${role}: ${file}`;
     }
   }

@@ -2,6 +2,17 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.34.0 – 31.12.2026
+
+- **AI kan rydde op:** Codex og Claude kan foreslå at arkivere poster (fx dubletter af genstande og dokumenter) og at fjerne eller flytte en kobling, fx et bilag på den forkerte genstand. Intet slettes.
+- **Lager og målere:** AI kan foreslå lagerbevægelser ("brugt 2"), optælling, nye målere og aflæsninger. Reglerne er de samme som i appen.
+- **Kategorier og regler:** AI kan foreslå nye kategorier og regler til automatisk kategorisering. Regex-regler oprettes stadig kun af dig.
+- **Kørebog og boligværdier:** AI kan foreslå ture i kørebogen og ejendomsværdier pr. år.
+- **AI kan erstatte billeder:** Codex og Claude kan foreslå et nyt billede i stedet for et, der allerede sidder på en genstand. Det nye overtager navn, kategori og plads alle de steder, det gamle sad, så et hovedfoto bliver ved med at være hovedfoto. Det gamle billede arkiveres og slettes ikke. Kvitteringer og andre bilag kan ikke erstattes.
+- **Før og efter i AI-indbakken:** et forslag om at erstatte et billede viser begge billeder med mål, før du godkender.
+- **AI kan rette dokumenter:** navn, dato og nu også kategori på dokumenter, der allerede ligger i arkivet. AI-indbakken viser det gamle og det nye navn.
+- Alt skal stadig godkendes i AI-indbakken, som beskriver hvert forslag på dansk.
+
 ## 0.33.0 – 31.12.2026
 
 - **Abonnementer:** ny fane *Økonomi › Abonnementer* til streaming, musik, lydbøger, cloud, backup, software og andre digitale abonnementer. Øverst står prisen pr. måned og år, og hvad hver type koster; klik på en type for kun at se den. Et abonnement har pakke, personer, betalingsmåde, binding, gratis prøveperiode og siden, hvor det opsiges. Typerne kan rettes under *Lister*.

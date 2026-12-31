@@ -5,12 +5,12 @@
 import { z } from "zod";
 import type { Archive } from "../archive/archive";
 import type { DbAdapter } from "../db/adapter";
-import type { Row } from "../domain/registry";
+import { registry, type Row } from "../domain/registry";
 import { createSchema, fields, updateSchema, zRecurrence, type EntityType } from "../domain/schemas";
 import type { Env } from "../env";
 import { toIngredientRows } from "../food/recipes";
-import { extOf, MIME_BY_EXT } from "../repo/documents";
-import { ValidationError } from "../repo/entities";
+import { extOf, isImageExt, isReplaceableLink, MIME_BY_EXT, REPLACEMENT_EXTS, type DocumentLinkKey } from "../repo/documents";
+import { rowLabel, ValidationError } from "../repo/entities";
 import { getSetting } from "../repo/settings";
 import { aiModuleOf, assertModule, canSee, hiddenHealthPersons, type AiAccess } from "./access";
 import { expandRefs, isRef, isUuid, refOf, resolveRef } from "./compact";
@@ -52,14 +52,50 @@ export const PROPOSE_TYPES = [
   "shopping_item",
   "policy_coverage",
   "document",
+  "stock_movement",
+  "meter",
+  "meter_reading",
+  "category",
+  "category_rule",
+  "mileage_trip",
+  "property_valuation",
 ] as const;
+
+/** Operations a proposal can hold. Those the ai_draft.action CHECK does not know are stored as an update. */
+export const PROPOSE_OPS = ["create", "update", "complete_task", "attach_document", "archive", "unlink", "move_link"] as const;
+
+/** Types AI may propose to archive. Persons and testaments stay with the user. */
+export const ARCHIVE_TYPES: string[] = PROPOSE_TYPES.filter((t) => registry[t].archivable && t !== "person" && t !== "testament");
+
+/** Log entries: a wrong one is archived or corrected with a new entry, never rewritten by AI. */
+const CREATE_ONLY = new Set(["stock_movement", "meter_reading"]);
+
+/** Input of a stock movement: a change (`delta`) or a counted number (`count`); core works out the rest. */
+const zStockInput = z
+  .object({
+    item_id: z.string().uuid(),
+    delta: z.number().finite().refine((n) => n !== 0, { message: "kan ikke være 0" }).optional(),
+    count: z.number().finite().min(0).optional(),
+    note: z.string().nullish(),
+    used_on_item_id: z.string().uuid().nullish(),
+    movement_date: fields.stock_movement.movement_date.optional(),
+  })
+  .strict()
+  .refine((d) => (d.delta === undefined) !== (d.count === undefined), { message: "Angiv enten delta (+/-) eller count (optalt antal)" })
+  .refine((d) => d.count === undefined || (!d.used_on_item_id && !d.movement_date), { message: "used_on_item_id og movement_date bruges kun med delta" });
+
+/** The schema a create/update proposal must pass, also when the user edits it in the inbox. */
+export function proposalSchema(op: "create" | "update", type: string): z.ZodTypeAny {
+  if (type === "stock_movement") return zStockInput;
+  return op === "create" ? createSchema(type as EntityType) : updateSchema(type as EntityType);
+}
 
 /** Link tables: create only (no update), result is the composite key. */
 const LINK_TYPES = new Set(["policy_coverage"]);
 
 export const zProposeOp = z
   .object({
-    op: z.enum(["create", "update", "complete_task", "attach_document"]),
+    op: z.enum(PROPOSE_OPS),
     type: z.string().optional(),
     ref: z.string().optional(),
     data: z.record(z.unknown()).optional(),
@@ -99,7 +135,24 @@ export interface DraftPayload {
   /** attach_document: archive-relative path of the copied file, or the document id. */
   file?: string;
   document_id?: string;
+  /** attach_document with `replaces`: the image that is replaced, and the links the new one takes over. */
+  replaces?: { document_id: string; links: DocumentLinkKey[] };
+  /** unlink and move_link: the link row, and the record it is moved to (id or "$n"). */
+  link?: { table: LinkTable; key: Record<string, string>; to?: { type: string; id: string } };
+  /** Title of the existing record the operation is about, for the inbox. */
+  old_title?: string;
+  /** unlink and move_link: titles of the records the link goes from and to. */
+  link_titles?: { from: string; to?: string };
 }
+
+type LinkTable = "document_link" | "transaction_link" | "policy_coverage";
+
+/** Links AI may remove or move, by the type of the record that `ref` points at. */
+const LINK_TABLES: Record<string, { table: LinkTable; column: string; targets: string[] }> = {
+  document: { table: "document_link", column: "document_id", targets: [...(fields.document_link.target_type as unknown as { options: string[] }).options] },
+  bank_transaction: { table: "transaction_link", column: "transaction_id", targets: [...fields.transaction_link.target_type.options] },
+  policy: { table: "policy_coverage", column: "policy_id", targets: [...fields.policy_coverage.target_type.options] },
+};
 
 export interface ProposeContext {
   env: Env;
@@ -139,6 +192,12 @@ const issues = (e: unknown) => (e instanceof ValidationError ? e.message : e ins
 export function describeFields(type: string): string {
   const shape = (fields as Record<string, z.ZodRawShape>)[type];
   if (!shape && type !== "attach_document") return "";
+  if (type === "document") {
+    return `Gyldige felter for document (update): title (navnet), doc_date:ÅÅÅÅ-MM-DD, role=${DOC_ROLES.join("|")} (kategori; angiv også target:ref, hvis dokumentet er koblet til flere poster)`;
+  }
+  if (type === "stock_movement") {
+    return "Gyldige felter for stock_movement (* = påkrævet): item_id*:ref, delta:tal (+ ind, - brugt) ELLER count:tal (optalt antal), note, used_on_item_id:ref, movement_date:ÅÅÅÅ-MM-DD";
+  }
   const parts: string[] = [];
   for (const [key, schema] of Object.entries(shape ?? {})) {
     if (AI_FORBIDDEN_FIELDS[type]?.includes(key)) continue;
@@ -171,10 +230,12 @@ export function describeFields(type: string): string {
   if (LINK_FIELDS[type]?.includes("component_id")) parts.push("component_id:ref (genstand, komponent eller bil; null fjerner)");
   if (type === "task") parts.push('recurrence:{kind=fixed|interval,unit=day|week|month|year,every,month?,day?}', "first_due_date:ÅÅÅÅ-MM-DD (create)", "due_date:ÅÅÅÅ-MM-DD (update, næste forekomst)");
   if (type === "attach_document") {
-    return `Gyldige felter for attach_document (* = påkrævet): document:ref ELLER file_path, target*:ref (eller ref på operationen), role*=${fields.document_link.role.options.join("|")}, title, doc_date:ÅÅÅÅ-MM-DD`;
+    return `Gyldige felter for attach_document (* = påkrævet): document:ref ELLER file_path, target*:ref (eller ref på operationen), role*=${DOC_ROLES.join("|")}, title, doc_date:ÅÅÅÅ-MM-DD, replaces:ref (erstatter det billede; target og role udelades, eller begrænser, hvor det erstattes)`;
   }
   return `Gyldige felter for ${type} (* = påkrævet): ${parts.join(", ")}`;
 }
+
+const DOC_ROLES: string[] = [...fields.document_link.role.options];
 
 /** Types a document can be linked to (document_link.target_type). */
 export const ATTACHABLE: string[] = [...(fields.document_link.target_type as unknown as { options: string[] }).options];
@@ -204,6 +265,8 @@ const DUPLICATE_KEYS: Record<string, string[]> = {
   recurring_expense: ["name"],
   recipe: ["name"],
   location: ["name"],
+  category: ["name"],
+  meter: ["name", "meter_number"],
 };
 
 /** An active record of the same type with the same identifying value (case-insensitive). */
@@ -226,6 +289,8 @@ export interface DraftLinks {
   company_ids?: string[];
   /** bank_transaction: the item, component or car in the Komponent column (null = none). */
   component?: { type: "item" | "vehicle"; id: string } | null;
+  /** document: new category on one of its links. */
+  document_role?: { link: DocumentLinkKey; role: DocumentLinkKey["role"] };
 }
 
 /** Which link fields each type accepts in `data`. */
@@ -331,6 +396,7 @@ async function checkTransactionParties(db: DbAdapter, group: string, index: numb
 /** Fields AI may not set (access control and privacy stay with the user). */
 const AI_FORBIDDEN_FIELDS: Record<string, string[]> = {
   person: ["app_user_id", "health_private_user_id"],
+  category_rule: ["created_from"],
 };
 
 function validate(schema: z.ZodTypeAny, data: unknown, index: number, type?: string) {
@@ -377,10 +443,194 @@ interface Prepared {
   /** Shown to the AI client and in the inbox, e.g. a record with the same name exists. */
   warning?: string;
   payload: DraftPayload;
-  action: DraftPayload["op"];
+  action: "create" | "update" | "complete_task" | "attach_document";
   entity_type: string;
   entity_id: string | null;
   copy?: { from: string; rel: string };
+}
+
+/** A document the AI may see, by ref. */
+async function visibleDocument(db: DbAdapter, access: AiAccess, index: number, ref: string, hidden: Set<string>): Promise<Row> {
+  const { id } = await resolveRef(db, ref, ["document"]);
+  const row = (await db.select<Row>("SELECT * FROM document WHERE id = ?", [id]))[0]!;
+  if (!(await canSee(db, access, "document", row, hidden))) throw new ProposeError(index, "Dokumentet er ikke tilgængeligt for AI.");
+  return row;
+}
+
+/** The document's links to records the AI may see, optionally only those to `target`. */
+async function visibleLinks(db: DbAdapter, access: AiAccess, documentId: string, hidden: Set<string>, target?: string): Promise<DocumentLinkKey[]> {
+  const only = target === undefined ? null : (await resolveRef(db, target)).id;
+  const rows = await db.select<DocumentLinkKey>("SELECT target_type, target_id, role FROM document_link WHERE document_id = ? ORDER BY rowid", [documentId]);
+  const out: DocumentLinkKey[] = [];
+  for (const l of rows) {
+    if (only && l.target_id !== only) continue;
+    const row = (await db.select<Row>(`SELECT * FROM ${l.target_type} WHERE id = ?`, [l.target_id]))[0];
+    if (row && (await canSee(db, access, l.target_type, row, hidden))) out.push({ target_type: l.target_type, target_id: l.target_id, role: l.role });
+  }
+  return out;
+}
+
+const documentTitle = (d: Row) => String(d.title ?? d.filename);
+
+/** Takes `role` and `target` out of a document update (mutates `data`): the category belongs to the link. */
+async function takeDocumentRole(db: DbAdapter, access: AiAccess, index: number, doc: Row, data: Record<string, unknown>, hidden: Set<string>): Promise<DraftLinks | undefined> {
+  const { role, target } = data;
+  delete data.role;
+  delete data.target;
+  if (role === undefined && target === undefined) return undefined;
+  if (typeof role !== "string" || !DOC_ROLES.includes(role)) throw new ProposeError(index, `role skal være en af: ${DOC_ROLES.join(", ")}.`);
+  if (target !== undefined && typeof target !== "string") throw new ProposeError(index, "target skal være en ref.");
+  const links = await visibleLinks(db, access, String(doc.id), hidden, target);
+  if (!links.length) throw new ProposeError(index, target ? "Dokumentet er ikke koblet til target." : "Dokumentet er ikke koblet til noget. Brug attach_document med document, target og role.");
+  if (links.length > 1) {
+    throw new ProposeError(index, `Dokumentet har flere koblinger: ${links.map((l) => `${l.target_type} ${refOf(l.target_id)} (${l.role})`).join(", ")}. ${target ? "Kategorien kan kun rettes i appen." : "Angiv target."}`);
+  }
+  return { document_role: { link: links[0]!, role: role as DocumentLinkKey["role"] } };
+}
+
+/** Checks a file to import (type, allowed folder, exists) and says where its copy goes. */
+async function prepareFile(ctx: ProposeContext, path: string, index: number, group: string): Promise<{ from: string; rel: string }> {
+  const ext = extOf(path);
+  if (!(ext in MIME_BY_EXT)) throw new ProposeError(index, `Filtypen .${ext || "?"} understøttes ikke.`);
+  if (!(await isAllowedImportPath(ctx, path))) {
+    throw new ProposeError(index, "file_path ligger uden for de tilladte mapper (indbakke og Overførsler/Downloads). Se Indstillinger → AI-adgang.");
+  }
+  if (!(await ctx.env.fs.exists(path))) throw new ProposeError(index, "Filen findes ikke.");
+  return { from: path, rel: `indbakke/ai/${group}-${index}.${ext}` };
+}
+
+interface ReplaceData {
+  document?: string;
+  file_path?: string;
+  replaces: string;
+  target?: string;
+  role?: string;
+}
+
+/**
+ * attach_document with `replaces`: the new image takes over the old one's photo links. Without target/role
+ * that is every link the AI may see. Links the AI may not see are left alone.
+ */
+async function prepareReplace(ctx: ProposeContext, d: ReplaceData, index: number, group: string, hidden: Set<string>): Promise<Prepared> {
+  const db = ctx.archive.db;
+  const old = await visibleDocument(db, ctx.access, index, d.replaces, hidden);
+  if (!isImageExt(old.ext)) throw new ProposeError(index, `replaces: kun billeder kan erstattes (dokumentet er .${String(old.ext)}).`);
+  const links = (await visibleLinks(db, ctx.access, String(old.id), hidden, d.target)).filter((l) => isReplaceableLink(l.role) && (d.role === undefined || l.role === d.role));
+  if (!links.length) {
+    throw new ProposeError(index, `replaces: billedet er ikke koblet som foto${d.target ? " til target" : " til en post"}. Kvitteringer og andre bilag kan ikke erstattes.`);
+  }
+  const payload: DraftPayload = { group, index, op: "attach_document", type: "document_link", data: { ...d }, replaces: { document_id: String(old.id), links }, old_title: documentTitle(old) };
+  const badType = (ext: string) => new ProposeError(index, `Det nye billede skal være en JPG- eller PNG-fil (ikke .${ext || "?"}).`);
+  const same = new ProposeError(index, "Det nye billede er det samme som det gamle.");
+  let copy: Prepared["copy"];
+  if (d.document) {
+    const doc = await visibleDocument(db, ctx.access, index, d.document, hidden);
+    if (!REPLACEMENT_EXTS.includes(String(doc.ext))) throw badType(String(doc.ext));
+    if (doc.id === old.id) throw same;
+    payload.document_id = String(doc.id);
+  } else {
+    copy = await prepareFile(ctx, d.file_path!, index, group);
+    if (!REPLACEMENT_EXTS.includes(extOf(copy.from))) throw badType(extOf(copy.from));
+    if ((await ctx.env.fs.sha256File(copy.from)) === old.sha256) throw same;
+    payload.file = copy.rel;
+  }
+  return { payload, action: "attach_document", entity_type: "document", entity_id: String(old.id), copy };
+}
+
+/** The record a new entry is about: checked (AI may see it, not archived) and named for the inbox. */
+const ABOUT: Record<string, [column: string, table: string][]> = {
+  stock_movement: [["item_id", "item"], ["used_on_item_id", "item"]],
+  meter_reading: [["meter_id", "meter"]],
+  category_rule: [["category_id", "category"]],
+  property_valuation: [["property_id", "property"]],
+};
+
+async function aboutRecord(db: DbAdapter, access: AiAccess, index: number, type: string, data: Record<string, unknown>, hidden: Set<string>): Promise<string | undefined> {
+  let title: string | undefined;
+  for (const [i, [column, table]] of (ABOUT[type] ?? []).entries()) {
+    const v = data[column];
+    if (typeof v !== "string" || DOLLAR.test(v)) continue;
+    const row = await visibleRecord(db, access, index, v, [table], hidden);
+    if (row.row.archived_at) throw new ProposeError(index, `${column}: posten er arkiveret.`);
+    if (i === 0) title = titleOf(row);
+  }
+  return title;
+}
+
+interface Found {
+  type: string;
+  id: string;
+  row: Row;
+}
+const titleOf = (f: Found) => rowLabel(f.row) ?? f.type;
+
+/** A record by ref that is in a shared module and that the AI may see. */
+async function visibleRecord(db: DbAdapter, access: AiAccess, index: number, ref: string, types: string[] | undefined, hidden: Set<string>): Promise<Found> {
+  const { type, id } = await resolveRef(db, ref, types);
+  assertModule(access, aiModuleOf(type));
+  const row = (await db.select<Row>(`SELECT * FROM ${type} WHERE id = ?`, [id]))[0]!;
+  if (!(await canSee(db, access, type, row, hidden))) throw new ProposeError(index, "Posten er ikke tilgængelig for AI.");
+  return { type, id, row };
+}
+
+/** archive: hides the record from the lists; nothing is deleted. */
+async function prepareArchive(ctx: ProposeContext, op: ProposeOp, index: number, group: string, hidden: Set<string>): Promise<Prepared> {
+  const db = ctx.archive.db;
+  if (!op.ref) throw new ProposeError(index, "archive kræver ref.");
+  if (Object.keys(op.data ?? {}).length) throw new ProposeError(index, "archive tager kun ref.");
+  const f = await visibleRecord(db, ctx.access, index, op.ref, undefined, hidden);
+  if (!ARCHIVE_TYPES.includes(f.type)) throw new ProposeError(index, `${f.type} kan ikke arkiveres af AI. Det kan: ${ARCHIVE_TYPES.join(", ")}.`);
+  if (f.row.archived_at) throw new ProposeError(index, "Posten er allerede arkiveret.");
+  let warning: string | undefined;
+  if (f.type === "item") {
+    const [k] = await db.select<{ n: number }>("SELECT count(*) AS n FROM item WHERE parent_item_id = ? AND archived_at IS NULL", [f.id]);
+    if (k?.n) warning = `${k.n} ${k.n === 1 ? "komponent" : "komponenter"} under genstanden arkiveres også.`;
+  }
+  return { payload: { group, index, op: "archive", type: f.type, target_id: f.id, data: {}, old_title: titleOf(f) }, warning, action: "update", entity_type: f.type, entity_id: f.id };
+}
+
+/** unlink {target, role?} removes one link of a document, transaction or policy; move_link also takes `to`. */
+async function prepareLinkChange(ctx: ProposeContext, op: ProposeOp, kind: "unlink" | "move_link", index: number, group: string, hidden: Set<string>): Promise<Prepared> {
+  const db = ctx.archive.db;
+  if (!op.ref) throw new ProposeError(index, `${kind} kræver ref på dokumentet, posteringen eller policen.`);
+  const shape = z.object({ target: z.string(), role: z.string().optional(), ...(kind === "move_link" ? { to: z.string() } : {}) }).strict();
+  const parsed = shape.safeParse(op.data ?? {});
+  if (!parsed.success) {
+    throw new ProposeError(index, `${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}. Gyldige felter for ${kind}: target*:ref (posten, der er koblet til), role (kun dokumenter)${kind === "move_link" ? ", to*:ref (den nye post)" : ""}`);
+  }
+  const d = parsed.data as { target: string; role?: string; to?: string };
+  const from = await visibleRecord(db, ctx.access, index, op.ref, Object.keys(LINK_TABLES), hidden);
+  const { table, column, targets } = LINK_TABLES[from.type]!;
+  if (d.role !== undefined && table !== "document_link") throw new ProposeError(index, "role bruges kun ved dokumenter.");
+  const target = await visibleRecord(db, ctx.access, index, d.target, targets, hidden);
+  const rows = (await db.select<Record<string, string>>(`SELECT * FROM ${table} WHERE ${column} = ? AND target_type = ? AND target_id = ?`, [from.id, target.type, target.id])).filter(
+    (r) => d.role === undefined || r.role === d.role,
+  );
+  if (!rows.length) throw new ProposeError(index, "Der er ingen kobling mellem ref og target.");
+  if (rows.length > 1) throw new ProposeError(index, `Der er flere koblinger til target. Angiv role: ${rows.map((r) => r.role).join(", ")}.`);
+  const link: DraftPayload["link"] = { table, key: { ...rows[0]! } };
+  const link_titles: DraftPayload["link_titles"] = { from: titleOf(target) };
+  if (d.to !== undefined) {
+    const m = DOLLAR.exec(d.to);
+    if (m) {
+      const t = createdTypes(group).get(Number(m[1]));
+      if (!t || !targets.includes(t)) throw new ProposeError(index, `to: "${d.to}" skal pege på en ${targets.join(", ")}, der oprettes tidligere i samme forslag.`);
+      link.to = { type: t, id: d.to };
+      link_titles.to = `den nye post i operation ${m[1]}`;
+    } else {
+      const to = await visibleRecord(db, ctx.access, index, d.to, targets, hidden);
+      if (to.row.archived_at) throw new ProposeError(index, "to: posten er arkiveret.");
+      if (to.id === target.id) throw new ProposeError(index, "to og target er den samme post.");
+      link.to = { type: to.type, id: to.id };
+      link_titles.to = titleOf(to);
+    }
+  }
+  return {
+    payload: { group, index, op: kind, type: from.type, target_id: from.id, data: { ...d }, link, link_titles, old_title: titleOf(from) },
+    action: "update",
+    entity_type: from.type,
+    entity_id: from.id,
+  };
 }
 
 async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, group: string, creates: Set<number>): Promise<Prepared> {
@@ -416,13 +666,18 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
           taskExtras.due_date = due_date;
         }
       }
+      let doc: Row | undefined;
+      let docLinks: DraftLinks | undefined;
       if (type === "document") {
         if (op.op === "create") throw new ProposeError(index, "Dokumenter oprettes med attach_document (file_path eller document).");
-        const extra = Object.keys(rest).filter((k) => k !== "title" && k !== "doc_date");
-        if (extra.length) throw new ProposeError(index, `document: kun title og doc_date kan ændres (ikke ${extra.join(", ")}).`);
+        const extra = Object.keys(rest).filter((k) => !["title", "doc_date", "role", "target"].includes(k));
+        if (extra.length) throw new ProposeError(index, `document: kun title, doc_date og role kan ændres (ikke ${extra.join(", ")}).`);
+        if (!op.ref) throw new ProposeError(index, "update kræver ref.");
+        doc = await visibleDocument(db, access, index, op.ref, hidden);
+        docLinks = await takeDocumentRole(db, access, index, doc, rest, hidden);
       }
       if (ingredients !== undefined && type !== "recipe") throw new ProposeError(index, "ingredients bruges kun ved recipe.");
-      const links = await takeLinks(db, access, group, index, type, rest);
+      const links = docLinks ?? (await takeLinks(db, access, group, index, type, rest));
       const expanded = await expandRefs(db, rest);
       const withPh = placeholders(expanded, index, creates);
       // Health records must belong to a person the AI user may see.
@@ -439,8 +694,16 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
       }
       const forbidden = Object.keys(expanded).filter((k) => AI_FORBIDDEN_FIELDS[type]?.includes(k));
       if (forbidden.length) throw new ProposeError(index, `${forbidden.join(", ")} kan kun ændres af brugeren i appen.`);
+      if (op.op === "update" && CREATE_ONLY.has(type)) {
+        throw new ProposeError(index, type === "stock_movement" ? "stock_movement kan kun oprettes. Ret antallet med en ny bevægelse (delta eller count)." : `${type} kan kun oprettes. Er posten forkert, så foreslå archive og opret en ny.`);
+      }
+      if (type === "category_rule" && expanded.match_type === "regex") {
+        throw new ProposeError(index, "category_rule: AI kan kun foreslå contains og starts_with. Regex oprettes af brugeren i appen.");
+      }
+      if (type === "mileage_trip" && expanded.vehicle_id) assertModule(access, "vehicle");
+      const about = await aboutRecord(db, access, index, type, expanded, hidden);
       if (op.op === "create") {
-        validate(createSchema(type as EntityType), withPh, index, type);
+        validate(proposalSchema("create", type), withPh, index, type);
         if (type === "meal_plan_entry" && !expanded.recipe_id && !String(expanded.title ?? "").trim()) {
           throw new ProposeError(index, "meal_plan_entry kræver recipe_id eller title.");
         }
@@ -457,7 +720,7 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
         }
         const dup = await findDuplicate(db, type, expanded);
         return {
-          payload: { group, index, op: op.op, type, data: { ...expanded, ...taskExtras }, ...(rows ? { ingredients: rows } : {}), ...(links ? { links } : {}), ...(dup ? { duplicate_of: dup.id } : {}) },
+          payload: { group, index, op: op.op, type, data: { ...expanded, ...taskExtras }, ...(rows ? { ingredients: rows } : {}), ...(links ? { links } : {}), ...(dup ? { duplicate_of: dup.id } : {}), ...(about ? { old_title: about } : {}) },
           warning: dup ? `${type} "${dup.label}" findes allerede (ref ${refOf(dup.id)}). Brug update i stedet for at oprette en dublet.` : undefined,
           action: "create",
           entity_type: type,
@@ -474,9 +737,9 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
         if (extra.length) throw new ProposeError(index, `bank_transaction: kun ${TRANSACTION_AI_ALL.join(", ")} kan ændres (ikke ${extra.join(", ")}).`);
         await checkTransactionParties(db, group, index, rest, expanded);
       }
-      validate(updateSchema(type as EntityType), withPh, index, type);
+      validate(proposalSchema("update", type), withPh, index, type);
       return {
-        payload: { group, index, op: op.op, type, target_id: target.id, data: { ...expanded, ...taskExtras }, ...(rows ? { ingredients: rows } : {}), ...(links ? { links } : {}) },
+        payload: { group, index, op: op.op, type, target_id: target.id, data: { ...expanded, ...taskExtras }, ...(rows ? { ingredients: rows } : {}), ...(links ? { links } : {}), ...(doc ? { old_title: documentTitle(doc) } : about ? { old_title: about } : {}) },
         action: "update",
         entity_type: type,
         entity_id: target.id,
@@ -501,6 +764,9 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
       return { payload: { group, index, op: op.op, type: "task_occurrence", target_id: occId, data }, action: "complete_task", entity_type: "task_occurrence", entity_id: occId };
     }
 
+    if (op.op === "archive") return await prepareArchive(ctx, op, index, group, hidden);
+    if (op.op === "unlink" || op.op === "move_link") return await prepareLinkChange(ctx, op, op.op, index, group, hidden);
+
     // attach_document
     assertModule(access, "documents");
     const data = { ...(op.data ?? {}) };
@@ -511,17 +777,20 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
         .object({
           document: z.string().optional(),
           file_path: z.string().optional(),
-          target: z.string(),
-          role: fields.document_link.role,
+          target: z.string().optional(),
+          role: fields.document_link.role.optional(),
+          replaces: z.string().optional(),
           title: z.string().optional(),
           doc_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
         })
         .strict()
-        .refine((d) => Boolean(d.document) !== Boolean(d.file_path), { message: "Angiv enten document eller file_path" }),
+        .refine((d) => Boolean(d.document) !== Boolean(d.file_path), { message: "Angiv enten document eller file_path" })
+        .refine((d) => Boolean(d.replaces) || (d.target !== undefined && d.role !== undefined), { message: "target og role er påkrævet, når replaces ikke er angivet" }),
       data,
       index,
       "attach_document",
     );
+    if (data.replaces !== undefined) return await prepareReplace(ctx, data as unknown as ReplaceData, index, group, hidden);
     const d = data as { document?: string; file_path?: string; target: string; role: string };
     let target: { type: string; id: string };
     if (DOLLAR.test(d.target)) {
@@ -544,16 +813,8 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
       const doc = await resolveRef(db, d.document, ["document"]);
       payload.document_id = doc.id;
     } else {
-      const path = d.file_path!;
-      const ext = extOf(path);
-      if (!(ext in MIME_BY_EXT)) throw new ProposeError(index, `Filtypen .${ext || "?"} understøttes ikke.`);
-      if (!(await isAllowedImportPath(ctx, path))) {
-        throw new ProposeError(index, "file_path ligger uden for de tilladte mapper (indbakke og Overførsler/Downloads). Se Indstillinger → AI-adgang.");
-      }
-      if (!(await ctx.env.fs.exists(path))) throw new ProposeError(index, "Filen findes ikke.");
-      const rel = `indbakke/ai/${group}-${index}.${ext}`;
-      payload.file = rel;
-      copy = { from: path, rel };
+      copy = await prepareFile(ctx, d.file_path!, index, group);
+      payload.file = copy.rel;
     }
     return { payload, action: "attach_document", entity_type: target.type === "$" ? "document_link" : target.type, entity_id: target.type === "$" ? null : target.id, copy };
   } catch (e) {
@@ -592,6 +853,19 @@ export async function proposeGroup(ctx: ProposeContext, input: unknown): Promise
     }
   }
   createdTypeMaps.delete(group);
+  // The same image in the same place can only be replaced once per proposal.
+  const replaced = new Map<string, number>();
+  for (const { payload: p } of prepared) {
+    for (const l of p.replaces?.links ?? []) {
+      const key = [p.replaces!.document_id, l.target_type, l.target_id, l.role].join(":");
+      const first = replaced.get(key);
+      if (first !== undefined) {
+        errors.push(`Operation ${p.index}: billedet erstattes allerede i operation ${first}.`);
+        break;
+      }
+      replaced.set(key, p.index);
+    }
+  }
   if (errors.length) throw new ProposeError(0, errors.join("\n"));
   const warnings = prepared.flatMap((p) => (p.warning ? [`Operation ${p.payload.index}: ${p.warning}`] : []));
   if (dry_run) return { group: "", n: prepared.length, status: "valid", ...(warnings.length ? { warnings } : {}) };
@@ -624,7 +898,7 @@ export async function proposeGroup(ctx: ProposeContext, input: unknown): Promise
 export interface DraftRow extends Row {
   id: string;
   created_at: string;
-  action: DraftPayload["op"];
+  action: "create" | "update" | "complete_task" | "attach_document";
   entity_type: string;
   entity_id: string | null;
   status: "pending" | "approved" | "rejected" | "failed";
