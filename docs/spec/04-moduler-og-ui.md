@@ -8,7 +8,7 @@
 
 ## Navigation
 
-En venstremenu med disse punkter i denne rækkefølge, hvert med sit ikon (se "Visuel stil"): **Overblik, Opgaver, Kalender, Events, Bolig og inventar, Arbejdsordrer, Bil, Økonomi, Madplan, Forsikring, Helbred, Dokumenter, AI-indbakke (med antal), Lister, Indstillinger.**
+En venstremenu med disse punkter i denne rækkefølge, hvert med sit ikon (se "Visuel stil"): **Overblik, Opgaver, Kalender, Events, Gaver og gavekort, Bolig og inventar, Arbejdsordrer, Bil, Økonomi, Madplan, Forsikring, Helbred, Dokumenter, AI-indbakke (med antal), Lister, Indstillinger.**
 
 Global søgning åbnes med `Ctrl+K`. Den søger i `search_index` og viser resultater grupperet pr. modul. Hele appen SKAL kunne betjenes med tastatur og have synlig fokus.
 
@@ -238,7 +238,9 @@ Under **Bolig og inventar** har fanen **Husdyr** en liste (navn, art og race, ch
 ## Gaver og personer uden for husstanden
 
 - Personer har feltet *Hører til*: husstanden (standard) eller uden for husstanden. "+ Ny person" fra udlån og gaver opretter som standard en person uden for husstanden. Valg af ejere, personer på faste udgifter, forsikringsdækning, husdyrs ejer og helbred viser kun husstanden.
-- Bolig og inventar har fanen **Gaver**: gaver givet og fået med person, anledning (værdiliste), dato, pris og noter, filtre for givet/fået, person og år, og en oversigt pr. person (antal, brugt, senest givet, fået). Gaver er en type i kalender og tidslinje (slået fra som standard) og findes i søgning.
+- Menupunktet **Gaver og gavekort** (ikon `gift`, farvetoken `--c-gifts`) har fanerne *Gavekort* og *Gaver*.
+- **Gavekort** viser *Kan bruges*, *Brugt og udløbet*, *Givet* og *Alle* med beløb, restbeløb, udløb, hvor kortet ligger, person og status, og summen af det, der er tilbage. Fotos og kvittering vælges i samme dialog som kortet. Detaljen viser kode og pinkode med *Kopiér*, fotos, *Træk fra* (brugt beløb) og *Hele kortet er brugt*. *Overblik* viser kort, der udløber inden for 60 dage, og kalender og tidslinje viser udløbsdatoen.
+- Fanen **Gaver**: gaver givet og fået med person, anledning (værdiliste), dato, pris og noter, filtre for givet/fået, person og år, og en oversigt pr. person (antal, brugt, senest givet, fået), hvor gavekort tælles med. En gave kan have fotos og bilag. Gaver er en type i kalender og tidslinje (slået fra som standard) og findes i søgning.
 
 ## Lister og rullelister
 
@@ -261,6 +263,7 @@ Ikoner, farver og små grafer skal *supplere* teksten. De må aldrig være den e
 | Overblik | `layout-dashboard` | `--c-overview` |
 | Opgaver | `list-checks` | `--c-tasks` |
 | Events | `ticket` | `--c-events` |
+| Gaver og gavekort | `gift` | `--c-gifts` |
 | Bolig og inventar | `house` | `--c-home` |
 | Arbejdsordrer | `wrench` | `--c-maintenance` |
 | Bil | `car` | `--c-vehicle` |

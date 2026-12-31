@@ -1767,6 +1767,53 @@ describe("phase 2b.9 – rendered components", () => {
     fireEvent.click(screen.getByRole("button", { name: "Har været" }));
     await waitFor(() => expect(within(screen.getByRole("table", { name: "Events" })).getByText("Event-test konfirmation").closest("tr")!.textContent).toContain("Har været til"));
   });
+  it("Gavekort: a card is created with a photo and a code, partly spent, used up, and found under Brugt og udløbet", async () => {
+    const file = join(mkdtempSync(join(tmpdir(), "ppm-ui-giftcard-")), "gavekort.png");
+    writeFileSync(file, Buffer.concat([Buffer.from(photoPngBase64, "base64"), Buffer.from("giftcard")]));
+    renderAt("/gaver");
+    await settle("Gaver og gavekort");
+    fireEvent.click(await screen.findByRole("button", { name: /^(Nyt gavekort|Opret dit første gavekort)$/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Nyt gavekort" });
+    const field = (name: RegExp, value: string) => fireEvent.change(within(dialog).getByLabelText(name), { target: { value } });
+    field(/^Gavekort til/, "Korttest butik");
+    field(/^Beløb/, "500");
+    field(/^Kode eller kortnummer/, "KORT-123");
+    field(/^Udløber/, "2026-12-20");
+    field(/^Hvor ligger det helt præcist/, "Korttest pung");
+    // Only a received card has a balance.
+    expect(within(dialog).getByLabelText(/^Restbeløb/)).toBeInTheDocument();
+    field(/^Retning/, "given");
+    expect(within(dialog).queryByLabelText(/^Restbeløb/)).toBeNull();
+    field(/^Retning/, "received");
+    picked.files = [file];
+    fireEvent.click(within(dialog).getByRole("button", { name: "Tilføj fotos…" }));
+    await within(dialog).findByText("gavekort.png");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gem gavekort" }));
+
+    const detail = await screen.findByRole("complementary", { name: "Gavekort" });
+    expect(within(detail).getByText("KORT-123")).toBeInTheDocument();
+    expect(await within(detail).findByRole("button", { name: /^Vis foto/ })).toBeInTheDocument();
+    const stored = () => archive.db.select("SELECT balance_minor, used_date FROM gift_card WHERE title = 'Korttest butik'");
+    fireEvent.change(within(detail).getByLabelText("Brugt beløb"), { target: { value: "120,50" } });
+    fireEvent.click(within(detail).getByRole("button", { name: "Træk fra" }));
+    await waitFor(async () => expect(await stored()).toEqual([{ balance_minor: 37950, used_date: null }]));
+    await waitFor(() => expect(detail.textContent).toContain("tilbage af"));
+    cleanup();
+
+    renderAt("/");
+    await settle("Overblik");
+    const heading = await screen.findByRole("heading", { name: /Gavekort, der snart udløber/ });
+    expect(heading.closest(".panel")!.textContent).toContain("Korttest butik · Korttest pung");
+    cleanup();
+
+    renderAt("/gaver");
+    fireEvent.click(await screen.findByText("Korttest butik"));
+    fireEvent.click(await screen.findByRole("button", { name: "Hele kortet er brugt" }));
+    await waitFor(async () => expect(await stored()).toEqual([{ balance_minor: 0, used_date: TODAY }]));
+    fireEvent.click(screen.getByRole("button", { name: "Brugt og udløbet" }));
+    const table = await screen.findByRole("table", { name: "Gavekort" });
+    await waitFor(() => expect(within(table).getByText("Korttest butik").closest("tr")!.textContent).toContain("Brugt"));
+  });
   it("work orders on components: created from the component row, listed under the item's Arbejdsordrer tab, and named by path", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const printer = await createEntity(ctx, "item", { name: "WO-printer" });
@@ -2364,8 +2411,8 @@ describe("phase 2b.9 – rendered components", () => {
       gift_date: "2026-12-24",
       amount_minor: 19900,
     });
-    renderAt("/bolig?tab=gifts");
-    await settle("Bolig og inventar");
+    renderAt("/gaver?tab=gifts");
+    await settle("Gaver og gavekort");
     const row = (await screen.findByText("Gavetest-bog")).closest("tr")!;
     expect(within(row).getByText(/Gavetest Ven/)).toBeTruthy();
     expect(within(row).getByText("Jul")).toBeTruthy();
@@ -2612,7 +2659,7 @@ describe("phase 2b.9 – rendered components", () => {
     const friend = await createOutsidePerson(ctx, "Ensgave Ven", "ven");
     const gift = await createEntity(ctx, "gift", { direction: "given", person_id: String(friend.id), title: "Ensgave bog", gift_date: "2026-05-01" });
     renderAt(`/bolig?tab=gifts&gave=${String(gift.id)}`);
-    await settle("Bolig og inventar");
+    await settle("Gaver og gavekort");
     const giftPanel = await screen.findByRole("complementary", { name: "Gave" });
     // A gift is archived like everything else, never deleted.
     expect(within(giftPanel).queryByRole("button", { name: /Slet/ })).toBeNull();

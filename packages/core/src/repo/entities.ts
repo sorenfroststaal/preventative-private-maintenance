@@ -115,7 +115,7 @@ async function runHooks(ctx: Ctx, type: EntityType, row: Row, action: WriteActio
 }
 
 /** Fields whose values must never be written to audit_log (spec 03). */
-const REDACTED_FIELDS = new Set(["pin_hash"]);
+const REDACTED_FIELDS = new Set(["pin_hash", "card_code", "card_pin"]);
 const REDACTED = "[skjult]";
 
 function redact(diff: Record<string, [unknown, unknown]>): Record<string, [unknown, unknown]> {
@@ -175,12 +175,12 @@ export async function listEntities<T extends Row = Row>(
 }
 
 /**
- * The private mark on items and gifts (schemaVersion 29) and events (40, without an end date): a user can only mark a post private for
+ * The private mark on items and gifts (schemaVersion 29) gift cards (42) and events (40, without an end date): a user can only mark a post private for
  * themselves, an end date needs the mark, removing the mark removes the end date, and a post that is
  * private for another user cannot be changed.
  */
 function checkPrivateMark(ctx: Ctx, type: EntityType, parsed: Row, before: Row | null, today: string): Row {
-  if (type !== "item" && type !== "gift" && type !== "event") return parsed;
+  if (type !== "item" && type !== "gift" && type !== "event" && type !== "gift_card") return parsed;
   const fail = (message: string) => {
     throw new ValidationError([{ path: "private_user_id", message }], type);
   };
@@ -251,6 +251,38 @@ function withEventRules(type: EntityType, parsed: Row, before: Row | null, today
   return out;
 }
 
+/**
+ * Gift cards (schemaVersion 42): only a received card has a balance. It starts as the whole amount, follows
+ * a corrected amount while nothing is spent, and `used_date` follows it to and from zero. A card without an
+ * amount (an experience) is used when `used_date` is set.
+ */
+function withGiftCardRules(type: EntityType, parsed: Row, before: Row | null, today: string): Row {
+  if (type !== "gift_card") return parsed;
+  const out = { ...parsed };
+  const now = (k: string) => (out[k] !== undefined ? out[k] : before?.[k]) ?? null;
+  const issues: { path: string; message: string }[] = [];
+  const got = now("card_date") as string | null;
+  const expiry = now("expiry_date") as string | null;
+  if (got && expiry && expiry < got) issues.push({ path: "expiry_date", message: "Udløbsdatoen kan ikke være før datoen, kortet er fra" });
+  const amount = now("amount_minor") as number | null;
+  if (now("direction") === "given") {
+    out.balance_minor = null;
+    out.used_date = null;
+  } else if (amount === null) {
+    out.balance_minor = null;
+  } else {
+    const old = (before?.balance_minor ?? null) as number | null;
+    let balance = now("balance_minor") as number | null;
+    const untouched = balance === old && old === ((before?.amount_minor ?? null) as number | null);
+    if (balance === null || untouched) balance = amount;
+    if (balance > amount) issues.push({ path: "balance_minor", message: "Restbeløbet kan ikke være større end beløbet" });
+    out.balance_minor = balance;
+    out.used_date = balance > 0 ? null : (now("used_date") ?? today);
+  }
+  if (issues.length) throw new ValidationError(issues, type);
+  return out;
+}
+
 /** Creates an entity: validate, insert, audit, reindex, derived rules (spec 03). */
 /** The fixed company kinds and their Danish names, the defaults of the list "Virksomhedstyper" (schemaVersion 28). */
 export const COMPANY_KIND_NAMES: [string, string][] = [
@@ -289,7 +321,7 @@ export async function createEntity<T extends EntityType>(
   opts: { id?: string } = {},
 ): Promise<Row> {
   const today = ctx.clock.today();
-  const parsed = withEventRules(type, withConsumable(type, checkPrivateMark(ctx, type, withCompanyKind(type, parseOrThrow(createSchema(type), input, type) as Row, true), null, today), null), null, today);
+  const parsed = withGiftCardRules(type, withEventRules(type, withConsumable(type, checkPrivateMark(ctx, type, withCompanyKind(type, parseOrThrow(createSchema(type), input, type) as Row, true), null, today), null), null, today), null, today);
   const meta = registry[type];
   return ctx.db.transaction(async (tx) => {
     const c = withDb(ctx, tx);
@@ -332,7 +364,7 @@ export async function updateEntity<T extends EntityType>(
     const c = withDb(ctx, tx);
     const before = await mustGet(tx, type, id);
     const today = ctx.clock.today();
-    const parsed = withEventRules(type, withConsumable(type, checkPrivateMark(ctx, type, raw, before, today), before), before, today);
+    const parsed = withGiftCardRules(type, withEventRules(type, withConsumable(type, checkPrivateMark(ctx, type, raw, before, today), before), before, today), before, today);
     if (type === "location" && ("parent_id" in parsed || "kind" in parsed || "property_id" in parsed)) {
       const merged: Row = { ...before };
       for (const [k, v] of Object.entries(parsed)) if (v !== undefined) merged[k] = v;

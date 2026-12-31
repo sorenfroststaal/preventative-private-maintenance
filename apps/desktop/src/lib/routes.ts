@@ -6,7 +6,9 @@ export function routeFor(type: string, id: string, date?: string): string {
     case "event":
       return `/events?id=${id}`;
     case "gift":
-      return `/bolig?tab=gifts&id=${id}`;
+      return `/gaver?tab=gifts&id=${id}`;
+    case "gift_card":
+      return `/gaver?id=${id}`;
     case "lending":
       return `/bolig?tab=lending&id=${id}`;
     case "pet":

@@ -30,6 +30,7 @@
   --c-communication: #0e6e6e;
   --c-preparedness: #8a4b00;
   --c-events: #3a4fa3;
+  --c-gifts: #9b2c5a;
   --c-on: #ffffff;
   color-scheme: light dark;
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -89,6 +90,7 @@
     --c-communication: #7fd6d2;
     --c-preparedness: #f3c46b;
     --c-events: #a9b8f5;
+    --c-gifts: #f5a9c6;
     --c-on: #111816;
   }
 }
@@ -122,6 +124,7 @@
   --c-communication: #7fd6d2;
   --c-preparedness: #f3c46b;
   --c-events: #a9b8f5;
+  --c-gifts: #f5a9c6;
   --c-on: #111816;
 }
 :root[data-theme="light"] {
@@ -3276,4 +3279,17 @@ table.list tbody tr.no-match:hover {
 /* Events (schemaVersion 40): the answer to an invitation in the detail panel. */
 .event-answer {
   margin: 0.4rem 0 0.8rem;
+}
+
+/* Gift cards (schemaVersion 42): the code in the detail panel is easy to read and select. */
+.gift-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.gift-code code {
+  font-size: 1.1em;
+  user-select: all;
+  overflow-wrap: anywhere;
 }

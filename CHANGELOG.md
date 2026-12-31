@@ -2,6 +2,15 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.35.0 – 31.12.2026
+
+- **Gaver og gavekort:** nyt menupunkt med fanerne *Gavekort* og *Gaver*. Fanen *Gaver* er flyttet hertil fra *Bolig og inventar*; gamle links virker stadig.
+- **Gavekort:** gem dem, I har fået, og dem, I giver, med kode, pinkode, beløb, udløbsdato, billeder, kvittering og hvor kortet ligger (rum eller skuffe og fx "i pungen"). Koden kopieres med ét klik.
+- **Restbeløb:** skriv, hvad du har brugt, så trækker PPM det fra. *Kan bruges* viser, hvor meget der er tilbage i alt, og *Brugt og udløbet* resten.
+- **Udløb:** *Overblik* viser gavekort, der udløber inden for 60 dage, og kalenderen viser udløbsdatoen. Har du selv valgt typer i kalenderen, skal *Gavekort, der udløber* slås til dér.
+- **Billeder på gaver:** også gaver kan få fotos og kvittering. Oversigten pr. person tæller gavekort med.
+- **Privat:** gavekort kan skjules for andre brugere til en dato ligesom gaver, og billederne på en privat gave eller et privat gavekort skjules med. Gavekort og deres koder deles aldrig med AI, og koderne kan ikke søges frem og står ikke i ændringsloggen.
+
 ## 0.34.0 – 31.12.2026
 
 - **AI kan rydde op:** Codex og Claude kan foreslå at arkivere poster (fx dubletter af genstande og dokumenter) og at fjerne eller flytte en kobling, fx et bilag på den forkerte genstand. Intet slettes.

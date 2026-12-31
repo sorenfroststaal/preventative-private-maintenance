@@ -13,6 +13,8 @@ export interface TextListDef {
   label: string;
   entity: EntityType;
   column: string;
+  /** Other columns that use the same list. */
+  also?: { entity: EntityType; column: string }[];
   defaults: string[];
 }
 
@@ -60,6 +62,7 @@ export const TEXT_LISTS: TextListDef[] = [
     label: "Anledninger til gaver",
     entity: "gift",
     column: "occasion",
+    also: [{ entity: "gift_card", column: "occasion" }],
     defaults: ["Fødselsdag", "Jul", "Bryllup", "Konfirmation", "Barnedåb", "Jubilæum", "Værtindegave", "Andet"],
   },
   {
@@ -111,10 +114,11 @@ export interface TextListValue {
 /** The list's values: stored values plus values in use, sorted Danish, case-insensitively unique. */
 export async function textListValues(db: DbAdapter, key: string): Promise<TextListValue[]> {
   const d = def(key);
-  const archived = ["item", "building_part", "contact", "gift", "location", "event", "recurring_expense"].includes(d.entity) ? "AND archived_at IS NULL" : "";
-  const usedRows = await db.select<{ v: string; n: number }>(
-    `SELECT ${d.column} AS v, count(*) AS n FROM ${d.entity} WHERE ${d.column} IS NOT NULL AND trim(${d.column}) != '' ${archived} GROUP BY ${d.column}`,
-  );
+  const usedRows: { v: string; n: number }[] = [];
+  for (const { entity, column } of [d, ...(d.also ?? [])]) {
+    const archived = ["item", "building_part", "contact", "gift", "gift_card", "location", "event", "recurring_expense"].includes(entity) ? "AND archived_at IS NULL" : "";
+    usedRows.push(...(await db.select<{ v: string; n: number }>(`SELECT ${column} AS v, count(*) AS n FROM ${entity} WHERE ${column} IS NOT NULL AND trim(${column}) != '' ${archived} GROUP BY ${column}`)));
+  }
   const out: TextListValue[] = [];
   for (const v of await stored(db, key)) if (!out.some((o) => same(o.value, v))) out.push({ value: v, used: 0, listed: true });
   for (const u of usedRows) {
@@ -142,9 +146,13 @@ export async function renameTextListValue(ctx: Ctx, key: string, from: string, t
     const c = withDb(ctx, tx);
     const list = (await stored(tx, key)).filter((x) => !same(x, from) && !same(x, target));
     await setSetting(c, settingKey(key), [...list, target]);
-    const rows = await tx.select<{ id: string }>(`SELECT id FROM ${d.entity} WHERE ${d.column} = ?`, [from]);
-    for (const r of rows) await updateEntity(c, d.entity, r.id, { [d.column]: target } as never);
-    return rows.length;
+    let changed = 0;
+    for (const { entity, column } of [d, ...(d.also ?? [])]) {
+      const rows = await tx.select<{ id: string }>(`SELECT id FROM ${entity} WHERE ${column} = ?`, [from]);
+      for (const r of rows) await updateEntity(c, entity, r.id, { [column]: target } as never);
+      changed += rows.length;
+    }
+    return changed;
   });
 }
 

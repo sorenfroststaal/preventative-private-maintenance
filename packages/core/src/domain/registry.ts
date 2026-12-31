@@ -13,6 +13,7 @@ export type Module =
   | "food"
   | "communication"
   | "events"
+  | "gifts"
   | "core";
 
 export type Row = Record<string, unknown>;
@@ -339,6 +340,16 @@ export const registry: Record<EntityType, EntityMeta> = {
     },
   }),
   event_person: link("events", ["event_id", "person_id"]),
+  // Gift cards (schemaVersion 42): never shared with AI (module gifts); the code and PIN are never indexed.
+  gift_card: plain("gifts", {
+    createdAt: true,
+    updatedAt: true,
+    archivable: true,
+    search: {
+      title: (r) => s(r.title),
+      body: async (r, db) => join("Gavekort", await nameOf(db, "person", r.person_id), r.occasion, r.location_note, r.notes),
+    },
+  }),
   diary_link: link("communication", ["entry_id", "target_type", "target_id"]),
   // Meters (schemaVersion 39): electricity, water, heat and gas readings belong to Bolig og inventar.
   meter: plain("home", {

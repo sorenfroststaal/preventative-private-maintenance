@@ -98,7 +98,7 @@ describe("uniform UI (review 2)", () => {
 
   it("14: every page names its tab ?tab= and the chosen row ?id=; old links are rewritten", () => {
     expect(routeFor("task", "t1")).toBe("/opgaver?id=t1");
-    expect(routeFor("gift", "g1")).toBe("/bolig?tab=gifts&id=g1");
+    expect(routeFor("gift", "g1")).toBe("/gaver?tab=gifts&id=g1");
     expect(routeFor("loan", "l1")).toBe("/okonomi?tab=loans&id=l1");
     expect(routeFor("comm_case", "c1")).toBe("/kommunikation?id=c1");
     expect(modernSearch("?task=t1")).toBe("?id=t1");

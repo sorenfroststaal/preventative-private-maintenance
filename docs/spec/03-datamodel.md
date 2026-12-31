@@ -306,3 +306,13 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 
 - `item.quality` og `item.condition` er en vurdering 1–5 (5 er bedst) af en genstand eller komponent. `item.rating_note` er én fælles note til begge. Alle er valgfri; NULL betyder ikke vurderet og vises som en helt tom celle, uden streg.
 - Deles en reservedel ved brug, følger vurderingen med til den brugte del.
+
+## Gavekort (schemaVersion 42)
+
+- [schema-0042.sql](schema-0042.sql) tilføjer `gift_card`, og `document_link` kan pege på `gift` og `gift_card`. `direction` er `received` (husstanden har fået kortet) eller `given`. `title` er butikken, kæden eller oplevelsen; `person_id` er giveren eller modtageren og er valgfri. `occasion` bruger værdilisten `gift_occasion` sammen med `gift`.
+- **Restbeløb:** kun et kort, husstanden har fået, har `balance_minor`. Det starter som hele beløbet og følger et rettet beløb, så længe intet er brugt. Core afviser et restbeløb over beløbet. Når det bliver 0, sætter core `used_date` til dagen; bliver det større igen, tømmes `used_date`. Et kort uden beløb (en oplevelse) er brugt, når `used_date` er sat.
+- **Status** gemmes ikke, men regnes ud (`giftCardStatus`): givet, brugt, udløbet, udløber snart (inden for 60 dage), delvist brugt eller ubrugt. `expiry_date` er den sidste dag, kortet kan bruges.
+- **Hvor kortet ligger** er `location_id` (rum eller opbevaring) og `location_note` (fri tekst, fx "i pungen").
+- **Koder:** `card_code` og `card_pin` skrives som `[skjult]` i `audit_log` og kommer ikke i søgeindekset. De er med i eksport og backup.
+- **Privat:** `private_user_id` og `private_until` virker som på en gave (29). Mærket på en gave eller et gavekort skjuler også de dokumenter, der er koblet til den.
+- Gavekort er modulet `gifts`, som aldrig deles med AI. Et dokument, der kun er koblet til et gavekort, er heller ikke synligt for AI. `gift` hører fortsat til modulet `home`.

@@ -339,7 +339,7 @@ export interface LinkSummary {
 
 export const LINK_NAME_SQL = `SELECT l.document_id, l.target_type AS type, l.target_id AS id, l.role,
   COALESCE(pr.name, lo.name, it.name, ip.name, bp.name, ve.name, pe.name, wo.title, cl.description, po.title,
-           ps.name, co.name, ac.name, ln.name, pn.name, tm.title, re.name, bt.text, tk.title, df.title, ev.title) AS name,
+           ps.name, co.name, ac.name, ln.name, pn.name, tm.title, re.name, bt.text, tk.title, df.title, ev.title, gi.title, gc.title) AS name,
   itp.name AS parent_name
   FROM document_link l
   LEFT JOIN property pr ON l.target_type = 'property' AND pr.id = l.target_id
@@ -365,6 +365,8 @@ export const LINK_NAME_SQL = `SELECT l.document_id, l.target_type AS type, l.tar
   LEFT JOIN task tk ON tk.id = tko.task_id
   LEFT JOIN defect df ON l.target_type = 'defect' AND df.id = l.target_id
   LEFT JOIN event ev ON l.target_type = 'event' AND ev.id = l.target_id
+  LEFT JOIN gift gi ON l.target_type = 'gift' AND gi.id = l.target_id
+  LEFT JOIN gift_card gc ON l.target_type = 'gift_card' AND gc.id = l.target_id
   ORDER BY l.rowid`;
 
 /** What every document is linked to, by document id (for the Koblinger column). Recipe photos count too. */

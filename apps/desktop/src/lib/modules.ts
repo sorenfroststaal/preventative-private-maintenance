@@ -3,6 +3,7 @@ import {
   Car,
   FileSpreadsheet,
   FileText,
+  Gift,
   HeartPulse,
   House,
   LayoutDashboard,
@@ -35,6 +36,7 @@ export type ModuleId =
   | "tasks"
   | "calendar"
   | "events"
+  | "gifts"
   | "home"
   | "maintenance"
   | "vehicle"
@@ -55,6 +57,7 @@ export const MODULES: ModuleDef[] = [
   { id: "tasks", to: "/opgaver", label: "Opgaver", Icon: ListChecks, token: "--c-tasks" },
   { id: "calendar", to: "/kalender", label: "Kalender", Icon: CalendarDays, token: "--c-calendar" },
   { id: "events", to: "/events", label: "Events", Icon: Ticket, token: "--c-events" },
+  { id: "gifts", to: "/gaver", label: "Gaver og gavekort", Icon: Gift, token: "--c-gifts" },
   { id: "home", to: "/bolig", label: "Bolig og inventar", Icon: House, token: "--c-home" },
   { id: "maintenance", to: "/arbejdsordrer", label: "Arbejdsordrer", Icon: Wrench, token: "--c-maintenance" },
   { id: "vehicle", to: "/bil", label: "Bil", Icon: Car, token: "--c-vehicle" },
@@ -86,6 +89,7 @@ export function uiModuleOf(coreModule: string): ModuleId {
     case "documents":
     case "communication":
     case "events":
+    case "gifts":
       return coreModule;
     case "custom":
       return "tasks";

@@ -12,7 +12,8 @@ export const TIMELINE_KINDS = [
   { id: "purchase", label: "Køb", module: "home" },
   { id: "warranty", label: "Garanti og reklamationsret", module: "home" },
   { id: "lending", label: "Udlån", module: "home" },
-  { id: "gift", label: "Gaver", module: "home" },
+  { id: "gift", label: "Gaver", module: "gifts" },
+  { id: "gift_card", label: "Gavekort, der udløber", module: "gifts" },
   { id: "policy", label: "Forsikringer", module: "insurance" },
   { id: "recurring", label: "Faste udgifter og bindinger", module: "finance" },
   { id: "loan", label: "Lån", module: "finance" },
@@ -23,7 +24,7 @@ export const TIMELINE_KINDS = [
 ] as const;
 
 export type TimelineKind = (typeof TIMELINE_KINDS)[number]["id"];
-export const DEFAULT_TIMELINE_KINDS: TimelineKind[] = ["task", "event", "work_order", "purchase", "warranty", "lending", "policy", "recurring", "loan", "communication"];
+export const DEFAULT_TIMELINE_KINDS: TimelineKind[] = ["task", "event", "work_order", "purchase", "warranty", "lending", "gift_card", "policy", "recurring", "loan", "communication"];
 
 export interface TimelineEvent {
   id: string;
@@ -143,6 +144,11 @@ export async function timelineEvents(db: DbAdapter, o: Opts): Promise<TimelineEv
     );
     for (const r of rows)
       push({ id: `gift:${r.id}`, kind: "gift", start: String(r.gift_date), end: null, title: r.direction === "received" ? `Gave fra ${r.person}: ${r.title}` : `Gave til ${r.person}: ${r.title}`, detail: str(r.occasion), status: null, ref: { type: "gift", id: String(r.id) } });
+  }
+  if (kinds.has("gift_card")) {
+    // Only cards the household can still use (or could have used); private ones are left out by `push` (schemaVersion 42).
+    for (const r of await sel("SELECT id, title, expiry_date, location_note FROM gift_card WHERE archived_at IS NULL AND direction = 'received' AND used_date IS NULL AND expiry_date BETWEEN ? AND ?", [o.from, o.to]))
+      push({ id: `gift_card:${r.id}`, kind: "gift_card", start: String(r.expiry_date), end: null, title: `Gavekort udløber: ${r.title}`, detail: str(r.location_note), status: String(r.expiry_date) < o.today ? "overdue" : "open", ref: { type: "gift_card", id: String(r.id) } });
   }
   if (kinds.has("policy")) {
     for (const r of await sel("SELECT id, title, renewal_date FROM policy WHERE archived_at IS NULL AND renewal_date BETWEEN ? AND ?", [o.from, o.to]))

@@ -29,6 +29,7 @@ import { Food } from "../pages/Food";
 import { Lists } from "../pages/Lists";
 import { Communication } from "../pages/Communication";
 import { Events } from "../pages/Events";
+import { Gifts } from "../pages/Gifts";
 import { Preparedness } from "../pages/Preparedness";
 import { MODULES, type ModuleId } from "../lib/modules";
 import { useEnabledModules, visibleModules } from "../lib/moduleSwitches";
@@ -307,6 +308,7 @@ export function Shell() {
                 <Route path="/opgaver" element={<ModuleGate id="tasks"><Tasks /></ModuleGate>} />
                 <Route path="/kalender" element={<ModuleGate id="calendar"><Calendar /></ModuleGate>} />
                 <Route path="/events" element={<ModuleGate id="events"><Events /></ModuleGate>} />
+                <Route path="/gaver" element={<ModuleGate id="gifts"><Gifts /></ModuleGate>} />
                 <Route path="/bolig" element={<ModuleGate id="home"><Home /></ModuleGate>} />
                 <Route path="/arbejdsordrer" element={<ModuleGate id="maintenance"><WorkOrders /></ModuleGate>} />
                 <Route path="/bil" element={<ModuleGate id="vehicle"><Vehicles /></ModuleGate>} />

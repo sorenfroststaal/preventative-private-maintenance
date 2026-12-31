@@ -1,12 +1,15 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { giftSummary, listGifts } from "@ppm/core";
 import { useSession } from "../app/session";
-import { includesText, Modal, rowProps } from "./ui";
+import { includesText, Modal, rowProps, Tabs } from "./ui";
 import { DetailPanel } from "./DetailPanel";
 import { NoMatchRow, TableToolbar } from "./TableToolbar";
 import { ArchiveButton } from "./ArchiveButton";
+import { attachPending, PendingAttachments, PhotoStrip, type PendingFile } from "./Attachments";
+import { DocumentsTab } from "./DetailTabs";
+import { useToast } from "../layout/Shell";
 import { Cells, useColumnTable, type ColumnDef } from "./ColumnMenu";
 import { EmptyState, NewButton, StatusBadge } from "./visual";
 import { EntityForm } from "./EntityForm";
@@ -35,12 +38,15 @@ const SUMMARY_COLUMNS: ColumnDef<GiftSummaryRow>[] = [
   { key: "received", label: "Fået", type: "number", num: true, text: (s) => String(s.received), value: (s) => s.received },
 ];
 
-/** Bolig og inventar → Gaver: gifts given to and received from people, also outside the household (migration 0011). */
+/** Gaver og gavekort → Gaver: gifts given to and received from people, also outside the household (migration 0011). */
 export function GiftsTab() {
   const session = useSession();
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
+  const [pending, setPending] = useState<PendingFile[]>([]);
   const [q, setQ] = useState("");
+  const qc = useQueryClient();
+  const toast = useToast();
   const db = session.archive.db;
   const hide = useHide();
   const all = useQuery({ queryKey: ["gift", "list"], queryFn: async () => hide("gift", await listGifts(db)) });
@@ -65,6 +71,10 @@ export function GiftsTab() {
   const selectedId = params.get("id");
   const selected = (all.data ?? []).find((g) => g.id === selectedId) ?? null;
   const ro = session.archive.readOnly;
+  const create = () => {
+    setPending([]);
+    setCreating(true);
+  };
   const open = (id: string) => setParams({ tab: "gifts", id });
   const close = () => setParams({ tab: "gifts" });
   return (
@@ -77,17 +87,17 @@ export function GiftsTab() {
         shown={shown.length}
         noun="gaver"
         actions={
-          <NewButton onClick={() => setCreating(true)} disabled={ro}>
+          <NewButton onClick={create} disabled={ro}>
             Ny gave
           </NewButton>
         }
       />
       {all.data?.length === 0 ? (
         <EmptyState
-          module="home"
+          module="gifts"
           text="Husk hvad du har givet familie og venner, og hvad du har fået, så du ikke giver det samme to gange."
           action="Registrér din første gave"
-          onAction={() => setCreating(true)}
+          onAction={create}
           disabled={ro}
         />
       ) : (
@@ -121,6 +131,7 @@ export function GiftsTab() {
             {(summary.data ?? []).length > 0 && (
               <div className="panel">
                 <h3>Pr. person{year ? ` i ${year}` : ""}</h3>
+                <p className="small muted">Gavekort til og fra personen tælles med.</p>
                 <table className="list">
                   <thead>
                     <tr>
@@ -146,7 +157,13 @@ export function GiftsTab() {
           </div>
           {selected && (
             <DetailPanel key={selected.id} title={selected.title} label="Gave" onClose={close} actions={<ArchiveButton type="gift" id={selected.id} label="Gaven" onDone={close} />}>
-              <EntityForm type="gift" row={selected} invalidate={[["gift"], ["calendar"]]} />
+              <PhotoStrip targetType="gift" targetId={selected.id} />
+              <Tabs
+                tabs={[
+                  { id: "info", label: "Oplysninger", content: () => <EntityForm type="gift" row={selected} invalidate={[["gift"], ["calendar"]]} /> },
+                  { id: "docs", label: "Bilag", content: () => <DocumentsTab targetType="gift" targetId={selected.id} roles={["photo", "receipt", "letter", "other"]} /> },
+                ]}
+              />
             </DetailPanel>
           )}
         </div>
@@ -158,7 +175,11 @@ export function GiftsTab() {
             defaults={{ direction: "given", gift_date: session.env.clock.today() }}
             invalidate={[["gift"], ["calendar"]]}
             submitLabel="Gem gave"
-            onSaved={(r) => {
+            renderAfter={(key) => (key === "notes" ? <PendingAttachments value={pending} onChange={setPending} legend="Billeder og kvittering" /> : null)}
+            onSaved={async (r) => {
+              const res = await attachPending(session, "gift", String(r.id), pending);
+              for (const e of res.errors) toast(e, "error");
+              await qc.invalidateQueries({ queryKey: ["documents"] });
               setCreating(false);
               open(String(r.id));
             }}
