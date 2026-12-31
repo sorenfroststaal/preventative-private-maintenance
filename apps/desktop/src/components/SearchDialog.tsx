@@ -15,6 +15,8 @@ const MODULE_LABEL: Record<string, string> = {
   ...MODULE_LABELS,
   documents: "Dokumenter",
   food: "Madplan",
+  events: "Events",
+  gifts: "Gaver og gavekort",
   core: "Personer og virksomheder",
 };
 
@@ -38,7 +40,8 @@ export function SearchDialog({ onClose }: { onClose(): void }) {
   const hits = useQuery({ queryKey: ["search", debounced], queryFn: async () => search(archive.db, debounced, { limit: 50, hidden: await hiddenFor(archive.db, user.id, env.clock.today()) }), enabled: debounced.trim().length > 0 });
   // Hits in modules that are switched off (Indstillinger › Moduler) are left out.
   const on = useModuleOn();
-  const shown = (hits.data ?? []).filter((h) => on(h.module));
+  // Gifts are the core module "home" (shared with AI as before), but stand under Gaver og gavekort in the menu.
+  const shown = (hits.data ?? []).map((h) => (h.type === "gift" ? { ...h, module: "gifts" as const } : h)).filter((h) => on(h.module));
   const groups = new Map<string, SearchHit[]>();
   for (const h of shown) groups.set(h.module, [...(groups.get(h.module) ?? []), h]);
   const go = (h: SearchHit) => {

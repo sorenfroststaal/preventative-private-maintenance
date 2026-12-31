@@ -49,6 +49,8 @@ const SOURCE_LABEL: Record<string, string> = { drop: "Træk og slip", inbox: "In
 const LINK_TARGETS: [string, string, string][] = [
   ["item", "Genstand", "name"],
   ["event", "Event", "title"],
+  ["gift_card", "Gavekort", "title"],
+  ["gift", "Gave", "title"],
   ["work_order", "Arbejdsordre", "title"],
   ["vehicle", "Bil", "name"],
   ["policy", "Police", "title"],

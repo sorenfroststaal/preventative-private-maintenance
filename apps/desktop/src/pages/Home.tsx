@@ -3,7 +3,7 @@ import { useRecordIcons } from "../components/RecordIcon";
 import { RowThumb, useThumbnails } from "../components/RowThumb";
 import { Car, Hammer, Lock, Package, PawPrint } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { addMonths, itemValue, localDate, parseDanishAmount, itemHouseholds, itemTransactions, itemPropertyNames, itemsWithReceipt, listEntities, personLinks, petsWithNames, policiesForItem, policiesForPet, privateActive, locationTree, locationPaths, itemCountsPerLocation, getEntity, formatQuantity, setItemHousehold, setPersonLinks, type Row } from "@ppm/core";
 import { PersonPicker } from "../components/PersonPicker";
 import { HouseholdPicker } from "../components/HouseholdPicker";
@@ -23,7 +23,6 @@ import { attachPending, PendingAttachments, PhotoStrip, type PendingFile } from 
 import { ReceiptSuggestionBanner } from "../components/ReceiptSuggest";
 import { ItemLending, LendingTab } from "../components/Lending";
 import { PropertyBbr } from "../components/Bbr";
-import { GiftsTab } from "../components/Gifts";
 import { ArchiveTab, DisposeButton } from "../components/Disposal";
 import { BulkBar, ComponentPath, ComponentsTab, DeadlineBadges, DeadlinePanel, ItemTree, ItemWorkOrders } from "../components/Components";
 import { ItemDefects } from "../components/Defects";
@@ -42,6 +41,8 @@ import { MetersTab } from "../components/Meters";
 export function Home() {
   const [params, setParams] = useSearchParams();
   const active = params.get("tab") ?? "items";
+  // Gaver moved to its own menu item (schemaVersion 42); old links still work.
+  if (active === "gifts") return <Navigate to={`/gaver?${params.toString()}`} replace />;
   return (
     <section>
       <PageHeader module="home" />
@@ -57,7 +58,6 @@ export function Home() {
           { id: "value", label: "Værdi og garantier", content: () => <ValuationTab /> },
           { id: "meters", label: "Målere", content: () => <MetersTab /> },
           { id: "lending", label: "Udlån", content: () => <LendingTab /> },
-          { id: "gifts", label: "Gaver", content: () => <GiftsTab /> },
           { id: "archive", label: "Arkiv", content: () => <ArchiveTab /> },
         ]}
       />

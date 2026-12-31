@@ -52,6 +52,8 @@ export const AREA_BY_TARGET: Record<string, { area: string; label: string; gdpr:
   health_medication: { area: "Helbred", label: "Helbred", gdpr: "sensitive" },
   task_occurrence: { area: "Opgave", label: "Opgave", gdpr: "none" },
   event: { area: "Event", label: "Event", gdpr: "personal" },
+  gift: { area: "Gave", label: "Gave", gdpr: "personal" },
+  gift_card: { area: "Gavekort", label: "Gavekort", gdpr: "personal" },
   recipe: { area: "Mad", label: "Mad", gdpr: "none" },
 };
 

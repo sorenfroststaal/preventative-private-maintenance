@@ -33,6 +33,7 @@ Med den indbyggede MCP-server kan Claude (Desktop eller Code), Codex/ChatGPT des
 | Helbred | Lægebesøg, screeninger, vaccinationer, medicin, allergier og målinger pr. familiemedlem |
 | Abonnementer | Streaming, lydbøger, cloud, backup og andre digitale abonnementer med pris pr. måned og år, koblet til posteringer og budget |
 | Events | Invitationer (bryllup, konfirmation, begravelse …) med svar og svarfrist, billetter til koncerter, kampe og andet, og hvad I har været til |
+| Gaver og gavekort | Gavekort med kode, beløb, restbeløb, udløb, billeder og placering, og gaver givet og fået med oversigt pr. person |
 | Personer og husstande | Interne og eksterne husstande, personer uden for husstanden (låner, gaver) |
 | Kalender og tidslinje | Frister, opgaver, udlån og gaver i kalender og tidslinje |
 | Telefonen | Webapp på iPhone over det lokale netværk: overblik, opgaver, madplan, indkøbsliste, genstande med fotos, lagerstatus, dagbog, udlån, gaver og personer |

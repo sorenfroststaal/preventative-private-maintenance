@@ -51,7 +51,7 @@ export async function search(
   // Hits the user may not see (private items and what they spread to, schemaVersion 29) are left out
   // after the query, so fetch enough extra rows to still fill the limit.
   const hidden = opts.hidden;
-  const extra = hidden && !hidden.empty ? limit + hidden.items.size * 4 + hidden.gifts.size + hidden.documents.size + hidden.transactions.size : 0;
+  const extra = hidden && !hidden.empty ? limit + hidden.items.size * 4 + hidden.gifts.size + hidden.giftCards.size + hidden.documents.size + hidden.transactions.size : 0;
   params.push(limit + extra);
   const hits = await db.select<SearchHit>(sql, params);
   if (!hidden || hidden.empty) return hits.slice(0, limit);

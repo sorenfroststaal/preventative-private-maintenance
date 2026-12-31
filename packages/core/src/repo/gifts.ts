@@ -108,16 +108,24 @@ export interface GiftPersonSummary {
   last_given: string | null;
 }
 
-/** Per person: how many gifts were given and received, what was spent, and when the last gift was given. */
+/** Per person: how many gifts and gift cards were given and received, what was spent, and when the last one was given. */
 export async function giftSummary(db: DbAdapter, opts: { year?: number; hidden?: HiddenSet } = {}): Promise<GiftPersonSummary[]> {
-  const rows = withoutHidden(opts.hidden ?? NOTHING_HIDDEN, "gift", await listGifts(db, { year: opts.year }));
+  const hidden = opts.hidden ?? NOTHING_HIDDEN;
+  type Given = Pick<GiftRow, "id" | "person_id" | "person" | "direction" | "amount_minor"> & { gift_date: string | null };
+  // Gift cards to or from a person count as gifts (schemaVersion 42); one without a date only counts when no year is chosen.
+  const cards = await db.select<Given>(
+    `SELECT c.id, c.person_id, p.name AS person, c.direction, c.amount_minor, c.card_date AS gift_date FROM gift_card c JOIN person p ON p.id = c.person_id
+      WHERE c.archived_at IS NULL ${opts.year ? "AND substr(c.card_date, 1, 4) = ?" : ""}`,
+    opts.year ? [String(opts.year)] : [],
+  );
+  const rows: Given[] = [...withoutHidden(hidden, "gift", await listGifts(db, { year: opts.year })), ...withoutHidden(hidden, "gift_card", cards)];
   const by = new Map<string, GiftPersonSummary>();
   for (const g of rows) {
     const s = by.get(g.person_id) ?? { person_id: g.person_id, person: g.person, given: 0, received: 0, given_minor: 0, last_given: null };
     if (g.direction === "given") {
       s.given++;
       s.given_minor += g.amount_minor ?? 0;
-      if (!s.last_given || g.gift_date > s.last_given) s.last_given = g.gift_date;
+      if (g.gift_date && (!s.last_given || g.gift_date > s.last_given)) s.last_given = g.gift_date;
     } else s.received++;
     by.set(g.person_id, s);
   }

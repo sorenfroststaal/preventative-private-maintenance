@@ -98,7 +98,7 @@ export function fromFormValues(fields: FieldDef[], values: Values): { data: Reco
 }
 
 /** Danish neuter nouns take "Nyt" ("Nyt rum", "Nyt husdyr"). */
-const NEUTER = new Set(["rum", "husdyr", "lån", "udlån", "budget", "testamente", "event"]);
+const NEUTER = new Set(["rum", "husdyr", "lån", "udlån", "budget", "testamente", "event", "gavekort"]);
 /** "Ny virksomhed", "Nyt rum". */
 export const newLabel = (type: EntityType): string => {
   const w = TYPE_SINGULAR[type] ?? type;
@@ -130,6 +130,7 @@ export const TYPE_SINGULAR: Partial<Record<EntityType, string>> = {
   work_order: "arbejdsordre",
   gift: "gave",
   event: "event",
+  gift_card: "gavekort",
   comm_case: "sag",
   comm_entry: "henvendelse",
   meter: "måler",

@@ -865,3 +865,9 @@ Fundet og rettet under E2E: "Udløber snart" viste reklamationsret, der var udl�
 - Migration 0040. Menupunktet *Events* med *Kommende*, *Har været* og *Alle*, svar og svarfrist på invitationer, personer, billetter og invitationer som bilag, private events, panel på *Overblik* og events i kalender og tidslinje (F89).
 - Tests: `packages/core/test/events.test.ts` (migration, svar, datoregler, status, personer og bilag, Overblik, kalender, privat og AI) og `rendered.test.tsx` "Events: an invitation is created …".
 - Ikke med endnu: oprettelse og billetter på telefonen. Ikke testet i den rigtige app på Windows.
+
+## Ønske 31.12.2026: gaver og gavekort
+
+- Migration 0042. Menupunktet *Gaver og gavekort* med gavekort (kode, pinkode, beløb, restbeløb, udløb, placering, fotos og kvittering), fanen *Gaver* flyttet fra Bolig og inventar og nu med fotos, panel på *Overblik* og udløb i kalender og tidslinje (F93).
+- Tests: `packages/core/test/giftCards.test.ts` (migration, restbeløb, status, Overblik, kalender, koder, AI, privat, oversigt pr. person og anledninger) og `rendered.test.tsx` "Gavekort: a card is created …".
+- Ikke med endnu: gavekort på telefonen. Ikke testet i den rigtige app på Windows.

@@ -167,6 +167,12 @@ export async function createDemoArchive(env: Env, root: string): Promise<DemoInf
   await doc("billetter-koncert.pdf", syntheticPdf("To billetter til koncert (syntetisk)"), { type: "event", id: concert.id, role: "ticket" });
   await createEntity(ctx, "event", { title: "Bryllup hos naboen (eksempel)", kind: "invitation", type: "Bryllup", response: "yes", start_date: "2026-08-15", start_time: "13:00", venue: "Eksempelby Kro" });
 
+  // Gift cards (schemaVersion 42): one partly used, one that expires and an experience without an amount.
+  const card = await createEntity(ctx, "gift_card", { title: "Eksempel Boghandel", amount_minor: kr(500), balance_minor: kr(320), card_code: "EKS-0000-1111", card_pin: "0000", card_date: "2026-06-01", expiry_date: "2029-06-01", occasion: "Fødselsdag", location_note: "I pungen" });
+  await doc("gavekort-boghandel.png", syntheticPng(7), { type: "gift_card", id: card.id, role: "photo" });
+  await createEntity(ctx, "gift_card", { title: "Eksempel Byggemarked", amount_minor: kr(300), card_code: "EKS-2222", card_date: "2024-01-10", expiry_date: "2027-01-10", location_note: "I mailen" });
+  await createEntity(ctx, "gift_card", { title: "Spaophold (eksempel)", card_date: "2026-10-01", notes: "For to personer" });
+
   const well = await createEntity(ctx, "building_part", { property_id: String(house.id), name: "Regnvandsbrønd", kind: "well" });
   const heatPump = await createEntity(ctx, "building_part", { property_id: String(house.id), name: "Varmepumpe", kind: "heat_pump", installed_date: "2021-09-01", brand: "Eksempel Varme", model: "VP-9", serial_number: "VP9-000123" });
   await createEntity(ctx, "building_part", { property_id: String(house.id), name: "Tag", kind: "roof" });

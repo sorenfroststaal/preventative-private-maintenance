@@ -147,6 +147,7 @@ export const EXPORT_TABLE_LABELS: Record<string, string> = {
   event: "Events",
   event_person: "Events: personer",
   gift: "Gaver",
+  gift_card: "Gavekort",
   health_allergy: "Helbred: allergier",
   health_diagnosis: "Helbred: diagnoser",
   health_measurement: "Helbred: målinger",
