@@ -1135,6 +1135,27 @@ h4 {
   align-items: center;
   margin-bottom: 0.8rem;
 }
+.replace-preview {
+  display: flex;
+  gap: 0.75rem;
+  margin: 0.25rem 0 0.75rem 2rem;
+}
+.replace-preview figure {
+  margin: 0;
+}
+.replace-image {
+  width: 140px;
+  height: 140px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.replace-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
 button.photo-thumb {
   width: 72px;
   height: 72px;

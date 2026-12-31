@@ -10,11 +10,11 @@ import type { Env } from "../env";
 import { planMeal } from "../food/mealplan";
 import { createRecipe, updateRecipe } from "../food/recipes";
 import { setPersonCompanies } from "../repo/companies";
-import { importDocument, linkDocument } from "../repo/documents";
+import { importDocument, linkDocument, replaceImage, setDocumentRole } from "../repo/documents";
 import { setPersonLinks } from "../repo/personLinks";
 import { setTransactionParties } from "../repo/transactionParties";
 import { setTransactionItem } from "../repo/transactionItems";
-import { createEntity, entityKey, getEntity, parseOrThrow, updateEntity, withDb, writeAudit, type Ctx } from "../repo/entities";
+import { createEntity, entityKey, getEntity, mustGet, parseOrThrow, updateEntity, withDb, writeAudit, type Ctx } from "../repo/entities";
 import { completeOccurrence, createTask, getOpenOccurrence, parseRecurrence, setOccurrenceDueDate } from "../repo/tasks";
 import { groupStatus, toDraft, type DraftLinks, type DraftPayload, type DraftRow } from "./drafts";
 
@@ -102,6 +102,7 @@ async function applyLinks(ctx: Ctx, type: string, id: string, links: DraftLinks,
     } else await setPersonLinks(ctx, type as "item" | "recurring_expense", id, ids(links.person_ids));
   }
   if (links.company_ids) await setPersonCompanies(ctx, id, ids(links.company_ids));
+  if (links.document_role) await setDocumentRole(ctx, id, links.document_role.link, links.document_role.role);
   if (links.component !== undefined) {
     if (links.component === null) await setTransactionItem(ctx, id, null);
     else await setTransactionItem(ctx, id, ids([links.component.id])[0]!, links.component.type);
@@ -163,20 +164,27 @@ async function executeOp(env: Env, archive: Archive, ctx: Ctx, d: DraftRow, resu
       return String(r.completed.id);
     }
     case "attach_document": {
-      const targetRaw = String(data.target);
-      const targetId = DOLLAR.test(targetRaw) ? resolveDollars({ t: targetRaw }, results, p.index).t as string : targetRaw;
-      const target = await findType(ctx.db, targetId);
+      // A replacement keeps the title, date and GDPR level of the image it replaces.
+      const old = p.replaces ? await mustGet(ctx.db, "document", p.replaces.document_id) : null;
       let documentId = p.document_id;
       if (!documentId && p.file) {
         const src = archive.path(p.file);
         const r = await importDocument(env, archive, ctx, src, {
           source: "ai",
           filename: String((data.file_path as string | undefined)?.split(/[\\/]/).pop() ?? p.file.split("/").pop()),
-          title: (data.title as string | undefined) ?? null,
-          docDate: (data.doc_date as string | undefined) ?? null,
+          title: (data.title as string | undefined) ?? (old?.title as string | null | undefined) ?? null,
+          docDate: (data.doc_date as string | undefined) ?? (old?.doc_date as string | null | undefined) ?? null,
         });
         documentId = String(r.document.id);
+        if (old && !r.duplicate && old.gdpr !== r.document.gdpr) await updateEntity(ctx, "document", documentId, { gdpr: old.gdpr as never });
       }
+      if (p.replaces) {
+        await replaceImage(ctx, p.replaces.document_id, documentId!, p.replaces.links);
+        return documentId!;
+      }
+      const targetRaw = String(data.target);
+      const targetId = DOLLAR.test(targetRaw) ? (resolveDollars({ t: targetRaw }, results, p.index).t as string) : targetRaw;
+      const target = await findType(ctx.db, targetId);
       await linkDocument(ctx, { document_id: documentId!, target_type: target as never, target_id: targetId, role: data.role as never });
       return documentId!;
     }
@@ -357,12 +365,21 @@ export function describeDraft(d: DraftRow): string {
       if (p.type === "meal_plan_entry") return `Planlæg ret ${String(data.plan_date ?? "")}${name ? `: ${name}` : ""}`;
       return `Opret ${typeLabel(p.type)}${name ? `: ${name}` : ""}`;
     case "update":
+      if (p.type === "document") {
+        const parts = [
+          data.title !== undefined && `nyt navn "${String(data.title ?? "")}"`,
+          data.doc_date !== undefined && `dato ${String(data.doc_date ?? "fjernes")}`,
+          p.links?.document_role && `kategori ${ROLE_LABELS[p.links.document_role.role] ?? p.links.document_role.role}`,
+        ].filter(Boolean);
+        return `Ret dokument${p.old_title ? ` "${p.old_title}"` : ""}: ${parts.join(", ")}`;
+      }
       return `Ret ${typeLabel(p.type)}: ${[...Object.keys(data), ...Object.keys(p.links ?? {})].join(", ")}`;
     case "complete_task":
       return `Marker opgave udført ${String(data.completed_date ?? "")}`;
     case "attach_document": {
       const role = ROLE_LABELS[String(data.role)] ?? String(data.role ?? "");
       const file = p.file ? String(data.file_path ?? "").split(/[\\/]/).pop() : "eksisterende dokument";
+      if (p.replaces) return `Erstat billedet "${p.old_title ?? ""}" med ${file}${p.replaces.links.length > 1 ? ` (${p.replaces.links.length} steder)` : ""}`;
       return `Kobl ${role}: ${file}`;
     }
   }

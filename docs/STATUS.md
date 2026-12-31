@@ -2,6 +2,16 @@
 
 Opdateret: 13.12.2026, version 0.18.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
+## AI erstatter billeder og retter dokumenter (ønske 31.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Et billede på en genstand kan erstattes gennem MCP; plads, navn og kategori bevares, og det gamle arkiveres | Opfyldt **[T]** | `replaceImage`, `DOC_POSITION_SQL` (core `documents.ts`), `replaces` i `ai/drafts.ts`; `ai.test.ts` ("replace images and change documents through propose") |
+| AI-indbakken viser før og efter | Opfyldt **[T]** | `ReplacePreview.tsx`; `rendered.test.tsx` |
+| Dokumenters navn, dato og kategori kan rettes gennem MCP | Opfyldt **[T]** | `setDocumentRole`, `takeDocumentRole`; `ai.test.ts` |
+
+- Ingen migration. Fortolkninger: AFVIGELSER F91.
+
 ## Økonomi og hjem: faste udgifter, lån, værdi, målere, skatteår og årsrapport (ønske 19.12.2026)
 
 | Krav | Status | Bevis |

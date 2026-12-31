@@ -10,7 +10,7 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { createQueryClient } from "../src/app/queryClient";
 let lastQueryClient: QueryClient;
 import { MemoryRouter } from "react-router-dom";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -341,6 +341,31 @@ describe("phase 2b.9 – rendered components", () => {
     expect(screen.getByText(/plugin install ppm@ppm/)).toBeInTheDocument();
     expect(screen.getByText("codex mcp add ppm -- ppm-mcp")).toBeInTheDocument();
     expect(await screen.findByText("propose")).toBeInTheDocument();
+  });
+
+  it("AI inbox: a proposal to replace an image shows both images before approval", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const png = (name: string, extra: string) => {
+      const p = archive.path("indbakke", name);
+      mkdirSync(archive.path("indbakke"), { recursive: true });
+      writeFileSync(p, Buffer.concat([Buffer.from(photoPngBase64, "base64"), Buffer.from(extra)]));
+      return p;
+    };
+    const drill = await createEntity(ctx, "item", { name: "Boremaskine" });
+    const old = (await importDocument(env, archive, ctx, png("gammel.png", "a"), { source: "drop" })).document;
+    await linkDocument(ctx, { document_id: String(old.id), target_type: "item", target_id: String(drill.id), role: "photo" });
+    const r = await runTool({ env, archive, clientName: "test" }, "propose", {
+      rationale: "Kvadratisk billede",
+      ops: [{ op: "attach_document", data: { file_path: png("ny.png", "b"), replaces: String(old.id) } }],
+    });
+    expect(r.isError).toBeFalsy();
+    URL.createObjectURL ??= () => "blob:test";
+    URL.revokeObjectURL ??= () => undefined;
+    renderAt("/ai");
+    const group = await screen.findByRole("region", { name: "Forslag: Kvadratisk billede" });
+    expect(within(group).getByText(/Erstat billedet "gammel" med ny\.png/)).toBeInTheDocument();
+    expect(await within(group).findByAltText("Før")).toBeInTheDocument();
+    expect(await within(group).findByAltText("Efter")).toBeInTheDocument();
   });
 
   it("settings: Udseende switches light/dark mode and sets custom colours per user, saved in the archive", async () => {

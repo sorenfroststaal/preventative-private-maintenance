@@ -19,6 +19,7 @@ import { useToast } from "../layout/Shell";
 import { Modal } from "../components/ui";
 import { EmptyState, IconButton, PageHeader, StatusBadge, TextIconButton } from "../components/visual";
 import { formatDateTime } from "../lib/format";
+import { ReplacePreview } from "../components/ReplacePreview";
 import { askConfirm } from "../components/Confirm";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -138,6 +139,7 @@ function GroupCard({ group }: { group: DraftGroup }) {
                 </StatusBadge>
               )}
               {d.error && <p className="error small">{d.error}</p>}
+              {d.payload.replaces && <ReplacePreview draft={d} />}
               {isOpen && (
                 <div className="draft-details">
                   <pre className="mailtext">{JSON.stringify(d.payload.data, null, 2)}</pre>

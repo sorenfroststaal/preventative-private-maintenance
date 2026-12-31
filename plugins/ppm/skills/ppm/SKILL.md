@@ -21,6 +21,13 @@ Generelt:
 4. Udfyld `purchase_date` og `purchase_price_minor` (øre) på genstanden, hvis de står på kvitteringen.
 5. Kald `propose` én gang med alle operationer og en kort `rationale`. Fortæl brugeren, at forslaget venter i AI-indbakken.
 
+## Erstat billeder og ret dokumenter
+
+- Find billedet: `get` på genstanden viser dens billeder under `links`, og `document` med `content: "file"` viser selve billedet.
+- Erstat det med `attach_document` og `data: {file_path, replaces}`, hvor `replaces` er det gamle billedes ref. Det nye billede (JPG eller PNG) overtager navn, kategori og plads alle de steder, det gamle sad. Med `target` erstattes det kun på den ene post. Kvitteringer og andre bilag kan ikke erstattes.
+- Saml op til 100 billeder i ét `propose`-kald, og prøv først med `dry_run: true`.
+- Omdøb et dokument med `update` på `document` og `title`. `doc_date` og `role` (kategori) kan også rettes. Er dokumentet koblet til flere poster, så angiv `target` sammen med `role`.
+
 ## Lav ugens madplan
 
 1. Kald `meal_plan` (evt. med `week` = mandag) og `recipes` for at se, hvad der findes. Overhold allergi-advarsler.

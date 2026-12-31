@@ -4,8 +4,15 @@ import { join, sep } from "node:path";
 import {
   approveGroup,
   ConflictError,
+  createEntity,
+  deleteLink,
+  describeDraft,
+  documentRelPath,
+  documentsFor,
   draftConflicts,
   editDraft,
+  importDocument,
+  linkDocument,
   listDraftGroups,
   makeCtx,
   openArchive,
@@ -14,6 +21,7 @@ import {
   rejectGroup,
   runTool,
   setSetting,
+  thumbnailsFor,
   updateEntity,
   type Archive,
   type Env,
@@ -441,7 +449,7 @@ describe("feedback from filling a real archive (round 2)", () => {
     const dd = json(await runTool(deps, "propose", { rationale: "Dato", ops: [{ op: "update", type: "document", ref: refOf(doc!.id), data: { doc_date: "2025-05-01", title: "Garantibevis" } }] }));
     await approveGroup(d.env, app, ctx, dd.group);
     expect((await app.db.select("SELECT title, doc_date FROM document WHERE id = ?", [doc!.id]))[0]).toEqual({ title: "Garantibevis", doc_date: "2025-05-01" });
-    expect(errText(await runTool(deps, "propose", { rationale: "x", ops: [{ op: "update", type: "document", ref: refOf(doc!.id), data: { sha256: "x" } }] }))).toMatch(/kun title og doc_date/);
+    expect(errText(await runTool(deps, "propose", { rationale: "x", ops: [{ op: "update", type: "document", ref: refOf(doc!.id), data: { sha256: "x" } }] }))).toMatch(/kun title, doc_date og role/);
   });
 
   it("inbox explains files in indbakke/ai that do not belong to a pending draft", async () => {
@@ -683,5 +691,120 @@ describe("propose: debtor, creditor and household on transactions; spare parts",
     const r = json(await runTool(deps, "propose", { rationale: "Reservedel", ops: [{ op: "create", type: "item_part", data: { item_id: refOf(item), name: "Synthetic filter" } }] }));
     await approveGroup(env, app, ctx, r.group);
     expect(await app.db.select("SELECT * FROM item_part WHERE item_id = ? AND name = 'Synthetic filter'", [item])).toHaveLength(1);
+  });
+});
+
+describe("replace images and change documents through propose", () => {
+  async function setup() {
+    const d = await demo();
+    await d.ai.close();
+    const app = track(await openArchive(d.env, d.info.root, { appVersion: "t" }));
+    const deps: ToolDeps = { ...d.deps, archive: app };
+    const ctx = makeCtx(d.env, app.db, d.info.annaUserId, "ui");
+    const clock = d.env.clock as unknown as { set(v: string): void };
+    const file = async (name: string) => {
+      const p = join(d.home, "Downloads", name);
+      await fsp.writeFile(p, `syntetisk ${name}`);
+      return p;
+    };
+    const add = async (name: string, itemIds: string[], role = "photo", at = "2026-11-24T10:00:00.000Z") => {
+      clock.set(at);
+      const doc = (await importDocument(d.env, app, ctx, await file(name), { source: "drop", title: name })).document;
+      for (const id of itemIds) await linkDocument(ctx, { document_id: String(doc.id), target_type: "item", target_id: id, role: role as "photo" });
+      return String(doc.id);
+    };
+    const item = async (name: string) => String((await createEntity(ctx, "item", { name })).id);
+    const propose = (ops: unknown[], extra = {}) => runTool(deps, "propose", { rationale: "Billeder", ops, ...extra });
+    const row = async (id: string) => (await app.db.select<Record<string, unknown>>("SELECT * FROM document WHERE id = ?", [id]))[0]!;
+    return { ...d, app, deps, ctx, clock, file, add, item, propose, row };
+  }
+
+  it("the new image takes over every place, stays the main photo and keeps the title; the old one is archived", async () => {
+    const { env, app, ctx, clock, file, add, item, propose, row } = await setup();
+    const a = await item("Boremaskine");
+    const b = await item("Boremaskine 2");
+    const main = await add("main.png", [a, b], "photo", "2026-11-24T10:00:00.000Z");
+    const second = await add("second.png", [a], "photo", "2026-11-24T10:01:00.000Z");
+    clock.set("2026-11-24T10:05:00.000Z");
+    const op = { op: "attach_document", data: { file_path: await file("ny.png"), replaces: refOf(main) } };
+    expect(json(await propose([op], { dry_run: true })).status).toBe("valid");
+    const r = json(await propose([op]));
+    // Nothing is changed before the user approves.
+    expect((await thumbnailsFor(app.db, "item")).get(a)?.id).toBe(main);
+    const g = (await listDraftGroups(app.db)).find((x) => x.group === r.group)!;
+    expect(describeDraft(g.drafts[0]!)).toBe('Erstat billedet "main.png" med ny.png (2 steder)');
+    const res = await approveGroup(env, app, ctx, r.group);
+    const id = res.results[0]!.result!;
+    const thumbs = await thumbnailsFor(app.db, "item");
+    expect([thumbs.get(a)?.id, thumbs.get(b)?.id]).toEqual([id, id]);
+    expect((await documentsFor(app.db, "item", a)).map((d) => d.id)).toEqual([id, second]);
+    expect(await row(id)).toMatchObject({ title: "main.png", source: "ai", archived_at: null });
+    const old = await row(main);
+    expect(old.archived_at).toBeTruthy();
+    expect(await env.fs.exists(app.path(documentRelPath(String(old.sha256), "png")))).toBe(true);
+    // Replacing the replacement keeps the place, and the first image can be put back.
+    const back = json(await propose([{ op: "attach_document", data: { document: refOf(main), replaces: refOf(id) } }]));
+    await approveGroup(env, app, ctx, back.group);
+    expect((await documentsFor(app.db, "item", a)).map((d) => d.id)).toEqual([main, second]);
+    expect((await row(main)).archived_at).toBeNull();
+  });
+
+  it("with target only that record changes, and the old image stays active elsewhere", async () => {
+    const { env, app, ctx, file, add, item, propose, row } = await setup();
+    const a = await item("Sav");
+    const b = await item("Sav 2");
+    const old = await add("sav.png", [a, b]);
+    const r = json(await propose([{ op: "attach_document", data: { file_path: await file("ny.jpg"), replaces: old, target: a, role: "photo" } }]));
+    const id = (await approveGroup(env, app, ctx, r.group)).results[0]!.result;
+    const thumbs = await thumbnailsFor(app.db, "item");
+    expect([thumbs.get(a)?.id, thumbs.get(b)?.id]).toEqual([id, old]);
+    expect((await row(old)).archived_at).toBeNull();
+  });
+
+  it("rejects receipts, other file types, the same file, the same image twice and links AI may not see", async () => {
+    const { app, ctx, file, add, item, propose } = await setup();
+    const a = await item("Høvl");
+    const photo = await add("foto.png", [a]);
+    const receipt = await add("bon.png", [a], "receipt");
+    const ny = await file("ny.png");
+    const replace = async (data: Record<string, unknown>) => errText(await propose([{ op: "attach_document", data }]));
+    expect(await replace({ file_path: ny, replaces: receipt })).toMatch(/Kvitteringer og andre bilag kan ikke erstattes/);
+    expect(await replace({ file_path: await file("ny.pdf"), replaces: photo })).toMatch(/JPG- eller PNG/);
+    expect(await replace({ file_path: await file("foto.png"), replaces: photo })).toMatch(/det samme/);
+    expect(await replace({ file_path: ny })).toMatch(/target og role er påkrævet/);
+    const op = { op: "attach_document", data: { file_path: ny, replaces: photo } };
+    expect(errText(await propose([op, op]))).toMatch(/Operation 2: billedet erstattes allerede i operation 1/);
+    await setSetting(ctx, "ai.modules", { home: false, documents: true });
+    expect(await replace({ file_path: ny, replaces: photo })).toMatch(/ikke tilgængeligt/);
+    expect(await app.db.select("SELECT * FROM ai_draft WHERE action = 'attach_document' AND status = 'pending'")).toEqual([]);
+  });
+
+  it("fails without changing anything if the image was removed before approval", async () => {
+    const { env, app, ctx, file, add, item, propose } = await setup();
+    const a = await item("Fil");
+    const old = await add("fil.png", [a]);
+    const r = json(await propose([{ op: "attach_document", data: { file_path: await file("ny.png"), replaces: old } }]));
+    await deleteLink(ctx, "document_link", { document_id: old, target_type: "item", target_id: a, role: "photo" });
+    await expect(approveGroup(env, app, ctx, r.group)).rejects.toThrow(/sidder ikke længere/);
+    expect(await documentsFor(app.db, "item", a)).toEqual([]);
+  });
+
+  it("renames a document and changes its category; several links need target", async () => {
+    const { env, app, ctx, add, item, propose, row } = await setup();
+    const a = await item("Lampe");
+    const b = await item("Lampe 2");
+    const doc = await add("scan.png", [a], "other");
+    const r = json(await propose([{ op: "update", type: "document", ref: refOf(doc), data: { title: "Manual til lampe", role: "manual" } }]));
+    const g = (await listDraftGroups(app.db)).find((x) => x.group === r.group)!;
+    expect(describeDraft(g.drafts[0]!)).toBe('Ret dokument "scan.png": nyt navn "Manual til lampe", kategori manual');
+    await approveGroup(env, app, ctx, r.group);
+    expect((await row(doc)).title).toBe("Manual til lampe");
+    expect((await documentsFor(app.db, "item", a)).map((d) => d.role)).toEqual(["manual"]);
+    await linkDocument(ctx, { document_id: doc, target_type: "item", target_id: b, role: "other" });
+    expect(errText(await propose([{ op: "update", type: "document", ref: doc, data: { role: "report" } }]))).toMatch(/flere koblinger.*Angiv target/);
+    const r2 = json(await propose([{ op: "update", type: "document", ref: doc, data: { role: "report", target: b } }]));
+    await approveGroup(env, app, ctx, r2.group);
+    expect((await documentsFor(app.db, "item", b)).map((d) => d.role)).toEqual(["report"]);
+    expect((await documentsFor(app.db, "item", a)).map((d) => d.role)).toEqual(["manual"]);
   });
 });

@@ -4,7 +4,7 @@ import type { Archive } from "../archive/archive";
 import type { DbAdapter, SqlValue } from "../db/adapter";
 import type { Row } from "../domain/registry";
 import type { Env } from "../env";
-import { documentRelPath } from "../repo/documents";
+import { DOC_POSITION_SQL, documentRelPath } from "../repo/documents";
 import { formatDocNo } from "../repo/docname";
 import { withoutHidden, type HiddenSet } from "../repo/privacy";
 
@@ -223,7 +223,7 @@ export async function generateInsuranceReport(
     const photos = await db.select<Row>(
       `SELECT d.* FROM document_link l JOIN document d ON d.id = l.document_id
         WHERE l.target_type = 'item' AND l.target_id = ? AND l.role IN ('photo','photo_before','photo_after') AND d.ext IN ('jpg','jpeg','png')
-        ORDER BY d.created_at LIMIT 2`,
+        ORDER BY ${DOC_POSITION_SQL} LIMIT 2`,
       [String(i.id)],
     );
     const images = (await Promise.all(photos.map((p) => embedImage(doc, env, archive, p)))).filter((x): x is PDFImage => x !== null);

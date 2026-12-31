@@ -2,6 +2,12 @@
 
 Hver pull request, der ændrer appen, hæver versionen (`pnpm version:set 0.4.1`) og får sit eget afsnit herunder: patch for rettelser, minor for nye funktioner. Programversionen står i appen i statuslinjen og under *Indstillinger › Arkiv*. `pnpm lint` fejler, hvis versionen ikke er den samme i alle filer, og CI fejler, hvis en pull request ændrer appen uden at hæve versionen og skrive i denne fil.
 
+## 0.34.0 – 31.12.2026
+
+- **AI kan erstatte billeder:** Codex og Claude kan foreslå et nyt billede i stedet for et, der allerede sidder på en genstand. Det nye overtager navn, kategori og plads alle de steder, det gamle sad, så et hovedfoto bliver ved med at være hovedfoto. Det gamle billede arkiveres og slettes ikke. Kvitteringer og andre bilag kan ikke erstattes.
+- **Før og efter i AI-indbakken:** et forslag om at erstatte et billede viser begge billeder med mål, før du godkender.
+- **AI kan rette dokumenter:** navn, dato og nu også kategori på dokumenter, der allerede ligger i arkivet. AI-indbakken viser det gamle og det nye navn.
+
 ## 0.32.0 – 31.12.2026
 
 - **Events:** nyt menupunkt til det, I skal til og har været til. *Kommende*, *Har været* og *Alle* viser invitationer (bryllup, konfirmation, begravelse …) og billetter (koncert, teater, kamp …) med dato, klokkeslæt, sted og hvem der skal med. Eventtyperne kan rettes under *Lister*.
