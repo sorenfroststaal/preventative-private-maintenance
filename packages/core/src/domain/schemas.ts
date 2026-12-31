@@ -14,6 +14,7 @@ export function isValidDate(s: string): boolean {
 
 export const zDate = z.string().refine(isValidDate, { message: "Ugyldig dato (forventet ÅÅÅÅ-MM-DD)" });
 export const zTimestamp = z.string().datetime({ message: "Ugyldigt tidspunkt (ISO 8601)" });
+export const zTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: "Ugyldigt klokkeslæt (forventet TT:MM)" });
 export const zMoney = z.number().int({ message: "Beløb skal være et helt antal øre" });
 export const zId = z.string().uuid({ message: "Ugyldigt id" });
 export const zText = z.string().trim().min(1, { message: "Feltet skal udfyldes" });
@@ -718,6 +719,7 @@ export const fields = {
       "property_valuation",
       "investment_account",
       "rental",
+      "event",
     ]),
     target_id: zId,
     role: z.enum([
@@ -734,6 +736,8 @@ export const fields = {
       "certificate",
       "report",
       "letter",
+      "ticket",
+      "invitation",
       "other",
     ]),
   },
@@ -921,6 +925,33 @@ export const fields = {
     notify_person_id: opt(zId),
     note: opt(z.string()),
   },
+  // Events (schemaVersion 40).
+  event: {
+    title: zText,
+    kind: z.enum(["invitation", "ticket", "other"]).default("invitation"),
+    type: opt(z.string()),
+    start_date: zDate,
+    start_time: opt(zTime),
+    end_date: opt(zDate),
+    end_time: opt(zTime),
+    venue: opt(z.string()),
+    address: opt(z.string()),
+    host: opt(z.string()),
+    response: opt(z.enum(["pending", "yes", "maybe", "no"])),
+    rsvp_date: opt(zDate),
+    rsvp_to: opt(z.string()),
+    answered_date: opt(zDate),
+    dress_code: opt(z.string()),
+    gift_note: opt(z.string()),
+    ticket_count: opt(zCount),
+    ticket_price_minor: opt(zMoney.min(0, { message: "Skriv beløbet uden minus" })),
+    booking_reference: opt(z.string()),
+    seats: opt(z.string()),
+    cancelled: zBool01.default(0),
+    notes: opt(z.string()),
+    private_user_id: opt(zId),
+  },
+  event_person: { event_id: zId, person_id: zId },
   diary_link: {
     entry_id: zId,
     target_type: z.enum(["person", "item", "building_part", "vehicle", "property", "pet", "comm_case", "policy", "work_order"]),

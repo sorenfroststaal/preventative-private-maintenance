@@ -51,6 +51,7 @@ export const AREA_BY_TARGET: Record<string, { area: string; label: string; gdpr:
   health_vaccination: { area: "Helbred", label: "Helbred", gdpr: "sensitive" },
   health_medication: { area: "Helbred", label: "Helbred", gdpr: "sensitive" },
   task_occurrence: { area: "Opgave", label: "Opgave", gdpr: "none" },
+  event: { area: "Event", label: "Event", gdpr: "personal" },
   recipe: { area: "Mad", label: "Mad", gdpr: "none" },
 };
 
@@ -72,6 +73,8 @@ export const TYPE_BY_ROLE: Record<string, string | null> = {
   certificate: "Attest",
   report: "Rapport",
   letter: "Brev",
+  ticket: "Billet",
+  invitation: "Invitation",
   other: null,
 };
 

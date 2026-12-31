@@ -1693,6 +1693,55 @@ describe("phase 2b.9 – rendered components", () => {
     await waitFor(() => expect(within(summary).getByText("Fagforening").closest("tr")!.textContent).toContain("1.234,00 kr."));
     expect(await screen.findByText("Skat-test kontingent")).toBeInTheDocument();
   });
+  it("Events: an invitation is created with the invitation file and persons, answered, and moves to Har været", async () => {
+    const ctx = makeCtx(env, archive.db, user.id, "ui");
+    const person = await createEntity(ctx, "person", { name: "Event-test Ida" });
+    const file = join(mkdtempSync(join(tmpdir(), "ppm-ui-event-")), "invitation.png");
+    writeFileSync(file, Buffer.concat([Buffer.from(photoPngBase64, "base64"), Buffer.from("event")]));
+    renderAt("/events");
+    await settle("Events");
+    fireEvent.click(await screen.findByRole("button", { name: "Nyt event" }));
+    const dialog = await screen.findByRole("dialog", { name: "Nyt event" });
+    fireEvent.change(within(dialog).getByLabelText(/^Titel/), { target: { value: "Event-test konfirmation" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Dato/), { target: { value: "2026-12-05" } });
+    // The fields follow the kind: a ticket has a booking number, an invitation has a reply date.
+    expect(within(dialog).queryByLabelText("Bookingnummer")).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText(/^Slags/), { target: { value: "ticket" } });
+    expect(within(dialog).getByLabelText("Bookingnummer")).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Svar senest")).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText(/^Slags/), { target: { value: "invitation" } });
+    fireEvent.change(within(dialog).getByLabelText("Svar senest"), { target: { value: "2026-11-20" } });
+    fireEvent.click(await within(dialog).findByRole("button", { name: /Event-test Ida/ }));
+    picked.files = [file];
+    fireEvent.click(within(dialog).getByRole("button", { name: "Tilføj invitation…" }));
+    await within(dialog).findByText("invitation.png");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Opret" }));
+
+    const detail = await screen.findByRole("complementary", { name: "Event" });
+    await waitFor(() => expect(within(detail).getByText("Svarfrist overskredet")).toBeInTheDocument());
+    const [e] = await archive.db.select<{ id: string }>("SELECT id FROM event WHERE title = 'Event-test konfirmation'");
+    expect(await archive.db.select("SELECT role FROM document_link WHERE target_type = 'event' AND target_id = ?", [e!.id])).toEqual([{ role: "invitation" }]);
+    expect(await archive.db.select("SELECT person_id FROM event_person WHERE event_id = ?", [e!.id])).toEqual([{ person_id: String(person.id) }]);
+    cleanup();
+
+    renderAt("/");
+    await settle("Overblik");
+    expect(await screen.findByText("Svar skulle gives 20.11.2026")).toBeInTheDocument();
+    cleanup();
+
+    renderAt(`/events?id=${e!.id}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Ja, vi kommer" }));
+    await waitFor(async () => expect(await archive.db.select("SELECT response, answered_date FROM event WHERE id = ?", [e!.id])).toEqual([{ response: "yes", answered_date: TODAY }]));
+    const row = (await screen.findAllByText("Event-test konfirmation")).map((n) => n.closest("tr")).find(Boolean)!;
+    await waitFor(() => expect(row.textContent).toContain("Deltager"));
+    cleanup();
+
+    await updateEntity(ctx, "event", e!.id, { start_date: "2026-11-21" });
+    renderAt("/events");
+    expect(await screen.findByText("Intet planlagt.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Har været" }));
+    await waitFor(() => expect(within(screen.getByRole("table", { name: "Events" })).getByText("Event-test konfirmation").closest("tr")!.textContent).toContain("Har været til"));
+  });
   it("work orders on components: created from the component row, listed under the item's Arbejdsordrer tab, and named by path", async () => {
     const ctx = makeCtx(env, archive.db, user.id, "ui");
     const printer = await createEntity(ctx, "item", { name: "WO-printer" });

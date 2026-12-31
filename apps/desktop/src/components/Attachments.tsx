@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, Receipt, X } from "lucide-react";
+import { Camera, Receipt, X, type LucideIcon } from "lucide-react";
 import { documentRelPath, documentsFor, importDocument, linkDocument, type Row } from "@ppm/core";
 import { errorText, useSession, type Session } from "../app/session";
 import { pickFiles } from "../platform/tauri";
@@ -14,8 +14,19 @@ import { useHide } from "../app/privacy";
 type DocTarget = Parameters<typeof linkDocument>[1]["target_type"];
 export interface PendingFile {
   path: string;
-  role: "photo" | "receipt";
+  role: DocRole;
 }
+type DocRole = Parameters<typeof linkDocument>[1]["role"];
+/** A button that adds files with one role; `images` limits the choice to pictures. */
+export interface PendingChoice {
+  role: DocRole;
+  button: string;
+  label: string;
+  icon: LucideIcon;
+  images?: boolean;
+}
+const PHOTO_CHOICE: PendingChoice = { role: "photo", button: "Tilføj fotos…", label: "Foto", icon: Camera, images: true };
+const RECEIPT_CHOICE: PendingChoice = { role: "receipt", button: "Tilføj kvittering…", label: "Kvittering", icon: Receipt };
 
 const IMAGE_EXT = ["jpg", "jpeg", "png", "heic"];
 const RECEIPT_EXT = ["pdf", "jpg", "jpeg", "png", "heic", "eml", "msg"];
@@ -24,35 +35,45 @@ const RECEIPT_EXT = ["pdf", "jpg", "jpeg", "png", "heic", "eml", "msg"];
  * Photos and receipt chosen while creating a record. They are imported and linked by
  * attachPending() once the record exists (spec 04: fotos og kvittering på genstande).
  */
-export function PendingAttachments({ value, onChange, receipt = true }: { value: PendingFile[]; onChange(v: PendingFile[]): void; receipt?: boolean }) {
+export function PendingAttachments({
+  value,
+  onChange,
+  receipt = true,
+  legend = "Fotos og kvittering",
+  choices = receipt ? [PHOTO_CHOICE, RECEIPT_CHOICE] : [PHOTO_CHOICE],
+}: {
+  value: PendingFile[];
+  onChange(v: PendingFile[]): void;
+  receipt?: boolean;
+  legend?: string;
+  /** Other kinds of files than photos and a receipt (e.g. tickets and invitations on an event). */
+  choices?: PendingChoice[];
+}) {
   const session = useSession();
-  const add = async (role: PendingFile["role"]) => {
-    const files = await pickFiles(role === "photo" ? "Vælg fotos" : "Vælg kvittering", {
-      filterName: role === "photo" ? "Billeder" : "Kvittering",
-      extensions: role === "photo" ? IMAGE_EXT : RECEIPT_EXT,
-      multiple: role === "photo",
+  const add = async (c: PendingChoice) => {
+    const files = await pickFiles(c.role === "photo" ? "Vælg fotos" : `Vælg ${c.label.toLowerCase()}`, {
+      filterName: c.images ? "Billeder" : c.label,
+      extensions: c.images ? IMAGE_EXT : RECEIPT_EXT,
+      multiple: c.role !== "receipt",
     });
-    onChange([...value, ...files.filter((p) => !value.some((v) => v.path === p)).map((path) => ({ path, role }))]);
+    onChange([...value, ...files.filter((p) => !value.some((v) => v.path === p)).map((path) => ({ path, role: c.role }))]);
   };
   return (
     <fieldset>
-      <legend>Fotos og kvittering</legend>
+      <legend>{legend}</legend>
       <div className="row">
-        <TextIconButton icon={Camera} onClick={() => void add("photo")} disabled={session.archive.readOnly}>
-          Tilføj fotos…
-        </TextIconButton>
-        {receipt && (
-          <TextIconButton icon={Receipt} onClick={() => void add("receipt")} disabled={session.archive.readOnly}>
-            Tilføj kvittering…
+        {choices.map((c) => (
+          <TextIconButton key={c.role} icon={c.icon} onClick={() => void add(c)} disabled={session.archive.readOnly}>
+            {c.button}
           </TextIconButton>
-        )}
+        ))}
       </div>
       {value.length > 0 ? (
         <ul className="plain">
           {value.map((f) => (
             <li key={f.path} className="line">
               <span>{session.env.fs.basename(f.path)}</span>
-              <span className="muted small">{f.role === "photo" ? "Foto" : "Kvittering"}</span>
+              <span className="muted small">{choices.find((c) => c.role === f.role)?.label}</span>
               <IconButton icon={X} label={`Fjern ${session.env.fs.basename(f.path)}`} onClick={() => onChange(value.filter((v) => v.path !== f.path))} />
             </li>
           ))}

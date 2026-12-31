@@ -66,8 +66,8 @@ export function aiModuleOf(type: string): AiModule | null {
   return (AI_MODULES as readonly string[]).includes(meta.module) ? (meta.module as AiModule) : null;
 }
 
-/** Core modules the AI never sees, whatever the settings (Kommunikation, migration 0020; AFVIGELSER F60). */
-const NEVER_AI = new Set<string>(["communication"]);
+/** Core modules the AI never sees, whatever the settings (Kommunikation, migration 0020, AFVIGELSER F60; Events, migration 0040, F89). */
+const NEVER_AI = new Set<string>(["communication", "events"]);
 export const neverAi = (type: string): boolean => NEVER_AI.has(String(registry[type as EntityType]?.module));
 
 export function assertModule(access: AiAccess, m: AiModule | null) {

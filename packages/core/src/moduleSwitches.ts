@@ -11,6 +11,7 @@ import { getSetting, setSetting } from "./repo/settings";
 export const TOGGLEABLE_MODULES = [
   "tasks",
   "calendar",
+  "events",
   "home",
   "maintenance",
   "vehicle",
@@ -32,6 +33,7 @@ export const MODULES_SETTING = "modules.enabled";
 export const MODULE_DESCRIPTIONS: Record<ToggleableModule, string> = {
   tasks: "Egne opgaver og gentagne frister",
   calendar: "Månedsvisning og tidslinje",
+  events: "Invitationer med svarfrist, billetter og det, I har været til",
   home: "Genstande, boliger og rum, bygningsdele, husdyr, udlån og gaver",
   maintenance: "Reparationer, service og skader med tilbud og fakturaer",
   vehicle: "Servicebog, km-stand, syn og dækskifte",

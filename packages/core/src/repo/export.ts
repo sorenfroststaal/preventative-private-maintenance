@@ -144,6 +144,8 @@ export const EXPORT_TABLE_LABELS: Record<string, string> = {
   document: "Dokumenter",
   document_link: "Dokumenter: koblinger",
   entity_tag: "Mærker på poster",
+  event: "Events",
+  event_person: "Events: personer",
   gift: "Gaver",
   health_allergy: "Helbred: allergier",
   health_diagnosis: "Helbred: diagnoser",

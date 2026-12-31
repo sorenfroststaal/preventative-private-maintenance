@@ -63,6 +63,13 @@ export const TEXT_LISTS: TextListDef[] = [
     defaults: ["Fødselsdag", "Jul", "Bryllup", "Konfirmation", "Barnedåb", "Jubilæum", "Værtindegave", "Andet"],
   },
   {
+    key: "event_type",
+    label: "Eventtyper",
+    entity: "event",
+    column: "type",
+    defaults: ["Bryllup", "Konfirmation", "Barnedåb", "Begravelse", "Fødselsdag", "Jubilæum", "Reception", "Koncert", "Teater", "Biograf", "Sport", "Festival", "Foredrag", "Andet"],
+  },
+  {
     // Shopping list sections (spec 04 "Indkøbsliste"); the guess from the item name uses the built-in ones.
     key: "shop_category",
     label: "Butiksafdelinger",
@@ -96,7 +103,7 @@ export interface TextListValue {
 /** The list's values: stored values plus values in use, sorted Danish, case-insensitively unique. */
 export async function textListValues(db: DbAdapter, key: string): Promise<TextListValue[]> {
   const d = def(key);
-  const archived = ["item", "building_part", "contact", "gift", "location"].includes(d.entity) ? "AND archived_at IS NULL" : "";
+  const archived = ["item", "building_part", "contact", "gift", "location", "event"].includes(d.entity) ? "AND archived_at IS NULL" : "";
   const usedRows = await db.select<{ v: string; n: number }>(
     `SELECT ${d.column} AS v, count(*) AS n FROM ${d.entity} WHERE ${d.column} IS NOT NULL AND trim(${d.column}) != '' ${archived} GROUP BY ${d.column}`,
   );

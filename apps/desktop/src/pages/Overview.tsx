@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { OnboardingOffer } from "../components/Onboarding";
 import { PreparednessPanel } from "../components/PreparednessPanel";
+import { EventsPanel } from "../components/EventsPanel";
 import { CommunicationPanel } from "../components/CommunicationPanel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -128,6 +129,8 @@ export function Overview() {
           ))}
         </ul>
       </div>
+
+      {on("events") && <EventsPanel />}
 
       {on("communication") && <CommunicationPanel />}
 

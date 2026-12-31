@@ -285,3 +285,13 @@ Moduler bruges i `search_index.module`, til AI-adgang (06) og til filtrering. Ma
 - [schema-0039.sql](schema-0039.sql) tilføjer `meter` (navn, type, enhed, bolig, målernummer, noter), `meter_reading` (dato, tællerstand, `reset`, note) og `item.useful_life_years`.
 - `reset = 1` betyder, at tælleren er startet forfra (ny måler eller nulstilling); forbruget siden forrige aflæsning er så tællerstanden selv. Core afviser en tællerstand under den forrige aflæsning uden `reset`. Målere og aflæsninger arkiveres i stedet for at blive slettet og hører til modulet `home`.
 - `item.useful_life_years` er levetiden i hele år til afskrivning (04, Værdi og garantier). NULL = standard for kategorien, 0 = afskrives ikke.
+
+## Events (schemaVersion 40)
+
+- [schema-0040.sql](schema-0040.sql) tilføjer `event` (noget, husstanden skal til eller har været til) og `event_person` (hvem der er inviteret eller skal med, også personer uden for husstanden). `document_link` kan pege på `event` og har fået rollerne `ticket` og `invitation`.
+- `event.kind` er `invitation`, `ticket` eller `other`. `event.type` er en værdi fra værdilisten `event_type` (Bryllup, Konfirmation, Begravelse, Koncert …), som brugeren kan rette under Lister.
+- **Svar:** kun en invitation har et svar. En ny invitation får `response = 'pending'`. Core sætter `answered_date` til dagen, når svaret bliver `yes`, `maybe` eller `no`, og tømmer den ved `pending`. Skifter `kind` til noget andet, tømmes begge.
+- Core afviser en slutdato før startdatoen og en svarfrist efter eventets sidste dag. `end_time` kan være før `start_time` (en fest, der slutter efter midnat).
+- **Status** gemmes ikke, men regnes ud (`eventStatus`): aflyst, meldt afbud, overstået (invitation uden ja), har været til, svarfrist overskredet, mangler svar, måske, deltager eller kommende. Eventets sidste dag tæller som kommende.
+- **Privat:** `private_user_id` virker som på en sag (20), men skjuler også de dokumenter, der er koblet til eventet, for andre brugere (`hiddenFor`). Private events kommer ikke i det fælles søgeindeks.
+- Events er modulet `events`, som aldrig deles med AI. Et dokument, der kun er koblet til et event, er heller ikke synligt for AI.

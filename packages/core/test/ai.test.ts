@@ -436,7 +436,8 @@ describe("feedback from filling a real archive (round 2)", () => {
     expect((await app.db.select<{ due_date: string }>("SELECT due_date FROM task_occurrence WHERE task_id = ? AND status = 'open'", [noDate!.id]))[0]!.due_date).toBe("2026-12-15");
     expect(errText(await runTool(deps, "propose", { rationale: "x", ops: [{ op: "create", type: "task", data: { title: "x", module: "maintenance", recurrence: { kind: "fixed", unit: "year", every: 1 } } }] }))).toMatch(/recurrence:/);
 
-    const [doc] = await app.db.select<{ id: string }>("SELECT id FROM document LIMIT 1");
+    // A document on an item: one that is only on an event or a case is never shared with AI.
+    const [doc] = await app.db.select<{ id: string }>("SELECT document_id AS id FROM document_link WHERE target_type = 'item' LIMIT 1");
     const dd = json(await runTool(deps, "propose", { rationale: "Dato", ops: [{ op: "update", type: "document", ref: refOf(doc!.id), data: { doc_date: "2025-05-01", title: "Garantibevis" } }] }));
     await approveGroup(d.env, app, ctx, dd.group);
     expect((await app.db.select("SELECT title, doc_date FROM document WHERE id = ?", [doc!.id]))[0]).toEqual({ title: "Garantibevis", doc_date: "2025-05-01" });

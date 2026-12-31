@@ -5,7 +5,8 @@
  * private_until (NULL = until the mark is removed). The mark spreads:
  * - from an item to its components (all levels) and to a gift that points to it,
  * - from a gift to the item it points to,
- * - from a hidden item to the documents linked to it and the transactions linked to it.
+ * - from a hidden item to the documents linked to it and the transactions linked to it,
+ * - from an event that is private for another user (schemaVersion 40) to the documents linked to it.
  * Like private health data this is not a security boundary: the archive is not encrypted.
  */
 import type { DbAdapter } from "../db/adapter";
@@ -33,6 +34,8 @@ export interface HiddenSet {
   gifts: Set<string>;
   documents: Set<string>;
   transactions: Set<string>;
+  /** Private events (schemaVersion 40); the mark spreads to their tickets and invitations. */
+  events: Set<string>;
   /** Nothing is hidden: callers can skip filtering. */
   empty: boolean;
 }
@@ -42,6 +45,7 @@ export const NOTHING_HIDDEN: HiddenSet = {
   gifts: new Set(),
   documents: new Set(),
   transactions: new Set(),
+  events: new Set(),
   empty: true,
 };
 
@@ -57,7 +61,10 @@ export async function hiddenFor(db: DbAdapter, userId: string | null, today: str
      SELECT 'gift' AS kind, g.id, g.item_id FROM gift g WHERE ${hiddenMarkSql("g")}`,
     [userId, today, userId, today],
   );
-  if (marked.length === 0) return NOTHING_HIDDEN;
+  const events = new Set(
+    (await db.select<{ id: string }>("SELECT id FROM event WHERE private_user_id IS NOT NULL AND private_user_id IS NOT ?", [userId])).map((e) => e.id),
+  );
+  if (marked.length === 0 && events.size === 0) return NOTHING_HIDDEN;
 
   const items = new Set<string>();
   const gifts = new Set<string>();
@@ -87,9 +94,9 @@ export async function hiddenFor(db: DbAdapter, userId: string | null, today: str
   }
   const documents = new Set<string>();
   for (const l of await db.select<{ document_id: string; target_id: string }>(
-    "SELECT document_id, target_id FROM document_link WHERE target_type IN ('item','item_part')",
+    "SELECT document_id, target_id FROM document_link WHERE target_type IN ('item','item_part','event')",
   )) {
-    if (items.has(l.target_id)) documents.add(l.document_id);
+    if (items.has(l.target_id) || events.has(l.target_id)) documents.add(l.document_id);
   }
   const transactions = new Set<string>();
   for (const l of await db.select<{ transaction_id: string; target_id: string }>("SELECT transaction_id, target_id FROM transaction_link WHERE target_type = 'item'")) {
@@ -103,7 +110,7 @@ export async function hiddenFor(db: DbAdapter, userId: string | null, today: str
       if (transactions.has(l.target_id)) documents.add(l.document_id);
     }
   }
-  return { items, gifts, documents, transactions, empty: false };
+  return { items, gifts, documents, transactions, events, empty: false };
 }
 
 /** The hidden set of the entity type, or null for types the mark does not reach. */
@@ -118,6 +125,8 @@ export function hiddenIdsOf(hidden: HiddenSet, type: string): Set<string> | null
       return hidden.documents;
     case "bank_transaction":
       return hidden.transactions;
+    case "event":
+      return hidden.events;
     default:
       return null;
   }

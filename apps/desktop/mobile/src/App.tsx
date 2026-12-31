@@ -30,6 +30,7 @@ const WEEKDAYS = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag",
 const MEALS: Record<string, string> = { breakfast: "Morgenmad", lunch: "Frokost", dinner: "Aftensmad", snack: "Mellemmåltid" };
 const KIND_COLOR: Record<string, string> = {
   task: "#5a4a8c",
+  event: "#3a4fa3",
   work_order: "#6b5713",
   purchase: "#8a4f24",
   warranty: "#8a4f24",

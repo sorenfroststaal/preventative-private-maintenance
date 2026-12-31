@@ -160,6 +160,13 @@ export async function createDemoArchive(env: Env, root: string): Promise<DemoInf
   await doc("foto-opvasker.png", syntheticPng(1), { type: "item", id: items[0]!.id, role: "photo" });
   await doc("manual-emhaette.pdf", syntheticPdf("Brugsanvisning emhaette (syntetisk)"), { type: "item", id: items[2]!.id, role: "manual" });
 
+  // Events (schemaVersion 40): an unanswered invitation, a concert with a ticket and a wedding they went to.
+  const confirmation = await createEntity(ctx, "event", { title: "Emmas konfirmation (eksempel)", kind: "invitation", type: "Konfirmation", start_date: "2027-05-02", start_time: "10:30", venue: "Eksempelby Kirke", host: "Emmas forældre", rsvp_date: "2027-04-01", rsvp_to: "12 34 56 78", gift_note: "Ønsker sig en cykelhjelm" });
+  await doc("invitation-konfirmation.pdf", syntheticPdf("Invitation til konfirmation (syntetisk)"), { type: "event", id: confirmation.id, role: "invitation" });
+  const concert = await createEntity(ctx, "event", { title: "Koncert i parken (eksempel)", kind: "ticket", type: "Koncert", start_date: "2027-06-18", start_time: "20:00", venue: "Eksempelparken", ticket_count: 2, ticket_price_minor: kr(790), booking_reference: "EKS-1234", seats: "Række 12, plads 4-5" });
+  await doc("billetter-koncert.pdf", syntheticPdf("To billetter til koncert (syntetisk)"), { type: "event", id: concert.id, role: "ticket" });
+  await createEntity(ctx, "event", { title: "Bryllup hos naboen (eksempel)", kind: "invitation", type: "Bryllup", response: "yes", start_date: "2026-08-15", start_time: "13:00", venue: "Eksempelby Kro" });
+
   const well = await createEntity(ctx, "building_part", { property_id: String(house.id), name: "Regnvandsbrønd", kind: "well" });
   const heatPump = await createEntity(ctx, "building_part", { property_id: String(house.id), name: "Varmepumpe", kind: "heat_pump", installed_date: "2021-09-01", brand: "Eksempel Varme", model: "VP-9", serial_number: "VP9-000123" });
   await createEntity(ctx, "building_part", { property_id: String(house.id), name: "Tag", kind: "roof" });

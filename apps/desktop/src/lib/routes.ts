@@ -3,6 +3,8 @@ export function routeFor(type: string, id: string, date?: string): string {
   switch (type) {
     case "item":
       return `/bolig?id=${id}`;
+    case "event":
+      return `/events?id=${id}`;
     case "gift":
       return `/bolig?tab=gifts&id=${id}`;
     case "lending":

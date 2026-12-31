@@ -7,6 +7,7 @@ import { hiddenFor, isHidden, targetHidden } from "./privacy";
 
 export const TIMELINE_KINDS = [
   { id: "task", label: "Opgaver", module: "tasks" },
+  { id: "event", label: "Events", module: "events" },
   { id: "work_order", label: "Arbejdsordrer", module: "maintenance" },
   { id: "purchase", label: "Køb", module: "home" },
   { id: "warranty", label: "Garanti og reklamationsret", module: "home" },
@@ -22,7 +23,7 @@ export const TIMELINE_KINDS = [
 ] as const;
 
 export type TimelineKind = (typeof TIMELINE_KINDS)[number]["id"];
-export const DEFAULT_TIMELINE_KINDS: TimelineKind[] = ["task", "work_order", "purchase", "warranty", "lending", "policy", "recurring", "loan", "communication"];
+export const DEFAULT_TIMELINE_KINDS: TimelineKind[] = ["task", "event", "work_order", "purchase", "warranty", "lending", "policy", "recurring", "loan", "communication"];
 
 export interface TimelineEvent {
   id: string;
@@ -82,6 +83,16 @@ export async function timelineEvents(db: DbAdapter, o: Opts): Promise<TimelineEv
       const date = String(done ? r.completed_date : r.due_date);
       push({ id: `task:${r.id}`, kind: "task", start: date, end: null, title: String(r.title), detail: done ? "Udført" : null, status: done ? "done" : date < o.today ? "overdue" : "open", ref: { type: "task", id: String(r.task_id) } }, { type: r.target_type, id: r.target_id });
     }
+  }
+  if (kinds.has("event")) {
+    // Declined and cancelled events are left out; private ones by `push` (schemaVersion 40).
+    const going = "archived_at IS NULL AND cancelled = 0 AND COALESCE(response, '') != 'no'";
+    for (const r of await sel(`SELECT id, title, start_date, start_time, end_date, venue, response FROM event WHERE ${going} AND start_date <= ? AND COALESCE(end_date, start_date) >= ?`, [o.to, o.from])) {
+      const detail = [r.start_time ? `kl. ${r.start_time}` : null, r.venue, r.response === "pending" ? "Mangler svar" : r.response === "maybe" ? "Måske" : null].filter(Boolean).join(" · ");
+      push({ id: `event:${r.id}`, kind: "event", start: String(r.start_date), end: r.end_date === r.start_date ? null : str(r.end_date), title: String(r.title), detail: detail || null, status: null, ref: { type: "event", id: String(r.id) } });
+    }
+    for (const r of await sel(`SELECT id, title, rsvp_date, rsvp_to FROM event WHERE ${going} AND response = 'pending' AND rsvp_date BETWEEN ? AND ?`, [o.from, o.to]))
+      push({ id: `event:rsvp:${r.id}`, kind: "event", start: String(r.rsvp_date), end: null, title: `Svar udbedes: ${r.title}`, detail: str(r.rsvp_to), status: String(r.rsvp_date) < o.today ? "overdue" : "open", ref: { type: "event", id: String(r.id) } });
   }
   if (kinds.has("work_order")) {
     const rows = await sel(
