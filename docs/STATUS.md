@@ -2,6 +2,18 @@
 
 Opdateret: 13.12.2026, version 0.18.0. Fase 1, 2, 2b, 3 og 4 er bygget; 4.5 (skabeloner med officielle kilder) venter, fordi kilderne ikke kunne kontrolleres fra udviklingsmiljøet. Telefonen virker på det lokale netværk (spec 08). Migrationerne 0001–0014 er en del af specifikationen på main (PR #4–#7); 0015 og 0016 er merget (PR #10 og #13), og 0018–0023 (selvrisiko, diagnoser, kommunikation, pension og testamente, BBR, fejl og mangler) er foreslået i den samlede PR. CI kører lint og test, E2E på Linux (12 scripts) og Windows-build med installer og E2E i den rigtige app på Windows (siden 0.7.1). De nyeste ønsker står øverst nedenfor, ældre fasekriterier længere nede.
 
+## AI kan rydde op og føre lager, målere, kategorier og skat (ønske 31.12.2026)
+
+| Krav | Status | Bevis |
+| --- | --- | --- |
+| Arkivere poster | Opfyldt **[T]** | `prepareArchive`, `ARCHIVE_TYPES` i `ai/drafts.ts`; `ai.test.ts` ("archive, links, stock …") |
+| Fjerne og flytte koblinger på dokumenter, posteringer og policer | Opfyldt **[T]** | `prepareLinkChange`, `changeLink`; `ai.test.ts` |
+| Lagerbevægelser, målere og aflæsninger | Opfyldt **[T]** | `proposalSchema`, `stockMovement`, `addMeterReading`; `ai.test.ts` |
+| Kategorier og regler for posteringer | Opfyldt **[T]** | `PROPOSE_TYPES`; `ai.test.ts` |
+| Kørebog og boligværdier | Opfyldt **[T]** | `PROPOSE_TYPES`; `ai.test.ts` |
+
+- Alt godkendes i AI-indbakken. Ingen migration. Fortolkninger: AFVIGELSER F92.
+
 ## AI erstatter billeder og retter dokumenter (ønske 31.12.2026)
 
 | Krav | Status | Bevis |

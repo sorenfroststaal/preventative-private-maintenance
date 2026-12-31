@@ -808,3 +808,136 @@ describe("replace images and change documents through propose", () => {
     expect((await documentsFor(app.db, "item", a)).map((d) => d.role)).toEqual(["manual"]);
   });
 });
+
+describe("archive, links, stock, meters, categories and tax through propose", () => {
+  async function setup() {
+    const d = await demo();
+    await d.ai.close();
+    const app = track(await openArchive(d.env, d.info.root, { appVersion: "t" }));
+    const deps: ToolDeps = { ...d.deps, archive: app };
+    const ctx = makeCtx(d.env, app.db, d.info.annaUserId, "ui");
+    const add = async (type: Parameters<typeof createEntity>[1], data: Record<string, unknown>) => String((await createEntity(ctx, type, data as never)).id);
+    const propose = (...ops: unknown[]) => runTool(deps, "propose", { rationale: "Oprydning", ops });
+    const all = <T = Record<string, unknown>>(sql: string, ...args: string[]) => app.db.select<T>(sql, args);
+    /** Proposes, returns the inbox texts, and approves. */
+    const run = async (...ops: unknown[]) => {
+      const r = json(await propose(...ops));
+      const texts = (await listDraftGroups(app.db)).find((g) => g.group === r.group)!.drafts.map(describeDraft);
+      const res = await approveGroup(d.env, app, ctx, r.group);
+      return { texts, warnings: r.warnings as string[] | undefined, ids: res.results.map((x) => x.result!) };
+    };
+    return { ...d, app, deps, ctx, add, propose, all, run };
+  }
+
+  it("archives a record with its components after approval; persons, testaments and unknown types stay locked", async () => {
+    const { app, ctx, add, propose, all, run } = await setup();
+    const a = await add("item", { name: "Dublet" });
+    const part = await add("item", { name: "Dyse", parent_item_id: a });
+    const archived = async (id: string) => (await all<{ archived_at: string | null }>("SELECT archived_at FROM item WHERE id = ?", id))[0]!.archived_at;
+    const pending = json(await propose({ op: "archive", ref: refOf(a) }));
+    expect(await archived(a)).toBeNull();
+    const [draft] = (await listDraftGroups(app.db)).find((g) => g.group === pending.group)!.drafts;
+    await expect(editDraft(ctx, draft!.id, { name: "x" })).rejects.toThrow(/kan ikke redigeres/);
+    const r = await run({ op: "archive", ref: refOf(a) });
+    expect(r.texts).toEqual(['Arkivér genstand "Dublet"']);
+    expect(r.warnings?.[0]).toMatch(/1 komponent under genstanden/);
+    expect([await archived(a), await archived(part)].every(Boolean)).toBe(true);
+    expect(errText(await propose({ op: "archive", ref: a }))).toMatch(/allerede arkiveret/);
+    expect(errText(await propose({ op: "archive", ref: await add("person", { name: "Testperson" }) }))).toMatch(/person kan ikke arkiveres af AI/);
+    expect(errText(await propose({ op: "archive", ref: await add("task", { title: "Opgave", module: "maintenance" }) }))).toMatch(/task kan ikke arkiveres/);
+  });
+
+  it("removes and moves links of documents, transactions and policies, also to a record made in the same proposal", async () => {
+    const { env, app, ctx, home, add, propose, all, run } = await setup();
+    const a = await add("item", { name: "Forkert" });
+    const b = await add("item", { name: "Rigtig" });
+    const p = join(home, "Downloads", "bon.png");
+    await fsp.writeFile(p, "syntetisk bon");
+    const doc = String((await importDocument(env, app, ctx, p, { source: "drop" })).document.id);
+    await linkDocument(ctx, { document_id: doc, target_type: "item", target_id: a, role: "receipt" });
+    await linkDocument(ctx, { document_id: doc, target_type: "item", target_id: a, role: "photo" });
+    const links = () => all("SELECT target_id, role FROM document_link WHERE document_id = ? ORDER BY role", doc);
+    expect(errText(await propose({ op: "unlink", ref: doc, data: { target: a } }))).toMatch(/Angiv role: /);
+    expect(errText(await propose({ op: "unlink", ref: doc, data: { target: b } }))).toMatch(/ingen kobling/);
+    expect(errText(await propose({ op: "move_link", ref: doc, data: { target: a } }))).toMatch(/to: .*Gyldige felter for move_link/);
+    const r = await run({ op: "move_link", ref: doc, data: { target: a, role: "receipt", to: b } }, { op: "unlink", ref: doc, data: { target: a, role: "photo" } });
+    expect(r.texts).toEqual(['Flyt "bon" fra "Forkert" til "Rigtig"', 'Fjern koblingen mellem "bon" og "Forkert"']);
+    expect(await links()).toEqual([{ target_id: b, role: "receipt" }]);
+    const n = await run({ op: "create", type: "item", data: { name: "Ny ting" } }, { op: "move_link", ref: doc, data: { target: b, to: "$1" } });
+    expect(await links()).toEqual([{ target_id: n.ids[0], role: "receipt" }]);
+
+    const [tx] = await all<{ id: string }>("SELECT id FROM bank_transaction LIMIT 1");
+    await app.db.execute("DELETE FROM transaction_link WHERE transaction_id = ?", [tx!.id]);
+    await run({ op: "update", type: "bank_transaction", ref: tx!.id, data: { component_id: a } });
+    await run({ op: "move_link", ref: tx!.id, data: { target: a, to: b } });
+    expect(await all("SELECT target_id FROM transaction_link WHERE transaction_id = ?", tx!.id)).toEqual([{ target_id: b }]);
+
+    const pol = await add("policy", { kind: "home_contents", title: "Indbo test" });
+    await run({ op: "create", type: "policy_coverage", data: { policy_id: pol, target_type: "item", target_id: a } });
+    await run({ op: "unlink", ref: pol, data: { target: a } });
+    expect(await all("SELECT * FROM policy_coverage WHERE policy_id = ?", pol)).toEqual([]);
+  });
+
+  it("stock: used, counted and never below zero; the log cannot be rewritten", async () => {
+    const { env, app, ctx, add, propose, all, run } = await setup();
+    const filter = await add("item", { name: "Filter", quantity: 5, consumable: 1 });
+    const machine = await add("item", { name: "Emhætte" });
+    const qty = async () => (await all<{ quantity: number }>("SELECT quantity FROM item WHERE id = ?", filter))[0]!.quantity;
+    const r = await run({ op: "create", type: "stock_movement", data: { item_id: refOf(filter), delta: -2, used_on_item_id: refOf(machine), note: "Skiftet" } });
+    expect(r.texts).toEqual(['Lager: "Filter" -2 (Skiftet)']);
+    expect(await qty()).toBe(3);
+    expect((await all("SELECT delta, quantity_after, used_on_item_id FROM stock_movement WHERE id = ?", r.ids[0]!))[0]).toEqual({ delta: -2, quantity_after: 3, used_on_item_id: machine });
+    await run({ op: "create", type: "stock_movement", data: { item_id: filter, count: 7 } });
+    expect(await qty()).toBe(7);
+    expect(errText(await propose({ op: "create", type: "stock_movement", data: { item_id: filter, delta: 1, count: 2 } }))).toMatch(/enten delta .* eller count/);
+    expect(errText(await propose({ op: "update", type: "stock_movement", ref: r.ids[0], data: { delta: 1 } }))).toMatch(/kan kun oprettes/);
+    const bad = json(await propose({ op: "create", type: "stock_movement", data: { item_id: filter, delta: -8 } }));
+    await expect(approveGroup(env, app, ctx, bad.group)).rejects.toThrow(/kun 7 stk/);
+    expect(await qty()).toBe(7);
+  });
+
+  it("meters: a reading below the one before is refused, a wrong one can be archived", async () => {
+    const { env, app, ctx, deps, propose, all, run } = await setup();
+    const m = await run({ op: "create", type: "meter", data: { name: "Elmåler test", kind: "electricity", unit: "kWh" } });
+    const reading = (value: number, reading_date: string, extra = {}) => ({ op: "create", type: "meter_reading", data: { meter_id: m.ids[0], reading_date, value, ...extra } });
+    const r = await run(reading(1000, "2026-10-01"));
+    expect(r.texts).toEqual(['Aflæsning af "Elmåler test": 1000 den 2026-10-01']);
+    const low = json(await propose(reading(900, "2026-11-01")));
+    await expect(approveGroup(env, app, ctx, low.group)).rejects.toThrow(/lavere end aflæsningen før/);
+    await run(reading(10, "2026-11-02", { reset: 1 }));
+    await run({ op: "archive", ref: r.ids[0] });
+    expect(await all("SELECT value FROM meter_reading WHERE meter_id = ? AND archived_at IS NULL", m.ids[0]!)).toEqual([{ value: 10 }]);
+    expect(json(await runTool(deps, "list", { type: "meter_reading", filter: { meter_id: m.ids[0] } })).n).toBe(1);
+  });
+
+  it("categories and rules in one proposal; regex rules and created_from stay with the user", async () => {
+    const { propose, all, run, deps } = await setup();
+    const r = await run(
+      { op: "create", type: "category", data: { name: "Havecenter", kind: "expense" } },
+      { op: "create", type: "category_rule", data: { match_type: "contains", pattern: "plantorama", category_id: "$1" } },
+    );
+    expect(r.texts[1]).toBe('Opret kategoriregel: tekst, der indeholder "plantorama"');
+    expect(await all("SELECT pattern, category_id, created_from FROM category_rule WHERE id = ?", r.ids[1]!)).toEqual([{ pattern: "plantorama", category_id: r.ids[0], created_from: "user" }]);
+    const rule = (data: Record<string, unknown>) => propose({ op: "create", type: "category_rule", data: { match_type: "contains", pattern: "x", category_id: r.ids[0], ...data } });
+    expect(errText(await rule({ match_type: "regex" }))).toMatch(/kun foreslå contains og starts_with/);
+    expect(errText(await rule({ created_from: "learned" }))).toMatch(/kun ændres af brugeren/);
+    expect(json(await runTool(deps, "list", { type: "category_rule" })).items.map((x: { pattern: string }) => x.pattern)).toContain("plantorama");
+  });
+
+  it("mileage and property values; modules that are off stay closed", async () => {
+    const { ctx, propose, all, run } = await setup();
+    const [house] = await all<{ id: string }>("SELECT id FROM property LIMIT 1");
+    const [car] = await all<{ id: string }>("SELECT id FROM vehicle LIMIT 1");
+    const trip = { op: "create", type: "mileage_trip", data: { trip_date: "2026-11-03", km: 42, vehicle_id: refOf(car!.id), purpose: "business", from_place: "Hjem", to_place: "Kunde" } };
+    const value = { op: "create", type: "property_valuation", data: { property_id: refOf(house!.id), valuation_year: 2026, property_value_minor: 250000000 } };
+    const r = await run(trip, value);
+    expect(r.texts[0]).toBe("Opret tur i kørebogen 2026-11-03: 42 km (Hjem – Kunde)");
+    expect(r.texts[1]).toMatch(/^Opret boligværdi 2026 for "/);
+    await run({ op: "update", type: "mileage_trip", ref: r.ids[0], data: { km: 44 } }, { op: "archive", ref: r.ids[1] });
+    expect(await all("SELECT km FROM mileage_trip WHERE id = ?", r.ids[0]!)).toEqual([{ km: 44 }]);
+    expect((await all("SELECT archived_at FROM property_valuation WHERE id = ?", r.ids[1]!))[0]!.archived_at).toBeTruthy();
+    await setSetting(ctx, "ai.modules", { finance: true, vehicle: false, home: false });
+    expect(errText(await propose(trip))).toMatch(/'vehicle' er ikke delt/);
+    expect(errText(await propose(value))).toMatch(/'home' er ikke delt/);
+  });
+});

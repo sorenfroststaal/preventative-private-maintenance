@@ -36,7 +36,7 @@ import {
   type AiModule,
 } from "./access";
 import { compact, isRef, isUuid, listResult, refOf, resolveRef, toJson } from "./compact";
-import { draftStatus, proposeGroup, type ProposeContext } from "./drafts";
+import { draftStatus, PROPOSE_OPS, proposeGroup, type ProposeContext } from "./drafts";
 
 export interface ToolDeps {
   env: Env;
@@ -103,7 +103,7 @@ export const TOOL_INPUTS = {
     ops: z
       .array(
         z.object({
-          op: z.enum(["create", "update", "complete_task", "attach_document"]),
+          op: z.enum(PROPOSE_OPS),
           type: z.string().optional(),
           ref: z.string().optional(),
           data: z.record(z.unknown()).optional(),
@@ -190,6 +190,12 @@ const LIST_TYPES: Record<string, string | null> = {
   meal_plan_entry: "plan_date",
   shopping_list: "week_start",
   shopping_item: null,
+  stock_movement: "movement_date",
+  meter: null,
+  meter_reading: "reading_date",
+  category_rule: null,
+  mileage_trip: "trip_date",
+  property_valuation: null,
 };
 
 async function columns(db: DbAdapter, table: string): Promise<Set<string>> {

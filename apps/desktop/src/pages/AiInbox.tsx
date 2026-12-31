@@ -129,7 +129,7 @@ function GroupCard({ group }: { group: DraftGroup }) {
                 <span>
                   {d.payload.index}. {describeDraft(d)}
                 </span>
-                {d.status === "pending" && (d.action === "create" || d.action === "update") && (
+                {d.status === "pending" && (d.payload.op === "create" || d.payload.op === "update") && (
                   <IconButton icon={Pencil} label={`Redigér operation ${d.payload.index}`} onClick={() => setEditing(d)} disabled={ro} />
                 )}
               </div>

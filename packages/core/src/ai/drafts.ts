@@ -5,12 +5,12 @@
 import { z } from "zod";
 import type { Archive } from "../archive/archive";
 import type { DbAdapter } from "../db/adapter";
-import type { Row } from "../domain/registry";
+import { registry, type Row } from "../domain/registry";
 import { createSchema, fields, updateSchema, zRecurrence, type EntityType } from "../domain/schemas";
 import type { Env } from "../env";
 import { toIngredientRows } from "../food/recipes";
 import { extOf, isImageExt, isReplaceableLink, MIME_BY_EXT, REPLACEMENT_EXTS, type DocumentLinkKey } from "../repo/documents";
-import { ValidationError } from "../repo/entities";
+import { rowLabel, ValidationError } from "../repo/entities";
 import { getSetting } from "../repo/settings";
 import { aiModuleOf, assertModule, canSee, hiddenHealthPersons, type AiAccess } from "./access";
 import { expandRefs, isRef, isUuid, refOf, resolveRef } from "./compact";
@@ -52,14 +52,50 @@ export const PROPOSE_TYPES = [
   "shopping_item",
   "policy_coverage",
   "document",
+  "stock_movement",
+  "meter",
+  "meter_reading",
+  "category",
+  "category_rule",
+  "mileage_trip",
+  "property_valuation",
 ] as const;
+
+/** Operations a proposal can hold. Those the ai_draft.action CHECK does not know are stored as an update. */
+export const PROPOSE_OPS = ["create", "update", "complete_task", "attach_document", "archive", "unlink", "move_link"] as const;
+
+/** Types AI may propose to archive. Persons and testaments stay with the user. */
+export const ARCHIVE_TYPES: string[] = PROPOSE_TYPES.filter((t) => registry[t].archivable && t !== "person" && t !== "testament");
+
+/** Log entries: a wrong one is archived or corrected with a new entry, never rewritten by AI. */
+const CREATE_ONLY = new Set(["stock_movement", "meter_reading"]);
+
+/** Input of a stock movement: a change (`delta`) or a counted number (`count`); core works out the rest. */
+const zStockInput = z
+  .object({
+    item_id: z.string().uuid(),
+    delta: z.number().finite().refine((n) => n !== 0, { message: "kan ikke være 0" }).optional(),
+    count: z.number().finite().min(0).optional(),
+    note: z.string().nullish(),
+    used_on_item_id: z.string().uuid().nullish(),
+    movement_date: fields.stock_movement.movement_date.optional(),
+  })
+  .strict()
+  .refine((d) => (d.delta === undefined) !== (d.count === undefined), { message: "Angiv enten delta (+/-) eller count (optalt antal)" })
+  .refine((d) => d.count === undefined || (!d.used_on_item_id && !d.movement_date), { message: "used_on_item_id og movement_date bruges kun med delta" });
+
+/** The schema a create/update proposal must pass, also when the user edits it in the inbox. */
+export function proposalSchema(op: "create" | "update", type: string): z.ZodTypeAny {
+  if (type === "stock_movement") return zStockInput;
+  return op === "create" ? createSchema(type as EntityType) : updateSchema(type as EntityType);
+}
 
 /** Link tables: create only (no update), result is the composite key. */
 const LINK_TYPES = new Set(["policy_coverage"]);
 
 export const zProposeOp = z
   .object({
-    op: z.enum(["create", "update", "complete_task", "attach_document"]),
+    op: z.enum(PROPOSE_OPS),
     type: z.string().optional(),
     ref: z.string().optional(),
     data: z.record(z.unknown()).optional(),
@@ -101,9 +137,22 @@ export interface DraftPayload {
   document_id?: string;
   /** attach_document with `replaces`: the image that is replaced, and the links the new one takes over. */
   replaces?: { document_id: string; links: DocumentLinkKey[] };
-  /** Title of the existing document that is replaced or changed, for the inbox. */
+  /** unlink and move_link: the link row, and the record it is moved to (id or "$n"). */
+  link?: { table: LinkTable; key: Record<string, string>; to?: { type: string; id: string } };
+  /** Title of the existing record the operation is about, for the inbox. */
   old_title?: string;
+  /** unlink and move_link: titles of the records the link goes from and to. */
+  link_titles?: { from: string; to?: string };
 }
+
+type LinkTable = "document_link" | "transaction_link" | "policy_coverage";
+
+/** Links AI may remove or move, by the type of the record that `ref` points at. */
+const LINK_TABLES: Record<string, { table: LinkTable; column: string; targets: string[] }> = {
+  document: { table: "document_link", column: "document_id", targets: [...(fields.document_link.target_type as unknown as { options: string[] }).options] },
+  bank_transaction: { table: "transaction_link", column: "transaction_id", targets: [...fields.transaction_link.target_type.options] },
+  policy: { table: "policy_coverage", column: "policy_id", targets: [...fields.policy_coverage.target_type.options] },
+};
 
 export interface ProposeContext {
   env: Env;
@@ -145,6 +194,9 @@ export function describeFields(type: string): string {
   if (!shape && type !== "attach_document") return "";
   if (type === "document") {
     return `Gyldige felter for document (update): title (navnet), doc_date:ÅÅÅÅ-MM-DD, role=${DOC_ROLES.join("|")} (kategori; angiv også target:ref, hvis dokumentet er koblet til flere poster)`;
+  }
+  if (type === "stock_movement") {
+    return "Gyldige felter for stock_movement (* = påkrævet): item_id*:ref, delta:tal (+ ind, - brugt) ELLER count:tal (optalt antal), note, used_on_item_id:ref, movement_date:ÅÅÅÅ-MM-DD";
   }
   const parts: string[] = [];
   for (const [key, schema] of Object.entries(shape ?? {})) {
@@ -213,6 +265,8 @@ const DUPLICATE_KEYS: Record<string, string[]> = {
   recurring_expense: ["name"],
   recipe: ["name"],
   location: ["name"],
+  category: ["name"],
+  meter: ["name", "meter_number"],
 };
 
 /** An active record of the same type with the same identifying value (case-insensitive). */
@@ -342,6 +396,7 @@ async function checkTransactionParties(db: DbAdapter, group: string, index: numb
 /** Fields AI may not set (access control and privacy stay with the user). */
 const AI_FORBIDDEN_FIELDS: Record<string, string[]> = {
   person: ["app_user_id", "health_private_user_id"],
+  category_rule: ["created_from"],
 };
 
 function validate(schema: z.ZodTypeAny, data: unknown, index: number, type?: string) {
@@ -388,7 +443,7 @@ interface Prepared {
   /** Shown to the AI client and in the inbox, e.g. a record with the same name exists. */
   warning?: string;
   payload: DraftPayload;
-  action: DraftPayload["op"];
+  action: "create" | "update" | "complete_task" | "attach_document";
   entity_type: string;
   entity_id: string | null;
   copy?: { from: string; rel: string };
@@ -482,6 +537,102 @@ async function prepareReplace(ctx: ProposeContext, d: ReplaceData, index: number
   return { payload, action: "attach_document", entity_type: "document", entity_id: String(old.id), copy };
 }
 
+/** The record a new entry is about: checked (AI may see it, not archived) and named for the inbox. */
+const ABOUT: Record<string, [column: string, table: string][]> = {
+  stock_movement: [["item_id", "item"], ["used_on_item_id", "item"]],
+  meter_reading: [["meter_id", "meter"]],
+  category_rule: [["category_id", "category"]],
+  property_valuation: [["property_id", "property"]],
+};
+
+async function aboutRecord(db: DbAdapter, access: AiAccess, index: number, type: string, data: Record<string, unknown>, hidden: Set<string>): Promise<string | undefined> {
+  let title: string | undefined;
+  for (const [i, [column, table]] of (ABOUT[type] ?? []).entries()) {
+    const v = data[column];
+    if (typeof v !== "string" || DOLLAR.test(v)) continue;
+    const row = await visibleRecord(db, access, index, v, [table], hidden);
+    if (row.row.archived_at) throw new ProposeError(index, `${column}: posten er arkiveret.`);
+    if (i === 0) title = titleOf(row);
+  }
+  return title;
+}
+
+interface Found {
+  type: string;
+  id: string;
+  row: Row;
+}
+const titleOf = (f: Found) => rowLabel(f.row) ?? f.type;
+
+/** A record by ref that is in a shared module and that the AI may see. */
+async function visibleRecord(db: DbAdapter, access: AiAccess, index: number, ref: string, types: string[] | undefined, hidden: Set<string>): Promise<Found> {
+  const { type, id } = await resolveRef(db, ref, types);
+  assertModule(access, aiModuleOf(type));
+  const row = (await db.select<Row>(`SELECT * FROM ${type} WHERE id = ?`, [id]))[0]!;
+  if (!(await canSee(db, access, type, row, hidden))) throw new ProposeError(index, "Posten er ikke tilgængelig for AI.");
+  return { type, id, row };
+}
+
+/** archive: hides the record from the lists; nothing is deleted. */
+async function prepareArchive(ctx: ProposeContext, op: ProposeOp, index: number, group: string, hidden: Set<string>): Promise<Prepared> {
+  const db = ctx.archive.db;
+  if (!op.ref) throw new ProposeError(index, "archive kræver ref.");
+  if (Object.keys(op.data ?? {}).length) throw new ProposeError(index, "archive tager kun ref.");
+  const f = await visibleRecord(db, ctx.access, index, op.ref, undefined, hidden);
+  if (!ARCHIVE_TYPES.includes(f.type)) throw new ProposeError(index, `${f.type} kan ikke arkiveres af AI. Det kan: ${ARCHIVE_TYPES.join(", ")}.`);
+  if (f.row.archived_at) throw new ProposeError(index, "Posten er allerede arkiveret.");
+  let warning: string | undefined;
+  if (f.type === "item") {
+    const [k] = await db.select<{ n: number }>("SELECT count(*) AS n FROM item WHERE parent_item_id = ? AND archived_at IS NULL", [f.id]);
+    if (k?.n) warning = `${k.n} ${k.n === 1 ? "komponent" : "komponenter"} under genstanden arkiveres også.`;
+  }
+  return { payload: { group, index, op: "archive", type: f.type, target_id: f.id, data: {}, old_title: titleOf(f) }, warning, action: "update", entity_type: f.type, entity_id: f.id };
+}
+
+/** unlink {target, role?} removes one link of a document, transaction or policy; move_link also takes `to`. */
+async function prepareLinkChange(ctx: ProposeContext, op: ProposeOp, kind: "unlink" | "move_link", index: number, group: string, hidden: Set<string>): Promise<Prepared> {
+  const db = ctx.archive.db;
+  if (!op.ref) throw new ProposeError(index, `${kind} kræver ref på dokumentet, posteringen eller policen.`);
+  const shape = z.object({ target: z.string(), role: z.string().optional(), ...(kind === "move_link" ? { to: z.string() } : {}) }).strict();
+  const parsed = shape.safeParse(op.data ?? {});
+  if (!parsed.success) {
+    throw new ProposeError(index, `${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}. Gyldige felter for ${kind}: target*:ref (posten, der er koblet til), role (kun dokumenter)${kind === "move_link" ? ", to*:ref (den nye post)" : ""}`);
+  }
+  const d = parsed.data as { target: string; role?: string; to?: string };
+  const from = await visibleRecord(db, ctx.access, index, op.ref, Object.keys(LINK_TABLES), hidden);
+  const { table, column, targets } = LINK_TABLES[from.type]!;
+  if (d.role !== undefined && table !== "document_link") throw new ProposeError(index, "role bruges kun ved dokumenter.");
+  const target = await visibleRecord(db, ctx.access, index, d.target, targets, hidden);
+  const rows = (await db.select<Record<string, string>>(`SELECT * FROM ${table} WHERE ${column} = ? AND target_type = ? AND target_id = ?`, [from.id, target.type, target.id])).filter(
+    (r) => d.role === undefined || r.role === d.role,
+  );
+  if (!rows.length) throw new ProposeError(index, "Der er ingen kobling mellem ref og target.");
+  if (rows.length > 1) throw new ProposeError(index, `Der er flere koblinger til target. Angiv role: ${rows.map((r) => r.role).join(", ")}.`);
+  const link: DraftPayload["link"] = { table, key: { ...rows[0]! } };
+  const link_titles: DraftPayload["link_titles"] = { from: titleOf(target) };
+  if (d.to !== undefined) {
+    const m = DOLLAR.exec(d.to);
+    if (m) {
+      const t = createdTypes(group).get(Number(m[1]));
+      if (!t || !targets.includes(t)) throw new ProposeError(index, `to: "${d.to}" skal pege på en ${targets.join(", ")}, der oprettes tidligere i samme forslag.`);
+      link.to = { type: t, id: d.to };
+      link_titles.to = `den nye post i operation ${m[1]}`;
+    } else {
+      const to = await visibleRecord(db, ctx.access, index, d.to, targets, hidden);
+      if (to.row.archived_at) throw new ProposeError(index, "to: posten er arkiveret.");
+      if (to.id === target.id) throw new ProposeError(index, "to og target er den samme post.");
+      link.to = { type: to.type, id: to.id };
+      link_titles.to = titleOf(to);
+    }
+  }
+  return {
+    payload: { group, index, op: kind, type: from.type, target_id: from.id, data: { ...d }, link, link_titles, old_title: titleOf(from) },
+    action: "update",
+    entity_type: from.type,
+    entity_id: from.id,
+  };
+}
+
 async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, group: string, creates: Set<number>): Promise<Prepared> {
   const db = ctx.archive.db;
   const access = ctx.access;
@@ -543,8 +694,16 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
       }
       const forbidden = Object.keys(expanded).filter((k) => AI_FORBIDDEN_FIELDS[type]?.includes(k));
       if (forbidden.length) throw new ProposeError(index, `${forbidden.join(", ")} kan kun ændres af brugeren i appen.`);
+      if (op.op === "update" && CREATE_ONLY.has(type)) {
+        throw new ProposeError(index, type === "stock_movement" ? "stock_movement kan kun oprettes. Ret antallet med en ny bevægelse (delta eller count)." : `${type} kan kun oprettes. Er posten forkert, så foreslå archive og opret en ny.`);
+      }
+      if (type === "category_rule" && expanded.match_type === "regex") {
+        throw new ProposeError(index, "category_rule: AI kan kun foreslå contains og starts_with. Regex oprettes af brugeren i appen.");
+      }
+      if (type === "mileage_trip" && expanded.vehicle_id) assertModule(access, "vehicle");
+      const about = await aboutRecord(db, access, index, type, expanded, hidden);
       if (op.op === "create") {
-        validate(createSchema(type as EntityType), withPh, index, type);
+        validate(proposalSchema("create", type), withPh, index, type);
         if (type === "meal_plan_entry" && !expanded.recipe_id && !String(expanded.title ?? "").trim()) {
           throw new ProposeError(index, "meal_plan_entry kræver recipe_id eller title.");
         }
@@ -561,7 +720,7 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
         }
         const dup = await findDuplicate(db, type, expanded);
         return {
-          payload: { group, index, op: op.op, type, data: { ...expanded, ...taskExtras }, ...(rows ? { ingredients: rows } : {}), ...(links ? { links } : {}), ...(dup ? { duplicate_of: dup.id } : {}) },
+          payload: { group, index, op: op.op, type, data: { ...expanded, ...taskExtras }, ...(rows ? { ingredients: rows } : {}), ...(links ? { links } : {}), ...(dup ? { duplicate_of: dup.id } : {}), ...(about ? { old_title: about } : {}) },
           warning: dup ? `${type} "${dup.label}" findes allerede (ref ${refOf(dup.id)}). Brug update i stedet for at oprette en dublet.` : undefined,
           action: "create",
           entity_type: type,
@@ -578,9 +737,9 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
         if (extra.length) throw new ProposeError(index, `bank_transaction: kun ${TRANSACTION_AI_ALL.join(", ")} kan ændres (ikke ${extra.join(", ")}).`);
         await checkTransactionParties(db, group, index, rest, expanded);
       }
-      validate(updateSchema(type as EntityType), withPh, index, type);
+      validate(proposalSchema("update", type), withPh, index, type);
       return {
-        payload: { group, index, op: op.op, type, target_id: target.id, data: { ...expanded, ...taskExtras }, ...(rows ? { ingredients: rows } : {}), ...(links ? { links } : {}), ...(doc ? { old_title: documentTitle(doc) } : {}) },
+        payload: { group, index, op: op.op, type, target_id: target.id, data: { ...expanded, ...taskExtras }, ...(rows ? { ingredients: rows } : {}), ...(links ? { links } : {}), ...(doc ? { old_title: documentTitle(doc) } : about ? { old_title: about } : {}) },
         action: "update",
         entity_type: type,
         entity_id: target.id,
@@ -604,6 +763,9 @@ async function prepareOp(ctx: ProposeContext, op: ProposeOp, index: number, grou
       validate(z.object({ completed_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), note: z.string().optional() }).strict(), data, index);
       return { payload: { group, index, op: op.op, type: "task_occurrence", target_id: occId, data }, action: "complete_task", entity_type: "task_occurrence", entity_id: occId };
     }
+
+    if (op.op === "archive") return await prepareArchive(ctx, op, index, group, hidden);
+    if (op.op === "unlink" || op.op === "move_link") return await prepareLinkChange(ctx, op, op.op, index, group, hidden);
 
     // attach_document
     assertModule(access, "documents");
@@ -736,7 +898,7 @@ export async function proposeGroup(ctx: ProposeContext, input: unknown): Promise
 export interface DraftRow extends Row {
   id: string;
   created_at: string;
-  action: DraftPayload["op"];
+  action: "create" | "update" | "complete_task" | "attach_document";
   entity_type: string;
   entity_id: string | null;
   status: "pending" | "approved" | "rejected" | "failed";

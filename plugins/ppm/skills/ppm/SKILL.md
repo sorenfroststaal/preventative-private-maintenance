@@ -28,6 +28,18 @@ Generelt:
 - Saml op til 100 billeder i ét `propose`-kald, og prøv først med `dry_run: true`.
 - Omdøb et dokument med `update` på `document` og `title`. `doc_date` og `role` (kategori) kan også rettes. Er dokumentet koblet til flere poster, så angiv `target` sammen med `role`.
 
+## Ryd op
+
+- `archive` med `ref` skjuler en dublet eller en forældet post. Intet slettes, og brugeren kan hente den frem igen. Komponenter arkiveres med genstanden.
+- `unlink` med `ref` (dokument, postering eller police) og `data: {target}` fjerner en kobling. `move_link` med `data: {target, to}` flytter den til en anden post. Har et dokument flere koblinger til samme post, så angiv `role`.
+
+## Lager, målere, kategorier og skat
+
+- Lager: `create` på `stock_movement` med `item_id` og `delta` (-2 = brugt 2) eller `count` (optalt antal). `used_on_item_id` siger, hvad varen er brugt på.
+- Målere: `create` på `meter_reading` med `meter_id`, `reading_date` og `value`. En forkert aflæsning arkiveres, og en ny oprettes.
+- Kategorier: `create` på `category` (`name`, `kind`, `parent_id`) og `category_rule` (`match_type` contains eller starts_with, `pattern`, `category_id`, evt. `"$1"`). Regler bruges på nye posteringer; eksisterende rettes med `update` på `bank_transaction`.
+- Skat: `create` og `update` på `mileage_trip` (kørebog) og `property_valuation` (boligværdi pr. år, beløb i øre).
+
 ## Lav ugens madplan
 
 1. Kald `meal_plan` (evt. med `week` = mandag) og `recipes` for at se, hvad der findes. Overhold allergi-advarsler.
