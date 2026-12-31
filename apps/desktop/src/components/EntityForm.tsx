@@ -47,6 +47,9 @@ export function toFormValue(f: FieldDef, v: unknown): string {
 /** Whether a field that depends on another (showIf) is shown: the other has a value that is not "0". */
 const shown = (v: string | undefined) => !!v && v.trim() !== "" && v !== "0";
 
+/** Whether a field is shown with these values (showIf, and showIfValue for one exact value). */
+const fieldShown = (f: FieldDef, values: Values) => !f.showIf || (f.showIfValue !== undefined ? values[f.showIf] === f.showIfValue : shown(values[f.showIf]));
+
 /** Converts form strings to typed values. Returns field errors for unparsable input. */
 export function fromFormValues(fields: FieldDef[], values: Values): { data: Record<string, unknown>; errors: Record<string, string> } {
   const data: Record<string, unknown> = {};
@@ -54,7 +57,7 @@ export function fromFormValues(fields: FieldDef[], values: Values): { data: Reco
   for (const f of fields) {
     if (!(f.key in values)) continue;
     // A field shown only with another field is left alone without it, or cleared (the end date of "Privat").
-    if (f.showIf && !shown(values[f.showIf])) {
+    if (!fieldShown(f, values)) {
       if (f.clearWhenHidden) data[f.key] = null;
       continue;
     }
@@ -93,7 +96,7 @@ export function fromFormValues(fields: FieldDef[], values: Values): { data: Reco
 }
 
 /** Danish neuter nouns take "Nyt" ("Nyt rum", "Nyt husdyr"). */
-const NEUTER = new Set(["rum", "husdyr", "lån", "udlån", "budget", "testamente"]);
+const NEUTER = new Set(["rum", "husdyr", "lån", "udlån", "budget", "testamente", "event"]);
 /** "Ny virksomhed", "Nyt rum". */
 export const newLabel = (type: EntityType): string => {
   const w = TYPE_SINGULAR[type] ?? type;
@@ -124,6 +127,7 @@ export const TYPE_SINGULAR: Partial<Record<EntityType, string>> = {
   policy_section: "underpunkt",
   work_order: "arbejdsordre",
   gift: "gave",
+  event: "event",
   comm_case: "sag",
   comm_entry: "henvendelse",
   meter: "måler",
@@ -286,6 +290,8 @@ function Input({ id, f, value, onChange, values }: { id: string; f: FieldDef; va
       return <textarea id={id} rows={3} value={value} onChange={(e) => onChange(e.target.value)} />;
     case "date":
       return <input id={id} type="date" value={value} required={f.required} onChange={(e) => onChange(e.target.value)} />;
+    case "time":
+      return <input id={id} type="time" value={value} required={f.required} onChange={(e) => onChange(e.target.value)} />;
     case "datetime":
       return <input id={id} type="datetime-local" value={value} required={f.required} onChange={(e) => onChange(e.target.value)} />;
     case "money":
@@ -439,7 +445,7 @@ export function EntityForm(props: Props) {
     <form className="entity-form" onSubmit={submit} aria-label={props.title ?? "Formular"}>
       {props.title && <h3>{props.title}</h3>}
       <div className="grid2">
-        {fields.filter((f) => !f.showIf || shown(values[f.showIf])).map((f) => (
+        {fields.filter((f) => fieldShown(f, values)).map((f) => (
           <div key={f.key} className={f.type === "textarea" ? "span2" : ""}>
             <label htmlFor={`f${uid}-${f.key}`}>
               {f.label}

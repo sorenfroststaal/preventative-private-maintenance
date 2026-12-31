@@ -825,3 +825,9 @@ Fundet og rettet under E2E: "Udløber snart" viste reklamationsret, der var udl�
 - Tests: `packages/core/test/tax.test.ts` (migration, satser, fradrag med arv og undtagelse, servicefradrag med loft og uden dobbelttælling, befordringsfradrag, opgørelser, forskud mod det registrerede, frister, bolig, værdipapirer, udlejning og Excel) og `rendered.test.tsx` "Økonomi › Skat: an årsopgørelse is saved …".
 - Ikke med endnu: skat på telefonen og i MCP.
 
+
+## Ønske 31.12.2026: events med billetter og invitationer
+
+- Migration 0040. Menupunktet *Events* med *Kommende*, *Har været* og *Alle*, svar og svarfrist på invitationer, personer, billetter og invitationer som bilag, private events, panel på *Overblik* og events i kalender og tidslinje (F89).
+- Tests: `packages/core/test/events.test.ts` (migration, svar, datoregler, status, personer og bilag, Overblik, kalender, privat og AI) og `rendered.test.tsx` "Events: an invitation is created …".
+- Ikke med endnu: oprettelse og billetter på telefonen. Ikke testet i den rigtige app på Windows.

@@ -1,7 +1,7 @@
 import { BBR_LISTS, DEFECT_SEVERITIES, FUNERAL_CEREMONIES, FUNERAL_FORMS, DEFECT_STATUSES, PREPAREDNESS_CATEGORIES, PREPAREDNESS_LABELS, SCENARIO_LABELS, SCENARIOS, type EntityType } from "@ppm/core";
 import { customLabel } from "./codeListStore";
 
-export type FieldType = "text" | "textarea" | "date" | "money" | "number" | "select" | "ref" | "datetime" | "list" | "private" | "flag";
+export type FieldType = "text" | "textarea" | "date" | "money" | "number" | "select" | "ref" | "datetime" | "time" | "list" | "private" | "flag";
 
 export interface FieldDef {
   key: string;
@@ -27,6 +27,8 @@ export interface FieldDef {
   defaultValue?: string;
   /** Shown only when this other field in the form has a value that is not "0" (e.g. the end date of "Privat"). */
   showIf?: string;
+  /** With showIf: shown only when the other field has exactly this value. */
+  showIfValue?: string;
   /** Saved as empty while hidden by showIf (otherwise a hidden field is left unchanged). */
   clearWhenHidden?: boolean;
 }
@@ -57,7 +59,7 @@ const CONSUMABLE_FIELD: FieldDef = {
 const UNIT_FIELD: FieldDef = { key: "unit", label: "Enhed", type: "list", list: "unit", showIf: "consumable", help: "Rettes og udvides under Lister › Enheder" };
 
 const t = (key: string, label: string, extra: Partial<FieldDef> = {}): FieldDef => ({ key, label, type: "text", ...extra });
-const ta = (key: string, label: string): FieldDef => ({ key, label, type: "textarea" });
+const ta = (key: string, label: string, extra: Partial<FieldDef> = {}): FieldDef => ({ key, label, type: "textarea", ...extra });
 const d = (key: string, label: string, extra: Partial<FieldDef> = {}): FieldDef => ({ key, label, type: "date", ...extra });
 const m = (key: string, label: string, extra: Partial<FieldDef> = {}): FieldDef => ({ key, label, type: "money", ...extra });
 const n = (key: string, label: string, extra: Partial<FieldDef> = {}): FieldDef => ({ key, label, type: "number", ...extra });
@@ -224,8 +226,25 @@ export const DOC_ROLES: [string, string][] = [
   ["certificate", "Certifikat/attest"],
   ["report", "Rapport"],
   ["letter", "Brev"],
+  ["ticket", "Billet"],
+  ["invitation", "Invitation"],
   ["other", "Andet"],
 ];
+
+// Events (schemaVersion 40)
+export const EVENT_KIND_OPTIONS: [string, string][] = [
+  ["invitation", "Invitation"],
+  ["ticket", "Billet"],
+  ["other", "Andet"],
+];
+export const EVENT_RESPONSE_OPTIONS: [string, string][] = [
+  ["pending", "Mangler svar"],
+  ["yes", "Ja, vi kommer"],
+  ["maybe", "Måske"],
+  ["no", "Nej tak"],
+];
+const INVITATION_ONLY = { showIf: "kind", showIfValue: "invitation" };
+const TICKET_ONLY = { showIf: "kind", showIfValue: "ticket" };
 
 export const COMM_CATEGORY_OPTIONS: [string, string][] = [
   ["assessment", "Udredning"],
@@ -718,6 +737,30 @@ export const FIELDS: Partial<Record<EntityType, FieldDef[]>> = {
     t("next_action", "Hvad skal ske", { help: "Fx Svar på partshøring eller Ring hvis intet svar" }),
     d("closed_date", "Afsluttet"),
     ta("notes", "Noter"),
+  ],
+  event: [
+    t("title", "Titel", { required: true, help: "Fx Emmas konfirmation eller Koncert i Royal Arena" }),
+    s("kind", "Slags", EVENT_KIND_OPTIONS, { required: true, defaultValue: "invitation" }),
+    { key: "type", label: "Type", type: "list", list: "event_type" },
+    t("host", "Indbyder eller arrangør"),
+    d("start_date", "Dato", { required: true }),
+    { key: "start_time", label: "Klokken", type: "time" },
+    d("end_date", "Slutdato", { help: "Kun hvis det varer flere dage" }),
+    { key: "end_time", label: "Slutter klokken", type: "time" },
+    t("venue", "Sted", { help: "Fx kirken, festlokalet eller spillestedet" }),
+    t("address", "Adresse"),
+    s("response", "Svar", EVENT_RESPONSE_OPTIONS, { ...INVITATION_ONLY, defaultValue: "pending" }),
+    d("rsvp_date", "Svar senest", INVITATION_ONLY),
+    t("rsvp_to", "Svar til", { ...INVITATION_ONLY, help: "Telefon, e-mail eller hjemmeside" }),
+    t("dress_code", "Påklædning", INVITATION_ONLY),
+    ta("gift_note", "Gave og ønsker", INVITATION_ONLY),
+    n("ticket_count", "Antal billetter", TICKET_ONLY),
+    m("ticket_price_minor", "Pris i alt", TICKET_ONLY),
+    t("booking_reference", "Bookingnummer", TICKET_ONLY),
+    t("seats", "Pladser", { ...TICKET_ONLY, help: "Fx række 12, plads 4-5" }),
+    { key: "cancelled", label: "Aflyst", type: "flag", defaultValue: "0" },
+    ta("notes", "Noter"),
+    { key: "private_user_id", label: "Privat", type: "private", help: "Kun du kan se eventet og dets bilag. Det er ikke en sikkerhedsgrænse: arkivet er ikke krypteret." },
   ],
   comm_entry: [
     d("entry_date", "Dato", { required: true }),

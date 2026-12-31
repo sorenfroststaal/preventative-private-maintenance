@@ -28,6 +28,7 @@ const LINK_LABELS: Record<string, string> = {
   document_link: "Bilaget er fjernet",
   person_link: "Personen er fjernet",
   policy_coverage: "Dækningen er fjernet",
+  event_person: "Personen er fjernet fra eventet",
   comm_case_contact: "Kontakten er fjernet fra sagen",
 };
 

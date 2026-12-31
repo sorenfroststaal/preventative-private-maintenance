@@ -12,6 +12,7 @@ export type Module =
   | "documents"
   | "food"
   | "communication"
+  | "events"
   | "core";
 
 export type Row = Record<string, unknown>;
@@ -326,6 +327,18 @@ export const registry: Record<EntityType, EntityMeta> = {
       hidden: async (r) => !!r.private_user_id,
     },
   }),
+  // Events (schemaVersion 40): never shared with AI (module events); private events are not indexed.
+  event: plain("events", {
+    createdAt: true,
+    updatedAt: true,
+    archivable: true,
+    search: {
+      title: (r) => s(r.title),
+      body: async (r) => join(r.type, r.host, r.venue, r.address, r.booking_reference, r.notes),
+      hidden: async (r) => !!r.private_user_id,
+    },
+  }),
+  event_person: link("events", ["event_id", "person_id"]),
   diary_link: link("communication", ["entry_id", "target_type", "target_id"]),
   // Meters (schemaVersion 39): electricity, water, heat and gas readings belong to Bolig og inventar.
   meter: plain("home", {

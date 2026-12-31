@@ -175,12 +175,12 @@ export async function listEntities<T extends Row = Row>(
 }
 
 /**
- * The private mark on items and gifts (schemaVersion 29): a user can only mark a post private for
+ * The private mark on items and gifts (schemaVersion 29) and events (40, without an end date): a user can only mark a post private for
  * themselves, an end date needs the mark, removing the mark removes the end date, and a post that is
  * private for another user cannot be changed.
  */
 function checkPrivateMark(ctx: Ctx, type: EntityType, parsed: Row, before: Row | null, today: string): Row {
-  if (type !== "item" && type !== "gift") return parsed;
+  if (type !== "item" && type !== "gift" && type !== "event") return parsed;
   const fail = (message: string) => {
     throw new ValidationError([{ path: "private_user_id", message }], type);
   };
@@ -217,6 +217,36 @@ function withConsumable(type: EntityType, parsed: Row, before: Row | null): Row 
     if (roleChanged && STOCK_ROLES.has(String(out.component_role))) out.consumable = 1;
     else if (!before) out.consumable = STOCK_ROLES.has(String(out.component_role)) ? 1 : 0;
     else delete out.consumable;
+  }
+  return out;
+}
+
+/**
+ * Events (schemaVersion 40): the dates must fit together, only an invitation has an answer (a new one is
+ * unanswered), and the day of the answer follows the answer unless it is set in the same change.
+ */
+function withEventRules(type: EntityType, parsed: Row, before: Row | null, today: string): Row {
+  if (type !== "event") return parsed;
+  const out = { ...parsed };
+  const now = (k: string) => (out[k] !== undefined ? out[k] : before?.[k]) ?? null;
+  const start = String(now("start_date"));
+  const issues: { path: string; message: string }[] = [];
+  const end = now("end_date") as string | null;
+  if (end && end < start) issues.push({ path: "end_date", message: "Slutdatoen kan ikke være før startdatoen" });
+  const invitation = now("kind") === "invitation";
+  const rsvp = now("rsvp_date") as string | null;
+  if (invitation && rsvp && rsvp > (end ?? start)) issues.push({ path: "rsvp_date", message: "Svarfristen kan ikke være efter eventet" });
+  if (issues.length) throw new ValidationError(issues, type);
+  if (!invitation) {
+    if (now("response") !== null) out.response = null;
+    if (now("answered_date") !== null) out.answered_date = null;
+    return out;
+  }
+  const response = now("response") ?? "pending";
+  if (response !== (before?.response ?? null)) {
+    out.response = response;
+    if (response === "pending") out.answered_date = null;
+    else if (!out.answered_date || out.answered_date === before?.answered_date) out.answered_date = today;
   }
   return out;
 }
@@ -258,7 +288,8 @@ export async function createEntity<T extends EntityType>(
   input: EntityInput<T>,
   opts: { id?: string } = {},
 ): Promise<Row> {
-  const parsed = withConsumable(type, checkPrivateMark(ctx, type, withCompanyKind(type, parseOrThrow(createSchema(type), input, type) as Row, true), null, ctx.clock.today()), null);
+  const today = ctx.clock.today();
+  const parsed = withEventRules(type, withConsumable(type, checkPrivateMark(ctx, type, withCompanyKind(type, parseOrThrow(createSchema(type), input, type) as Row, true), null, today), null), null, today);
   const meta = registry[type];
   return ctx.db.transaction(async (tx) => {
     const c = withDb(ctx, tx);
@@ -300,7 +331,8 @@ export async function updateEntity<T extends EntityType>(
   return ctx.db.transaction(async (tx) => {
     const c = withDb(ctx, tx);
     const before = await mustGet(tx, type, id);
-    const parsed = withConsumable(type, checkPrivateMark(ctx, type, raw, before, ctx.clock.today()), before);
+    const today = ctx.clock.today();
+    const parsed = withEventRules(type, withConsumable(type, checkPrivateMark(ctx, type, raw, before, today), before), before, today);
     if (type === "location" && ("parent_id" in parsed || "kind" in parsed || "property_id" in parsed)) {
       const merged: Row = { ...before };
       for (const [k, v] of Object.entries(parsed)) if (v !== undefined) merged[k] = v;

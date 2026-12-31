@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Siren,
   Sparkles,
+  Ticket,
   Utensils,
   Wallet,
   Wrench,
@@ -33,6 +34,7 @@ export type ModuleId =
   | "overview"
   | "tasks"
   | "calendar"
+  | "events"
   | "home"
   | "maintenance"
   | "vehicle"
@@ -52,6 +54,7 @@ export const MODULES: ModuleDef[] = [
   { id: "overview", to: "/", label: "Overblik", Icon: LayoutDashboard, token: "--c-overview" },
   { id: "tasks", to: "/opgaver", label: "Opgaver", Icon: ListChecks, token: "--c-tasks" },
   { id: "calendar", to: "/kalender", label: "Kalender", Icon: CalendarDays, token: "--c-calendar" },
+  { id: "events", to: "/events", label: "Events", Icon: Ticket, token: "--c-events" },
   { id: "home", to: "/bolig", label: "Bolig og inventar", Icon: House, token: "--c-home" },
   { id: "maintenance", to: "/arbejdsordrer", label: "Arbejdsordrer", Icon: Wrench, token: "--c-maintenance" },
   { id: "vehicle", to: "/bil", label: "Bil", Icon: Car, token: "--c-vehicle" },
@@ -82,6 +85,7 @@ export function uiModuleOf(coreModule: string): ModuleId {
     case "health":
     case "documents":
     case "communication":
+    case "events":
       return coreModule;
     case "custom":
       return "tasks";
